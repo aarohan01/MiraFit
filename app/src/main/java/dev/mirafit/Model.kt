@@ -1,0 +1,265 @@
+package dev.mirafit
+
+import com.google.gson.Gson
+import java.time.LocalDate
+import java.util.Locale
+import java.util.UUID
+
+fun id() = UUID.randomUUID().toString()
+
+fun Double.f() = String.format(Locale.US, "%.2f", this).trimEnd('0').trimEnd('.')
+
+fun Double.positive() = isFinite() && this > 0 && this <= 1e8
+
+data class Nutrition(
+    val kcal: Double = 0.0,
+    val protein: Double = 0.0,
+    val carbs: Double = 0.0,
+    val fat: Double = 0.0,
+    val fiber: Double? = null,
+    // Absent on older exports. Bits 1, 2, 4 flag missing protein, carbs or fat.
+    val missing: Int = 0,
+) {
+    val knownProtein
+        get() = protein.takeIf { missing and 1 == 0 }
+
+    val knownCarbs
+        get() = carbs.takeIf { missing and 2 == 0 }
+
+    val knownFat
+        get() = fat.takeIf { missing and 4 == 0 }
+
+    operator fun times(x: Double) =
+        Nutrition(kcal * x, protein * x, carbs * x, fat * x, fiber?.times(x), missing)
+
+    operator fun plus(y: Nutrition) =
+        Nutrition(
+            kcal + y.kcal,
+            protein + y.protein,
+            carbs + y.carbs,
+            fat + y.fat,
+            if (fiber != null && y.fiber != null) fiber + y.fiber else null,
+            missing or y.missing,
+        )
+
+    fun check() =
+        require(
+            missing in 0..7 &&
+                listOfNotNull(kcal, protein, carbs, fat, fiber).all {
+                    it.isFinite() && it in 0.0..1e10
+                }
+        ) {
+            "Invalid nutrient amount"
+        }
+}
+
+fun Iterable<Nutrition>.total() = fold(Nutrition(fiber = 0.0)) { n, y -> n + y }
+
+data class Portion(
+    val food: String = "",
+    val amount: Double = 0.0,
+    val unit: String = "",
+    val edible: Double = 100.0,
+) {
+    fun of(f: Food): Nutrition {
+        require(f.key == food && amount.positive() && edible > 0 && edible <= 100) {
+            "Invalid amount or edible %"
+        }
+        val divisor = f.units[unit] ?: error("Unsupported unit for " + f.name)
+        return (f.n * (amount / divisor * edible / 100)).also { it.check() }
+    }
+}
+
+data class Food(
+    val key: String = id(),
+    val name: String,
+    val n: Nutrition,
+    val units: Map<String, Double>,
+    val parts: List<Portion> = emptyList(),
+    val note: String = "Estimate • check package",
+    // Gson maps absent primitive flags in 0.1.0 diaries to false.
+    val deleted: Boolean = false,
+    // A USDA reference used in the diary or a recipe can exist without a Kitchen listing.
+    val catalogOnly: Boolean = false,
+) {
+    val recipe
+        get() = parts.isNotEmpty()
+
+    fun check() {
+        require(
+            key.isNotBlank() &&
+                name.isNotBlank() &&
+                units.isNotEmpty() &&
+                units.all { it.key.isNotBlank() && it.value.positive() }
+        ) {
+            "Check name and yield"
+        }
+        n.check()
+    }
+}
+
+data class Entry(
+    val key: String = id(),
+    val date: String,
+    val category: Int,
+    val portion: Portion,
+    val n: Nutrition,
+)
+
+data class Reading(
+    val kg: Double? = null,
+    val steps: Double? = null,
+    val active: Double? = null,
+    val burn: Double? = null,
+    val source: String = "Manual",
+) {
+    fun deficit(n: Nutrition) = burn?.minus(n.kcal)
+}
+
+data class Diary(
+    val version: Int = 1,
+    val foods: List<Food>,
+    val log: List<Entry> = emptyList(),
+    val categories: List<String> =
+        listOf("Breakfast", "Morning snack", "Lunch", "Evening snack", "Dinner", "Late snack"),
+    val hidden: Set<Int> = emptySet(),
+    val favorites: Set<String> = emptySet(),
+    val goal: Double = 1800.0,
+    val protein: Double = 140.0,
+    val complete: Set<String> = emptySet(),
+    val health: Map<String, Reading> = emptyMap(),
+    val applied: Set<String> = emptySet(),
+    val carbohydrateGoal: Double? = null,
+    val fatGoal: Double? = null,
+    val fiberGoal: Double? = null,
+) {
+    // Old exports lack these fields. Keep the original calorie and protein targets.
+    val carbTarget
+        get() = carbohydrateGoal ?: 175.0
+
+    val fatTarget
+        get() = fatGoal ?: 60.0
+
+    val fiberTarget
+        get() = fiberGoal ?: 30.0
+
+    fun food(key: String) = foods.first { it.key == key }
+
+    fun calc(p: Portion) = p.of(food(p.food))
+
+    fun deleteRecipe(key: String): Diary {
+        val target = food(key)
+        require(target.recipe && !target.deleted)
+        // Preserve only the deleted versions still needed to reproduce a logged
+        // portion or a saved parent. Ingredients always precede their parents.
+        val needed = log.mapTo(mutableSetOf()) { it.portion.food }
+        val keep = mutableListOf<Food>()
+        for (item in foods.asReversed()) {
+            val f = if (item.key == key) item.copy(deleted = true) else item
+            if (!f.deleted || f.key in needed) {
+                keep += f
+                f.parts.forEach { needed.add(it.food) }
+            }
+        }
+        return copy(foods = keep.reversed(), favorites = favorites - key).validate()
+    }
+
+    fun recipe(
+        name: String,
+        parts: List<Portion>,
+        count: Double,
+        unit: String,
+        grams: Double?,
+        key: String = id(),
+    ): Food {
+        require(
+            parts.isNotEmpty() &&
+                count.positive() &&
+                unit !in listOf("batch", "g") &&
+                foods.none { it.key == key }
+        ) {
+            "Add ingredients and a valid yield"
+        }
+        val units = linkedMapOf(unit to count, "batch" to 1.0)
+        if (grams != null) units["g"] = grams
+        return Food(key, name.trim(), parts.map { calc(it) }.total(), units, parts, "Saved recipe")
+            .also { it.check() }
+    }
+
+    fun put(date: String, cat: Int, p: Portion, key: String = id()): Diary {
+        LocalDate.parse(date)
+        require(cat in categories.indices)
+        val entry = Entry(key, date, cat, p, calc(p))
+        val i = log.indexOfFirst { it.key == key }
+        return copy(log = if (i == -1) log + entry else log.toMutableList().also { it[i] = entry })
+    }
+
+    fun validate(): Diary {
+        require(
+            version == 1 &&
+                goal.positive() &&
+                protein.positive() &&
+                carbTarget.positive() &&
+                fatTarget.positive() &&
+                fiberTarget.positive() &&
+                categories.isNotEmpty() &&
+                categories.all { it.isNotBlank() }
+        )
+        require(
+            categories.indices.any { it !in hidden } && log.distinctBy { it.key }.size == log.size
+        )
+        val seen = mutableMapOf<String, Food>()
+        foods.forEach { f ->
+            f.check()
+            require(f.key !in seen)
+            if (f.recipe)
+                require(f.parts.map { it.of(seen.getValue(it.food)) }.total() == f.n) {
+                    "Invalid or circular recipe"
+                }
+            seen[f.key] = f
+        }
+        log.forEach {
+            LocalDate.parse(it.date)
+            require(
+                it.category in categories.indices &&
+                    it.portion.of(seen.getValue(it.portion.food)) == it.n
+            )
+        }
+        health.forEach { (k, r) ->
+            LocalDate.parse(k)
+            require(listOfNotNull(r.kg, r.steps, r.active, r.burn).all { it.isFinite() && it >= 0 })
+        }
+        complete.forEach { LocalDate.parse(it) }
+        return this
+    }
+}
+
+fun encode(d: Diary) = Gson().toJson(d)
+
+fun decode(s: String) = Gson().fromJson(s, Diary::class.java).validate()
+
+fun range(day: LocalDate, mode: Int): Pair<LocalDate, LocalDate> {
+    val start =
+        when (mode) {
+            1 -> day.minusDays(day.dayOfWeek.value - 1L)
+            2 -> day.withDayOfMonth(1)
+            else -> day
+        }
+    return start to
+        when (mode) {
+            1 -> start.plusDays(6)
+            2 -> start.plusMonths(1).minusDays(1)
+            else -> day
+        }
+}
+
+class Report(val d: Diary, val start: LocalDate, val end: LocalDate) {
+    val entries = d.log.filter { it.date in start.toString()..end.toString() }
+    val totals = entries.map { it.n }.total()
+    val days = entries.groupBy { it.date }.mapValues { it.value.map { e -> e.n }.total() }
+    val done = d.complete.filter { it in start.toString()..end.toString() }
+    val average =
+        if (done.isEmpty()) null else done.mapNotNull { days[it] }.total() * (1.0 / done.size)
+
+    fun byCategory(c: Int) = entries.filter { it.category == c }.map { it.n }.total()
+}

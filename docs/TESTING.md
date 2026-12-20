@@ -1,0 +1,53 @@
+# MiraFit 0.6.4 verification
+
+## New 0.6.4 device checks
+
+1. Open Settings and Reports. Compare Off and Day with the longer labels. In Kitchen, open the center + and compare all three action buttons.
+2. Open a one-ingredient recipe and one with many ingredients. Verify Add ingredient stays above the total. Tap it with SwiftKey, scroll the results, add ingredients with + and press Done or Back. Verify the dock returns and the recipe keeps the selected ingredients.
+3. Search for a USDA food you haven't saved. Use it in a recipe and the Diary. Verify both portions after relaunch, and confirm the food only appears in Kitchen Foods if you tap Save to kitchen. Previously saved USDA foods should still be visible.
+4. Open a brewed coffee portion. Swipe both wheels, switch between mL and cup, and verify that the same portion keeps the same nutrition. Tap the centered amount and type 137 mL. Repeat with a food that only supports grams and an item with an edible percentage.
+5. Tap the Health icon. Check the state and last-check time. Grant steps only, return, then grant additional permissions and check for updates. Confirm source and date against Health Connect. Deny one permission and verify the corresponding row explains the missing access. Verify that an authorized metric with no available records is described separately.
+
+## 0.6.3 device checks
+
+1. With SwiftKey, open Kitchen and type eg. The title, filters and bottom navigation should disappear while typing; the search field stays on top and scrolling results fill the region immediately above the keyboard. Hide the keyboard; the top heading, filters and navigation should return. Repeat in dedicated USDA search.
+2. Open Diary → Add food. The page should fill the display under the status bar, without the rounded floating panel or gray band. Check the gap between search and flat Frequent/Recent/Recipes/Favorites tabs. Tap Favorites and confirm its underline and selected results.
+3. Tap a food quantity, check that Back is on the left and that the header and food name have clear separation. Use Android Back and the header Back control; both should return to the same Add food selections. Add a portion, log it and verify once.
+4. Open the keyboard in Add food; the empty disabled footer and extra meal header should hide. Clear the search, hide the keyboard and confirm the meal/date and browse controls return.
+5. Repeat on one light and one dark theme and at larger text size. This is a real-device acceptance check; synthetic insets cannot reproduce every SwiftKey/Samsung setting.
+
+## New 0.6.2 device checks
+
+1. Open Add food without a query. Verify the Favorites chip is fully visible, along with Frequent, Recent and Recipes. Increase the phone's font/display size temporarily; chips should reflow rather than clip. Try a long meal category and a quantity such as large apple.
+2. In Settings → Appearance choose Subtle. Tap between tabs, open/close Add food, open a quantity, and return. The motion should be quick, not a blocking transition. Tap an ingredient several times and check the selection count and totals. Try Reduced, then Off. Relaunch the app to check preference retention. Platform-native motion follows Android's animation settings.
+3. Search eg (eggplant is a legitimate prefix result); verify that eggplant is never shown with the egg artwork. Try eggp, two foods, and Review selected foods. Check that the selected quantities survive.
+4. Check Diary title/date/Undo and the navigation bar at narrow display sizes. Real Galaxy frame pacing and keyboard/IME rendering require a physical-device check.
+
+## New 0.6.1 acceptance checks
+
+- In Diary, Kitchen and a new recipe search **egg**. The saved egg should be under Your kitchen; fresh raw and common cooked USDA eggs under USDA foods. Eggplant and eggnog should not appear for egg. Egg-containing dishes and less common preparations are available under Other USDA matches.
+- Search **e**, **eg**, **eggp**, then **eggplant**. Confirm prefix matches, correct image/icon and no egg photo on eggplant, egg rolls, egg noodles or eggnog.
+- Switch browse chips before searching, clear the search and confirm browsing returns to the previous chip. Check the same quantity and Add behavior remains in Diary and recipe search. Kitchen keeps favorite and delete actions. Catalog results can be used directly or added with Save to kitchen.
+- Check Show more and expand/collapse Other USDA matches. No catalog entries are deleted or silently merged. Search a known exact USDA FDC ID to access a particular entry.
+- Confirm that Daylight and the chosen dark theme still display the approved bottom tab highlight and intake bars. Previous saved data should remain unchanged.
+
+## Galaxy checks (physical device required)
+
+1. Back up important existing data. Extract the ZIP, open the signed APK over the real tracker (MiraFit 4), and choose Update. Do not uninstall. Check your existing diary, saved recipes, preferences and selected theme.
+2. In Kitchen, tap + → New recipe. Name a recipe. Tap Add ingredient. The search should move to the top above results and the keyboard should open. Type e, then eg, then egg. Results should show immediately from the first character, with no arbitrary suggestions when cleared. Check that the search stays visible while scrolling with the Samsung keyboard on screen. Tap Done; additions should remain. Press Back, reopen the new recipe and confirm the draft is restored.
+3. Tap a quantity chip for an apple; switch between grams and a size, confirm the equivalent calories don't jump, and choose two apples before adding. Add eggs and cashews by count; check that grams are offered where the conversion is known. Tap + on another ingredient; no second Add confirmation should be needed.
+4. Save a one-serving test recipe, add it inside another recipe, log the parent, edit the child, and verify the old diary entry is unchanged while the next parent portion reflects the new recipe. Try deleting a recipe and undoing the change.
+5. In Kitchen, try an actual English package label with the camera and gallery. Check the serving basis, all nutrients, bold name and plain details. Edit the name, scan a partial label again, and check the prior values. Confirm and save a new ingredient inside a recipe, then leave the recipe unsaved. The ingredient must remain in Kitchen. Check a duplicate warning. Do not rely on unreviewed OCR.
+6. Log multiple foods in Diary, check their quantity chips, total, date and meal category, repeat a meal and undo. Inspect Reports by meal, day, week and month. Tap through the Daylight and dark themes; colors and navigation should remain unchanged.
+7. Open Health with the heart, tap + for manual readings. Sync Zepp and compare the same dates in Health Connect and MiraFit. Retry an import; the same readings should not double. Live watch access, permissions, camera/OCR accuracy and keyboard rendering require this device check.
+8. If you use backups, try a test encrypted backup and restore preview. Verify the chosen folder and passphrase before relying on it. Keep another secure copy off your phone. Check optional Google Drive authorization separately.
+9. For Mira, export meal JSON in Settings and share only through your private inbox if you choose. Start with a synthetic test meal request, confirm the date and amounts, apply once and open it again to check replay protection. Upload a fresh export and verify acknowledgment. Live end-to-end exchange, optional Google setup and automatic sync remain open.
+10. If using your own separate package signed on Windows, follow the [build and release guide](BUILD-AND-RELEASE.md#build-variants-and-signing) and reuse your existing key. Do not share the key or passwords.
+
+## Automated coverage
+
+All 83 Android tests passed across 15 suites with no skips. Lint reported 0 errors, 25 warnings. Both APKs built and passed alignment checks. The signed APK uses the same certificate as 0.6.3. The optional signer, local six-tool MCP and hosted seven-tool inbox passed verification. See the 0.6.4 release ZIP for the original evidence and the Gradle reports directory for local runs. The unit and simulated Android tests cover nested nutrition and version isolation, prefix and brand searches, portion conversions, scanner parsing and review, local database persistence, navigation, food logging, deletion/undo, theme colors, reports, backups, request validation and manual health/import behavior. The tests use simulated Android rather than a physical Galaxy. Camera/photo recognition, Samsung keyboard layout, Google authorization, live Health Connect, watch sync, recovery on another phone and the Mira online round trip require the device checks above.
+
+## Scope remaining
+
+Curated offline concept matching covers the USDA catalog and local entries, but a trained semantic model and broader food-specific measures are still to be explored. Long-press shortcuts, report date-range picker and collapsible Settings sections remain polishing tasks. Existing meal/day/week/month reports and the manual Mira inbox remain available. The live service and the user's data are not modified by the release build. Phase 2 charts are not being planned or implemented until Phase 1 is complete and Rohan is asked.

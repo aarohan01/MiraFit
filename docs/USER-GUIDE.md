@@ -1,0 +1,74 @@
+# MiraFit 0.6.4 · Recipes, portions and food logging
+
+## Install on your Galaxy
+
+Extract the ZIP. Open **MiraFit-0.6.4.apk** and tap **Update** over the ready-to-install 0.4.0, 0.5.0, 0.5.1, 0.6.0, 0.6.1, 0.6.2 or 0.6.3 APK. The app icon still says MiraFit 4. There is no need to set up Windows signing, Google Drive, Mira sync or watch permissions to try these features. If you used your own key and installed the separate dev.mirafit package, use the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing) instead. If Android asks you to uninstall anything, cancel.
+
+## Navigation
+
+The active tab has a solid icon and a short line under its label. Both use your chosen theme’s accent. Tap each tab to check that the line moves with you. The heart opens a separate Health screen, where none of the four tabs is selected.
+
+## 0.6.4 — portions, ingredient search and Health
+
+- Settings, Reports and the Add to Kitchen menu use the same lightly rounded button style.
+- Add ingredient stays above the recipe total. It moves to the top during search. Done or Back restores the draft with your changes.
+- The portion editor places the amount and unit on side-by-side wheels. Swipe either wheel or tap the selected amount to type an exact quantity.
+- Use USDA foods directly in the Diary and recipes. Choose Save to kitchen when you want one listed under Foods.
+- The Health screen checks connection and access, shows the date and source of available readings, and links to Manage permissions.
+
+## 0.6.3 — flatter screens and keyboard space
+
+- Add food, quantity, theme selection and manual readings are full-height pages, not rounded floating panels. The close action is on the right of a top-level page; the Back arrow is on the left in a child page. Android Back returns to the parent page and retains your food selections.
+- Kitchen search stays visible while you scroll. The navigation bar, Kitchen heading and browse tabs hide when the keyboard opens, giving results more space. They return after the keyboard closes.
+- Browse filters use flat text tabs with a green underline on the selected tab in Daylight (your accent in other themes). They wrap at large text sizes instead of cutting off. Search fields have clear separation from filters.
+- Main cards, input fields and action buttons use modest corner radii. Existing themes and intake colors are unchanged.
+
+## 0.6.2 — responsive controls and motion
+
+- In Add food, Frequent, Recent, Recipes and Favorites stay inside the screen. At narrow widths and larger font sizes, chips wrap rather than clipping. The same layout is used by other chip groups.
+- Search remains unified. **eg** can return eggplant (a valid prefix match), and eggplant uses neutral food artwork instead of an egg photo.
+- Long food names/quantity labels use a second control row when space is limited. Long meal names, dates and quick-add controls adapt to the available width.
+- **Review selected foods** appears when you have selected items during a search. Tap it to clear the query and see your existing selections without losing them.
+- **Settings → Appearance → App motion**: Subtle (short screen entrance, tap feedback and progress animation), Reduced (short fade only), or Off (no added app motion). The preference stays on the device. Platform sheets/dialogs and ripples may continue to follow Android's system animation settings.
+- See the [UI review](UI-REVIEW.md) for the UI audit and further roadmap items.
+
+## Unified search in 0.6.1
+
+Typing in Diary, Kitchen or a recipe searches the same saved foods and full offline USDA catalog, regardless of the previously selected browsing chip. **Your kitchen** is shown first, followed by **USDA foods**. Less-direct USDA matches and entries with identical normalized display names, nutrient values and unit equivalents are tucked under **Other USDA matches**; they remain selectable. Select Show more to page through a section. The dedicated USDA search tab still searches USDA only (including exact FDC ID).
+
+Try egg, eg, eggp, eggplant, raw chicken thighs and carbmaster. Completed common ingredient words do not expand to unrelated compounds. The first character and partial words still work, and known brand aliases remain. Images are selected conservatively by whole food identity; where no suitable artwork exists, use a neutral food icon.
+
+## Search
+
+- In **Kitchen**, search for **carbmaster** or **Karbmaster**. Both original and chocolate milk appear. Try **Fry’s chocolate milk**, **chicken thighs skinless raw**, **non fat Greek yoghurt** or **tur daal**. The first line shows the ingredient and brand in bold. The second line describes preparation or product details.
+- Tap **+** while in **Kitchen** to make a recipe, add an ingredient manually or scan a label. In **Diary**, the same button logs a meal.
+- **Recipes:** start with a name and a single serving. Tap Add ingredient above the recipe total. The search moves to the top and stays visible while you type. An empty search shows your added ingredients, not random foods. Try e, eg, egg. The quantity chip changes amount or unit; + adds immediately. Tap Done to see the recipe and Save recipe when finished. Unfinished recipe drafts are saved on this device.
+- **Nested recipes:** create your own chicken tikka recipe, then search for it while creating gravy. Edit the saved tikka when its ingredients change. Parents update for future logging; already logged nutrition stays unchanged. Use a fraction or grams when a valid weight is known; optional yield settings allow additional servings or a measured finished weight. The app does not track batches or meal-prep inventory. Older saved recipes retain their original measurements.
+- **Portions:** open a quantity chip, swipe the amount and unit wheels or tap the selected amount to type an exact quantity. Unit changes preserve the equivalent nutrition. Apple and banana have small/medium/large sizes, eggs and cashews have individual counts, and suitable liquids have ml, cups and spoons. A custom ingredient can define its own equivalent weight or another unit. Estimated weights are not measured weights; use grams when accuracy matters. A volume is never converted to grams without a weight reference.
+- **Logging:** choose a meal/date, then tap + on foods or choose a quantity before selecting. Review the total beside Log before submitting. Previously logged amounts are remembered for the same meal category. The search covers both your kitchen and the bundled 7,793-record USDA database. MiraFit preserves the USDA nutrition reference with the recipe or log. Save to kitchen is optional. Manually created and confirmed scanned ingredients are saved independently; they survive leaving an unsaved recipe.
+- **Search:** exact words, literal one-character prefixes, common aliases and curated food concepts/typos are ranked locally. Related results are labeled. This is not a trained embedding model and cannot identify every brand. Check the raw/cooked/skinless details and your package label.
+
+## Portion references
+
+Apple sizes (edible weights) follow the [USDA SR apple report](https://resources.finalsite.net/images/v1703097875/chambersburgk12paus/mpitvq0yks6xou0i25os/apple__fresh.pdf); banana sizes follow the [USDA SR banana report](https://resources.finalsite.net/images/v1703097886/chambersburgk12paus/yhjldammdesimjei66dd/banana__fresh.pdf). A cashew count uses an estimate of 18 kernels per 28 g from the [USDA Nutritive Value of Foods](https://www.ars.usda.gov/is/np/NutritiveValueofFoods/NutritiveValueofFoods.pdf) roasted cashew reference; raw or different-sized nuts may vary. Existing portion references are preserved. Liquid units use nutrition-label conventions unless the stored item has its own conversion.
+
+## Scan a package
+
+1. In Kitchen, tap **+** and **Scan nutrition label**. The camera opens directly when available; use **Camera** or **Choose photo** to try again. Choose **Nutrition facts** for the back panel. Frame the serving size, calories, fat, carbohydrate, fiber and protein straight on. Use one column of amounts with good light.
+2. Review the detected values and their serving basis. The scanner looks for English labels with grams or milliliters. If a serving size is missing, select the unit and enter the amount yourself. Values like “less than 1 g” may need manual entry. Check that the quantities use the same serving as the nutrition numbers. Use **Review detected text** for a closer check.
+3. If the panel lacks a product name, choose **Product name** and photograph the front. This updates name suggestions while retaining the nutrition numbers. Edit **Ingredient name**, **Brand** and **Details**. You can also type them directly.
+4. Compare the values to the label, fill required blanks, tick the confirmation box and save. When scanning inside a recipe, the ingredient is saved immediately and added separately to the draft. Adjust its quantity if needed. A partial rescan keeps known fields; conflicting readings prompt a choice.
+5. Search for your new name. Try half the reference quantity and check that the calories and macros halve. If a photo fails, use **Paste label text** or type the data.
+
+Recognition runs on your phone using the bundled Latin text model. MiraFit deletes its temporary camera file after processing. Choosing an existing picture leaves the original in your gallery. Only saved ingredient data is included in meal exports. No images are sent to the Mira inbox by this flow.
+
+## Brand sources
+
+The included original and chocolate products use separate labels. Kroger is the brand and Fry’s is a searchable store alias. Look at your carton in case the formula changes.
+
+| Product | Serving | kcal | Protein | Carbs | Fat | Fiber |
+|---|---|---|---|---|---|---|
+| [Kroger CARBmaster Chocolate](https://www.kroger.com/p/kroger-carbmaster-chocolate-nonfat-milk-beverage/0001111050769) | 240 ml | 80 | 11 g | 7 g | 0 g | 1 g |
+| [Kroger CARBmaster Original](https://www.kroger.com/p/kroger-carbmaster-original-nonfat-lactose-free-milk-beverage/0001111050767) | 240 ml | 60 | 11 g | 3 g | 0 g | 0 g |
+
+The remaining catalog includes personal starter estimates and USDA SR Legacy data. The underlying database records for saved meals retain their existing nutrition values.

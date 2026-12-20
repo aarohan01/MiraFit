@@ -1,0 +1,559 @@
+package dev.mirafit
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.room.Room
+import org.junit.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w412dp-h850dp-xhdpi")
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+class FlowTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun newControls() {
+        waitFor("Breakfast")
+        ui.onNodeWithContentDescription("Health").performClick()
+        ui.onNodeWithText("Preview 7 days", substring = true).performScrollTo().assertIsDisplayed()
+        text("Settings").performClick()
+        text("Open request file").performScrollTo().assertIsDisplayed()
+        text("Choose backup folder").performScrollTo().assertIsNotEnabled()
+        text("Passphrase · 10+ characters").performScrollTo().performTextInput("sample-key-1234")
+        text("Enable Google Drive backups").performScrollTo().assertIsEnabled()
+        text("Choose backup folder").performScrollTo().assertIsEnabled()
+        text("Check health file").performScrollTo().assertIsEnabled()
+    }
+
+    @After
+    fun clearSimulatedDiary() {
+        val c = ui.activity.applicationContext
+        draftPrefs(c).edit().clear().commit()
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            LocalDb.open(c).snapshots().clearRows()
+        }
+    }
+
+    fun text(s: String) = ui.onNodeWithText(s)
+
+    fun waitFor(s: String) {
+        ui.waitUntil(20000) { ui.onAllNodesWithText(s).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    fun tap(s: String) = text(s).performScrollTo().performClick()
+
+    fun plus(name: String) =
+        ui.onAllNodesWithContentDescription("Add " + name)
+            .onFirst()
+            .performScrollTo()
+            .performClick()
+
+    fun searchRecipe(q: String) {
+        text("Add ingredient").performClick()
+        ui.onNode(hasSetTextAction() and hasText("Add ingredient")).performTextInput(q)
+    }
+
+    @Test
+    fun deleteAndUndo() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        text("Recipes").performClick()
+        val action = ui.onNodeWithContentDescription("Delete Chicken gravy • example")
+        action.performScrollTo().performClick()
+        text("Cancel").performClick()
+        text("Chicken gravy • example").assertExists()
+        action.performScrollTo().performClick()
+        text("Delete recipe").performClick()
+        waitFor("Undo")
+        text("Chicken gravy • example").assertDoesNotExist()
+        text("Gravy & rice • example").assertExists()
+        text("Undo").performClick()
+        waitFor("Chicken gravy • example")
+    }
+
+    @Test
+    fun nutrientNames() {
+        waitFor("Breakfast")
+        ui.onNodeWithContentDescription("Add to Breakfast").performClick()
+        plus("Protein oats")
+        ui.waitForIdle()
+        for (n in listOf("Protein", "Carbohydrates", "Fat", "Fiber")) {
+            ui.onNode(hasText(n) and hasAnyAncestor(hasTestTag("Selected nutrition")))
+                .performScrollTo()
+                .assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun usdaAndLongDiary() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        text("USDA search").performClick()
+        text("Search USDA foods").performTextInput("173627")
+        waitFor("Save to kitchen")
+        tap("Save to kitchen")
+        waitFor("In kitchen")
+        text("Undo").performClick()
+        waitFor("Save to kitchen")
+        val c = ui.activity.applicationContext
+        val foods =
+            c.assets.open("usda.tsv").bufferedReader().use { it.readLines() }.map(::fromUSDA)
+        Assert.assertEquals(7793, foods.distinctBy { it.key }.size)
+        Assert.assertEquals(121.0, foods.single { it.key == "fdc_173627" }.n.kcal, 1e-6)
+        val db =
+            Room.inMemoryDatabaseBuilder(c, LocalDb::class.java).allowMainThreadQueries().build()
+        val large = "a".repeat(99999) + "🍚" + "z".repeat(2300000)
+        db.snapshots().save(Snapshot(json = large))
+        Assert.assertEquals(large, db.snapshots().get()!!.json)
+        db.close()
+    }
+
+    @Test
+    fun navigationAndLog() {
+        waitFor("Breakfast")
+        ui.onNodeWithContentDescription("Add to Breakfast").performClick()
+        plus("Protein oats")
+        ui.waitForIdle()
+        text("Log portion").performClick()
+        waitFor("Undo")
+        text("Protein oats").assertExists()
+        text("Reports").performClick()
+        text("By meal").assertExists()
+        tap("Month")
+        tap("Day")
+        ui.onNodeWithContentDescription("Health").performClick()
+        text("Health Connect").assertExists()
+        text("Manage permissions").assertExists()
+        text("Active calories").assertExists()
+        text("Total calories").assertExists()
+        text("Read Health Connect").assertExists()
+        text("Settings").performClick()
+        text("Backup & recovery").performScrollTo().assertIsDisplayed()
+        text("Diary").performClick()
+        text("Undo").performClick()
+        ui.waitUntil(10000) {
+            ui.onAllNodesWithText("Protein oats").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun recipeEditor() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        text("New recipe").performClick()
+        text("Name").performTextInput("Rice combo")
+        searchRecipe("white rice cooked")
+        plus("White Rice. • Cooked.")
+        text("Done").performClick()
+        text("Save recipe").performClick()
+        waitFor("Undo")
+        waitFor("Rice combo")
+        text("Rice combo").assertExists()
+    }
+
+    @Test
+    fun pinnedRecipeAndDraft() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        text("New recipe").performClick()
+        text("Name").performTextInput("Test draft")
+        text("Egg.").assertDoesNotExist()
+        val trigger = text("Add ingredient").assertIsDisplayed()
+        val idle = trigger.getUnclippedBoundsInRoot().top
+        Assert.assertTrue(idle > text("Servings & weight").getUnclippedBoundsInRoot().bottom)
+        Assert.assertTrue(idle < text("Save recipe").getUnclippedBoundsInRoot().top)
+        captureSearch("Recipe-add-ingredient-docked")
+        trigger.performClick()
+        val query = ui.onNode(hasSetTextAction() and hasText("Add ingredient"))
+        query.assertIsFocused().performTextInput("e")
+        text("Save recipe").assertDoesNotExist()
+        val top = query.getUnclippedBoundsInRoot().top
+        Assert.assertTrue(top < idle)
+        ui.onNodeWithContentDescription("Add Egg. • Boiled.").assertIsDisplayed()
+        query.performTextInput("g")
+        ui.onNodeWithContentDescription("Add Egg. • Boiled.").assertIsDisplayed()
+        plus("Egg. • Boiled.")
+        text("1 ingredient").assertExists()
+        text("Done").performClick()
+        text("Egg.").assertExists()
+        ui.onNodeWithTag("recipe add ingredient bar").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        text("New recipe").performClick()
+        text("Test draft").assertExists()
+        text("Egg.").assertExists()
+        text("Save recipe").performClick()
+        waitFor("Test draft")
+    }
+
+    private fun captureSearch(name: String) {
+        ui.waitForIdle()
+        val b =
+            ui.runOnIdle {
+                val v = ui.activity.window.decorView
+                val image =
+                    android.graphics.Bitmap.createBitmap(
+                        v.width,
+                        v.height,
+                        android.graphics.Bitmap.Config.ARGB_8888,
+                    )
+                v.draw(android.graphics.Canvas(image))
+                image
+            }
+        val file = java.io.File("build/previews/" + name + ".png")
+        file.parentFile!!.mkdirs()
+        file.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun consistentSearchInAllThreeScreens() {
+        waitFor("Breakfast")
+        ui.onNodeWithContentDescription("Add to Breakfast").performClick()
+        ui.onNode(hasSetTextAction() and hasText("Search foods and recipes"))
+            .performTextInput("egg")
+        waitFor("USDA foods")
+        text("Your kitchen").assertExists()
+        val other = ui.onNodeWithText("Other USDA matches (", substring = true)
+        other.assertExists()
+        text("Eggplant.").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Add Egg. • Boiled.").assertExists()
+        // Expand and confirm that related whole-word matches are accessible.
+        other.performScrollTo().performClick()
+        text("Other USDA matches").assertExists()
+        text("Eggplant.").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Close").performClick()
+        text("Kitchen").performClick()
+        text("Search your kitchen").performTextInput("egg")
+        waitFor("USDA foods")
+        text("Your kitchen").assertExists()
+        text("Eggplant.").assertDoesNotExist()
+        captureSearch("Kitchen-egg-search")
+        text("Search your kitchen").performTextReplacement("eggp")
+        waitFor("Eggplant.")
+        text("Search your kitchen").performTextReplacement("")
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        text("New recipe").performClick()
+        text("Name").performTextInput("Search test")
+        searchRecipe("egg")
+        waitFor("USDA foods")
+        text("Your kitchen").assertExists()
+        text("Eggplant.").assertDoesNotExist()
+        captureSearch("Recipe-egg-search")
+        plus("Egg. • Boiled.")
+        text("Done").performClick()
+        text("1 ingredient").assertExists()
+        text("Save recipe").performClick()
+        waitFor("Search test")
+    }
+
+    @Test
+    fun miraReview() {
+        waitFor("Breakfast")
+        text("Settings").performClick()
+        val r =
+            """{"id":"test-log-123","op":"log","date":"2026-12-18","category":"Breakfast","parts":[{"food":"cup","amount":2,"unit":"cup","edible":100}]}"""
+        text("Request JSON").performScrollTo().performTextInput(r)
+        tap("Apply request")
+        waitFor("Undo")
+        text("Request JSON").performScrollTo().performTextInput(r)
+        text("Already applied").assertExists()
+        text("Undo").performClick()
+        ui.waitUntil(10000) {
+            ui.onAllNodesWithText("Already applied").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun manualHealth() {
+        waitFor("Breakfast")
+        ui.onNodeWithContentDescription("Health").performClick()
+        captureSearch("Health-connection")
+        ui.onNode(hasSetTextAction() and hasText("Steps"))
+            .performScrollTo()
+            .performTextInput("7400")
+        tap("Save readings")
+        waitFor("Undo")
+        text("Reports").performClick()
+        ui.onNodeWithText("Steps 7400", substring = true).performScrollTo().assertIsDisplayed()
+        text("Undo").performClick()
+        ui.waitUntil(10000) {
+            ui.onAllNodesWithText("Steps 7400", substring = true).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun database() {
+        val c = ui.activity.applicationContext
+        val d = seed().put("2026-12-18", 1, Portion("plate", 0.5, "plate"))
+        val name = "test-" + id()
+        fun open() =
+            Room.databaseBuilder(c, LocalDb::class.java, name).allowMainThreadQueries().build()
+        val db = open()
+        db.snapshots().save(Snapshot(json = encode(d)))
+        db.close()
+        val again = open()
+        Assert.assertEquals(d, decode(again.snapshots().get()!!.json))
+        again.close()
+        c.deleteDatabase(name)
+    }
+
+    @Test
+    fun batchAndExpand() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        tap("Chicken gravy • example")
+        text("439 kcal").assertExists()
+        tap("Tikka • example")
+        text("Chicken Thighs.").assertExists()
+        tap("Whole recipe")
+        text("878 kcal").assertExists()
+        text("622 kcal").assertExists()
+        tap("Log whole recipe")
+        ui.onNodeWithTag("Amount wheel").assertIsDisplayed()
+        ui.onNodeWithTag("Unit wheel").assertExists()
+        tap("Log portion")
+        waitFor("Undo")
+        text("Chicken gravy • example").assertExists()
+    }
+
+    @Test
+    fun duplicateRecipe() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        tap("Chicken gravy • example")
+        tap("Duplicate")
+        text("Save recipe").performClick()
+        waitFor("Undo")
+        waitFor("Search your kitchen")
+        waitFor("Chicken gravy • example copy")
+        text("Chicken gravy • example").assertExists()
+    }
+
+    @Test
+    fun multiMeal() {
+        waitFor("Breakfast")
+        text("1800").assertExists()
+        ui.onNodeWithContentDescription("Add to Breakfast").performClick()
+        plus("Usual coffee • estimate")
+        ui.onNodeWithContentDescription("Change Usual coffee • estimate")
+            .performScrollTo()
+            .performClick()
+        ui.onNode(hasClickAction() and isSelected() and hasAnyAncestor(hasTestTag("Amount wheel")))
+            .performClick()
+        text("Amount (cup)").performTextReplacement("2")
+        tap("Apply amount")
+        plus("Egg. • Boiled.")
+        plus("Apple. • With skin.")
+        text("Log 3 items · 324 kcal").performClick()
+        waitFor("Undo")
+        text("1476").assertExists()
+        tap("Breakfast")
+        text("Egg.").assertDoesNotExist()
+        tap("Breakfast")
+        text("Egg.").assertExists()
+        text("Undo").performClick()
+        ui.waitUntil(10000) { ui.onAllNodesWithText("Egg.").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun quickAndThemes() {
+        waitFor("Breakfast")
+        text("1800").assertExists()
+        ui.onNodeWithContentDescription("Change theme").performClick()
+        tap("OLED Black")
+        text("Done").performClick()
+        Assert.assertEquals(
+            1,
+            ui.activity.getSharedPreferences("appearance", 0).getInt("nightPalette", -1),
+        )
+        tap("Quick add")
+        text("Description").performTextInput("Snack bar")
+        text("Calories").performTextInput("202")
+        text("Add to diary").performClick()
+        waitFor("Undo")
+        text("Snack bar").assertExists()
+        text("1598").assertExists()
+    }
+
+    @Test
+    fun swipeRecipeAndUndo() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        text("Chicken gravy • example").performScrollTo().performTouchInput { swipeLeft() }
+        text("Delete recipe?").assertExists()
+        text("Delete recipe").performClick()
+        waitFor("Undo")
+        text("Chicken gravy • example").assertDoesNotExist()
+        text("Undo").performClick()
+        waitFor("Chicken gravy • example")
+    }
+
+    @Test
+    fun repeatOnNextDate() {
+        waitFor("Breakfast")
+        val today = java.time.LocalDate.now()
+        val base = range(today, 1).first
+        ui.onNodeWithContentDescription(base.toString()).performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").performClick()
+        plus("Egg. • Boiled.")
+        text("Log portion").performClick()
+        waitFor("Undo")
+        ui.onNodeWithContentDescription(base.plusDays(1).toString()).performClick()
+        tap("Repeat yesterday’s meals")
+        text("Repeat").performClick()
+        waitFor("Egg.")
+        text("1722").assertExists()
+        text("Egg.").performScrollTo().performTouchInput { swipeLeft() }
+        ui.waitUntil(10000) { ui.onAllNodesWithText("Egg.").fetchSemanticsNodes().isEmpty() }
+        text("1800").assertExists()
+        text("Undo").performClick()
+        waitFor("Egg.")
+    }
+
+    @Test
+    fun labelReview() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        text("Scan nutrition label").performClick()
+        text("Camera").assertExists()
+        text("Choose photo").assertExists()
+        tap("Paste label text")
+        text("Nutrition facts text")
+            .performScrollTo()
+            .performTextInput(
+                "Kroger CARBmaster Chocolate Milk Nonfat\nNutrition Facts\nServing size 8 fl oz (240mL)\nCalories 80\nTotal Fat 0g\nTotal Carbohydrate 7g\nDietary Fiber 1g\nProtein 11g"
+            )
+        tap("Fill fields")
+        text("Save ingredient").performScrollTo().assertIsNotEnabled()
+        text("Ingredient name").performScrollTo().performTextReplacement("My Cocoa")
+        text("My Cocoa. Kroger CARBmaster.").assertExists()
+        tap("Paste label text")
+        text("Nutrition facts text")
+            .performScrollTo()
+            .performTextReplacement(
+                "Nutrition Facts\nServing size 240 ml\nCalories 80\nProtein 11g"
+            )
+        tap("Fill fields")
+        text("Carbohydrate (g)").assertTextContains("7")
+        text("Dietary Fiber").assertDoesNotExist()
+        text("Fat (g)").assertTextContains("0")
+        tap("Paste label text")
+        text("Nutrition facts text")
+            .performScrollTo()
+            .performTextReplacement("Nutrition Facts\nServing size 240 ml\nProtein 12g")
+        tap("Fill fields")
+        text("Review rescan").assertExists()
+        text("Keep edits").performClick()
+        text("Protein (g)").assertTextContains("11")
+        text("My Cocoa. Kroger CARBmaster.").assertExists()
+        ui.onNode(isToggleable()).performScrollTo().performClick()
+        tap("Save ingredient")
+        waitFor("Undo")
+        text("Foods").performClick()
+        waitFor("My Cocoa. Kroger CARBmaster.")
+        tap("My Cocoa. Kroger CARBmaster.")
+        text("80 kcal").assertExists()
+    }
+
+    @Test
+    fun ingredientFromLocalCatalog() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        text("New recipe").performClick()
+        text("Name").performTextInput("Test chicken")
+        searchRecipe("173627")
+        waitFor("Chicken Thighs.")
+        tap("Chicken Thighs.")
+        tap("Add ingredient")
+        text("Done").performClick()
+        text("Save recipe").performClick()
+        waitFor("Undo")
+        waitFor("Test chicken")
+        tap("Test chicken")
+        ui.onAllNodesWithText("121 kcal").assertCountEquals(2)
+        text("Chicken Thighs.").assertExists()
+        ui.onNodeWithContentDescription("Back").performClick()
+        text("USDA search").performClick()
+        text("Search USDA foods").performTextInput("173627")
+        waitFor("Save to kitchen")
+        text("In kitchen").assertDoesNotExist()
+    }
+
+    @Test
+    fun kitchenBrand() {
+        waitFor("Breakfast")
+        text("Settings").performClick()
+        tap("Daylight")
+        text("Kitchen").performClick()
+        text("Search your kitchen").performTextInput("karbmaster")
+        waitFor("Chocolate Milk. Kroger CARBmaster.")
+        ui.waitUntil(20000) {
+            ui.onAllNodesWithText("Searching USDA…").fetchSemanticsNodes().isEmpty()
+        }
+        ui.waitForIdle()
+        val b =
+            ui.runOnIdle {
+                val v = ui.activity.window.decorView
+                val image =
+                    android.graphics.Bitmap.createBitmap(
+                        v.width,
+                        v.height,
+                        android.graphics.Bitmap.Config.ARGB_8888,
+                    )
+                v.draw(android.graphics.Canvas(image))
+                image
+            }
+        val file = java.io.File("build/previews/Carbmaster.png")
+        file.parentFile!!.mkdirs()
+        file.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        tap("Chocolate Milk. Kroger CARBmaster.")
+        text("80 kcal").assertExists()
+    }
+
+    @Test
+    fun scanWithinDraft() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        text("New ingredient").assertExists()
+        text("New recipe").performClick()
+        text("Name").performTextInput("My shake")
+        text("Add ingredient").performClick()
+        tap("Scan label")
+        tap("Paste label text")
+        text("Nutrition facts text")
+            .performScrollTo()
+            .performTextInput(
+                "Greek Yogurt Nonfat\nNutrition Facts\nServing size 170g\nCalories 100\nTotal Fat 0g\nTotal Carbohydrate 6g\nProtein 17g"
+            )
+        tap("Fill fields")
+        text("Ingredient name").performScrollTo().performTextReplacement("My Greek yogurt")
+        ui.onNode(isToggleable()).performScrollTo().performClick()
+        tap("Save ingredient")
+        waitFor("My Greek Yogurt.")
+        val c = ui.activity.applicationContext
+        // UI idling does not await Room IO; explicitly await the committed ingredient.
+        ui.waitUntil(20000) {
+            kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                LocalDb.open(c)
+                    .snapshots()
+                    .get()
+                    ?.let { decode(it.json) }
+                    ?.foods
+                    ?.any { it.name.startsWith("My Greek Yogurt.") } == true
+            }
+        }
+        text("Save recipe").performClick()
+        waitFor("Undo")
+        tap("My shake")
+        ui.onAllNodesWithText("100 kcal").assertCountEquals(2)
+        text("My Greek Yogurt.").assertExists()
+    }
+}

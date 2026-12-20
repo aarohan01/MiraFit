@@ -1,0 +1,414 @@
+package dev.mirafit
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import java.util.Locale
+import kotlinx.coroutines.*
+
+data class FoodTitle(val main: String, val brand: String = "", val traits: String = "") {
+    val first
+        get() =
+            listOf(main.trim().trimEnd('.'), brand.trim().trimEnd('.'))
+                .filter { it.isNotBlank() }
+                .joinToString(". ", postfix = ".")
+
+    val second
+        get() = traits.trim().trimEnd('.').let { if (it.isBlank()) "" else "$it." }
+
+    fun stored() = first + (if (second.isBlank()) "" else " • " + second)
+}
+
+fun titleWords(s: String) =
+    s.trim().split(Regex("\\s+")).joinToString(" ") {
+        it.replaceFirstChar { c -> c.titlecase(Locale.US) }
+    }
+
+fun descriptors(s: String) =
+    s.split(",")
+        .map { it.trim().trimEnd('.') }
+        .filter { it.isNotEmpty() }
+        .joinToString(", ") { it.replaceFirstChar { c -> c.titlecase(Locale.US) } }
+
+fun formatLabel(name: String, brand: String, detail: String) =
+    FoodTitle(titleWords(name.trimEnd('.')), brand.trim(), descriptors(detail))
+
+fun parseTitle(raw: String): FoodTitle {
+    val s = raw.substringBefore('•').trim().trimEnd('.')
+    return formatLabel(
+        s.substringBefore(". "),
+        s.substringAfter(". ", ""),
+        raw.substringAfter('•', ""),
+    )
+}
+
+fun usdaTitle(raw: String): FoodTitle {
+    val seg = raw.substringBefore(" (Includes foods for USDA").split(", ").toMutableList()
+    val root = seg.removeAt(0)
+    val brand =
+        seg.firstOrNull { it in setOf("CHOBANI", "DANNON OIKOS", "YOPLAIT", "FAGE", "DANNON") }
+    if (brand != null) seg.remove(brand)
+    val main =
+        when {
+            root == "Yogurt" && seg.remove("Greek") -> "Greek Yogurt"
+            root == "Milk" && seg.remove("chocolate") -> "Chocolate Milk"
+            root == "Chicken" && seg.contains("thigh") -> {
+                seg.remove("thigh")
+                if (seg.remove("meat only")) seg.addAll(listOf("skinless", "boneless"))
+                "Chicken Thighs"
+            }
+            root == "Spices" && seg.isNotEmpty() -> seg.removeAt(0)
+            else -> root
+        }
+    return formatLabel(main, brand ?: "", seg.joinToString(", "))
+}
+
+@Composable
+fun FoodName(f: Food, modifier: Modifier = Modifier, size: Int = 15) {
+    if (f.recipe || f.note == "Quick add") {
+        Text(
+            f.name,
+            modifier,
+            fontWeight = FontWeight.Bold,
+            fontSize = size.sp,
+            lineHeight = (size + 5).sp,
+        )
+        return
+    }
+    val t = remember(f.name) { parseTitle(f.name) }
+    Column(modifier) {
+        Text(
+            t.first,
+            fontWeight = FontWeight.Bold,
+            fontSize = (if (size == 15 && t.first.length >= 29) 14 else size).sp,
+            letterSpacing = (-0.25).sp,
+            lineHeight = (size + 5).sp,
+        )
+        if (t.second.isNotBlank())
+            Text(
+                t.second,
+                fontWeight = FontWeight.Normal,
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+    }
+}
+
+val namedMilk =
+    listOf(
+        Food(
+            "carb_choc",
+            "Chocolate Milk. Kroger CARBmaster. • Nonfat, Lactose Free.",
+            Nutrition(80.0, 11.0, 7.0, 0.0, 1.0),
+            linkedMapOf("ml" to 240.0, "cup" to 1.0),
+            note = "Kroger · 0001111050769 · 240 ml · verify your carton",
+        ),
+        Food(
+            "carb_original",
+            "Milk. Kroger CARBmaster. • Original, Nonfat, Lactose Free.",
+            Nutrition(60.0, 11.0, 3.0, 0.0, 0.0),
+            linkedMapOf("ml" to 240.0, "cup" to 1.0),
+            note = "Kroger · 0001111050767 · 240 ml · verify your carton",
+        ),
+    )
+private val starterNames =
+    mapOf(
+        "thigh" to "Chicken Thighs. • Raw, Skinless, Boneless.",
+        "roast" to "Chicken Thighs. • Cooked, Skinless.",
+        "rice" to "White Rice. • Cooked.",
+        "whey" to "Whey Isolate. • Estimate, Check ISO100 Label.",
+        "choc" to "Chocolate Milk. • Generic.",
+    )
+
+fun Diary.catalogUpdate(): Diary {
+    val adjusted =
+        foods.map { f ->
+            if (f.recipe || f.deleted) f
+            else if (f.note == "Estimate • check package")
+                f.copy(name = starterNames[f.key] ?: parseTitle(f.name).stored())
+            else if (f.key.startsWith("fdc_") && " • " !in f.name && !f.name.endsWith("."))
+                f.copy(name = usdaTitle(f.name).stored())
+            else f
+        }
+    return copy(
+        foods =
+            (adjusted + namedMilk.filter { v -> foods.none { it.key == v.key } }).map {
+                it.withPortions()
+            }
+    )
+}
+
+private val aliases =
+    mapOf(
+        "thighs" to "thigh",
+        "eggs" to "egg",
+        "eggplants" to "eggplant",
+        "oats" to "oat",
+        "peas" to "pea",
+        "nuts" to "nut",
+        "bananas" to "banana",
+        "pineapples" to "pineapple",
+        "oils" to "oil",
+        "apples" to "apple",
+        "onions" to "onion",
+        "cashews" to "cashew",
+        "tomatoes" to "tomato",
+        "potatoes" to "potato",
+        "chilli" to "chili",
+        "chillies" to "chili",
+        "chilies" to "chili",
+        "yoghurt" to "yogurt",
+        "karbmaster" to "carbmaster",
+        "daal" to "dal",
+        "dhal" to "dal",
+        "garbanzo" to "chickpea",
+        "chickpeas" to "chickpea",
+        "capsicum" to "pepper",
+        "cilantro" to "coriander",
+    )
+private val extras =
+    mapOf(
+        "thigh" to "meat only",
+        "dahi" to "plain yogurt curd dairy",
+        "greek" to "fat free 0% dahi curd dairy",
+        "toor" to "arhar tur pigeon pea lentils",
+        "matar" to "white peas dried",
+        "chana" to "chickpeas garbanzo",
+        "chick" to "chana",
+        "gg" to "gg adrak lasun",
+        "whey" to "iso 100",
+        "dry" to "raw uncooked",
+        "skim" to "nonfat dry",
+        "rice" to "cooked white chawal",
+        "nut" to "nut nuts kaju",
+        "apple" to "fruit seb",
+        "banana" to "fruit kela",
+        "egg" to "anda",
+        "onion" to "pyaaz pyaz kanda",
+        "oil" to "tel",
+    )
+private val space = Regex("[^a-z0-9%]+")
+private val carbSpace = Regex("\\b[ck]arb\\s*master\\b")
+private val nonfat = Regex("\\b(non[ -]*fat|fat[ -]*free|0%[ -]*fat)\\b")
+
+fun tokens(text: String) =
+    text
+        .lowercase(Locale.US)
+        .replace("'", "")
+        .replace("’", "")
+        .replace(carbSpace, "carbmaster")
+        .replace(nonfat, "nonfat")
+        .split(space)
+        .filter { it.isNotEmpty() }
+        .map { aliases[it] ?: it }
+
+private fun nearWord(a: String, b: String): Boolean {
+    if (a.length < 5 || b.length < 5 || kotlin.math.abs(a.length - b.length) > 1) return false
+    if (a.length == b.length)
+        return a.indices.count { a[it] != b[it] } == 1 ||
+            (0 until a.lastIndex).any { i -> a.replaceRange(i, i + 2, "${a[i+1]}${a[i]}") == b }
+    val long = if (a.length > b.length) a else b
+    val short = if (a.length > b.length) b else a
+    return long.indices.any { long.removeRange(it, it + 1) == short }
+}
+
+private val exactTraits =
+    setOf(
+        "raw",
+        "cooked",
+        "boneless",
+        "skinless",
+        "nonfat",
+        "roasted",
+        "salted",
+        "unsalted",
+        "dry",
+        "drained",
+    )
+
+// Complete common ingredient words should not expand into unrelated compounds.
+private val completeIngredients =
+    setOf(
+        "egg",
+        "eggplant",
+        "eggnog",
+        "apple",
+        "pineapple",
+        "rice",
+        "milk",
+        "nut",
+        "pea",
+        "oat",
+        "oil",
+        "chicken",
+        "banana",
+        "onion",
+        "cashew",
+        "yogurt",
+        "corn",
+        "beef",
+        "pork",
+        "fish",
+        "salt",
+        "tea",
+        "coffee",
+    )
+
+private fun literalMatch(word: String, candidate: String): Boolean =
+    word == candidate || (word !in completeIngredients && candidate.startsWith(word))
+
+data class SearchRow(val f: Food) {
+    private val main = tokens(f.name.substringBefore(". ").substringBefore('•'))
+    val title = tokens(f.name)
+    private val tags =
+        tokens(
+            (extras[f.key] ?: "") +
+                " " +
+                (if ("yogurt" in title && "soy" !in title && "almond" !in title) " dairy curd dahi"
+                else "") +
+                (if (
+                    "milk" in main &&
+                        title.none {
+                            it in setOf("soy", "almond", "coconut", "oat", "rice", "plant")
+                        }
+                )
+                    " dairy doodh"
+                else "") +
+                (if ("cashew" in main) " nut kaju" else "") +
+                (if ("chicken" in main) " poultry" else "") +
+                (if (main.any { it in setOf("apple", "banana", "orange", "pear", "pineapple") })
+                    " fruit"
+                else "") +
+                (if (f.key.startsWith("carb_"))
+                    " frys 0% " + f.note.substringAfter("·").substringBefore("·")
+                else "") +
+                " " +
+                f.key.removePrefix("fdc_")
+        )
+
+    fun related(q: List<String>) =
+        q.any { w -> title.none { literalMatch(w, it) } && w != f.key.removePrefix("fdc_") }
+
+    // Egg-containing dishes are secondary to actual eggs.
+    fun primary(q: List<String>): Boolean {
+        if (q.size == 1 && q[0].all { it.isDigit() }) return true
+        if (q == listOf("egg"))
+            return (main == listOf("egg") || main == listOf("chicken", "egg")) &&
+                title.none {
+                    it in
+                        setOf(
+                            "duck",
+                            "goose",
+                            "quail",
+                            "turkey",
+                            "dried",
+                            "frozen",
+                            "substitute",
+                            "mixture",
+                        )
+                }
+        return !related(q) && q.any { w -> main.any { literalMatch(w, it) } }
+    }
+
+    fun score(q: List<String>): Int {
+        if (q.isEmpty()) return 0
+        if (q.size == 1 && q[0].all { it.isDigit() })
+            return if (q[0] == f.key.removePrefix("fdc_")) 0 else -1
+        if (q == main) {
+            val specialty =
+                setOf(
+                    "dried",
+                    "frozen",
+                    "powder",
+                    "powdered",
+                    "salted",
+                    "pasteurized",
+                    "duck",
+                    "goose",
+                    "quail",
+                    "turkey",
+                    "substitute",
+                    "mixture",
+                )
+            return (if ("raw" in title) 0 else 1) +
+                title.count { it in specialty } * 8 +
+                title.count { it in setOf("white", "yolk") } * 3
+        }
+        if (q == title) return 1
+        if (q.any { it in exactTraits && it !in title }) return -1
+        var penalty = 3
+        for (w in q) {
+            penalty +=
+                when {
+                    w in main -> 0
+                    w in title -> 1
+                    w.isNotEmpty() && main.any { literalMatch(w, it) } -> 2
+                    w.isNotEmpty() && title.any { literalMatch(w, it) } -> 4
+                    w == f.key.removePrefix("fdc_") -> 2
+                    w.length >= 3 && w in tags -> 8
+                    w.length >= 3 && tags.any { literalMatch(w, it) } -> 10
+                    w.length >= 5 &&
+                        w !in completeIngredients &&
+                        (main + title + tags).any { nearWord(w, it) } -> 15
+                    else -> return -1
+                }
+        }
+        return penalty * 100 +
+            (if ("raw" in title) 0 else if ("cooked" in title) 10 else 2) +
+            title.size
+    }
+}
+
+fun rankFoods(rows: List<SearchRow>, query: String): List<Food> {
+    val terms = tokens(query)
+    if (terms.isEmpty()) return emptyList()
+    return rows
+        .mapNotNull {
+            val v = it.score(terms)
+            if (v < 0) null else v to it.f
+        }
+        .sortedBy { it.first }
+        .map { it.second }
+}
+
+fun List<Food>.matched(q: String) = if (q.isBlank()) this else rankFoods(map(::SearchRow), q)
+
+private object OfflineFoods {
+    @Volatile var rows: List<SearchRow>? = null
+
+    fun load(c: android.content.Context) =
+        rows
+            ?: synchronized(this) {
+                rows
+                    ?: c.assets
+                        .open("usda.tsv")
+                        .bufferedReader()
+                        .useLines { lines -> lines.map { SearchRow(fromUSDA(it)) }.toList() }
+                        .also { rows = it }
+            }
+}
+
+@Composable
+fun offlineMatches(query: String, active: Boolean): List<Food>? {
+    val ctx = LocalContext.current.applicationContext
+    if (!active || tokens(query).isEmpty()) return emptyList()
+    val results =
+        key(query) {
+            produceState<List<Food>?>(null, query) {
+                delay(130)
+                value =
+                    withContext(Dispatchers.Default) { rankFoods(OfflineFoods.load(ctx), query) }
+            }
+        }
+    return results.value
+}
+
+fun Diary.include(items: Collection<Food>, parts: List<Portion>): Diary {
+    val keys = parts.map { it.food }.toSet() - foods.map { it.key }.toSet()
+    return copy(foods = foods + items.filter { it.key in keys }.distinctBy { it.key })
+}

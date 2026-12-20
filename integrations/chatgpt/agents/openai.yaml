@@ -1,0 +1,13 @@
+interface:
+  display_name: MiraFit
+  short_description: Log meals and manage nested recipes with Mira
+  default_prompt: Use $mirafit to log my usual coffee with breakfast.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

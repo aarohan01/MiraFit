@@ -1,0 +1,199 @@
+package dev.mirafit
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.*
+
+@Composable
+fun Settings(d: Diary, save: (Diary) -> Unit) {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var kcal by remember(d.goal) { mutableStateOf(d.goal.f()) }
+    var pro by remember(d.protein) { mutableStateOf(d.protein.f()) }
+    var carbs by remember(d.carbTarget) { mutableStateOf(d.carbTarget.f()) }
+    var fat by remember(d.fatTarget) { mutableStateOf(d.fatTarget.f()) }
+    var fiber by remember(d.fiberTarget) { mutableStateOf(d.fiberTarget.f()) }
+    Panel {
+        Heading("Appearance")
+        MotionSettings()
+        HorizontalDivider()
+        ThemeGrid()
+    }
+    Panel {
+        Heading("Daily targets")
+        Liner {
+            Input("Calories", kcal, true, Modifier.weight(1f)) { kcal = it }
+            Input("Protein (g)", pro, true, Modifier.weight(1f)) { pro = it }
+        }
+        Input("Carbohydrates (g)", carbs, true) { carbs = it }
+        Liner {
+            Input("Fat (g)", fat, true, Modifier.weight(1f)) { fat = it }
+            Input("Fiber (g)", fiber, true, Modifier.weight(1f)) { fiber = it }
+        }
+        Action(
+            "Update goals",
+            listOf(kcal, pro, carbs, fat, fiber).all { it.toDoubleOrNull()?.positive() == true },
+        ) {
+            save(
+                d.copy(
+                    goal = kcal.toDouble(),
+                    protein = pro.toDouble(),
+                    carbohydrateGoal = carbs.toDouble(),
+                    fatGoal = fat.toDouble(),
+                    fiberGoal = fiber.toDouble(),
+                )
+            )
+        }
+        Hint(
+            "These are editable tracking targets. Calories, carbohydrates and fat turn orange at 85% and red above 100%. Protein and fiber turn green when you reach your goal."
+        )
+    }
+    Panel {
+        Heading("Meal categories")
+        d.categories.forEachIndexed { i, n ->
+            var v by remember(i, n) { mutableStateOf(n) }
+            Liner {
+                Input("Meal " + (i + 1), v, false, Modifier.weight(1f)) { v = it }
+                if (v != n)
+                    TextButton(
+                        {
+                            save(
+                                d.copy(
+                                    categories =
+                                        d.categories.toMutableList().also { it[i] = v.trim() }
+                                )
+                            )
+                        },
+                        enabled = v.isNotBlank() && v.trim() !in d.categories,
+                    ) {
+                        Text("Save")
+                    }
+                else
+                    TextButton(
+                        { save(d.copy(hidden = d.hidden.toggle(i))) },
+                        enabled = i in d.hidden || d.categories.size - d.hidden.size > 1,
+                    ) {
+                        Text(if (i in d.hidden) "Show" else "Hide")
+                    }
+            }
+        }
+        var add by remember { mutableStateOf("") }
+        Input("New category", add) { add = it }
+        TextButton(
+            {
+                save(d.copy(categories = d.categories + add.trim()))
+                add = ""
+            },
+            enabled = add.isNotBlank() && add.trim() !in d.categories,
+        ) {
+            Text("Add category")
+        }
+    }
+    MiraPanel(d, save)
+    var pass by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var preview by remember { mutableStateOf<Diary?>(null) }
+    var kind by remember { mutableStateOf("backup") }
+    val export =
+        rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
+            if (uri != null)
+                scope.launch {
+                    status = "Saving…"
+                    status =
+                        try {
+                            withContext(Dispatchers.IO) {
+                                val bytes =
+                                    when (kind) {
+                                        "csv" -> csv(d).toByteArray()
+                                        "json" -> encode(d.copy(health = emptyMap())).toByteArray()
+                                        else -> backup(d, pass)
+                                    }
+                                checkNotNull(c.contentResolver.openOutputStream(uri, "wt")).use {
+                                    it.write(bytes)
+                                }
+                            }
+                            "Saved $kind"
+                        } catch (e: Exception) {
+                            "Save failed. Check destination."
+                        }
+                }
+        }
+    val load =
+        rememberLauncherForActivityResult(OpenDocument()) { uri ->
+            if (uri != null)
+                scope.launch {
+                    preview = null
+                    status = "Checking file…"
+                    status =
+                        try {
+                            preview =
+                                withContext(Dispatchers.IO) {
+                                    checkNotNull(c.contentResolver.openInputStream(uri)).use {
+                                        restore(it.readBytes(), pass, d)
+                                    }
+                                }
+                            "Backup verified"
+                        } catch (e: Exception) {
+                            "Unable to restore. Check file and passphrase. Your diary is unchanged."
+                        }
+                }
+        }
+    Panel {
+        Heading("Backup & recovery")
+        Hint(
+            "Choose Drive or local storage in the file picker. Keep your passphrase separately. Health readings remain on this phone. Back up before changing phones or uninstalling."
+        )
+        Input("Passphrase · 10+ characters", pass, secret = true) { pass = it }
+        Action("Save encrypted backup", pass.length >= 10) {
+            kind = "backup"
+            export.launch("MiraFit-" + System.currentTimeMillis() + ".mfit")
+        }
+        OutlinedButton({ load.launch(arrayOf("*/*")) }, enabled = pass.length >= 10) {
+            Text("Check & restore backup")
+        }
+        if (status.isNotBlank()) Text(status)
+        Hint("Exports below contain unencrypted meal data. Keep private.")
+        Liner {
+            TextButton({
+                kind = "csv"
+                export.launch("diary.csv")
+            }) {
+                Text("Export CSV")
+            }
+            TextButton({
+                kind = "json"
+                export.launch("mirafit.json")
+            }) {
+                Text("Export JSON")
+            }
+        }
+    }
+    AutoPanel(pass)
+    HealthTransfer(d, pass, save)
+    preview?.let { v ->
+        AlertDialog(
+            onDismissRequest = { preview = null },
+            title = { Text("Replace diary?") },
+            text = {
+                Text(
+                    "Restore ${v.log.size} entries and ${v.foods.size} foods and recipes. Your current diary will be replaced."
+                )
+            },
+            confirmButton = {
+                TextButton({
+                    save(v)
+                    preview = null
+                    status = ""
+                }) {
+                    Text("Replace diary")
+                }
+            },
+            dismissButton = { TextButton({ preview = null }) { Text("Cancel") } },
+        )
+    }
+}

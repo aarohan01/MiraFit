@@ -1,0 +1,156 @@
+package dev.mirafit
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+
+data class FoodSearchGroups(
+    val saved: List<Food>,
+    val usda: List<Food>,
+    val other: List<Food>,
+    val loading: Boolean,
+) {
+    val empty
+        get() = saved.isEmpty() && usda.isEmpty() && other.isEmpty()
+}
+
+// Equivalent visible identities and nutrition only. Different amounts, preparation,
+// nutrients and label variants remain individually accessible.
+private data class Equivalent(
+    val words: List<String>,
+    val nutrition: Nutrition,
+    val units: Map<String, Double>,
+)
+
+fun groupFoodSearch(
+    local: List<Food>,
+    rankedUsda: List<Food>?,
+    query: String,
+    excluded: Set<String> = emptySet(),
+): FoodSearchGroups {
+    if (tokens(query).isEmpty())
+        return FoodSearchGroups(emptyList(), emptyList(), emptyList(), false)
+    val saved =
+        local.filter { !it.deleted && !it.catalogOnly && it.key !in excluded }.matched(query)
+    val cached = local.filter { it.catalogOnly }.associateBy { it.key }
+    val known = local.filterNot { it.catalogOnly }.map { it.key }.toSet() + excluded
+    val remote =
+        (rankedUsda.orEmpty().map { cached[it.key] ?: it } + cached.values.toList().matched(query))
+            .distinctBy { it.key }
+            .filter { it.key !in known && !it.deleted }
+    val terms = tokens(query)
+    val prioritized = remote.partition { SearchRow(it).primary(terms) }
+    val unique = mutableSetOf<Equivalent>()
+    val direct = mutableListOf<Food>()
+    val additional = mutableListOf<Food>()
+    prioritized.first.forEach { food ->
+        val signature = Equivalent(tokens(food.name).sorted(), food.n, food.units)
+        if (unique.add(signature)) direct.add(food) else additional.add(food)
+    }
+    return FoodSearchGroups(saved, direct, additional + prioritized.second, rankedUsda == null)
+}
+
+@Composable
+fun sharedFoodSearch(
+    foods: List<Food>,
+    query: String,
+    excluded: Set<String> = emptySet(),
+): FoodSearchGroups {
+    val remote = offlineMatches(query, query.isNotBlank())
+    return remember(foods, remote, query, excluded) {
+        groupFoodSearch(foods, remote, query, excluded)
+    }
+}
+
+// Identical headings, pagination and relevance across all search workflows.
+@Composable
+fun GroupedFoodResults(
+    groups: FoodSearchGroups,
+    query: String,
+    emptyText: String = "No matching foods",
+    row: @Composable (Food, Boolean) -> Unit,
+) {
+    if (query.isBlank()) return
+    if (groups.empty && !groups.loading) Hint(emptyText)
+    key(query) {
+        SearchSection("Your kitchen", groups.saved, 12) { row(it, true) }
+        if (groups.loading) Hint("Searching USDA…")
+        SearchSection("USDA foods", groups.usda, 12) { row(it, false) }
+        if (groups.other.isNotEmpty()) {
+            var expanded by remember { mutableStateOf(false) }
+            if (groups.usda.isEmpty() && groups.saved.isEmpty()) {
+                SearchSection("Other USDA matches", groups.other, 12) { row(it, false) }
+            } else {
+                TextButton({ expanded = !expanded }) {
+                    Text(
+                        if (expanded) "Hide other USDA matches"
+                        else "Other USDA matches (" + groups.other.size + ")"
+                    )
+                }
+                if (expanded)
+                    SearchSection("Other USDA matches", groups.other, 12) { row(it, false) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchSection(
+    title: String,
+    foods: List<Food>,
+    pageSize: Int,
+    row: @Composable (Food) -> Unit,
+) {
+    if (foods.isEmpty()) return
+    var limit by remember(title) { mutableIntStateOf(pageSize) }
+    Panel {
+        Heading(title)
+        foods.take(limit).forEachIndexed { i, f ->
+            if (i > 0) HorizontalDivider()
+            key(f.key) { row(f) }
+        }
+        if (foods.size > limit) TextButton({ limit += pageSize }) { Text("Show more · " + title) }
+    }
+}
+
+@Composable
+fun CatalogSearchRow(f: Food, choose: (() -> Unit)?, action: @Composable () -> Unit) {
+    val p = f.standard()
+    val n = p.of(f)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 270.dp || LocalDensity.current.fontScale > 1.25f
+        @Composable
+        fun Identity(modifier: Modifier) {
+            Column(
+                modifier.then(
+                    if (choose != null) Modifier.clickable(onClick = choose) else Modifier
+                )
+            ) {
+                FoodName(f)
+                Hint(p.shortLabel() + " · " + n.kcal.roundToInt() + " kcal")
+            }
+        }
+        if (compact)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Liner {
+                    Artwork(f, 38)
+                    Identity(Modifier.weight(1f))
+                }
+                Liner {
+                    Spacer(Modifier.weight(1f))
+                    action()
+                }
+            }
+        else
+            Liner {
+                Artwork(f, 38)
+                Identity(Modifier.weight(1f))
+                action()
+            }
+    }
+}

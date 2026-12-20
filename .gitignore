@@ -1,0 +1,42 @@
+# Gradle, Android Studio and generated output
+.gradle/
+.kotlin/
+.idea/
+*.iml
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+*.aab
+*.apk
+*.apks
+*.idsig
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# Local configuration, exports and backups
+.env
+.env.*
+!.env.example
+.mirafit/
+mirafit.json
+mirafit.csv
+mirafit-health.json
+*-export.json
+google-services.json
+client_secret*.json
+*.mfit
+*.mfh
+!app/src/test/resources/old02.mfit
+
+# Python and Node
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+dist/
+.DS_Store
+Thumbs.db

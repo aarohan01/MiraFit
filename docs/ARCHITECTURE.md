@@ -1,0 +1,32 @@
+# Architecture
+
+## Android app
+
+`MainActivity.kt` owns screen navigation and the current Diary state. Compose screens pass changes back to that state owner. `Storage.kt` uses Room to store a versioned snapshot of the diary. `Model.kt` defines foods, portions, diary entries and health readings, validates references, and preserves nutrient snapshots when meals are logged.
+
+The USDA asset in `app/src/main/assets/usda.tsv` works offline. `Ingredient.kt` handles lookup and matching. `Search.kt` groups personal and catalog foods. A catalog food used in a recipe or log keeps its stable reference and nutrition. Explicitly saving a catalog food adds it to the Kitchen list. `Portions.kt` owns unit conversion, and `RecipeEditor.kt` keeps drafts and stages added ingredients.
+
+`Dashboard.kt` renders the selected day's Diary. `Reports.kt` summarizes dates, nutrients and logged meals. `HealthConnection.kt` checks what Health Connect makes available, and `Health.kt` handles reviewed imports and manual entries. Total energy already includes active energy. Aggregate each source through Health Connect and keep the selected day's total burn independent of the food target.
+
+## Data flow
+
+```mermaid
+flowchart TD
+    Food["Local foods and USDA catalog"] --> Recipe["Recipe and portion calculations"]
+    Recipe --> Diary["Saved diary entries"]
+    Connect["Health Connect and manual readings"] --> Health["Local health history"]
+    Diary --> Reports["Diary and Reports"]
+    Health --> Reports
+    Diary --> Backup["Meal backups and optional Mira exchange"]
+```
+
+Health history stays on the device unless the user explicitly exports a health backup. Meal exports supply the optional Mira exchange. Use synthetic fixtures in tests and keep actual diary snapshots and account credentials outside Git.
+
+## Integration source
+
+| Directory | Responsibility |
+| --- | --- |
+| `mcp/` | Local testable meal exchange adapter |
+| `inbox/` | Hosted worker for the optional private meal inbox |
+| `integrations/chatgpt/` | Instructions for sending and reviewing Mira requests |
+| `tools/windows/` | Optional personal APK signer for the existing separately signed installation |
