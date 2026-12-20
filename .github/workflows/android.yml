@@ -58,6 +58,7 @@ jobs:
           cp app/build/outputs/apk/debug/*.apk out/ 2>/dev/null || true
           cp app/build/test-results/testDebugUnitTest/*.xml out/test-results/ 2>/dev/null || true
           cp app/build/reports/lint-results-debug.* out/ 2>/dev/null || true
+          cp -r app/build/previews app/build/nav-check out/ 2>/dev/null || true
           {
             echo "commit=${GITHUB_SHA}"
             echo "branch=${GITHUB_REF_NAME}"
