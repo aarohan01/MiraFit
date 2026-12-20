@@ -300,6 +300,26 @@ fun Tracker() {
         }
     }
     val commit: (Diary) -> Unit = { save(it.catalogUpdate()) }
+    // Background updates, such as automatic Health Connect imports, are not a user
+    // action: they never show an error or replace the Undo step. An Undo keeps them.
+    fun quietSave(next: Diary) {
+        if (busy || data !== d) return
+        busy = true
+        scope.launch(Dispatchers.Main.immediate) {
+            try {
+                withContext(Dispatchers.IO) {
+                    LocalDb.open(c).snapshots().save(Snapshot(json = encode(next.validate())))
+                }
+                previous = previous?.copy(health = next.health)
+                data = next
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            } finally {
+                busy = false
+            }
+        }
+    }
     fun persistIngredient(f: Food, after: () -> Unit) {
         if (d.foods.any { it.key == f.key }) after()
         else save(d.copy(foods = d.foods + f)) { after() }
@@ -640,8 +660,15 @@ fun Tracker() {
                                 else ->
                                     when (tab) {
                                         0 -> {
+                                            AutoHealthImport(d, date, ::quietSave)
                                             Week(d, date) { date = it }
-                                            Daily(d, date, commit, { add(quick = true) }) { k, e ->
+                                            Daily(
+                                                d,
+                                                date,
+                                                commit,
+                                                { add(quick = true) },
+                                                health = { tab = 3 },
+                                            ) { k, e ->
                                                 if (e == null) add(k)
                                                 else {
                                                     cat = k

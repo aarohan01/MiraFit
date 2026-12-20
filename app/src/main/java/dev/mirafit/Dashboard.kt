@@ -15,6 +15,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -231,11 +232,13 @@ fun Daily(
     date: LocalDate,
     save: (Diary) -> Unit,
     quick: () -> Unit,
+    health: () -> Unit = {},
     open: (Int, Entry?) -> Unit,
 ) {
     val today = date.toString()
     val entries = d.log.filter { it.date == today }
-    val prev = d.log.filter { it.date == date.minusDays(1).toString() }
+    val yesterday = date.minusDays(1).toString()
+    val prev = d.log.filter { it.date == yesterday }
     var repeat by remember(date) { mutableStateOf<Int?>(null) }
     if (repeat != null) {
         val cat = repeat!!.takeIf { it >= 0 }
@@ -262,7 +265,37 @@ fun Daily(
             dismissButton = { TextButton({ repeat = null }) { Text("Cancel") } },
         )
     }
-    Overview(d, entries.map { it.n }.total())
+    // Averages only count complete days, so ask about yesterday instead of relying on
+    // remembering to mark it.
+    if (date == LocalDate.now() && prev.isNotEmpty() && yesterday !in d.complete) {
+        val prefs = LocalContext.current.getSharedPreferences("prompts", 0)
+        var skipped by
+            remember(yesterday) { mutableStateOf(prefs.getString("skipped", "") == yesterday) }
+        if (!skipped)
+            Panel {
+                Text("Was yesterday complete?", fontWeight = FontWeight.Bold)
+                Hint(
+                    "${prev.map { it.n }.total().kcal.roundToInt()} kcal logged. Complete days count toward your averages in Reports."
+                )
+                Liner {
+                    Button(
+                        { save(d.copy(complete = d.complete + yesterday)) },
+                        Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = ControlShape,
+                    ) {
+                        Text("Mark complete")
+                    }
+                    TextButton({
+                        prefs.edit().putString("skipped", yesterday).apply()
+                        skipped = true
+                    }) {
+                        Text("Not now")
+                    }
+                }
+            }
+    }
+    Overview(d, entries.map { it.n }.total(), entries.map { it.n })
+    ActivityCard(d, date, entries.map { it.n }.total(), health)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
         TextButton(quick) {
@@ -324,10 +357,23 @@ fun Daily(
                             items.forEach { e ->
                                 key(e.key) {
                                     SwipeRow(remove = { save(d.copy(log = d.log - e)) }) {
+                                        // Swipe left to remove, with Undo in the header. The
+                                        // same action is offered to screen readers.
                                         Liner {
                                             Row(
                                                 Modifier.weight(1f)
                                                     .clickable { open(i, e) }
+                                                    .semantics {
+                                                        customActions =
+                                                            listOf(
+                                                                CustomAccessibilityAction(
+                                                                    "Remove"
+                                                                ) {
+                                                                    save(d.copy(log = d.log - e))
+                                                                    true
+                                                                }
+                                                            )
+                                                    }
                                                     .padding(vertical = 9.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -341,14 +387,6 @@ fun Daily(
                                                             " · ${e.n.kcal.roundToInt()} kcal"
                                                     )
                                                 }
-                                            }
-                                            IconButton({ save(d.copy(log = d.log - e)) }) {
-                                                Icon(
-                                                    Icons.Default.Delete,
-                                                    "Remove " + d.food(e.portion.food).name,
-                                                    Modifier.size(19.dp),
-                                                    c.onSurfaceVariant,
-                                                )
                                             }
                                         }
                                     }
