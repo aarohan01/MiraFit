@@ -34,9 +34,9 @@ class Layout63Test {
     }
 
     private fun daylight() {
-        ui.onNodeWithContentDescription("Change theme").performClick()
+        ui.onNodeWithText("Settings").performClick()
         ui.onNodeWithText("Daylight").performScrollTo().performClick()
-        ui.onNodeWithText("Done").performClick()
+        ui.onNodeWithText("Diary").performClick()
         waitFor("Breakfast")
     }
 
