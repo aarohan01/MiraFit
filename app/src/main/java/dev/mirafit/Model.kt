@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.abs
 
 fun id() = UUID.randomUUID().toString()
 
@@ -41,6 +42,19 @@ data class Nutrition(
             if (fiber != null && y.fiber != null) fiber + y.fiber else null,
             missing or y.missing,
         )
+
+    // Saved totals are recomputed on load. Allow for floating-point rounding from a
+    // reordered calculation, while still rejecting any real change in a value.
+    fun near(o: Nutrition): Boolean {
+        fun close(a: Double, b: Double) = abs(a - b) <= 1e-9 * maxOf(1.0, abs(a), abs(b))
+        return missing == o.missing &&
+            close(kcal, o.kcal) &&
+            close(protein, o.protein) &&
+            close(carbs, o.carbs) &&
+            close(fat, o.fat) &&
+            (fiber == null) == (o.fiber == null) &&
+            (fiber == null || close(fiber, o.fiber!!))
+    }
 
     fun check() =
         require(
@@ -213,7 +227,7 @@ data class Diary(
             f.check()
             require(f.key !in seen)
             if (f.recipe)
-                require(f.parts.map { it.of(seen.getValue(it.food)) }.total() == f.n) {
+                require(f.parts.map { it.of(seen.getValue(it.food)) }.total().near(f.n)) {
                     "Invalid or circular recipe"
                 }
             seen[f.key] = f
@@ -222,7 +236,7 @@ data class Diary(
             LocalDate.parse(it.date)
             require(
                 it.category in categories.indices &&
-                    it.portion.of(seen.getValue(it.portion.food)) == it.n
+                    it.portion.of(seen.getValue(it.portion.food)).near(it.n)
             )
         }
         health.forEach { (k, r) ->
