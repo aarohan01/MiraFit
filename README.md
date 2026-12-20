@@ -4,7 +4,7 @@ MiraFit is a personal, offline-first Android diary for food, recipes, nutrition,
 
 ## Open and run
 
-Install Android Studio with JDK 17 or newer and Android SDK 35. Open this directory as the Android Studio project and let Gradle sync. Run the **debug** variant on an Android 14+ emulator. The emulator is a good first target because a locally generated debug key may differ from the key on an existing MiraFit installation.
+Install Android Studio with JDK 17 or newer and Android SDK 35. Open this directory as the Android Studio project and let Gradle sync. Run the **debug** variant on an Android 14+ emulator or phone. Debug builds use the separate package `dev.mirafit.debug`, so they install beside your real MiraFit and can never replace it or its data.
 
 From this directory on Windows:
 

@@ -20,7 +20,7 @@ Run `./gradlew testDebugUnitTest lintDebug assembleDebug`, or use `.\gradlew.bat
 
 | Variant | Use |
 | --- | --- |
-| Debug | Developer build for an emulator or a separate test device. Uses the local debug key. |
+| Debug | Developer build, package `dev.mirafit.debug`. Installs beside the real app and uses the local debug key. |
 | Personal | The standard distributed MiraFit package, `dev.mirafit.colorcheck`. Updating an installed copy requires its existing signing certificate. |
 | Release | Unsigned APK for the separately managed `dev.mirafit` installation. Sign with that installation's existing private key. |
 

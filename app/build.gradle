@@ -19,7 +19,8 @@ android {
     }
     kotlinOptions { jvmTarget = '17' }
     buildTypes {
-        debug { applicationIdSuffix '.colorcheck' }
+        // A separate package, so a debug install can never replace the real app or its data.
+        debug { applicationIdSuffix '.debug' }
         personal { initWith release; applicationIdSuffix '.colorcheck'; signingConfig signingConfigs.debug; matchingFallbacks = ['release'] }
     }
 }
