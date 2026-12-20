@@ -24,8 +24,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 // One bar or point per day, or per week for long ranges. A null value is a gap.
+fun decimal(x: Double) = String.format(Locale.US, "%.1f", x)
+
 data class ChartPoint(val day: LocalDate, val value: Double?, val faded: Boolean = false)
 
 // Long custom ranges are grouped by week, using the average of days that have data.
@@ -44,6 +47,7 @@ private fun DrawScope.xLabels(
     days: List<LocalDate>,
     slot: Float,
     bottom: Float,
+    start: Float = 0f,
     measure: (String) -> TextLayoutResult,
 ) {
     val n = days.size
@@ -65,7 +69,7 @@ private fun DrawScope.xLabels(
             }
         val layout = measure(text)
         val x =
-            (slot * i + slot / 2 - layout.size.width / 2f)
+            (start + slot * i + slot / 2 - layout.size.width / 2f)
                 .coerceAtMost(size.width - layout.size.width)
                 .coerceAtLeast(0f)
         drawText(layout, topLeft = Offset(x, bottom + 4.dp.toPx()))
@@ -159,11 +163,17 @@ fun LineChart(points: List<ChartPoint>, trend: List<Double?>, describe: String, 
     ) {
         val labels = 18.dp.toPx()
         val h = size.height - labels
-        val slot = size.width / points.size.coerceAtLeast(1)
         fun y(v: Double) = (h - (v - low) / (high - low) * h).toFloat()
-        drawLine(c.outlineVariant, Offset(0f, h), Offset(size.width, h), 1.dp.toPx())
-        listOf(high - 0.5, low + 0.5).forEach { v ->
-            val layout = measurer.measure(v.f() + unit, label)
+        // Highest and lowest values sit in a left margin so they never cover the line.
+        val marks =
+            listOf(high - 0.5, low + 0.5).distinctBy { decimal(it) }.map {
+                it to measurer.measure(decimal(it) + unit, label)
+            }
+        val gutter = marks.maxOf { it.second.size.width } + 8.dp.toPx()
+        val slot = (size.width - gutter) / points.size.coerceAtLeast(1)
+        fun x(i: Int) = gutter + slot * i + slot / 2
+        drawLine(c.outlineVariant, Offset(gutter, h), Offset(size.width, h), 1.dp.toPx())
+        marks.forEach { (v, layout) ->
             val top =
                 (y(v) - layout.size.height / 2f).coerceAtMost(h - layout.size.height).coerceAtLeast(0f)
             drawText(layout, topLeft = Offset(0f, top))
@@ -172,16 +182,16 @@ fun LineChart(points: List<ChartPoint>, trend: List<Double?>, describe: String, 
         var drawing = false
         trend.forEachIndexed { i, v ->
             if (v == null) return@forEachIndexed
-            val pt = Offset(slot * i + slot / 2, y(v))
+            val pt = Offset(x(i), y(v))
             if (drawing) path.lineTo(pt.x, pt.y) else path.moveTo(pt.x, pt.y)
             drawing = true
         }
         drawPath(path, c.primary, style = Stroke(2.5.dp.toPx()))
         points.forEachIndexed { i, p ->
             val v = p.value ?: return@forEachIndexed
-            drawCircle(c.onSurfaceVariant, 3.dp.toPx(), Offset(slot * i + slot / 2, y(v)))
+            drawCircle(c.onSurfaceVariant, 3.dp.toPx(), Offset(x(i), y(v)))
         }
-        xLabels(points.map { it.day }, slot, h) { measurer.measure(it, label) }
+        xLabels(points.map { it.day }, slot, h, gutter) { measurer.measure(it, label) }
     }
 }
 

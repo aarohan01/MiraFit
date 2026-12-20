@@ -128,11 +128,12 @@ private fun Charts(d: Diary, a: LocalDate, b: LocalDate) {
     if (weights.any { it.value != null }) {
         val inRange = weights.mapNotNull { it.value }
         val change = inRange.last() - inRange.first()
+        val lastReading = weights.last { it.value != null }.day
         ChartPanel(
             "Weight",
-            inRange.last().f() +
+            decimal(inRange.last()) +
                 " kg" +
-                if (inRange.size > 1) (if (change <= 0) " · " else " · +") + change.f() + " kg"
+                if (inRange.size > 1) (if (change > 0) " · +" else " · ") + decimal(change) + " kg"
                 else "",
             "Dots: weigh-ins. Line: 7-day average of the readings available.",
         ) {
@@ -142,7 +143,7 @@ private fun Charts(d: Diary, a: LocalDate, b: LocalDate) {
             } else
                 LineChart(
                     weights,
-                    days.map { trailingAverage(readings, it) },
+                    days.map { if (it <= lastReading) trailingAverage(readings, it) else null },
                     "Weight readings and 7-day average for " + rangeLabel(a, b),
                     " kg",
                 )

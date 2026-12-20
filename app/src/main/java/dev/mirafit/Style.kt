@@ -165,14 +165,15 @@ fun Measure(
         Text(
             if (amount == null) "Missing data"
             else
-                grams(amount) +
-                    (if (unknown > 0) " + $unknown unknown" else "") +
-                    " · " +
-                    when {
-                        amount < target -> grams(target - amount) + " left"
-                        minimum || amount == target -> "Goal met"
-                        else -> grams(amount - target) + " over"
-                    },
+                // Non-breaking spaces keep each number with its unit when the line wraps.
+                (grams(amount) +
+                        " · " +
+                        when {
+                            amount < target -> grams(target - amount) + " left"
+                            minimum || amount == target -> "Goal met"
+                            else -> grams(amount - target) + " over"
+                        })
+                    .replace(" g", "\u00A0g") + if (unknown > 0) "\n+ $unknown unknown" else "",
             fontSize = 13.sp,
             lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

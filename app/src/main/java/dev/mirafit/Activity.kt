@@ -78,6 +78,10 @@ fun ActivityCard(d: Diary, date: LocalDate, eaten: Nutrition, open: () -> Unit) 
                 Box(Modifier.weight(1f)) { Heading("Activity") }
                 Hint(r?.sourceLabel() ?: "No readings")
             }
+            if (r == null && weight == null) {
+                Hint("Tap to import from Health Connect or enter readings.")
+                return@Column
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Tile(
                     if (today) "Burned so far" else "Burned",
