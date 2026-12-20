@@ -231,28 +231,43 @@ fun Tracker() {
     var previous by remember { mutableStateOf<Diary?>(null) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Opening MiraFit…") }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var stored by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
     fun say(t: String) {
         c.mainExecutor.execute { Toast.makeText(c, t, Toast.LENGTH_LONG).show() }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(attempt) {
         withContext(Dispatchers.Main.immediate) {
             try {
+                failure = null
+                message = "Opening MiraFit…"
+                val json = withContext(Dispatchers.IO) { LocalDb.open(c).snapshots().get()?.json }
+                stored = json
                 data =
                     withContext(Dispatchers.IO) {
-                        (LocalDb.open(c).snapshots().get()?.let { decode(it.json) } ?: seed())
-                            .catalogUpdate()
+                        (json?.let { decode(it) } ?: seed()).catalogUpdate()
                     }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                message = "Couldn’t open your diary. Existing data was left in place."
+                failure = e.message ?: e.javaClass.simpleName
             }
         }
     }
     val d =
         data
             ?: run {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(message) }
+                val problem = failure
+                if (problem == null)
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(message)
+                    }
+                else
+                    Recovery(stored, problem, retry = { attempt++ }) { restored ->
+                        previous = null
+                        data = restored
+                    }
                 return
             }
     var tab by remember { mutableIntStateOf(0) }
