@@ -35,13 +35,17 @@ fun Glyph(
     Icon(painterResource(icon), label, Modifier.size(size.dp), tint)
 }
 
-data class FoodArtwork(val resource: Int, val photo: Boolean = false)
+// A food shows a picture only when one of the illustrated dishes really matches it.
+// Everything else gets a plain initial, so no food is shown as something it is not.
+data class FoodArtwork(val resource: Int, val photo: Boolean = false, val letter: String = "")
 
 // Match ingredient identity rather than arbitrary substrings in preparation details.
 fun foodArtwork(f: Food): FoodArtwork {
-    val main = tokens(if (f.recipe) f.name else parseTitle(f.name).main)
+    val title = if (f.recipe) f.name else parseTitle(f.name).main
+    val main = tokens(title)
     fun photo(res: Int) = FoodArtwork(res, true)
-    fun icon(res: Int) = FoodArtwork(res)
+    val initial =
+        FoodArtwork(0, letter = title.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "•")
     if (f.recipe) {
         return when {
             "tikka" in main -> photo(R.drawable.dish_tikka)
@@ -49,7 +53,7 @@ fun foodArtwork(f: Food): FoodArtwork {
             "gravy" in main || "curry" in main -> photo(R.drawable.dish_gravy)
             "coffee" in main -> photo(R.drawable.dish_cup)
             "oat" in main -> photo(R.drawable.dish_bowl)
-            else -> icon(R.drawable.ic_cookingpot)
+            else -> initial
         }
     }
     return when {
@@ -59,24 +63,7 @@ fun foodArtwork(f: Food): FoodArtwork {
             main == listOf("brown", "rice") -> photo(R.drawable.dish_rice)
         main == listOf("coffee") -> photo(R.drawable.dish_cup)
         main == listOf("oat") || main == listOf("oatmeal") -> photo(R.drawable.dish_bowl)
-        main in
-            listOf(listOf("chicken"), listOf("chicken", "thigh"), listOf("chicken", "breast")) ->
-            icon(R.drawable.ic_drumstick)
-        main in
-            listOf(
-                listOf("milk"),
-                listOf("chocolate", "milk"),
-                listOf("whole", "milk"),
-                listOf("skim", "milk"),
-                listOf("milk", "powder"),
-            ) -> icon(R.drawable.ic_milk)
-        main == listOf("apple") -> icon(R.drawable.ic_apple)
-        main == listOf("oil") || main.lastOrNull() == "oil" -> icon(R.drawable.ic_droplet)
-        main == listOf("mint") || main == listOf("coriander") -> icon(R.drawable.ic_leaf)
-        main == listOf("cashew") || main == listOf("cashew", "nut") -> icon(R.drawable.ic_nut)
-        main == listOf("wheat") || main == listOf("wheat", "flour") -> icon(R.drawable.ic_wheat)
-        main == listOf("chili") -> icon(R.drawable.ic_flame)
-        else -> icon(R.drawable.ic_salad)
+        else -> initial
     }
 }
 
@@ -89,7 +76,14 @@ fun Artwork(f: Food, size: Int = 44) {
         contentAlignment = Alignment.Center,
     ) {
         if (art.photo) Image(painterResource(art.resource), null, Modifier.fillMaxSize())
-        else Glyph(art.resource, size = size / 2, tint = c.secondary)
+        else
+            Text(
+                art.letter,
+                color = c.secondary,
+                fontWeight = FontWeight.Bold,
+                fontSize = (size * 0.42f).sp,
+                lineHeight = (size * 0.5f).sp,
+            )
     }
 }
 

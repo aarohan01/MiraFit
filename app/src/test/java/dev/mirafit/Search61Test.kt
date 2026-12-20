@@ -113,9 +113,8 @@ class Search61Test {
         assertNotEquals(foodArtwork(raw), foodArtwork(roll))
         assertNotEquals(foodArtwork(raw), foodArtwork(item("noodle", "Noodles. • Egg, Cooked.")))
         assertNotEquals(R.drawable.ic_apple, foodArtwork(item("pine", "Pineapple.")).resource)
-        assertEquals(
-            R.drawable.ic_salad,
-            foodArtwork(item("unknown", "Unrecognized food.")).resource,
-        )
+        // Foods without a matching dish picture show their initial, not a stand-in image.
+        assertEquals(FoodArtwork(0, letter = "U"), foodArtwork(item("unknown", "Unrecognized food.")))
+        assertEquals("P", foodArtwork(item("pine", "Pineapple.")).letter)
     }
 }
