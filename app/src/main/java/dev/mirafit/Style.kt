@@ -67,13 +67,15 @@ enum class Intake {
     REACHED,
 }
 
+// Limits stay green up to the target, so being on track never looks like a warning.
+// Up to 10% over is orange; beyond that is red.
 fun level(value: Double, goal: Double, minimum: Boolean = false): Intake {
     val ratio = value / goal
     return when {
         minimum && ratio >= 1.0 - 1e-9 -> Intake.REACHED
         minimum -> Intake.BUILDING
-        ratio > 1.0 + 1e-9 -> Intake.ABOVE
-        ratio >= .85 - 1e-9 -> Intake.APPROACHING
+        ratio > 1.1 + 1e-9 -> Intake.ABOVE
+        ratio > 1.0 + 1e-9 -> Intake.APPROACHING
         else -> Intake.OPEN
     }
 }
@@ -116,9 +118,9 @@ fun IntakeLine(
     val description =
         when {
             value == null -> "Missing data"
-            value > goal && !minimum -> "Over target"
             minimum && value >= goal -> "Goal reached"
-            !minimum && value >= goal * .85 -> "Near target"
+            state == Intake.ABOVE -> "Over target"
+            state == Intake.APPROACHING -> "Slightly over target"
             else -> "In progress"
         }
     Box(

@@ -19,12 +19,6 @@ fun Settings(d: Diary, save: (Diary) -> Unit) {
     var fat by remember(d.fatTarget) { mutableStateOf(d.fatTarget.f()) }
     var fiber by remember(d.fiberTarget) { mutableStateOf(d.fiberTarget.f()) }
     Panel {
-        Heading("Appearance")
-        MotionSettings()
-        HorizontalDivider()
-        ThemeGrid()
-    }
-    Panel {
         Heading("Daily targets")
         Liner {
             Input("Calories", kcal, true, Modifier.weight(1f)) { kcal = it }
@@ -50,51 +44,9 @@ fun Settings(d: Diary, save: (Diary) -> Unit) {
             )
         }
         Hint(
-            "These are editable tracking targets. Calories, carbohydrates and fat turn orange at 85% and red above 100%. Protein and fiber turn green when you reach your goal."
+            "These are editable tracking targets. Calories, carbohydrates and fat stay green up to the target, turn orange up to 10% over and red beyond that. Protein and fiber turn green when you reach your goal."
         )
     }
-    Panel {
-        Heading("Meal categories")
-        d.categories.forEachIndexed { i, n ->
-            var v by remember(i, n) { mutableStateOf(n) }
-            Liner {
-                Input("Meal " + (i + 1), v, false, Modifier.weight(1f)) { v = it }
-                if (v != n)
-                    TextButton(
-                        {
-                            save(
-                                d.copy(
-                                    categories =
-                                        d.categories.toMutableList().also { it[i] = v.trim() }
-                                )
-                            )
-                        },
-                        enabled = v.isNotBlank() && v.trim() !in d.categories,
-                    ) {
-                        Text("Save")
-                    }
-                else
-                    TextButton(
-                        { save(d.copy(hidden = d.hidden.toggle(i))) },
-                        enabled = i in d.hidden || d.categories.size - d.hidden.size > 1,
-                    ) {
-                        Text(if (i in d.hidden) "Show" else "Hide")
-                    }
-            }
-        }
-        var add by remember { mutableStateOf("") }
-        Input("New category", add) { add = it }
-        TextButton(
-            {
-                save(d.copy(categories = d.categories + add.trim()))
-                add = ""
-            },
-            enabled = add.isNotBlank() && add.trim() !in d.categories,
-        ) {
-            Text("Add category")
-        }
-    }
-    MiraPanel(d, save)
     var pass by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf<Diary?>(null) }
@@ -175,6 +127,54 @@ fun Settings(d: Diary, save: (Diary) -> Unit) {
     }
     AutoPanel(pass)
     HealthTransfer(d, pass, save)
+    Panel {
+        Heading("Meal categories")
+        d.categories.forEachIndexed { i, n ->
+            var v by remember(i, n) { mutableStateOf(n) }
+            Liner {
+                Input("Meal " + (i + 1), v, false, Modifier.weight(1f)) { v = it }
+                if (v != n)
+                    TextButton(
+                        {
+                            save(
+                                d.copy(
+                                    categories =
+                                        d.categories.toMutableList().also { it[i] = v.trim() }
+                                )
+                            )
+                        },
+                        enabled = v.isNotBlank() && v.trim() !in d.categories,
+                    ) {
+                        Text("Save")
+                    }
+                else
+                    TextButton(
+                        { save(d.copy(hidden = d.hidden.toggle(i))) },
+                        enabled = i in d.hidden || d.categories.size - d.hidden.size > 1,
+                    ) {
+                        Text(if (i in d.hidden) "Show" else "Hide")
+                    }
+            }
+        }
+        var add by remember { mutableStateOf("") }
+        Input("New category", add) { add = it }
+        TextButton(
+            {
+                save(d.copy(categories = d.categories + add.trim()))
+                add = ""
+            },
+            enabled = add.isNotBlank() && add.trim() !in d.categories,
+        ) {
+            Text("Add category")
+        }
+    }
+    MiraPanel(d, save)
+    Panel {
+        Heading("Appearance")
+        MotionSettings()
+        HorizontalDivider()
+        ThemeGrid()
+    }
     preview?.let { v ->
         AlertDialog(
             onDismissRequest = { preview = null },
