@@ -127,7 +127,7 @@ class Layout63Test {
     fun quantityAndUnitScrollAndExactAmountCanStillBeTyped() {
         waitFor("Breakfast")
         daylight()
-        ui.onNodeWithContentDescription("Add to Breakfast").performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
         ui.onNode(hasSetTextAction() and hasText("Search foods and recipes"))
             .performTextInput("brewed coffee")
         waitFor("Brewed Coffee.")
@@ -160,7 +160,7 @@ class Layout63Test {
     fun fullPageFiltersAndQuantityNavigation() {
         waitFor("Breakfast")
         daylight()
-        ui.onNodeWithContentDescription("Add to Breakfast").performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
         ui.onNodeWithTag("full screen page").assertIsDisplayed()
         val input = ui.onNode(hasSetTextAction() and hasText("Search foods and recipes"))
         val filters = ui.onNodeWithTag("chip group")

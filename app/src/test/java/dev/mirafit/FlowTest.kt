@@ -77,7 +77,7 @@ class FlowTest {
     @Test
     fun nutrientNames() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Add to Breakfast").performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
         plus("Protein oats")
         ui.waitForIdle()
         for (n in listOf("Protein", "Carbohydrates", "Fat", "Fiber")) {
@@ -114,7 +114,7 @@ class FlowTest {
     @Test
     fun navigationAndLog() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Add to Breakfast").performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
         plus("Protein oats")
         ui.waitForIdle()
         text("Log portion").performClick()
@@ -213,7 +213,7 @@ class FlowTest {
     @Test
     fun consistentSearchInAllThreeScreens() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Add to Breakfast").performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
         ui.onNode(hasSetTextAction() and hasText("Search foods and recipes"))
             .performTextInput("egg")
         waitFor("USDA foods")
@@ -287,6 +287,69 @@ class FlowTest {
     }
 
     @Test
+    fun diaryHealthLayoutsAndReportsWeight() {
+        waitFor("Breakfast")
+        ui.onNodeWithTag("Diary health grid").assertExists()
+        text("Settings").performClick()
+        val off = hasText("Off") and hasAnyAncestor(hasTestTag("Diary health layout settings"))
+        ui.onNode(off).performScrollTo().performClick()
+        ui.waitUntil(10000) {
+            ui.onAllNodes(off and isSelected()).fetchSemanticsNodes().isNotEmpty()
+        }
+        text("Diary").performClick()
+        ui.onNodeWithTag("Diary health grid").assertDoesNotExist()
+        ui.onNodeWithTag("Diary health compact").assertDoesNotExist()
+        text("Settings").performClick()
+        tap("Compact row")
+        ui.waitUntil(10000) {
+            ui.onAllNodes(hasText("Compact row") and isSelected())
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        text("Diary").performClick()
+        ui.onNodeWithTag("Diary health compact").assertExists()
+        captureSearch("Diary-health-compact")
+        text("Reports").performClick()
+        text("Calorie intake").assertExists()
+        tap("Weight")
+        tap("Log weight")
+        ui.onNode(hasSetTextAction() and hasText("Weight (kg)")).performTextInput("86.7")
+        text("Save weight").performClick()
+        waitFor("Undo")
+        ui.onNodeWithContentDescription("Weight trend graph, 1 recorded days").assertExists()
+        captureSearch("Reports-weight")
+        tap("Activity")
+        text("Workout calories").assertExists()
+        text("Sleep").assertExists()
+    }
+
+    @Test
+    fun reportChartsReadFromTheSelectedRange() {
+        waitFor("Breakfast")
+        val c = ui.activity.applicationContext
+        val today = java.time.LocalDate.now()
+        val seeded =
+            (0L..5L).fold(seed()) { diary, daysAgo ->
+                val day = today.withDayOfMonth(1).plusDays(daysAgo)
+                diary
+                    .quick(day, 0, "Example breakfast", 1050.0 + 110 * daysAgo, 85.0 + daysAgo)
+                    .recordWeight(day, 86.0 + 0.17 * daysAgo)
+            }
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            LocalDb.open(c).snapshots().save(Snapshot(json = encode(seeded)))
+        }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        text("Reports").performClick()
+        tap("Month")
+        ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days").assertExists()
+        captureSearch("Reports-nutrition")
+        tap("Weight")
+        ui.onNodeWithContentDescription("Weight trend graph, 6 recorded days").assertExists()
+        captureSearch("Reports-weight-trend")
+    }
+
+    @Test
     fun database() {
         val c = ui.activity.applicationContext
         val d = seed().put("2026-12-18", 1, Portion("plate", 0.5, "plate"))
@@ -338,7 +401,7 @@ class FlowTest {
     fun multiMeal() {
         waitFor("Breakfast")
         text("1800").assertExists()
-        ui.onNodeWithContentDescription("Add to Breakfast").performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
         plus("Usual coffee • estimate")
         ui.onNodeWithContentDescription("Change Usual coffee • estimate")
             .performScrollTo()
@@ -399,7 +462,7 @@ class FlowTest {
         val today = java.time.LocalDate.now()
         val base = range(today, 1).first
         ui.onNodeWithContentDescription(base.toString()).performClick()
-        ui.onNodeWithContentDescription("Add to Breakfast").performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
         plus("Egg. • Boiled.")
         text("Log portion").performClick()
         waitFor("Undo")
@@ -526,7 +589,7 @@ class FlowTest {
         text("New recipe").performClick()
         text("Name").performTextInput("My shake")
         text("Add ingredient").performClick()
-        tap("Scan label")
+        ui.onNodeWithContentDescription("Scan label").performClick()
         tap("Paste label text")
         text("Nutrition facts text")
             .performScrollTo()

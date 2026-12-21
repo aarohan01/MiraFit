@@ -95,21 +95,32 @@ fun Reading.fillMissing(previous: Reading?): Reading {
         active ?: previous.active,
         burn ?: previous.burn,
         if (mixed) "$source · includes earlier values" else source,
+        if (kg == null && previous.kg != null) previous.weightSource ?: previous.source
+        else weightSource,
     )
 }
+
+private fun Reading.keepManualWeight(old: Reading?): Reading =
+    if (old?.weightSource == "Manual" && old.kg != null)
+        copy(kg = old.kg, weightSource = old.weightSource)
+    else this
 
 fun importWeek(previous: Map<String, Reading>, readings: Map<String, Reading>) =
     readings
         .mapNotNull { (day, r) ->
             val old = previous[day]
+            val manualWeightOnly =
+                old?.weightSource == "Manual" &&
+                    listOfNotNull(old.steps, old.burn, old.active).isEmpty()
             if (
                 old != null &&
+                    !manualWeightOnly &&
                     (!old.source.startsWith("Health Connect") ||
                         old.source.endsWith("earlier values"))
             )
                 null
             else {
-                val merged = r.fillMissing(old)
+                val merged = r.keepManualWeight(old).fillMissing(old)
                 if (old?.copy(source = merged.source) == merged) null else day to merged
             }
         }
@@ -146,7 +157,7 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
                         "Read ${readings.size} of 7 days · ${pending.size} new or changed. Manual and mixed days are protected."
                 } else {
                     val fresh = health(c, date)
-                    input = fresh.fillMissing(old)
+                    input = fresh.keepManualWeight(old).fillMissing(old)
                     val missing =
                         listOf(
                                 "weight" to fresh.kg,
@@ -246,7 +257,11 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
                 save(
                     d.copy(
                         health =
-                            d.health + (key to if (input.copy(source = "Manual") == r) input else r)
+                            d.health +
+                                (key to
+                                    if (input.copy(source = "Manual", weightSource = null) == r)
+                                        input
+                                    else r)
                     )
                 )
                 info = ""

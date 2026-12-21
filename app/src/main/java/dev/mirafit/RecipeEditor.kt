@@ -290,7 +290,7 @@ fun RecipeEditor(
         else
             Liner {
                 IconButton(close) { Icon(Icons.Default.ArrowBack, "Back") }
-                Heading("Build recipe")
+                Text("Build recipe", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
                 TextButton({ discard = true }) { Text("Discard") }
             }
@@ -320,21 +320,35 @@ fun RecipeEditor(
                         )
                     }
                 }
+                val countLabel =
+                    if (parts.size == 1) "1 ingredient" else parts.size.toString() + " ingredients"
                 if (search) {
-                    Liner {
-                        TextButton({ nested = 1 }) { Text("New ingredient") }
-                        TextButton({ nested = 2 }) { Text("Scan label") }
+                    TextButton({ nested = 1 }) { Text("New ingredient") }
+                    if (query.isNotBlank()) {
+                        Hint(countLabel)
+                        return@Column
+                    }
+                    if (name.isNotBlank()) Hint("Adding to " + name)
+                } else {
+                    Input(
+                        "Name",
+                        name,
+                        textStyle =
+                            MaterialTheme.typography.headlineSmall.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                    ) {
+                        name = it
                     }
                 }
-                if (!search) {
-                    Input("Name", name) { name = it }
-                } else if (name.isNotBlank()) {
-                    Text(name, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                }
                 Liner {
-                    Heading("Ingredients")
+                    Text(
+                        "Ingredients",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                     Spacer(Modifier.weight(1f))
-                    Hint(if (parts.size == 1) "1 ingredient" else "${parts.size} ingredients")
+                    Hint(countLabel)
                 }
                 Panel {
                     if (parts.isEmpty()) Hint("No ingredients yet")

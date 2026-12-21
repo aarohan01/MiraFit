@@ -231,6 +231,7 @@ fun Daily(
     date: LocalDate,
     save: (Diary) -> Unit,
     quick: () -> Unit,
+    openHealth: () -> Unit,
     open: (Int, Entry?) -> Unit,
 ) {
     val today = date.toString()
@@ -263,6 +264,7 @@ fun Daily(
         )
     }
     Overview(d, entries.map { it.n }.total())
+    DiaryHealth(d, date, openHealth)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
         TextButton(quick) {

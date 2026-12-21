@@ -98,6 +98,7 @@ fun Input(
     num: Boolean = false,
     m: Modifier = Modifier.fillMaxWidth(),
     secret: Boolean = false,
+    textStyle: androidx.compose.ui.text.TextStyle = LocalTextStyle.current,
     update: (String) -> Unit,
 ) {
     OutlinedTextField(
@@ -105,6 +106,7 @@ fun Input(
         { update(it.take(120)) },
         m,
         label = { Text(label) },
+        textStyle = textStyle,
         singleLine = true,
         shape = RoundedCornerShape(10.dp),
         keyboardOptions =
@@ -626,7 +628,13 @@ fun Tracker() {
                                     when (tab) {
                                         0 -> {
                                             Week(d, date) { date = it }
-                                            Daily(d, date, commit, { add(quick = true) }) { k, e ->
+                                            Daily(
+                                                d,
+                                                date,
+                                                commit,
+                                                { add(quick = true) },
+                                                { tab = 3 },
+                                            ) { k, e ->
                                                 if (e == null) add(k)
                                                 else {
                                                     cat = k
@@ -637,7 +645,7 @@ fun Tracker() {
                                                 }
                                             }
                                         }
-                                        2 -> Reports(d, date)
+                                        2 -> Reports(d, date, commit) { tab = 3 }
                                         3 -> {
                                             HealthConnection(d.health)
                                             DateStrip(date) { date = it }

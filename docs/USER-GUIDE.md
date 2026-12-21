@@ -1,12 +1,18 @@
-# MiraFit 0.6.4 · Recipes, portions and food logging
+# MiraFit · Diary, reports and recipes
 
 ## Install on your Galaxy
 
-Extract the ZIP. Open **MiraFit-0.6.4.apk** and tap **Update** over the ready-to-install 0.4.0, 0.5.0, 0.5.1, 0.6.0, 0.6.1, 0.6.2 or 0.6.3 APK. The app icon still says MiraFit 4. There is no need to set up Windows signing, Google Drive, Mira sync or watch permissions to try these features. If you used your own key and installed the separate dev.mirafit package, use the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing) instead. If Android asks you to uninstall anything, cancel.
+Open the signed [MiraFit-0.6.5.apk](https://chatgpt.com/library?file_id=libfile_f3890b63156c81919a2e3f54ce5391e5&account_id=personal) and tap **Update** over the standard 0.6.4 installation or an earlier standard installation with the same signing certificate. The app icon still says MiraFit 4. There is no need to set up Windows signing, Google Drive, Mira sync or watch permissions to try these features. If you used your own key and installed the separate dev.mirafit package, use the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing) instead. If Android asks you to uninstall anything, cancel.
 
 ## Navigation
 
 The active tab has a solid icon and a short line under its label. Both use your chosen theme’s accent. Tap each tab to check that the line moves with you. The heart opens a separate Health screen, where none of the four tabs is selected.
+
+## 0.6.5 — Diary health and Reports
+
+- Choose the Diary layout under **Settings → Diary health summary**. Tap a tile to see the source, selected date and when the app checked Health Connect.
+- Use **Reports → Nutrition** for food and energy charts, **Weight** to log a weigh-in and see the trend, and **Activity** for steps, sleep and energy. Tap a graph to inspect a date.
+- Use Day, Week, Month or Custom to pick a range. Complete-day food averages leave out partial logs. Missing activity readings are displayed as gaps.
 
 ## 0.6.4 — portions, ingredient search and Health
 

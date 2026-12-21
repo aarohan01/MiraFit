@@ -1,6 +1,14 @@
-# MiraFit 0.6.4 verification
+# MiraFit verification
 
-## New 0.6.4 device checks
+## 0.6.5 on the Galaxy
+
+1. In Settings → Diary health summary, try **Off**, **2×2**, and **Compact row**. Reopen the app and confirm the choice persists. Test the compact row at large font sizes.
+2. Read Steps, Sleep, Workout calories and Total burned on a recent completed day. Tap a tile to check source and date. Compare that specific day in Health Connect, Zepp and Google Fit. Grant and revoke one metric permission and check its message. Test overnight sleep and a recorded workout.
+3. Open Reports → Nutrition. Check Day, Week, Month and Custom. Tap a plot to inspect a day. Check that partial food logs remain visible and are excluded from the complete-day averages.
+4. In Reports → Weight, log a weight, edit the same date and confirm there's one reading for it. Enter a second date within seven days and check the average. Existing activity readings should remain intact.
+5. Check the recipe title hierarchy, one scanner per search state, and adding from the pinned SwiftKey search. Back and Done should preserve the draft.
+
+## 0.6.4 device checks
 
 1. Open Settings and Reports. Compare Off and Day with the longer labels. In Kitchen, open the center + and compare all three action buttons.
 2. Open a one-ingredient recipe and one with many ingredients. Verify Add ingredient stays above the total. Tap it with SwiftKey, scroll the results, add ingredients with + and press Done or Back. Verify the dock returns and the recipe keeps the selected ingredients.

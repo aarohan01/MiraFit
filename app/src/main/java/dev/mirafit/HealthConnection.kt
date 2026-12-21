@@ -40,7 +40,9 @@ internal enum class HealthMetric(val title: String, val unit: String, permission
     STEPS("Steps", "", "STEPS"),
     WEIGHT("Weight", " kg", "WEIGHT"),
     ACTIVE("Active calories", " kcal", "ACTIVE_CALORIES_BURNED"),
-    TOTAL("Total calories", " kcal", "TOTAL_CALORIES_BURNED");
+    TOTAL("Total calories", " kcal", "TOTAL_CALORIES_BURNED"),
+    SLEEP("Sleep", "", "SLEEP"),
+    WORKOUT("Workout calories", " kcal", "EXERCISE");
 
     val permission = "android.permission.health.READ_" + permission
 
@@ -50,12 +52,19 @@ internal enum class HealthMetric(val title: String, val unit: String, permission
             WEIGHT -> r.kg
             ACTIVE -> r.active
             TOTAL -> r.burn
+            SLEEP,
+            WORKOUT -> null
         }
 }
 
 internal data class HealthSample(val value: Double, val day: LocalDate, val source: String)
 
 internal data class HealthAccess(val available: Boolean, val granted: Set<HealthMetric>) {
+    fun canRead(metric: HealthMetric): Boolean =
+        available &&
+            metric in granted &&
+            (metric != HealthMetric.WORKOUT || HealthMetric.ACTIVE in granted)
+
     val label: String
         get() =
             when {
@@ -66,13 +75,14 @@ internal data class HealthAccess(val available: Boolean, val granted: Set<Health
             }
 }
 
-internal data class HealthAvailability(
-    val samples: Map<HealthMetric, HealthSample>,
-    val failed: Set<HealthMetric>,
-    val checkedAt: LocalDateTime,
+internal data class HealthTimeline(
+    val access: HealthAccess,
+    val samples: Map<HealthMetric, List<HealthSample>> = emptyMap(),
+    val failed: Set<HealthMetric> = emptySet(),
+    val checkedAt: LocalDateTime? = null,
 )
 
-private fun access(context: Context) =
+internal fun healthAccess(context: Context) =
     HealthAccess(
         context.getSystemService(HealthConnectManager::class.java) != null,
         HealthMetric.entries.filterTo(mutableSetOf()) {
@@ -80,7 +90,7 @@ private fun access(context: Context) =
         },
     )
 
-private fun healthSource(context: Context, packages: Set<String>): String =
+internal fun healthSource(context: Context, packages: Set<String>): String =
     packages
         .map { name ->
             when (name) {
@@ -102,24 +112,32 @@ private fun healthSource(context: Context, packages: Set<String>): String =
         .joinToString()
         .ifEmpty { "Health Connect" }
 
-private suspend fun HealthConnectManager.latestMetrics(
+internal suspend fun loadHealthTimeline(
     context: Context,
-    day: LocalDate,
-    granted: Set<HealthMetric>,
-): HealthAvailability = coroutineScope {
+    start: LocalDate,
+    end: LocalDate,
+    metrics: Set<HealthMetric>,
+): HealthTimeline = coroutineScope {
+    val access = healthAccess(context)
+    val manager =
+        context.getSystemService(HealthConnectManager::class.java)
+            ?: return@coroutineScope HealthTimeline(access, checkedAt = LocalDateTime.now())
     val range =
         LocalTimeRangeFilter.Builder()
-            .setStartTime(day.minusDays(29).atStartOfDay())
-            .setEndTime(day.plusDays(1).atStartOfDay())
+            .setStartTime(start.atStartOfDay())
+            .setEndTime(end.plusDays(1).atStartOfDay())
             .build()
 
-    suspend fun <T : Any> latest(type: AggregationType<T>, convert: (T) -> Double): HealthSample? {
+    suspend fun <T : Any> daily(
+        type: AggregationType<T>,
+        convert: (T) -> Double,
+    ): List<HealthSample> {
         val request = AggregateRecordsRequest.Builder<T>(range).addAggregationType(type).build()
         val result =
             withTimeout(6000) {
                 suspendCancellableCoroutine<List<AggregateRecordsGroupedByPeriodResponse<T>>> {
                     continuation ->
-                    aggregateGroupByPeriod(
+                    manager.aggregateGroupByPeriod(
                         request,
                         Period.ofDays(1),
                         context.mainExecutor,
@@ -141,22 +159,27 @@ private suspend fun HealthConnectManager.latestMetrics(
                     )
                 }
             }
-        val bucket =
-            result.filter { it.get(type) != null }.maxByOrNull { it.startTime } ?: return null
-        return HealthSample(
-            convert(bucket.get(type) ?: return null),
-            bucket.startTime.toLocalDate(),
-            healthSource(
-                context,
-                if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.UPSIDE_DOWN_CAKE) >= 10)
-                    bucket.getDataOrigins(type).orEmpty().map { it.packageName }.toSet()
-                else emptySet(),
-            ),
-        )
+        return result.mapNotNull { bucket ->
+            val value = bucket.get(type) ?: return@mapNotNull null
+            HealthSample(
+                convert(value),
+                bucket.startTime.toLocalDate(),
+                healthSource(
+                    context,
+                    if (
+                        SdkExtensions.getExtensionVersion(Build.VERSION_CODES.UPSIDE_DOWN_CAKE) >=
+                            10
+                    )
+                        bucket.getDataOrigins(type).orEmpty().map { it.packageName }.toSet()
+                    else emptySet(),
+                ),
+            )
+        }
     }
 
     val checked =
-        granted
+        metrics
+            .filter(access::canRead)
             .map { metric ->
                 async {
                     metric to
@@ -164,17 +187,20 @@ private suspend fun HealthConnectManager.latestMetrics(
                             Result.success(
                                 when (metric) {
                                     HealthMetric.STEPS ->
-                                        latest(StepsRecord.STEPS_COUNT_TOTAL) { it.toDouble() }
+                                        daily(StepsRecord.STEPS_COUNT_TOTAL) { it.toDouble() }
                                     HealthMetric.WEIGHT ->
-                                        latest(WeightRecord.WEIGHT_AVG) { it.inGrams / 1000.0 }
+                                        daily(WeightRecord.WEIGHT_AVG) { it.inGrams / 1000.0 }
                                     HealthMetric.ACTIVE ->
-                                        latest(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL) {
+                                        daily(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL) {
                                             it.inCalories / 1000.0
                                         }
                                     HealthMetric.TOTAL ->
-                                        latest(TotalCaloriesBurnedRecord.ENERGY_TOTAL) {
+                                        daily(TotalCaloriesBurnedRecord.ENERGY_TOTAL) {
                                             it.inCalories / 1000.0
                                         }
+                                    HealthMetric.SLEEP -> manager.sleepSamples(context, start, end)
+                                    HealthMetric.WORKOUT ->
+                                        manager.workoutSamples(context, start, end)
                                 }
                             )
                         } catch (e: TimeoutCancellationException) {
@@ -187,11 +213,30 @@ private suspend fun HealthConnectManager.latestMetrics(
                 }
             }
             .awaitAll()
-    HealthAvailability(
+    HealthTimeline(
+        access,
         checked.mapNotNull { (metric, result) -> result.getOrNull()?.let { metric to it } }.toMap(),
         checked.filter { (_, result) -> result.isFailure }.map { it.first }.toSet(),
         LocalDateTime.now(),
     )
+}
+
+internal fun savedHealthSample(
+    reading: Reading,
+    metric: HealthMetric,
+    day: LocalDate,
+): HealthSample? {
+    val value = metric.value(reading) ?: return null
+    val savedSource =
+        if (metric == HealthMetric.WEIGHT) reading.weightSource ?: reading.source
+        else reading.source
+    val source =
+        when {
+            savedSource.endsWith("earlier values") -> "MiraFit"
+            savedSource.startsWith("Health Connect") -> "Health Connect"
+            else -> savedSource
+        }
+    return HealthSample(value, day, source)
 }
 
 internal fun lastSavedMetric(
@@ -202,53 +247,78 @@ internal fun lastSavedMetric(
     history.entries
         .asSequence()
         .mapNotNull { (day, reading) ->
-            val value = metric.value(reading) ?: return@mapNotNull null
             val date = LocalDate.parse(day)
-            if (date.isAfter(today)) return@mapNotNull null
-            val source =
-                when {
-                    reading.source.endsWith("earlier values") -> "MiraFit"
-                    reading.source.startsWith("Health Connect") -> "Health Connect"
-                    else -> reading.source
-                }
-            HealthSample(value, date, source)
+            if (date.isAfter(today)) null else savedHealthSample(reading, metric, date)
         }
         .maxByOrNull { it.day }
 
 @Composable
-internal fun HealthConnection(history: Map<String, Reading>) {
+internal fun rememberHealthTimeline(
+    start: LocalDate,
+    end: LocalDate,
+    metrics: Set<HealthMetric>,
+    refresh: Int = 0,
+): HealthTimeline {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    val now = LocalDate.now()
-    var connection by remember { mutableStateOf(access(context)) }
-    var current by remember { mutableStateOf<HealthAvailability?>(null) }
-    var refresh by remember { mutableIntStateOf(0) }
-    var settingsError by remember { mutableStateOf(false) }
-    val requestPermissions =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            refresh++
-        }
+    var resume by remember { mutableIntStateOf(0) }
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) refresh++
+            if (event == Lifecycle.Event.ON_RESUME) resume++
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(refresh, now) {
-        connection = access(context)
-        current = null
-        val healthConnect = context.getSystemService(HealthConnectManager::class.java)
-        current =
-            healthConnect?.latestMetrics(context, now, connection.granted)
-                ?: HealthAvailability(emptyMap(), emptySet(), LocalDateTime.now())
+    val access = remember(context, refresh, resume) { healthAccess(context) }
+    val waiting =
+        remember(access, metrics, refresh, resume) {
+            HealthTimeline(
+                access,
+                checkedAt = if (metrics.none(access::canRead)) LocalDateTime.now() else null,
+            )
+        }
+    if (waiting.checkedAt != null) return waiting
+    return key(start, end, metrics, refresh, resume) {
+        produceState(waiting) { value = loadHealthTimeline(context, start, end, metrics) }.value
     }
+}
+
+internal fun HealthTimeline.missing(metric: HealthMetric): String =
+    when {
+        !access.available -> "Health Connect unavailable"
+        !access.canRead(metric) -> "Permission needed"
+        checkedAt == null -> "Checking for readings…"
+        metric in failed -> "Couldn’t read data"
+        metric == HealthMetric.WORKOUT -> "No workout calorie data"
+        else -> "No readings"
+    }
+
+internal fun HealthMetric.display(value: Double): String =
+    if (this == HealthMetric.SLEEP) {
+        val minutes = kotlin.math.round(value).toInt()
+        if (minutes < 60) minutes.toString() + "m"
+        else (minutes / 60).toString() + "h " + (minutes % 60) + "m"
+    } else if (this == HealthMetric.WEIGHT) value.f() + unit
+    else java.text.NumberFormat.getIntegerInstance().format(value) + unit
+
+@Composable
+internal fun HealthConnection(history: Map<String, Reading>) {
+    val context = LocalContext.current
+    val now = LocalDate.now()
+    var refresh by remember { mutableIntStateOf(0) }
+    var settingsError by remember { mutableStateOf(false) }
+    val current =
+        rememberHealthTimeline(now.minusDays(29), now, HealthMetric.entries.toSet(), refresh)
+    val connection = current.access
+    val requestPermissions =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            refresh++
+        }
     Panel {
         Heading("Health Connect")
         Text(connection.label, fontWeight = FontWeight.Bold)
         Hint(
-            current
-                ?.checkedAt
+            current.checkedAt
                 ?.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
                 ?.let { "Last checked " + it } ?: "Checking access and readings…"
         )
@@ -273,32 +343,23 @@ internal fun HealthConnection(history: Map<String, Reading>) {
             ) {
                 Text("Manage permissions")
             }
-            TextButton({ refresh++ }, enabled = current != null) { Text("Refresh") }
+            TextButton({ refresh++ }, enabled = current.checkedAt != null) { Text("Refresh") }
         }
         if (settingsError) Hint("Open Health Connect in Android Settings to change access.")
         HealthMetric.entries.forEach { metric ->
             HorizontalDivider()
-            val live = current?.samples?.get(metric)
+            val live = current.samples[metric]?.maxByOrNull { it.day }
             val saved = remember(history, metric, now) { lastSavedMetric(history, metric, now) }
             val sample = listOfNotNull(live, saved).maxByOrNull { it.day }
             Column {
                 if (sample == null) NameAndValue(metric.title, "—")
                 else {
-                    NameAndValue(metric.title, sample.value.f() + metric.unit)
+                    NameAndValue(metric.title, metric.display(sample.value))
                     val date =
                         sample.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
                     Hint(date + " · " + sample.source + if (sample == live) "" else " · Saved")
                 }
-                val status =
-                    when {
-                        !connection.available -> null
-                        metric !in connection.granted -> "Permission needed"
-                        current == null -> "Checking for readings…"
-                        metric in current!!.failed -> "Couldn’t read from Health Connect"
-                        live == null -> "No available Health Connect readings in the last 30 days"
-                        else -> null
-                    }
-                if (status != null) Hint(status)
+                if (live == null && connection.available) Hint(current.missing(metric))
             }
         }
     }

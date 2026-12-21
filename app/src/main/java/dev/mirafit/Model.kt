@@ -112,6 +112,7 @@ data class Reading(
     val active: Double? = null,
     val burn: Double? = null,
     val source: String = "Manual",
+    val weightSource: String? = null,
 ) {
     fun deficit(n: Nutrition) = burn?.minus(n.kcal)
 }
@@ -132,6 +133,7 @@ data class Diary(
     val carbohydrateGoal: Double? = null,
     val fatGoal: Double? = null,
     val fiberGoal: Double? = null,
+    val diaryHealthLayout: String? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget

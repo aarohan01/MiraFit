@@ -7,6 +7,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import kotlinx.coroutines.*
 
 @Composable
@@ -23,6 +25,15 @@ fun Settings(d: Diary, save: (Diary) -> Unit) {
         MotionSettings()
         HorizontalDivider()
         ThemeGrid()
+    }
+    Panel {
+        Heading("Diary health summary")
+        Column(Modifier.semantics { testTag = "Diary health layout settings" }) {
+            Chips(DiaryHealthLayout.entries.map { it.label }, d.healthLayout.ordinal) {
+                save(d.copy(diaryHealthLayout = DiaryHealthLayout.entries[it].name))
+            }
+        }
+        Hint("Show steps, sleep, workout calories and total burn above your meals.")
     }
     Panel {
         Heading("Daily targets")
