@@ -151,8 +151,8 @@ internal fun Modifier.swipeDiaryDay(date: LocalDate, move: (LocalDate) -> Unit):
     }
 
 @Composable
-fun Week(d: Diary, date: LocalDate, move: (LocalDate) -> Unit) {
-    val start = range(date, 1).first
+fun Week(d: Diary, date: LocalDate, today: LocalDate, move: (LocalDate) -> Unit) {
+    val start = if (date >= today.minusDays(6)) today.minusDays(6) else date.minusDays(6)
     val sums = remember(d.log, start) { Report(d, start, start.plusDays(6)).days }
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().semantics { testTag = "Diary week strip" }) {
@@ -164,7 +164,7 @@ fun Week(d: Diary, date: LocalDate, move: (LocalDate) -> Unit) {
                 Modifier.weight(1f)
                     .clip(RoundedCornerShape(15.dp))
                     .background(if (selected) c.primaryContainer else Color.Transparent)
-                    .clickable { move(day) }
+                    .selectable(selected, role = Role.Tab) { move(day) }
                     .semantics { contentDescription = day.toString() }
                     .padding(vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -228,6 +228,38 @@ fun MealBadge(i: Int) {
 }
 
 @Composable
+internal fun RepeatMealsDialog(
+    diary: Diary,
+    date: LocalDate,
+    category: Int?,
+    close: () -> Unit,
+    save: (Diary) -> Unit,
+) {
+    val priorDate = date.minusDays(1).toString()
+    val copied = diary.log.filter { it.date == priorDate && (category == null || it.category == category) }
+    val meals = copied.map { it.category }.distinct().sorted().joinToString { diary.categories[it] }
+    val destination = date.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+    val items = if (copied.size == 1) "1 item" else "${copied.size} items"
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Repeat yesterday?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Add $items to $destination? Existing entries stay in place.")
+                Hint(meals)
+            }
+        },
+        confirmButton = {
+            TextButton({
+                close()
+                save(diary.repeat(date, category))
+            }, enabled = copied.isNotEmpty()) { Text("Repeat") }
+        },
+        dismissButton = { TextButton(close) { Text("Cancel") } },
+    )
+}
+
+@Composable
 fun Daily(
     d: Diary,
     date: LocalDate,
@@ -236,6 +268,7 @@ fun Daily(
     quick: () -> Unit,
     openHealth: () -> Unit,
     openSleep: () -> Unit,
+    openReports: () -> Unit,
     removeEntry: (Entry) -> Unit,
     transferEntry: (Entry, Boolean) -> Unit,
     open: (Int, Entry?) -> Unit,
@@ -244,33 +277,11 @@ fun Daily(
     val entries = d.log.filter { it.date == today }
     val prev = d.log.filter { it.date == date.minusDays(1).toString() }
     var repeat by remember(date) { mutableStateOf<Int?>(null) }
-    if (repeat != null) {
-        val cat = repeat!!.takeIf { it >= 0 }
-        AlertDialog(
-            onDismissRequest = { repeat = null },
-            title = { Text("Repeat yesterday?") },
-            text = {
-                Text(
-                    "Add " +
-                        prev.count { cat == null || it.category == cat } +
-                        " entries to " +
-                        today +
-                        " and keep existing meals?"
-                )
-            },
-            confirmButton = {
-                TextButton({
-                    repeat = null
-                    save(d.repeat(date, cat))
-                }) {
-                    Text("Repeat")
-                }
-            },
-            dismissButton = { TextButton({ repeat = null }) { Text("Cancel") } },
-        )
+    repeat?.let { category ->
+        RepeatMealsDialog(d, date, category, { repeat = null }, save)
     }
     Overview(d, entries.map { it.n }.total())
-    DiaryHealth(d, date, now, openSleep, openHealth)
+    DiaryHealth(d, date, now, openSleep, openHealth, openReports)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
         TextButton(quick) {
@@ -379,10 +390,6 @@ fun Daily(
                     }
                 }
             }
-        }
-    if (prev.isNotEmpty())
-        OutlinedButton({ repeat = -1 }, Modifier.fillMaxWidth()) {
-            Text("Repeat yesterday’s meals")
         }
     Hint("Starter nutrition is approximate. Check labels and edible weights.")
 }

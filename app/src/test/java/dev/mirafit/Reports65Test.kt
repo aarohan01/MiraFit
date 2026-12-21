@@ -8,6 +8,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Reports65Test {
+    @Test
+    fun threeMonthsCrossesYearsAndYearKeepsItsCalendarBoundaries() {
+        val january = LocalDate.of(2026, 1, 19)
+        assertEquals(LocalDate.of(2025, 11, 1) to LocalDate.of(2026, 1, 31),
+            ReportPeriod.THREE_MONTHS.dates(january))
+        assertEquals(LocalDate.of(2026, 4, 19), ReportPeriod.THREE_MONTHS.advance(january, 1))
+        assertEquals(LocalDate.of(2026, 1, 1) to LocalDate.of(2026, 12, 31),
+            ReportPeriod.YEAR.dates(january))
+    }
+
     private val day = LocalDate.of(2026, 12, 20)
     private val zone = ZoneId.of("America/Phoenix")
     private val start = Instant.parse("2026-12-20T06:00:00Z")

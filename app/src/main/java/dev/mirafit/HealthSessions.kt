@@ -136,42 +136,51 @@ private suspend fun <T : Record> HealthConnectManager.readIntervals(
         records
     }
 
+internal fun sleepSeconds(start: Instant, end: Instant, stages: List<SleepSessionRecord.Stage>): Long {
+    val length = Duration.between(start, end).seconds.coerceAtLeast(0)
+    val sleepStages = setOf(STAGE_TYPE_SLEEPING, STAGE_TYPE_SLEEPING_LIGHT, STAGE_TYPE_SLEEPING_DEEP, STAGE_TYPE_SLEEPING_REM)
+    val awakeStages = setOf(STAGE_TYPE_AWAKE, STAGE_TYPE_AWAKE_IN_BED, STAGE_TYPE_AWAKE_OUT_OF_BED)
+    fun covered(types: Set<Int>): Long {
+        var coveredUntil = start
+        var seconds = 0L
+        stages.filter { it.type in types }.sortedBy { it.startTime }.forEach { stage ->
+            val from = maxOf(stage.startTime, coveredUntil)
+            val until = minOf(stage.endTime, end)
+            if (until > from) {
+                seconds += Duration.between(from, until).seconds
+                coveredUntil = until
+            }
+        }
+        return seconds
+    }
+    val asleep = covered(sleepStages)
+    return if (asleep > 0) asleep else length - covered(awakeStages)
+}
+
 internal suspend fun HealthConnectManager.sleepSamples(
     context: Context,
     start: LocalDate,
     end: LocalDate,
 ): List<HealthSample> {
     val zone = ZoneId.systemDefault()
-    val sleepStages =
-        setOf(
-            STAGE_TYPE_SLEEPING,
-            STAGE_TYPE_SLEEPING_LIGHT,
-            STAGE_TYPE_SLEEPING_DEEP,
-            STAGE_TYPE_SLEEPING_REM,
-        )
-    val awakeStages = setOf(STAGE_TYPE_AWAKE, STAGE_TYPE_AWAKE_IN_BED, STAGE_TYPE_AWAKE_OUT_OF_BED)
-    val records =
-        readIntervals(
-            context,
-            SleepSessionRecord::class.java,
-            start.minusDays(1).atStartOfDay(zone).toInstant(),
-            end.plusDays(1).atStartOfDay(zone).toInstant(),
-        )
+    val from = start.minusDays(1).atStartOfDay(zone).toInstant()
+    val until = end.plusDays(1).atStartOfDay(zone).toInstant()
+    val records = try {
+        readIntervals(context, SleepSessionRecord::class.java, from, until)
+    } catch (error: HealthConnectException) {
+        if (error.errorCode != HealthConnectException.ERROR_SECURITY || hasHealthHistoryAccess(context)) throw error
+        // The previous evening can be outside the provider’s allowed history.
+        val request = ReadRecordsRequestUsingFilters.Builder(SleepSessionRecord::class.java).setPageSize(1).build()
+        val first = withTimeout(8000) { readRecordPage(context, request).records.firstOrNull() }
+            ?: return emptyList()
+        val readableFrom = maxOf(from, first.startTime)
+        if (readableFrom >= until) return emptyList()
+        if (readableFrom == from) throw error
+        readIntervals(context, SleepSessionRecord::class.java, readableFrom, until)
+    }
     val sessions =
         records.map { record ->
-            val length = Duration.between(record.startTime, record.endTime).seconds
-            val asleep = record.stages.filter { it.type in sleepStages }
-            val seconds =
-                if (asleep.isNotEmpty())
-                    asleep
-                        .sumOf { Duration.between(it.startTime, it.endTime).seconds }
-                        .coerceIn(0, length)
-                else
-                    (length -
-                            record.stages
-                                .filter { it.type in awakeStages }
-                                .sumOf { Duration.between(it.startTime, it.endTime).seconds })
-                        .coerceAtLeast(0)
+            val seconds = sleepSeconds(record.startTime, record.endTime, record.stages)
             HealthInterval(
                 record.startTime,
                 record.endTime,

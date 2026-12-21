@@ -1,19 +1,25 @@
 package dev.mirafit
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -27,6 +33,9 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+
+internal val BurnActiveColor = Color(0xFFFF881D)
+internal val BurnPassiveColor = Color(0xFF0092D9)
 
 internal enum class DiaryHealthLayout(val label: String) {
     OFF("Off"),
@@ -116,6 +125,7 @@ internal fun DiaryHealth(
     now: ZonedDateTime,
     openSleep: () -> Unit,
     openHealth: () -> Unit,
+    openReports: () -> Unit,
 ) {
     if (diary.healthLayout == DiaryHealthLayout.OFF) return
     val today = date == now.toLocalDate()
@@ -135,16 +145,25 @@ internal fun DiaryHealth(
     val sleep = timeline.forDay(diary, date, HealthMetric.SLEEP)
     val canRequestSleep = timeline.access.available && !timeline.access.canRead(HealthMetric.SLEEP)
     Panel {
-        Liner {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Heading("Activity")
-                if (timeline.samples.values.any { it.isNotEmpty() }) {
-                    val checked = timeline.checkedAt
-                        ?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-                    Hint(if (checked == null) "Health Connect" else "Health Connect · ${checked}")
+        Column {
+            Liner {
+                Row(
+                    Modifier.weight(1f).heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClickLabel = "Open activity reports", onClick = openReports),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Heading("Activity")
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
+                IconButton(openHealth) { Glyph(R.drawable.ic_health, "Open Health") }
             }
-            IconButton(openHealth) { Glyph(R.drawable.ic_health, "Open Health") }
+            if (timeline.samples.values.any { it.isNotEmpty() }) {
+                val checked = timeline.checkedAt?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+                Hint(if (checked == null) "Health Connect" else "Health Connect · $checked")
+            }
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact =
@@ -280,6 +299,8 @@ internal fun DiaryHealth(
 @Composable
 internal fun DiarySleepPage(diary: Diary, date: LocalDate, save: (Diary) -> Unit) {
     val metric = HealthMetric.SLEEP
+    val context = LocalContext.current
+    var settingsError by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     val timeline = rememberHealthTimeline(date, date, setOf(metric), refresh)
     val reading = timeline.forDay(diary, date, metric)
@@ -298,11 +319,25 @@ internal fun DiarySleepPage(diary: Diary, date: LocalDate, save: (Diary) -> Unit
         }
         if (pastOrToday && canRequestSleep) {
             TextButton({ requestSleep.launch(metric.permission) }) { Text("Allow sleep access") }
-        } else if (pastOrToday && timeline.access.canRead(metric)) {
-            if (timeline.checkedAt != null && timeline.samples[metric].isNullOrEmpty()) {
-                Hint("Check Sleep in Health Connect for this wake date. The app that tracked it needs to share its sleep sessions there.")
+        }
+        if (pastOrToday && timeline.access.available) {
+            if (timeline.access.canRead(metric)) {
+                val live = timeline.samples[metric]?.firstOrNull { it.day == date }
+                if (live == null) {
+                    if (reading != null) Hint(timeline.missing(metric))
+                    if (timeline.checkedAt != null && metric !in timeline.failed)
+                        Hint("Open Zepp to sync your watch, then check that Zepp can write Sleep in Health Connect.")
+                } else if (live != reading) {
+                    Hint("Health Connect · " + metric.display(live.value) + " · " + live.source)
+                }
+                TextButton({ refresh++ }, enabled = timeline.checkedAt != null) { Text("Refresh sleep") }
             }
-            TextButton({ refresh++ }, enabled = timeline.checkedAt != null) { Text("Check again") }
+            TextButton({
+                settingsError = runCatching {
+                    context.startActivity(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"))
+                }.isFailure
+            }) { Text("Open Health Connect settings") }
+            if (settingsError) Hint("Open Health Connect in Android Settings and check app permissions for Sleep.")
         }
     }
 
@@ -358,10 +393,10 @@ private fun BurnBar(share: BurnShare?, modifier: Modifier) {
             },
     ) {
         if (active > 0f) {
-            Spacer(Modifier.weight(active).fillMaxHeight().background(Color(0xFFFF881D)))
+            Spacer(Modifier.weight(active).fillMaxHeight().background(BurnActiveColor))
         }
         if (blue > 0f) {
-            Spacer(Modifier.weight(blue).fillMaxHeight().background(Color(0xFF0092D9)))
+            Spacer(Modifier.weight(blue).fillMaxHeight().background(BurnPassiveColor))
         }
         val gray = (1f - active - blue).coerceAtLeast(0f)
         if (gray > 0f) Spacer(Modifier.weight(gray))

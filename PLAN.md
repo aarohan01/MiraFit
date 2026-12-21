@@ -1,5 +1,13 @@
 # MiraFit project plan
 
+## 0.6.11 Reports and sleep
+
+[MiraFit-0.6.11.zip](https://chatgpt.com/library?file_id=libfile_312c7a6300548191a9df989c8e52d0ab&account_id=personal) contains the signed in-place update. All 104 Android tests passed. Lint reported 0 errors and 25 warnings. The package and signing certificate match 0.6.10.
+
+The signed in-place update adds the Trends view, three-month and year ranges, a simpler date picker, and direct navigation from the Diary Activity card. Repeat-all is inside Quick add. Recipe actions and entry editing are streamlined.
+
+Preview APKs are for visual review. Verify behavior and integrations with the relevant app build and source data. A live Zepp sleep transfer still needs verification on the Galaxy.
+
 ## 0.6.10 Diary actions, health history, and Year reports
 
 [MiraFit-0.6.10.zip](https://chatgpt.com/library?file_id=libfile_15991bc1d1d0819187031299be31a201&account_id=personal) contains the signed in-place update. All 101 Android tests passed. Lint reported 0 errors and 25 warnings. The APK matches the 0.6.9 package and certificate.

@@ -2,6 +2,13 @@ package dev.mirafit
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -16,21 +23,28 @@ import java.time.temporal.ChronoUnit
 private const val DAY_MS = 86400000L
 private val reportDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
-private enum class ReportPeriod(val label: String) {
-    DAY("Day"), WEEK("Week"), MONTH("Month"), YEAR("Year"), CUSTOM("Custom");
+internal enum class ReportPeriod(val label: String) {
+    DAY("Day"), WEEK("Week"), MONTH("Month"), THREE_MONTHS("3 mo"), YEAR("Year"), CUSTOM("Custom");
 
-    fun advance(day: LocalDate, amount: Long): LocalDate =
-        when (this) {
-            DAY -> day.plusDays(amount)
-            WEEK -> day.plusWeeks(amount)
-            MONTH -> day.plusMonths(amount)
-            YEAR -> day.plusYears(amount)
-            CUSTOM -> day
-        }
+    fun dates(day: LocalDate): Pair<LocalDate, LocalDate> = when (this) {
+        DAY -> range(day, 0)
+        WEEK -> range(day, 1)
+        MONTH -> range(day, 2)
+        THREE_MONTHS -> day.withDayOfMonth(1).minusMonths(2) to range(day, 2).second
+        YEAR -> range(day, 3)
+        CUSTOM -> error("Custom dates are selected by the user")
+    }
+
+    fun advance(day: LocalDate, amount: Long): LocalDate = when (this) {
+        DAY -> day.plusDays(amount)
+        WEEK -> day.plusWeeks(amount)
+        MONTH -> day.plusMonths(amount)
+        THREE_MONTHS -> day.plusMonths(3 * amount)
+        YEAR -> day.plusYears(amount)
+        CUSTOM -> day
+    }
 }
 
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Reports(
     d: Diary,
@@ -38,75 +52,128 @@ fun Reports(
     today: LocalDate,
     save: (Diary) -> Unit,
     openHealth: () -> Unit,
+    fromActivity: Boolean = false,
 ) {
     var day by remember { mutableStateOf(initial) }
-    var period by remember { mutableStateOf(ReportPeriod.WEEK) }
+    var period by remember { mutableStateOf(if (fromActivity) ReportPeriod.WEEK else ReportPeriod.THREE_MONTHS) }
     var section by remember { mutableIntStateOf(0) }
     var custom by remember { mutableStateOf(initial.minusDays(29) to initial) }
     var picking by remember { mutableStateOf(false) }
-    Chips(listOf("Nutrition", "Weight", "Activity"), section, flat = true) { section = it }
-    Chips(ReportPeriod.entries.map { it.label }, period.ordinal, flat = true) { index ->
-        val selected = ReportPeriod.entries[index]
-        if (selected == ReportPeriod.CUSTOM) picking = true else period = selected
+    var menu by remember { mutableStateOf(false) }
+    Liner {
+        Box(Modifier.weight(1f)) {
+            Chips(listOf("Trends", "Nutrition"), section, flat = true) { section = it }
+        }
+        Box {
+            IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "Report options") }
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text("Custom range") }, {
+                    menu = false
+                    picking = true
+                })
+            }
+        }
     }
-    val (start, end) = if (period == ReportPeriod.CUSTOM) custom else range(day, period.ordinal)
-    fun move(amount: Long) {
-        day = period.advance(day, amount)
-    }
+    val presets = ReportPeriod.entries.dropLast(1)
+    Chips(presets.map { it.label }, presets.indexOf(period), flat = true) { period = presets[it] }
+    val (start, end) = if (period == ReportPeriod.CUSTOM) custom else period.dates(day)
     Liner {
         if (period != ReportPeriod.CUSTOM)
-            IconButton({ move(-1) }) { Icon(Icons.Default.KeyboardArrowLeft, "Earlier") }
+            IconButton({ day = period.advance(day, -1) }) { Icon(Icons.Default.KeyboardArrowLeft, "Earlier") }
         TextButton(
             { if (period == ReportPeriod.CUSTOM) picking = true else day = today },
             Modifier.weight(1f),
         ) {
             Text(
-                if (period == ReportPeriod.YEAR) start.year.toString()
-                else if (start == end) start.format(reportDate)
-                else
-                    start.format(DateTimeFormatter.ofPattern("MMM d")) +
-                        " – " +
-                        end.format(reportDate)
+                when {
+                    period == ReportPeriod.YEAR -> start.year.toString()
+                    start == end -> start.format(reportDate)
+                    start.year == end.year -> start.format(DateTimeFormatter.ofPattern("MMM d")) + " – " + end.format(reportDate)
+                    else -> start.format(reportDate) + " – " + end.format(reportDate)
+                }
             )
         }
-        if (period != ReportPeriod.CUSTOM) IconButton({ move(1) }) { Icon(Icons.Default.KeyboardArrowRight, "Later") }
+        if (period != ReportPeriod.CUSTOM)
+            IconButton({ day = period.advance(day, 1) }) { Icon(Icons.Default.KeyboardArrowRight, "Later") }
     }
     if (picking) {
-        val picker =
-            rememberDateRangePickerState(
-                initialSelectedStartDateMillis = custom.first.toEpochDay() * DAY_MS,
-                initialSelectedEndDateMillis = custom.second.toEpochDay() * DAY_MS,
-            )
-        val first = picker.selectedStartDateMillis?.let { LocalDate.ofEpochDay(it / DAY_MS) }
-        val last = picker.selectedEndDateMillis?.let { LocalDate.ofEpochDay(it / DAY_MS) }
-        val maxSpan = first != null && last != null && ChronoUnit.DAYS.between(first, last) >= 366
-        DatePickerDialog(
-            onDismissRequest = { picking = false },
-            confirmButton = {
-                TextButton(
-                    {
-                        custom = first!! to last!!
-                        period = ReportPeriod.CUSTOM
-                        picking = false
-                    },
-                    enabled = first != null && last != null && !maxSpan,
-                ) {
-                    Text("Apply dates")
-                }
-            },
-            dismissButton = { TextButton({ picking = false }) { Text("Cancel") } },
-        ) {
-            DateRangePicker(
-                picker,
-                title = { Text(if (maxSpan) "Choose up to 366 days" else "Report dates") },
-            )
+        ReportDateDialog(custom, { picking = false }) { first, last ->
+            custom = first to last
+            period = ReportPeriod.CUSTOM
+            picking = false
         }
     }
-    val report = remember(d, start, end, today) { Report(d, start, end, today) }
-    when (section) {
-        0 -> NutritionReports(report, period, save)
-        1 -> WeightReports(d, start, end, day, save, openHealth)
-        else -> ActivityReports(d, start, end, openHealth)
+    if (section == 0) {
+        TrendReports(d, start, end, today, day, period, save, openHealth)
+    } else {
+        val report = remember(d, start, end, today) { Report(d, start, end, today) }
+        NutritionReports(report, period, save)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReportDateDialog(
+    initial: Pair<LocalDate, LocalDate>,
+    close: () -> Unit,
+    apply: (LocalDate, LocalDate) -> Unit,
+) {
+    val picker = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = initial.first.toEpochDay() * DAY_MS,
+        initialSelectedEndDateMillis = initial.second.toEpochDay() * DAY_MS,
+    )
+    val first = picker.selectedStartDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY_MS)) }
+    val last = picker.selectedEndDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY_MS)) }
+    val tooLong = first != null && last != null && ChronoUnit.DAYS.between(first, last) >= 366
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
+            Surface(
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(max = minOf(maxHeight, 640.dp)),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Column {
+                    Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+                        Liner {
+                            Box(Modifier.weight(1f)) { Heading("Report dates") }
+                            val calendar = picker.displayMode == DisplayMode.Picker
+                            IconButton({ picker.displayMode = if (calendar) DisplayMode.Input else DisplayMode.Picker }) {
+                                Icon(if (calendar) Icons.Default.Edit else Icons.Default.DateRange,
+                                    if (calendar) "Type dates" else "Show calendar")
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Hint("From")
+                                Text(first?.format(reportDate) ?: "Select start")
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Hint("To")
+                                Text(last?.format(reportDate) ?: "Select end")
+                            }
+                        }
+                        if (tooLong) Text("Choose up to 366 days", color = MaterialTheme.colorScheme.error)
+                    }
+                    HorizontalDivider()
+                    DateRangePicker(
+                        picker,
+                        modifier = Modifier.weight(1f, fill = false),
+                        title = null,
+                        headline = null,
+                        showModeToggle = false,
+                        colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(close) { Text("Cancel") }
+                        TextButton({ apply(checkNotNull(first), checkNotNull(last)) },
+                            enabled = first != null && last != null && !tooLong) { Text("Apply dates") }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -274,7 +341,7 @@ private fun NutritionReports(report: Report, period: ReportPeriod, save: (Diary)
             )
         } ?: Hint("Past days with food logged are included automatically unless you exclude them.")
     }
-    if (period in setOf(ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.YEAR)) {
+    if (period in setOf(ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.THREE_MONTHS, ReportPeriod.YEAR)) {
         val last = period.advance(start, -1)
         val stop = minOf(end, today.minusDays(1))
         val span = ChronoUnit.DAYS.between(start, stop)
@@ -358,11 +425,11 @@ private fun WeightReports(
     start: LocalDate,
     end: LocalDate,
     anchor: LocalDate,
+    timeline: HealthTimeline,
+    monthLabels: Boolean,
     save: (Diary) -> Unit,
-    openHealth: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
-    val timeline = rememberHealthTimeline(start.minusDays(6), end, setOf(HealthMetric.WEIGHT))
     val all = reportHealthSeries(d, timeline, HealthMetric.WEIGHT, start.minusDays(6), end)
     val readings = all.filter { it.day >= start }
     val trend = weeklyWeightTrend(all, start, end)
@@ -375,6 +442,19 @@ private fun WeightReports(
         }
         return
     }
+    ReportChart(
+        "Weight trend",
+        start,
+        end,
+        listOf(
+            ChartTrack("Weight", readings, c.primary),
+            ChartTrack("7-day average", trend, c.tertiary),
+        ),
+        { it.f() + " kg" },
+        "Log a weight or connect a scale through Health Connect.",
+        scaleFromZero = false,
+        monthLabels = monthLabels,
+    )
     val latest = readings.lastOrNull()
     Panel {
         Liner {
@@ -392,36 +472,19 @@ private fun WeightReports(
             }
         }
         trend.lastOrNull()?.let { Hint("7-day trend · " + it.value.f() + " kg") }
-    }
-    ReportChart(
-        "Weight trend",
-        start,
-        end,
-        listOf(
-            ChartTrack("Weight", readings, c.primary),
-            ChartTrack("7-day average", trend, c.tertiary),
-        ),
-        { it.f() + " kg" },
-        "Log a weight or connect a scale through Health Connect.",
-        scaleFromZero = false,
-    )
-    Panel {
-        Heading("Weigh-ins")
-        if (readings.isEmpty()) Hint(timeline.missing(HealthMetric.WEIGHT))
-        readings.asReversed().take(if (expanded) readings.size else 8).forEach { point ->
-            Liner {
-                Column(Modifier.weight(1f)) {
-                    NameAndValue(point.day.format(reportDate), point.value.f() + " kg")
-                    point.detail?.let { Hint(it) }
+        if (readings.isNotEmpty()) {
+            TextButton({ expanded = !expanded }) { Text(if (expanded) "Hide weigh-ins" else "Show weigh-ins") }
+            if (expanded)
+                readings.asReversed().forEach { point ->
+                    Liner {
+                        Column(Modifier.weight(1f)) {
+                            NameAndValue(point.day.format(reportDate), point.value.f() + " kg")
+                            point.detail?.let { Hint(it) }
+                        }
+                        TextButton({ edit = point.day }) { Text("Edit") }
+                    }
                 }
-                TextButton({ edit = point.day }) { Text("Edit") }
-            }
         }
-        if (readings.size > 8)
-            TextButton({ expanded = !expanded }) {
-                Text(if (expanded) "Show recent" else "Show all weigh-ins")
-            }
-        TextButton(openHealth) { Text("Open Health") }
     }
 }
 
@@ -471,26 +534,73 @@ private fun WeightEntry(
     }
 }
 
-@Composable
-private fun ActivityReports(d: Diary, start: LocalDate, end: LocalDate, openHealth: () -> Unit) {
-    val metrics = listOf(
-        HealthMetric.STEPS, HealthMetric.SLEEP, HealthMetric.ACTIVE, HealthMetric.WORKOUT, HealthMetric.TOTAL,
-    )
-    val timeline = rememberHealthTimeline(start, end, metrics.toSet())
-    val c = MaterialTheme.colorScheme
-    metrics.forEachIndexed { index, metric ->
-        val points = reportHealthSeries(d, timeline, metric, start, end)
-        val title = if (metric == HealthMetric.TOTAL) "Total burned" else metric.title
-        ReportChart(
-            title,
-            start,
-            end,
-            listOf(
-                ChartTrack(title, points, if (index % 2 == 0) c.primary else c.tertiary, bars = true)
-            ),
-            metric::display,
-            timeline.missing(metric),
-        )
+private fun monthlyHealthAverage(points: List<ChartValue>): List<ChartValue> =
+    points.groupBy { it.day.withDayOfMonth(1) }.map { (month, values) ->
+        val count = values.size
+        ChartValue(month, values.map { it.value }.average(), if (count == 1) "1 recorded day" else "$count recorded days")
     }
+
+@Composable
+private fun TrendReports(
+    d: Diary,
+    start: LocalDate,
+    end: LocalDate,
+    today: LocalDate,
+    anchor: LocalDate,
+    period: ReportPeriod,
+    save: (Diary) -> Unit,
+    openHealth: () -> Unit,
+) {
+    val metrics = setOf(HealthMetric.TOTAL, HealthMetric.ACTIVE, HealthMetric.STEPS, HealthMetric.WEIGHT, HealthMetric.SLEEP)
+    val timeline = rememberHealthTimeline(start.minusDays(6), end, metrics)
+    val monthly = period == ReportPeriod.YEAR
+    val monthLabels = monthly || period == ReportPeriod.THREE_MONTHS
+    fun values(metric: HealthMetric): List<ChartValue> = reportHealthSeries(d, timeline, metric, start, end)
+    val total = values(HealthMetric.TOTAL)
+    val active = values(HealthMetric.ACTIVE)
+    val completedTotal = total.filter { it.day < today }
+    val completedActive = active.filter { it.day < today }
+    val displayedTotal = if (monthly) monthlyHealthAverage(completedTotal) else total
+    val totalsByDate = displayedTotal.associateBy { it.day }
+    val totalDates = completedTotal.groupBy { it.day.withDayOfMonth(1) }
+    val activeDates = completedActive.groupBy { it.day.withDayOfMonth(1) }
+    val displayedActive = (if (monthly) monthlyHealthAverage(completedActive) else active).map { point ->
+        val totalPoint = totalsByDate[point.day] ?: return@map point
+        val unlikeSamples = monthly && totalDates[point.day]?.map { it.day } != activeDates[point.day]?.map { it.day }
+        if (point.value <= totalPoint.value && !unlikeSamples) point
+        else point.copy(markerOnly = true, detail = listOfNotNull(point.detail, "Separate reading").joinToString(" · "))
+    }
+    ReportChart(
+        "Calories burned", start, end,
+        listOf(
+            ChartTrack("Total", displayedTotal, BurnPassiveColor, bars = true),
+            ChartTrack("Active", displayedActive, BurnActiveColor, bars = true),
+        ),
+        HealthMetric.TOTAL::display,
+        timeline.missing(HealthMetric.TOTAL),
+        monthLabels = monthLabels,
+        monthlyValues = monthly,
+        overlayBars = true,
+        subtitle = if (monthly) "Daily average by month" else null,
+    )
+    val steps = values(HealthMetric.STEPS)
+    ReportChart(
+        "Steps", start, end,
+        listOf(ChartTrack("Steps", if (monthly) monthlyHealthAverage(steps.filter { it.day < today }) else steps,
+            MaterialTheme.colorScheme.primary, bars = true)),
+        HealthMetric.STEPS::display, timeline.missing(HealthMetric.STEPS),
+        monthLabels = monthLabels, monthlyValues = monthly,
+        subtitle = if (monthly) "Daily average by month" else null,
+    )
+    WeightReports(d, start, end, anchor, timeline, monthLabels, save)
+    val sleep = values(HealthMetric.SLEEP)
+    ReportChart(
+        "Sleep", start, end,
+        listOf(ChartTrack("Sleep", if (monthly) monthlyHealthAverage(sleep) else sleep,
+            MaterialTheme.colorScheme.tertiary, bars = true)),
+        HealthMetric.SLEEP::display, timeline.missing(HealthMetric.SLEEP),
+        monthLabels = monthLabels, monthlyValues = monthly,
+        subtitle = if (monthly) "Average sleep by month" else "By wake date",
+    )
     TextButton(openHealth) { Text("Open Health") }
 }

@@ -116,7 +116,10 @@ fun AddSheet(
     val d = original.include(extras.values, parts)
     val total = runCatching { parts.map { d.calc(it) }.total() }.getOrNull()
     val current = d.log.filter { it.date == date.toString() }.map { it.n }.total()
-    val prev = d.log.filter { it.date == date.minusDays(1).toString() && it.category == category }
+    val priorMeals = d.log.filter { it.date == date.minusDays(1).toString() }
+    val prev = priorMeals.filter { it.category == category }
+    var repeatAll by remember { mutableStateOf(false) }
+    if (repeatAll) RepeatMealsDialog(original, date, null, { repeatAll = false }, done)
     val energy = calories.toDoubleOrNull()
     val pro = protein.toDoubleOrNull()
     val valid =
@@ -246,6 +249,9 @@ fun AddSheet(
             return@Sheet
         }
         if (quick) {
+            if (priorMeals.isNotEmpty()) {
+                TextButton({ repeatAll = true }) { Text("Repeat all of yesterday’s meals") }
+            }
             Input("Description", label) { label = it }
             Input("Calories", calories, true) { calories = it }
             Input("Protein in grams (optional)", protein, true) { protein = it }

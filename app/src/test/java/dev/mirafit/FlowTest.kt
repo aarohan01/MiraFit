@@ -62,11 +62,13 @@ class FlowTest {
         waitFor("Breakfast")
         text("Kitchen").performClick()
         text("Recipes").performClick()
-        val action = ui.onNodeWithContentDescription("Delete Chicken gravy • example")
+        val action = ui.onNodeWithContentDescription("Actions for Chicken gravy • example")
         action.performScrollTo().performClick()
+        text("Delete").performClick()
         text("Cancel").performClick()
         text("Chicken gravy • example").assertExists()
         action.performScrollTo().performClick()
+        text("Delete").performClick()
         text("Delete recipe").performClick()
         waitFor("Undo")
         text("Chicken gravy • example").assertDoesNotExist()
@@ -124,6 +126,7 @@ class FlowTest {
         text("Undo").assertDoesNotExist()
         text("Reports").performClick()
         text("Undo").assertDoesNotExist()
+        tap("Nutrition")
         text("By meal").assertExists()
         tap("Year")
         text(java.time.LocalDate.now().year.toString()).assertExists()
@@ -295,7 +298,7 @@ class FlowTest {
         tap("Save readings")
         waitFor("Undo")
         text("Reports").performClick()
-        ui.onNodeWithText("Steps 7400", substring = true).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Steps  7,400").performScrollTo().assertIsDisplayed()
         text("Undo").assertDoesNotExist()
     }
 
@@ -327,18 +330,17 @@ class FlowTest {
                 .fetchSemanticsNode().boundsInRoot
         Assert.assertTrue(compactBar.left - compact.left < compact.width * 0.05f)
         captureSearch("Diary-health-compact")
-        text("Reports").performClick()
-        text("Calorie intake").assertExists()
-        tap("Weight")
+        tap("Activity")
+        text("Trends").assertIsSelected()
+        text("Week").assertIsSelected()
+        text("Calories burned").assertExists()
         tap("Log weight")
-        ui.onNode(hasSetTextAction() and hasText("Weight (kg)")).performTextInput("86.7")
-        text("Save weight").performClick()
+        ui.onNode(hasSetTextAction() and hasText("Weight (kg)")).performScrollTo().performTextInput("86.7")
+        tap("Save weight")
         waitFor("Undo")
         ui.onNodeWithContentDescription("Weight trend graph, 1 recorded days").assertExists()
         captureSearch("Reports-weight")
-        tap("Activity")
-        text("Workout calories").assertExists()
-        text("Sleep").assertExists()
+        text("Sleep").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -394,6 +396,8 @@ class FlowTest {
             swipe(Offset(left + 24f, top + 40f), Offset(right - 24f, top + 40f))
         }
         text("Reports").performClick()
+        tap("Nutrition")
+        tap("Week")
         tap("Exclude from averages")
         waitFor("Include in averages")
         text(yesterday.toString() + " · excluded").assertExists()
@@ -439,12 +443,25 @@ class FlowTest {
         ui.activityRule.scenario.recreate()
         waitFor("Breakfast")
         text("Reports").performClick()
+        text("3 mo").assertIsSelected()
         tap("Month")
+        tap("Nutrition")
         ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days").assertExists()
         captureSearch("Reports-nutrition")
-        tap("Weight")
-        ui.onNodeWithContentDescription("Weight trend graph, 6 recorded days").assertExists()
-        captureSearch("Reports-weight-trend")
+        tap("Trends")
+        val chart = ui.onNodeWithContentDescription("Weight trend graph, 6 recorded days")
+        chart.performScrollTo().assertIsDisplayed()
+        tap("Year")
+        text(today.year.toString()).assertIsDisplayed()
+        chart.performScrollTo().assertIsDisplayed()
+        captureSearch("Reports-weight-year")
+        ui.onNodeWithContentDescription("Report options").performScrollTo().performClick()
+        text("Custom range").performClick()
+        text("Report dates").assertIsDisplayed()
+        text("From").assertIsDisplayed()
+        text("To").assertIsDisplayed()
+        text("Apply dates").performClick()
+        text("Report dates").assertDoesNotExist()
     }
 
     @Test
@@ -590,10 +607,40 @@ class FlowTest {
     }
 
     @Test
+    fun kitchenRecipeMenuCopiesIntoADraft() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        ui.onNodeWithContentDescription("Actions for Chicken gravy • example").performScrollTo().performClick()
+        text("Copy").performClick()
+        ui.onNode(hasSetTextAction() and hasText("Chicken gravy • example copy")).assertExists()
+        text("Save recipe").performClick()
+        ui.waitUntil(10000) {
+            ui.onAllNodesWithContentDescription("Actions for Chicken gravy • example copy").fetchSemanticsNodes().isNotEmpty()
+        }
+        text("Chicken gravy • example").assertExists()
+    }
+
+    @Test
+    fun sleepCountsSessionOnlyOnceWhenProviderPhasesOverlap() {
+        val start = java.time.Instant.parse("2026-12-20T06:00:00Z")
+        val end = start.plusSeconds(8 * 3600L)
+        val light = android.health.connect.datatypes.SleepSessionRecord.StageType.STAGE_TYPE_SLEEPING_LIGHT
+        val awake = android.health.connect.datatypes.SleepSessionRecord.StageType.STAGE_TYPE_AWAKE
+        fun stage(from: Long, to: Long, type: Int) =
+            android.health.connect.datatypes.SleepSessionRecord.Stage(start.plusSeconds(from), start.plusSeconds(to), type)
+        Assert.assertEquals(8 * 3600L, sleepSeconds(start, end, emptyList()))
+        Assert.assertEquals(7 * 3600L, sleepSeconds(start, end, listOf(stage(1800, 5400, awake))))
+        Assert.assertEquals(7 * 3600L,
+            sleepSeconds(start, end, listOf(stage(0, 14400, light), stage(10800, 25200, light))))
+    }
+
+    @Test
     fun repeatOnNextDate() {
         waitFor("Breakfast")
         val today = java.time.LocalDate.now()
-        val base = range(today, 1).first
+        val base = today.minusDays(1)
+        ui.onNodeWithContentDescription(today.toString()).assertIsSelected()
+        ui.onNodeWithContentDescription(today.plusDays(1).toString()).assertDoesNotExist()
         ui.onNodeWithContentDescription(base.toString()).performClick()
         ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
         plus("Egg. • Boiled.")
@@ -603,7 +650,8 @@ class FlowTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         ui.onNodeWithContentDescription(base.plusDays(1).toString()).performClick()
-        tap("Repeat yesterday’s meals")
+        tap("Quick add")
+        tap("Repeat all of yesterday’s meals")
         text("Repeat").performClick()
         waitFor("Egg.")
         text("1722").assertExists()

@@ -16,6 +16,8 @@ Build the debug variant and test it on an emulator. Check the diff, commit the c
 
 Run `./gradlew testDebugUnitTest lintDebug assembleDebug`, or use `.\gradlew.bat` on Windows. Reports are under `app/build/reports/`. The [testing guide](TESTING.md) includes real-device checks. Run `python mcp/test_server.py` after installing `mcp/requirements.txt` for local MCP changes, and run `node inbox/check.mjs` for inbox changes.
 
+Use preview APKs for layout and visual review. Verify functional changes separately using the production app path and the relevant real-device or integration checks.
+
 ## Build variants and signing
 
 | Variant | Use |

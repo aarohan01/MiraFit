@@ -86,30 +86,29 @@ fun LogForm(
     initial: Food?,
     defaultPortion: Portion?,
     edit: Entry?,
-    onSave: (Food, Portion, Int, LocalDate, Boolean) -> Unit,
-    remove: () -> Unit,
+    onSave: (Food, Portion, Int, LocalDate) -> Unit,
 ) {
     var food by remember { mutableStateOf(initial) }
     var category by remember { mutableIntStateOf(cat) }
     var day by remember { mutableStateOf(date) }
-    var copy by remember { mutableStateOf(false) }
-    DateStrip(day) { day = it }
-    Chips(d.categories, category) { category = it }
+    if (edit == null) {
+        DateStrip(day) { day = it }
+        Chips(d.categories, category) { category = it }
+    } else {
+        Hint(d.categories[edit.category] + " · " + edit.date)
+    }
     val f = food
     if (f == null) Catalog(d, { food = it })
     else
         Panel {
-            if (edit != null)
-                Chips(listOf("Edit", "Copy as new"), if (copy) 1 else 0) { copy = it == 1 }
             Quantity(
                 f,
                 (edit?.portion ?: defaultPortion)?.takeIf { it.food == f.key },
-                if (edit == null || copy) "Log portion" else "Save entry",
+                if (edit == null) "Log portion" else "Save entry",
             ) {
-                onSave(f, it, category, day, copy)
+                onSave(f, it, category, day)
             }
-            TextButton({ food = null }) { Text("Choose another food") }
-            if (edit != null && !copy) TextButton(remove) { Text("Remove entry") }
+            TextButton({ food = null }) { Text(if (edit == null) "Choose another food" else "Replace food") }
         }
 }
 

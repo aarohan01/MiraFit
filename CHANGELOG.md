@@ -1,5 +1,13 @@
 # MiraFit changelog
 
+## 0.6.11
+
+- Open Reports on four charts for total and active calories burned, steps, weight, and sleep. Keep Nutrition separate and add three-month and calendar-year ranges.
+- Move Custom range into report options and give it separate From and To fields. Put the weight chart above the latest reading.
+- Open Trends from the Diary Activity heading. Keep Quick add at the right and put repeat-all inside it.
+- Show a rolling Diary calendar, streamline entry editing, and add Edit, Copy, and Delete to recipe menus.
+- Read overnight sleep sessions by wake date, count overlapping stages once, and show sleep permissions, sources, and refresh status.
+
 ## 0.6.10
 
 - Shortened the Activity bar and moved Health Connect access to Activity and Settings.

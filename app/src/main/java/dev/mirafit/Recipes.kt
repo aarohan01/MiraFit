@@ -34,11 +34,27 @@ fun DeleteDialog(target: Food, close: () -> Unit, yes: () -> Unit) {
 }
 
 @Composable
+private fun RecipeActions(recipe: Food, edit: (Food, Boolean) -> Unit, delete: () -> Unit) {
+    var expanded by remember(recipe.key) { mutableStateOf(false) }
+    Box {
+        IconButton({ expanded = true }, Modifier.size(44.dp)) {
+            Icon(Icons.Default.MoreVert, "Actions for " + recipe.name, Modifier.size(20.dp))
+        }
+        DropdownMenu(expanded, { expanded = false }) {
+            DropdownMenuItem({ Text("Edit") }, { expanded = false; edit(recipe, false) })
+            DropdownMenuItem({ Text("Copy") }, { expanded = false; edit(recipe, true) })
+            DropdownMenuItem({ Text("Delete", color = MaterialTheme.colorScheme.error) }, { expanded = false; delete() })
+        }
+    }
+}
+
+@Composable
 fun Kitchen(
     d: Diary,
     save: (Diary) -> Unit,
     view: (Food) -> Unit,
     create: (Boolean) -> Unit,
+    editRecipe: (Food, Boolean) -> Unit,
     initialSection: Int = 0,
     keyboardVisible: Boolean = false,
 ) {
@@ -99,14 +115,7 @@ fun Kitchen(
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                if (f.recipe)
-                                    IconButton({ pending = f }, Modifier.size(40.dp)) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            "Delete " + f.name,
-                                            Modifier.size(19.dp),
-                                        )
-                                    }
+                                if (f.recipe) RecipeActions(f, editRecipe) { pending = f }
                             }
                         }
                     } else {
@@ -184,15 +193,7 @@ fun Kitchen(
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            if (f.recipe)
-                                IconButton({ pending = f }, Modifier.size(40.dp)) {
-                                    Icon(
-                                        Icons.Default.Delete,
-                                        "Delete " + f.name,
-                                        Modifier.size(19.dp),
-                                        MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                            if (f.recipe) RecipeActions(f, editRecipe) { pending = f }
                         }
                     }
                 }

@@ -95,6 +95,7 @@ internal fun healthSource(context: Context, packages: Set<String>): String =
         .map { name ->
             when (name) {
                 "com.huami.watch.hmwatchmanager" -> "Zepp"
+                "com.etekcity.vesyncplatform" -> "VeSync"
                 "com.sec.android.app.shealth" -> "Samsung Health"
                 "com.google.android.apps.fitness" -> "Google Fit"
                 else ->
@@ -239,7 +240,7 @@ internal fun savedHealthSample(
         when {
             savedSource.endsWith("earlier values") -> "MiraFit"
             savedSource.startsWith("Health Connect") -> "Health Connect"
-            else -> savedSource
+            else -> savedSource.replace("com.etekcity.vesyncplatform", "VeSync")
         }
     return HealthSample(value, day, source)
 }
@@ -285,6 +286,7 @@ internal fun rememberHealthTimeline(
     if (waiting.checkedAt != null) return waiting
     return key(start, end, metrics, access) {
         produceState(waiting, refresh, resume) {
+            value = waiting
             val timeline = loadHealthTimeline(context, start, end, metrics)
             val recent = LocalDate.now().minusDays(29)
             value = if (timeline.failed.isNotEmpty() && start < recent && end >= recent &&

@@ -285,6 +285,7 @@ fun Tracker() {
                 return
             }
     var tab by remember { mutableIntStateOf(0) }
+    var reportsFromActivity by remember { mutableStateOf(false) }
     var kitchenSection by remember { mutableIntStateOf(0) }
     var page by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(LocalDate.now()) }
@@ -484,7 +485,15 @@ fun Tracker() {
         }
         "date" -> {
             val calendar =
-                rememberDatePickerState(initialSelectedDateMillis = date.toEpochDay() * 86400000L)
+                rememberDatePickerState(
+                    initialSelectedDateMillis = date.toEpochDay() * 86_400_000L,
+                    initialDisplayedMonthMillis = date.toEpochDay() * 86_400_000L,
+                    selectableDates = object : SelectableDates {
+                        override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                            Math.floorDiv(utcTimeMillis, 86_400_000L) <= now.toLocalDate().toEpochDay()
+                        override fun isSelectableYear(year: Int): Boolean = year <= now.year
+                    },
+                )
             DatePickerDialog(
                 onDismissRequest = dismiss,
                 confirmButton = {
@@ -518,7 +527,10 @@ fun Tracker() {
                 if (page == "" && !keyboardVisible)
                     BottomTabs(
                         tab,
-                        { tab = it },
+                        {
+                            if (tab != 2 && it == 2) reportsFromActivity = false
+                            tab = it
+                        },
                         {
                             if (tab == 1) sheet = "kitchen"
                             else if (tab == 3) sheet = "reading" else add()
@@ -639,6 +651,11 @@ fun Tracker() {
                             page = if (f.recipe) "Recipe" else "Food"
                         },
                         { scan -> createFood(false, scan) },
+                        { recipe, copy ->
+                            chosen = recipe
+                            replacing = !copy
+                            page = "Build recipe"
+                        },
                         kitchenSection,
                         keyboardVisible,
                     )
@@ -667,14 +684,14 @@ fun Tracker() {
                                         chosen,
                                         initialPortion,
                                         edit,
-                                        { selectedFood, p, k, day, duplicate ->
+                                        { selectedFood, p, k, day ->
                                             save(
                                                 d.include(listOf(selectedFood), listOf(p))
                                                     .put(
                                                         day.toString(),
                                                         k,
                                                         p,
-                                                        if (duplicate) id() else edit?.key ?: id(),
+                                                        edit?.key ?: id(),
                                                     )
                                             ) {
                                                 selectDate(day)
@@ -682,7 +699,6 @@ fun Tracker() {
                                                 close()
                                             }
                                         },
-                                        { save(d.copy(log = d.log - edit!!)) { close() } },
                                     )
                                 "Food label" ->
                                     FoodEditor(chosen, scanning && chosen == null, d.foods) { f ->
@@ -715,7 +731,7 @@ fun Tracker() {
                                 else ->
                                     when (tab) {
                                         0 -> {
-                                            if (d.hideDiaryWeek != true) Week(d, date) { selectDate(it) }
+                                            if (d.hideDiaryWeek != true) Week(d, date, now.toLocalDate()) { selectDate(it) }
                                             Daily(
                                                 d,
                                                 date,
@@ -724,6 +740,10 @@ fun Tracker() {
                                                 { add(quick = true) },
                                                 { tab = 3 },
                                                 { sheet = "sleep" },
+                                                {
+                                                    reportsFromActivity = true
+                                                    tab = 2
+                                                },
                                                 { entry -> save(d.copy(log = d.log - entry)) },
                                                 { entry, duplicate ->
                                                     transfer = EntryTransfer(entry, duplicate)
@@ -740,7 +760,7 @@ fun Tracker() {
                                                 }
                                             }
                                         }
-                                        2 -> Reports(d, date, now.toLocalDate(), commit) { tab = 3 }
+                                        2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, reportsFromActivity)
                                         3 -> {
                                             HealthConnection(d.health)
                                             DateStrip(date) { selectDate(it) }
