@@ -1,0 +1,54 @@
+# TESTING ONLY. Drop this commit before merging into main.
+# Builds the side-by-side MiraFit Debug app and keeps the results as run artifacts.
+name: Preview build
+
+"on":
+  push:
+    branches: ["claude/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: tests
+            task: testDebugUnitTest
+          - name: lint
+            task: lintDebug
+          - name: apk
+            task: assembleDebug
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      # Reuse one throwaway debug key so later previews update earlier ones.
+      - uses: actions/cache@v4
+        if: matrix.name == 'apk'
+        with:
+          path: ~/.android/debug.keystore
+          key: preview-debug-key
+      - run: ./gradlew --no-daemon ${{ matrix.task }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/test-results/testDebugUnitTest/*.xml
+            app/build/previews/Reports*.png
+            app/build/previews/Settings*.png
+            app/build/reports/lint-results-debug.txt
