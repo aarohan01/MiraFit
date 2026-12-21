@@ -21,21 +21,6 @@ fun Settings(d: Diary, save: (Diary) -> Unit) {
     var fat by remember(d.fatTarget) { mutableStateOf(d.fatTarget.f()) }
     var fiber by remember(d.fiberTarget) { mutableStateOf(d.fiberTarget.f()) }
     Panel {
-        Heading("Appearance")
-        MotionSettings()
-        HorizontalDivider()
-        ThemeGrid()
-    }
-    Panel {
-        Heading("Diary health summary")
-        Column(Modifier.semantics { testTag = "Diary health layout settings" }) {
-            Chips(DiaryHealthLayout.entries.map { it.label }, d.healthLayout.ordinal) {
-                save(d.copy(diaryHealthLayout = DiaryHealthLayout.entries[it].name))
-            }
-        }
-        Hint("Show steps, sleep, workout calories and total burn above your meals.")
-    }
-    Panel {
         Heading("Daily targets")
         Liner {
             Input("Calories", kcal, true, Modifier.weight(1f)) { kcal = it }
@@ -61,51 +46,9 @@ fun Settings(d: Diary, save: (Diary) -> Unit) {
             )
         }
         Hint(
-            "These are editable tracking targets. Calories, carbohydrates and fat turn orange at 85% and red above 100%. Protein and fiber turn green when you reach your goal."
+            "These are editable tracking targets. Calories, carbohydrates and fat stay green up to the target, turn orange up to 10% over and red beyond that. Protein and fiber turn green when you reach your goal."
         )
     }
-    Panel {
-        Heading("Meal categories")
-        d.categories.forEachIndexed { i, n ->
-            var v by remember(i, n) { mutableStateOf(n) }
-            Liner {
-                Input("Meal " + (i + 1), v, false, Modifier.weight(1f)) { v = it }
-                if (v != n)
-                    TextButton(
-                        {
-                            save(
-                                d.copy(
-                                    categories =
-                                        d.categories.toMutableList().also { it[i] = v.trim() }
-                                )
-                            )
-                        },
-                        enabled = v.isNotBlank() && v.trim() !in d.categories,
-                    ) {
-                        Text("Save")
-                    }
-                else
-                    TextButton(
-                        { save(d.copy(hidden = d.hidden.toggle(i))) },
-                        enabled = i in d.hidden || d.categories.size - d.hidden.size > 1,
-                    ) {
-                        Text(if (i in d.hidden) "Show" else "Hide")
-                    }
-            }
-        }
-        var add by remember { mutableStateOf("") }
-        Input("New category", add) { add = it }
-        TextButton(
-            {
-                save(d.copy(categories = d.categories + add.trim()))
-                add = ""
-            },
-            enabled = add.isNotBlank() && add.trim() !in d.categories,
-        ) {
-            Text("Add category")
-        }
-    }
-    MiraPanel(d, save)
     var pass by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf<Diary?>(null) }
@@ -185,19 +128,99 @@ fun Settings(d: Diary, save: (Diary) -> Unit) {
         }
     }
     val previousSnapshot = remember { recoverySnapshotFile(c) }
-    if (previousSnapshot.baseFile.isFile) {
+    var hasPrevious by remember { mutableStateOf(previousSnapshot.baseFile.isFile) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (hasPrevious) {
         Panel {
             Heading("Previous recovery copy")
             Hint(
-                "MiraFit kept your earlier snapshot before a restore. Export it to an encrypted file for safekeeping."
+                "MiraFit kept your earlier snapshot before a restore. It is stored unencrypted on this phone and is replaced by the next recovery restore. Export it to an encrypted file for safekeeping."
             )
             RecoveryExportButton(pass, "Export previous recovery copy") {
                 previousSnapshot.openRead().bufferedReader().use { it.readText() }
             }
+            TextButton({ confirmDelete = true }) { Text("Delete previous copy") }
         }
     }
+    if (confirmDelete)
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete previous recovery copy?") },
+            text = {
+                Text(
+                    "This removes the only copy of your diary from before the restore. Export it first if you might need it."
+                )
+            },
+            confirmButton = {
+                TextButton({
+                    previousSnapshot.delete()
+                    hasPrevious = previousSnapshot.baseFile.isFile
+                    confirmDelete = false
+                }) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } },
+        )
     AutoPanel(pass)
     HealthTransfer(d, pass, save)
+    Panel {
+        Heading("Diary health summary")
+        Column(Modifier.semantics { testTag = "Diary health layout settings" }) {
+            Chips(DiaryHealthLayout.entries.map { it.label }, d.healthLayout.ordinal) {
+                save(d.copy(diaryHealthLayout = DiaryHealthLayout.entries[it].name))
+            }
+        }
+        Hint("Show steps, sleep, workout calories and total burn above your meals.")
+    }
+    Panel {
+        Heading("Meal categories")
+        d.categories.forEachIndexed { i, n ->
+            var v by remember(i, n) { mutableStateOf(n) }
+            Liner {
+                Input("Meal " + (i + 1), v, false, Modifier.weight(1f)) { v = it }
+                if (v != n)
+                    TextButton(
+                        {
+                            save(
+                                d.copy(
+                                    categories =
+                                        d.categories.toMutableList().also { it[i] = v.trim() }
+                                )
+                            )
+                        },
+                        enabled = v.isNotBlank() && v.trim() !in d.categories,
+                    ) {
+                        Text("Save")
+                    }
+                else
+                    TextButton(
+                        { save(d.copy(hidden = d.hidden.toggle(i))) },
+                        enabled = i in d.hidden || d.categories.size - d.hidden.size > 1,
+                    ) {
+                        Text(if (i in d.hidden) "Show" else "Hide")
+                    }
+            }
+        }
+        var add by remember { mutableStateOf("") }
+        Input("New category", add) { add = it }
+        TextButton(
+            {
+                save(d.copy(categories = d.categories + add.trim()))
+                add = ""
+            },
+            enabled = add.isNotBlank() && add.trim() !in d.categories,
+        ) {
+            Text("Add category")
+        }
+    }
+    MiraPanel(d, save)
+    Panel {
+        Heading("Appearance")
+        MotionSettings()
+        HorizontalDivider()
+        ThemeGrid()
+    }
     preview?.let { v ->
         AlertDialog(
             onDismissRequest = { preview = null },

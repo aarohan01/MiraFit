@@ -45,10 +45,11 @@ internal fun validLocalHealth(raw: String?): Map<String, Reading> {
     return runCatching {
             val health = JsonParser.parseString(raw).asJsonObject.get("health")
             val type = object : TypeToken<Map<String, Reading>>() {}.type
-            Gson()
-                .fromJson<Map<String, Reading>>(health, type)
-                .orEmpty()
-                .also(::validateHealthHistory)
+            // Keep every reading that is still valid instead of dropping all of them
+            // because of one bad entry.
+            Gson().fromJson<Map<String, Reading>>(health, type).orEmpty().filter { entry ->
+                runCatching { validateHealthHistory(mapOf(entry.key to entry.value)) }.isSuccess
+            }
         }
         .getOrDefault(emptyMap())
 }
