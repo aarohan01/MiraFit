@@ -18,7 +18,13 @@ private val reportDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Reports(d: Diary, initial: LocalDate, save: (Diary) -> Unit, openHealth: () -> Unit) {
+fun Reports(
+    d: Diary,
+    initial: LocalDate,
+    today: LocalDate,
+    save: (Diary) -> Unit,
+    openHealth: () -> Unit,
+) {
     var day by remember { mutableStateOf(initial) }
     var period by remember { mutableIntStateOf(1) }
     var section by remember { mutableIntStateOf(0) }
@@ -41,7 +47,7 @@ fun Reports(d: Diary, initial: LocalDate, save: (Diary) -> Unit, openHealth: () 
         if (period != 3)
             IconButton({ move(-1) }) { Icon(Icons.Default.KeyboardArrowLeft, "Earlier") }
         TextButton(
-            { if (period == 3) picking = true else day = LocalDate.now() },
+            { if (period == 3) picking = true else day = today },
             Modifier.weight(1f),
         ) {
             Text(
@@ -85,9 +91,9 @@ fun Reports(d: Diary, initial: LocalDate, save: (Diary) -> Unit, openHealth: () 
             )
         }
     }
-    val report = remember(d, start, end) { Report(d, start, end) }
+    val report = remember(d, start, end, today) { Report(d, start, end, today) }
     when (section) {
-        0 -> NutritionReports(report, period)
+        0 -> NutritionReports(report, period, save)
         1 -> WeightReports(d, start, end, day, save, openHealth)
         else -> ActivityReports(d, start, end, openHealth)
     }
@@ -158,18 +164,25 @@ internal fun Diary.recordWeight(day: LocalDate, kg: Double): Diary {
 }
 
 @Composable
-private fun NutritionReports(report: Report, period: Int) {
+private fun NutritionReports(report: Report, period: Int, save: (Diary) -> Unit) {
     val d = report.d
     val start = report.start
     val end = report.end
     val c = MaterialTheme.colorScheme
+    val today = report.today
+    val todayKey = today.toString()
+    val includedDays = report.includedDays.toSet()
     fun foodPoints(metric: (Nutrition) -> Double?): List<ChartValue> =
         report.days.mapNotNull { (date, amounts) ->
             metric(amounts)?.let {
                 ChartValue(
                     LocalDate.parse(date),
                     it,
-                    if (date in report.done) "Complete day" else "Partial log",
+                    when {
+                        date in includedDays -> "Included in averages"
+                        date < todayKey -> "Excluded from averages"
+                        else -> "Day in progress"
+                    },
                 )
             }
         }
@@ -215,10 +228,9 @@ private fun NutritionReports(report: Report, period: Int) {
     )
 
     val timeline = rememberHealthTimeline(start, end, setOf(HealthMetric.TOTAL))
-    val completedPast = report.done.map(LocalDate::parse).filter { it < LocalDate.now() }.toSet()
     val burned =
         reportHealthSeries(d, timeline, HealthMetric.TOTAL, start, end).filter {
-            it.day in completedPast
+            it.day.toString() in includedDays
         }
     val compared =
         burned.mapNotNull { burn ->
@@ -234,34 +246,35 @@ private fun NutritionReports(report: Report, period: Int) {
             ChartTrack("Total burn", burned.filter { it.day in dates }, c.tertiary, bars = true),
         ),
         kcal,
-        "Requires a past day marked complete with a total burn reading.",
+        "Shows included past days with a total burn reading.",
     )
 
     Panel {
         Nutrients(report.totals, "Period total")
         Hint(
-            report.days.size.toString() + " logged days · " + report.done.size + " marked complete"
+            report.days.size.toString() + " logged days · " + includedDays.size + " in averages"
         )
         report.average?.let {
-            Nutrients(it, "Average per complete day")
+            Nutrients(it, "Average per included day")
             Hint(
                 "Protein goal reached on " +
-                    report.done.count { (report.days[it]?.knownProtein ?: 0.0) >= d.protein } +
-                    " complete days"
+                    includedDays.count { (report.days[it]?.knownProtein ?: 0.0) >= d.protein } +
+                    " included days"
             )
-        } ?: Hint("Mark a day complete in Diary to include it in the average.")
+        } ?: Hint("Past days with food logged are included automatically unless you exclude them.")
     }
     if (period == 1 || period == 2) {
         val last = if (period == 1) start.minusWeeks(1) else start.minusMonths(1)
-        val stop = if (LocalDate.now() in start..end) LocalDate.now() else end
+        val stop = minOf(end, today.minusDays(1))
         val span = ChronoUnit.DAYS.between(start, stop)
-        val current = Report(d, start, stop)
-        val previous = Report(d, last, minOf(last.plusDays(span), start.minusDays(1)))
+        val previous = if (span >= 0) {
+            Report(d, last, minOf(last.plusDays(span), start.minusDays(1)), today)
+        } else null
         Panel {
             Heading("Daily averages")
-            Hint("Complete days only · matched elapsed dates")
-            Text("Selected · " + (current.average?.summary() ?: "No complete days"))
-            Text("Previous · " + (previous.average?.summary() ?: "No complete days"))
+            Hint("Included past days · matched elapsed dates")
+            Text("Selected · " + (report.average?.summary() ?: "No included days"))
+            Text("Previous · " + (previous?.average?.summary() ?: "No included days"))
         }
     }
     Panel {
@@ -281,9 +294,20 @@ private fun NutritionReports(report: Report, period: Int) {
             val n = report.days[date]
             Text(
                 date +
-                    if (date in report.done) " · complete" else if (n != null) " · partial" else ""
+                    when {
+                        date in includedDays -> " · included"
+                        n != null && date < todayKey -> " · excluded"
+                        n != null -> " · in progress"
+                        else -> ""
+                    }
             )
             Hint(n?.summary() ?: "No meals")
+            if (n != null && date < todayKey) {
+                val included = date in includedDays
+                TextButton({ save(d.includeDayInReports(date, !included)) }) {
+                    Text(if (included) "Exclude from averages" else "Include in averages")
+                }
+            }
             d.health[date]?.let { reading ->
                 val values =
                     listOfNotNull(
@@ -292,7 +316,7 @@ private fun NutritionReports(report: Report, period: Int) {
                         reading.burn?.let { "Total burn " + it.f() + " kcal" },
                     )
                 if (values.isNotEmpty()) Hint(values.joinToString(" · "))
-                if (n != null && date in report.done && LocalDate.parse(date) < LocalDate.now())
+                if (n != null && date in includedDays)
                     reading.deficit(n)?.let { difference ->
                         Hint(
                             if (difference >= 0) "Estimated deficit " + difference.f() + " kcal"

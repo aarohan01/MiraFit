@@ -278,8 +278,10 @@ internal fun rememberHealthTimeline(
             )
         }
     if (waiting.checkedAt != null) return waiting
-    return key(start, end, metrics, refresh, resume) {
-        produceState(waiting) { value = loadHealthTimeline(context, start, end, metrics) }.value
+    return key(start, end, metrics, access) {
+        produceState(waiting, refresh, resume) {
+            value = loadHealthTimeline(context, start, end, metrics)
+        }.value
     }
 }
 

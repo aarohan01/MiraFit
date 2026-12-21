@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import kotlinx.coroutines.*
@@ -27,13 +28,25 @@ fun Settings(d: Diary, save: (Diary) -> Unit) {
         ThemeGrid()
     }
     Panel {
-        Heading("Diary health summary")
+        Heading("Diary display")
         Column(Modifier.semantics { testTag = "Diary health layout settings" }) {
+            Text("Activity layout", style = MaterialTheme.typography.titleSmall)
             Chips(DiaryHealthLayout.entries.map { it.label }, d.healthLayout.ordinal) {
                 save(d.copy(diaryHealthLayout = DiaryHealthLayout.entries[it].name))
             }
         }
-        Hint("Show steps, sleep, workout calories and total burn above your meals.")
+        HorizontalDivider()
+        Liner {
+            Text("Show week strip", Modifier.weight(1f))
+            Switch(
+                checked = d.hideDiaryWeek != true,
+                onCheckedChange = { save(d.copy(hideDiaryWeek = !it)) },
+                modifier = Modifier.semantics {
+                    testTag = "Diary week strip setting"
+                    contentDescription = "Show week strip"
+                },
+            )
+        }
     }
     Panel {
         Heading("Daily targets")
@@ -121,7 +134,13 @@ fun Settings(d: Diary, save: (Diary) -> Unit) {
                                 val bytes =
                                     when (kind) {
                                         "csv" -> csv(d).toByteArray()
-                                        "json" -> encode(d.copy(health = emptyMap())).toByteArray()
+                                        "json" ->
+                                            encode(
+                                                d.copy(
+                                                    health = emptyMap(),
+                                                    complete = d.reportableDays(java.time.LocalDate.now()),
+                                                )
+                                            ).toByteArray()
                                         else -> backup(d, pass)
                                     }
                                 checkNotNull(c.contentResolver.openOutputStream(uri, "wt")).use {

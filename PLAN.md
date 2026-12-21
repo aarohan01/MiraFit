@@ -1,5 +1,14 @@
 # MiraFit project plan
 
+## 0.6.7 Diary
+
+[MiraFit-0.6.7.zip](https://chatgpt.com/library?file_id=libfile_b0c9ce8914f88191971530b11e0fedb9&account_id=personal) contains the signed in-place update. All 97 Android tests passed. Lint reported 0 errors and 25 warnings. The APK matches the 0.6.6 package and certificate.
+
+- Activity shows total burned, steps, active calories, and sleep. Settings offers Off, a two-row grid, and a centered compact row. Compare displayed readings and sources with Health Connect on the Galaxy.
+- When active and total readings can be paired, a short bar uses orange for active, blue for passive, and gray for the time left today. For older dates, the bar shows the recorded split.
+- The calendar button remains visible when the week strip is hidden. Swiping left goes back a day and swiping right goes forward. Use the entry's trash button to delete.
+- Report averages include past days with logged meals by default. Exclude or re-include a partial day from the Nutrition report. Unlogged days, today, and future dates stay out of averages. Earlier log entries and manual completion markers are kept.
+
 ## 0.6.6 data safety
 
 [MiraFit-0.6.6.zip](https://chatgpt.com/library?file_id=libfile_eb563fb0cdfc8191b3017d4b3d27d12b&account_id=personal) contains the signed update for the standard installation. All 94 Android tests passed. Lint reported 0 errors and 25 warnings. The APK has the same package ID and certificate as 0.6.5.

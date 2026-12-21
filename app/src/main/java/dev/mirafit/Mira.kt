@@ -112,7 +112,7 @@ fun rows(d: Diary): Map<String, List<List<Any>>> {
                     gson.toJson(d.categories),
                     d.goal,
                     d.protein,
-                    gson.toJson(d.complete),
+                    gson.toJson(d.reportableDays(java.time.LocalDate.now())),
                 ),
             ),
     )

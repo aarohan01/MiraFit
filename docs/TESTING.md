@@ -1,5 +1,12 @@
 # MiraFit verification
 
+## 0.6.7 Diary on the Galaxy
+
+1. Toggle Off, 2×2, and Compact row in **Settings → Diary display**. Check the four values, centered compact layout, large-text fallback, and activity details in a light and a dark theme.
+2. Compare a day with active and total calories in Health Connect. Check the burn split and the remaining time on today. Pick a past day and verify there is no remaining-day segment. Compare the displayed source, ensure missing readings are clear, and confirm the totals against the data the Galaxy receives.
+3. Toggle **Show week strip** off and relaunch. Open the date picker with the calendar button. Swipe left and right over nutrition and meals to move one day. Vertical scrolling and removing an entry with its trash button should still work.
+4. In **Reports → Nutrition**, check automatically included past logged days, an unlogged day and today's log. Exclude and re-include a partial day under **By day**. The totals and meal entries should remain visible, while averages update.
+
 ## 0.6.6 data safety
 
 - Automated tests restore an encrypted meal backup into a fresh Room database, verify startup recovery for malformed data, and check that an archive failure leaves the original diary in place.

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.*
 
@@ -134,26 +135,27 @@ fun SwipeRow(enabled: Boolean = true, remove: () -> Unit, content: @Composable (
     }
 }
 
+internal fun Modifier.swipeDiaryDay(date: LocalDate, move: (LocalDate) -> Unit): Modifier =
+    pointerInput(date) {
+        var drag = 0f
+        val threshold = 64.dp.toPx()
+        detectHorizontalDragGestures(
+            onDragStart = { drag = 0f },
+            onDragEnd = {
+                if (abs(drag) >= threshold) move(date.plusDays(if (drag < 0) -1 else 1))
+            },
+        ) { change, delta ->
+            change.consume()
+            drag += delta
+        }
+    }
+
 @Composable
 fun Week(d: Diary, date: LocalDate, move: (LocalDate) -> Unit) {
     val start = range(date, 1).first
     val sums = remember(d.log, start) { Report(d, start, start.plusDays(6)).days }
     val c = MaterialTheme.colorScheme
-    var drag by remember { mutableFloatStateOf(0f) }
-    val latest by rememberUpdatedState(move)
-    Row(
-        Modifier.fillMaxWidth().pointerInput(date) {
-            detectHorizontalDragGestures(
-                onDragStart = { drag = 0f },
-                onDragEnd = {
-                    if (abs(drag) > 45.dp.toPx()) latest(date.plusWeeks(if (drag < 0) 1 else -1))
-                },
-            ) { change, delta ->
-                change.consume()
-                drag += delta
-            }
-        }
-    ) {
+    Row(Modifier.fillMaxWidth().semantics { testTag = "Diary week strip" }) {
         repeat(7) { i ->
             val day = start.plusDays(i.toLong())
             val selected = date == day
@@ -229,6 +231,7 @@ fun MealBadge(i: Int) {
 fun Daily(
     d: Diary,
     date: LocalDate,
+    now: ZonedDateTime,
     save: (Diary) -> Unit,
     quick: () -> Unit,
     openHealth: () -> Unit,
@@ -264,7 +267,7 @@ fun Daily(
         )
     }
     Overview(d, entries.map { it.n }.total())
-    DiaryHealth(d, date, openHealth)
+    DiaryHealth(d, date, now, openHealth)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
         TextButton(quick) {
@@ -325,33 +328,31 @@ fun Daily(
                             HorizontalDivider(color = c.outlineVariant)
                             items.forEach { e ->
                                 key(e.key) {
-                                    SwipeRow(remove = { save(d.copy(log = d.log - e)) }) {
-                                        Liner {
-                                            Row(
-                                                Modifier.weight(1f)
-                                                    .clickable { open(i, e) }
-                                                    .padding(vertical = 9.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            ) {
-                                                val f = d.food(e.portion.food)
-                                                Artwork(f, 36)
-                                                Column {
-                                                    FoodName(f)
-                                                    Hint(
-                                                        e.portion.label() +
-                                                            " · ${e.n.kcal.roundToInt()} kcal"
-                                                    )
-                                                }
-                                            }
-                                            IconButton({ save(d.copy(log = d.log - e)) }) {
-                                                Icon(
-                                                    Icons.Default.Delete,
-                                                    "Remove " + d.food(e.portion.food).name,
-                                                    Modifier.size(19.dp),
-                                                    c.onSurfaceVariant,
+                                    Liner {
+                                        Row(
+                                            Modifier.weight(1f)
+                                                .clickable { open(i, e) }
+                                                .padding(vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            val f = d.food(e.portion.food)
+                                            Artwork(f, 36)
+                                            Column {
+                                                FoodName(f)
+                                                Hint(
+                                                    e.portion.label() +
+                                                        " · ${e.n.kcal.roundToInt()} kcal"
                                                 )
                                             }
+                                        }
+                                        IconButton({ save(d.copy(log = d.log - e)) }) {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                "Remove " + d.food(e.portion.food).name,
+                                                Modifier.size(19.dp),
+                                                c.onSurfaceVariant,
+                                            )
                                         }
                                     }
                                 }
@@ -369,9 +370,6 @@ fun Daily(
         OutlinedButton({ repeat = -1 }, Modifier.fillMaxWidth()) {
             Text("Repeat yesterday’s meals")
         }
-    Action(if (today in d.complete) "Reopen day" else "Mark day complete") {
-        save(d.copy(complete = d.complete.toggle(today)))
-    }
     Hint("Starter nutrition is approximate. Check labels and edible weights.")
 }
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.*
 import kotlinx.coroutines.*
@@ -277,6 +278,12 @@ fun Tracker() {
     var kitchenSection by remember { mutableIntStateOf(0) }
     var page by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(LocalDate.now()) }
+    val now by produceState(ZonedDateTime.now()) {
+        while (isActive) {
+            value = ZonedDateTime.now()
+            delay(60_000L - value.toInstant().toEpochMilli() % 60_000L)
+        }
+    }
     var cat by remember { mutableIntStateOf(0) }
     var chosen by remember { mutableStateOf<Food?>(null) }
     var edit by remember { mutableStateOf<Entry?>(null) }
@@ -531,8 +538,8 @@ fun Tracker() {
                                     if (page != "") page
                                     else if (diary)
                                         when (date) {
-                                            LocalDate.now() -> "Today"
-                                            LocalDate.now().minusDays(1) -> "Yesterday"
+                                            now.toLocalDate() -> "Today"
+                                            now.toLocalDate().minusDays(1) -> "Yesterday"
                                             else -> "Diary"
                                         }
                                     else tabs[tab]
@@ -581,6 +588,12 @@ fun Tracker() {
                     key(page, tab) {
                         Column(
                             Modifier.fillMaxSize()
+                                .then(
+                                    if (diary) Modifier
+                                        .semantics { testTag = "Diary day navigation" }
+                                        .swipeDiaryDay(date) { date = it }
+                                    else Modifier
+                                )
                                 .verticalScroll(rememberScrollState())
                                 .padding(vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -643,10 +656,11 @@ fun Tracker() {
                                 else ->
                                     when (tab) {
                                         0 -> {
-                                            Week(d, date) { date = it }
+                                            if (d.hideDiaryWeek != true) Week(d, date) { date = it }
                                             Daily(
                                                 d,
                                                 date,
+                                                now,
                                                 commit,
                                                 { add(quick = true) },
                                                 { tab = 3 },
@@ -661,7 +675,7 @@ fun Tracker() {
                                                 }
                                             }
                                         }
-                                        2 -> Reports(d, date, commit) { tab = 3 }
+                                        2 -> Reports(d, date, now.toLocalDate(), commit) { tab = 3 }
                                         3 -> {
                                             HealthConnection(d.health)
                                             DateStrip(date) { date = it }

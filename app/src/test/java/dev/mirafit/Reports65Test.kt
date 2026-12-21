@@ -3,6 +3,7 @@ package dev.mirafit
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -10,6 +11,26 @@ class Reports65Test {
     private val day = LocalDate.of(2026, 12, 20)
     private val zone = ZoneId.of("America/Phoenix")
     private val start = Instant.parse("2026-12-20T06:00:00Z")
+
+    @Test
+    fun diaryBurnSplitsElapsedDayBetweenActiveAndPassive() {
+        val noon = day.atTime(12, 0).atZone(zone)
+        val share = burnShare(150.0, 1500.0, day, noon)!!
+        assertEquals(0.05f, share.active, 0.0001f)
+        assertEquals(0.45f, share.passive, 0.0001f)
+        assertEquals(0.5f, share.remaining, 0.0001f)
+        assertEquals(720, share.minutesLeft)
+        assertEquals(0f, burnShare(150.0, 1500.0, day.minusDays(1), noon)!!.remaining, 0f)
+        assertNull(burnShare(150.0, 1500.0, day.plusDays(1), noon))
+        assertNull(burnShare(null, 1500.0, day, noon))
+        assertNull(burnShare(1600.0, 1500.0, day, noon))
+        assertNull(burnShare(0.0, 0.0, day, noon))
+
+        val spring = ZonedDateTime.parse("2026-03-08T13:00:00-04:00[America/New_York]")
+        val shortened = burnShare(0.0, 1500.0, spring.toLocalDate(), spring)!!
+        assertEquals(11f / 23f, shortened.remaining, 0.0001f)
+        assertEquals(660, shortened.minutesLeft)
+    }
 
     @Test
     fun sleepUsesWakeDateAndDoesNotDoubleCountOverlaps() {

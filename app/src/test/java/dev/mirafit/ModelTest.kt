@@ -96,12 +96,34 @@ class ModelTest {
                 .put("2026-12-19", 0, Portion("sugar", 500.0, "g"))
                 .copy(complete = setOf(day, "2026-12-19"))
         val (a, b) = range(LocalDate.parse(day), 1)
-        val report = Report(x, a, b)
+        val report = Report(x, a, b, LocalDate.parse("2026-12-20"))
         assertEquals(1800.0, report.average!!.kcal, 0.0)
         assertEquals(3600.0, report.totals.kcal, 0.0)
         assertEquals(1600.0, report.byCategory(2).kcal, 0.0)
         assertEquals(2, report.days.size)
         assertNull(Report(d, a, b).average)
+    }
+
+    @Test
+    fun reportsIncludePastLogsAndPersistExplicitExclusions() {
+        val past = LocalDate.of(2026, 12, 18)
+        val today = past.plusDays(2)
+        val excluded = past.plusDays(1)
+        val previous = d.put(past.toString(), 2, rice)
+            .put(excluded.toString(), 2, rice)
+            .put(today.toString(), 2, rice)
+            .put(today.plusDays(1).toString(), 2, rice)
+            .copy(complete = setOf(today.toString()))
+        val old = decode(encode(previous))
+        assertEquals(setOf(past.toString(), excluded.toString()), old.reportableDays(today))
+
+        val new = decode(encode(old.includeDayInReports(excluded.toString(), false)))
+        val report = Report(new, past.minusDays(1), today.plusDays(1), today)
+        assertEquals(4, report.days.size)
+        assertEquals(listOf(past.toString()), report.includedDays)
+        assertEquals(195.0, report.average!!.kcal, 0.0)
+        assertEquals(780.0, report.totals.kcal, 0.0)
+        assertEquals(old.reportableDays(today), new.includeDayInReports(excluded.toString(), true).reportableDays(today))
     }
 
     @Test

@@ -1,5 +1,12 @@
 # MiraFit changelog
 
+## 0.6.7
+
+- Refined the two-row Diary Activity panel and centered the four values in Compact row. Show steps, sleep, active calories and total burned.
+- Added a short active and passive burn bar with the remaining part of the day in gray when the required readings are available.
+- Added day swipes and a setting to hide the week strip. The calendar button still opens the date picker. Use the trash button to remove meal entries.
+- Report averages include past days with logged meals automatically. Exclude a partial day under Reports without deleting its entries.
+
 ## 0.6.6
 
 - Android Studio's debug build now installs separately as MiraFit Debug. The standard MiraFit 4 app keeps its existing package and signing certificate.

@@ -151,6 +151,8 @@ data class Diary(
     val fatGoal: Double? = null,
     val fiberGoal: Double? = null,
     val diaryHealthLayout: String? = null,
+    val hideDiaryWeek: Boolean? = null,
+    val excludedReportDays: Set<String>? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget
@@ -246,6 +248,7 @@ data class Diary(
         }
         validateHealthHistory(health)
         complete.forEach { LocalDate.parse(it) }
+        excludedReportDays.orEmpty().forEach { LocalDate.parse(it) }
         return this
     }
 }
@@ -280,13 +283,31 @@ fun range(day: LocalDate, mode: Int): Pair<LocalDate, LocalDate> {
         }
 }
 
-class Report(val d: Diary, val start: LocalDate, val end: LocalDate) {
+internal fun Diary.includedReportDay(day: String, today: String): Boolean =
+    day < today && day !in excludedReportDays.orEmpty()
+
+internal fun Diary.reportableDays(today: LocalDate): Set<String> =
+    log.map { it.date }.filterTo(sortedSetOf()) { includedReportDay(it, today.toString()) }
+
+internal fun Diary.includeDayInReports(day: String, include: Boolean): Diary {
+    val excluded = excludedReportDays.orEmpty()
+    val updated = if (include) excluded - day else excluded + day
+    return copy(excludedReportDays = updated.ifEmpty { null })
+}
+
+class Report(
+    val d: Diary,
+    val start: LocalDate,
+    val end: LocalDate,
+    val today: LocalDate = LocalDate.now(),
+) {
     val entries = d.log.filter { it.date in start.toString()..end.toString() }
     val totals = entries.map { it.n }.total()
     val days = entries.groupBy { it.date }.mapValues { it.value.map { e -> e.n }.total() }
-    val done = d.complete.filter { it in start.toString()..end.toString() }
+    val includedDays = days.keys.filter { d.includedReportDay(it, today.toString()) }
     val average =
-        if (done.isEmpty()) null else done.mapNotNull { days[it] }.total() * (1.0 / done.size)
+        if (includedDays.isEmpty()) null
+        else includedDays.map(days::getValue).total() * (1.0 / includedDays.size)
 
     fun byCategory(c: Int) = entries.filter { it.category == c }.map { it.n }.total()
 }

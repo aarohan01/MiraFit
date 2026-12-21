@@ -1,5 +1,6 @@
 package dev.mirafit
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.room.Room
@@ -324,6 +325,51 @@ class FlowTest {
     }
 
     @Test
+    fun diaryWeekVisibilitySwipesAndReportExclusion() {
+        waitFor("Breakfast")
+        val today = java.time.LocalDate.now()
+        val yesterday = today.minusDays(1)
+        val snapshot = seed().quick(yesterday, 0, "Example breakfast", 400.0, 20.0)
+            .copy(health = mapOf(today.toString() to Reading(active = 150.0, burn = 1500.0)))
+        val context = ui.activity.applicationContext
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            LocalDb.open(context).snapshots().save(Snapshot(json = encode(snapshot)))
+        }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        ui.onNodeWithTag("Diary week strip").assertExists()
+        ui.onNodeWithContentDescription("Active burn, passive burn, and day remaining").assertExists()
+        captureSearch("Diary-activity-grid")
+        text("Mark day complete").assertDoesNotExist()
+
+        text("Settings").performClick()
+        ui.onNodeWithTag("Diary week strip setting").performScrollTo().performClick()
+        ui.waitUntil(10000) {
+            ui.onAllNodes(hasTestTag("Diary week strip setting") and isOff()).fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        ui.onNodeWithTag("Diary week strip").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Select date", useUnmergedTree = true).assertExists()
+        val diary = ui.onNodeWithTag("Diary day navigation")
+        diary.performTouchInput {
+            swipe(Offset(right - 24f, top + 40f), Offset(left + 24f, top + 40f))
+        }
+        text("Yesterday").assertIsDisplayed()
+        diary.performTouchInput {
+            swipe(Offset(left + 24f, top + 40f), Offset(right - 24f, top + 40f))
+        }
+        text("Today").assertIsDisplayed()
+        diary.performTouchInput {
+            swipe(Offset(right - 24f, top + 40f), Offset(left + 24f, top + 40f))
+        }
+        text("Reports").performClick()
+        tap("Exclude from averages")
+        waitFor("Include in averages")
+        text(yesterday.toString() + " · excluded").assertExists()
+    }
+
+    @Test
     fun reportChartsReadFromTheSelectedRange() {
         waitFor("Breakfast")
         val c = ui.activity.applicationContext
@@ -494,7 +540,7 @@ class FlowTest {
         text("Repeat").performClick()
         waitFor("Egg.")
         text("1722").assertExists()
-        text("Egg.").performScrollTo().performTouchInput { swipeLeft() }
+        ui.onNodeWithContentDescription("Remove Egg.", substring = true).performScrollTo().performClick()
         ui.waitUntil(10000) { ui.onAllNodesWithText("Egg.").fetchSemanticsNodes().isEmpty() }
         text("1800").assertExists()
         text("Undo").performClick()
