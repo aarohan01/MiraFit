@@ -1,6 +1,8 @@
 package dev.mirafit
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.room.Room
@@ -44,7 +46,34 @@ class FlowTest {
         ui.waitUntil(20000) { ui.onAllNodesWithText(s).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    fun tap(s: String) = text(s).performScrollTo().performClick()
+    fun tap(s: String) = text(s).reveal().performClick()
+
+    // performScrollTo only moves the nearest scroller, which inside a report is the page swipe.
+    fun SemanticsNodeInteraction.reveal(): SemanticsNodeInteraction {
+        val pages = hasTestTag("Report pages")
+        if (!hasAnyAncestor(pages).matches(fetchSemanticsNode())) return performScrollTo()
+        val screen = ui.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(pages)
+        )
+        val view = screen.fetchSemanticsNode()
+        val node = fetchSemanticsNode()
+        val middle = node.positionInRoot.y + node.size.height / 2f
+        screen.performSemanticsAction(SemanticsActions.ScrollBy) {
+            it(0f, middle - view.positionInRoot.y - view.size.height / 2f)
+        }
+        ui.waitForIdle()
+        return this
+    }
+
+    private fun lastHaptics(): Set<Int> {
+        fun views(view: android.view.View): List<android.view.View> = listOf(view) +
+            ((view as? android.view.ViewGroup)?.let { group -> (0 until group.childCount).flatMap { views(group.getChildAt(it)) } }
+                ?: emptyList())
+        return ui.runOnIdle {
+            views(ui.activity.window.decorView)
+                .map { org.robolectric.Shadows.shadowOf(it).lastHapticFeedbackPerformed() }.toSet()
+        }
+    }
 
     fun plus(name: String) =
         ui.onAllNodesWithContentDescription("Add " + name)
@@ -129,10 +158,12 @@ class FlowTest {
         tap("Nutrition")
         text("By meal").assertExists()
         tap("Year")
-        text(java.time.LocalDate.now().year.toString()).assertExists()
+        text(reportLabel(ReportPeriod.YEAR)).assertExists()
+        ui.onNodeWithContentDescription("Later").assertIsNotEnabled()
         ui.onNodeWithContentDescription("Earlier").performClick()
-        text((java.time.LocalDate.now().year - 1).toString()).assertExists()
-        ui.onNodeWithContentDescription("Later").performClick()
+        text(reportLabel(ReportPeriod.YEAR, pages = -1)).assertExists()
+        ui.onNodeWithContentDescription("Later").assertIsEnabled().performClick()
+        text(reportLabel(ReportPeriod.YEAR)).assertExists()
         tap("Month")
         tap("Day")
         text("Diary").performClick()
@@ -340,7 +371,7 @@ class FlowTest {
         waitFor("Undo")
         ui.onNodeWithContentDescription("Weight trend graph, 1 recorded days").assertExists()
         captureSearch("Reports-weight")
-        text("Sleep").performScrollTo().assertIsDisplayed()
+        text("Sleep").reveal().assertIsDisplayed()
     }
 
     @Test
@@ -432,7 +463,7 @@ class FlowTest {
         val today = java.time.LocalDate.now()
         val seeded =
             (0L..5L).fold(seed()) { diary, daysAgo ->
-                val day = today.withDayOfMonth(1).plusDays(daysAgo)
+                val day = today.minusDays(5 - daysAgo)
                 diary
                     .quick(day, 0, "Example breakfast", 1050.0 + 110 * daysAgo, 85.0 + daysAgo)
                     .recordWeight(day, 86.0 + 0.17 * daysAgo)
@@ -450,10 +481,10 @@ class FlowTest {
         captureSearch("Reports-nutrition")
         tap("Trends")
         val chart = ui.onNodeWithContentDescription("Weight trend graph, 6 recorded days")
-        chart.performScrollTo().assertIsDisplayed()
+        chart.reveal().assertIsDisplayed()
         tap("Year")
-        text(today.year.toString()).assertIsDisplayed()
-        chart.performScrollTo().assertIsDisplayed()
+        text(reportLabel(ReportPeriod.YEAR)).assertIsDisplayed()
+        chart.reveal().assertIsDisplayed()
         captureSearch("Reports-weight-year")
         ui.onNodeWithContentDescription("Report options").performScrollTo().performClick()
         text("Custom range").performClick()
@@ -462,6 +493,143 @@ class FlowTest {
         text("To").assertIsDisplayed()
         text("Apply dates").performClick()
         text("Report dates").assertDoesNotExist()
+    }
+
+    private fun reportLabel(
+        period: ReportPeriod,
+        style: ReportDates = ReportDates.ROLLING,
+        pages: Long = 0,
+    ): String {
+        val today = java.time.LocalDate.now()
+        val (start, end) = period.dates(period.advance(today, pages, style), today, style)
+        return reportDateLabel(period, style, start, end)
+    }
+
+    @Test
+    fun reportsEndTodaySwipeBetweenPeriodsAndFollowTheCalendarSetting() {
+        waitFor("Breakfast")
+        val today = java.time.LocalDate.now()
+        val health = (0L..60L).associate { daysAgo ->
+            today.minusDays(daysAgo).toString() to
+                Reading(steps = 6000.0 + 90 * daysAgo, active = 260.0 + 7 * (daysAgo % 9), burn = 2100.0 + 12 * (daysAgo % 5))
+        }
+        val context = ui.activity.applicationContext
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            LocalDb.open(context).snapshots()
+                .save(Snapshot(json = encode(seed().copy(health = health))))
+        }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        // The tab opens on today even while the Diary shows another date.
+        ui.onNodeWithTag("Diary day navigation").performTouchInput {
+            swipe(Offset(left + 24f, top + 40f), Offset(right - 24f, top + 40f))
+        }
+        text("Yesterday").assertIsDisplayed()
+        text("Reports").performClick()
+        text(reportLabel(ReportPeriod.THREE_MONTHS)).assertIsDisplayed()
+        captureSearch("Reports-three-months-rolling")
+        tap("Week")
+        text(reportLabel(ReportPeriod.WEEK)).assertIsDisplayed()
+        ui.onNodeWithContentDescription("Later").assertIsNotEnabled()
+        ui.onNodeWithContentDescription("Steps graph, 7 recorded days").assertExists()
+        captureSearch("Reports-week-rolling")
+
+        // Steps come before calories.
+        val steps = ui.onNodeWithContentDescription("Steps graph, 7 recorded days").fetchSemanticsNode().positionInRoot.y
+        val calories = ui.onNodeWithContentDescription("Calories burned graph, 7 recorded days")
+            .fetchSemanticsNode().positionInRoot.y
+        Assert.assertTrue(steps < calories)
+
+        // Right opens the earlier page, left comes back, and left stops at today.
+        val pages = ui.onNodeWithTag("Report pages")
+        fun swipePage(left: Boolean) = pages.performTouchInput {
+            val from = Offset(if (left) right - 24f else 24f, top + 40f)
+            val to = Offset(if (left) 24f else right - 24f, top + 40f)
+            swipe(from, to)
+        }
+        swipePage(left = false)
+        text(reportLabel(ReportPeriod.WEEK, pages = -1)).assertIsDisplayed()
+        swipePage(left = true)
+        text(reportLabel(ReportPeriod.WEEK)).assertIsDisplayed()
+        swipePage(left = true)
+        text(reportLabel(ReportPeriod.WEEK)).assertIsDisplayed()
+
+        // Sliding along a chart reads its days and leaves the page where it is.
+        val chart = ui.onNodeWithContentDescription("Steps graph, 7 recorded days").reveal()
+        text("Steps  6,000").assertExists()
+        chart.performTouchInput {
+            down(Offset(left + 8f, centerY))
+            moveTo(Offset(left + 80f, centerY))
+            moveTo(center)
+        }
+        ui.onNodeWithTag("Chart bubble").assertExists()
+        text("Steps  6,270").assertExists()
+        Assert.assertTrue(android.view.HapticFeedbackConstants.SEGMENT_TICK in lastHaptics())
+        captureSearch("Reports-chart-slide")
+        chart.performTouchInput {
+            moveTo(Offset(right - 8f, centerY))
+            up()
+        }
+        ui.onNodeWithTag("Chart bubble").assertDoesNotExist()
+        text("Steps  6,000").assertExists()
+        text(reportLabel(ReportPeriod.WEEK)).assertExists()
+
+        // A tap on the dates returns to today.
+        ui.onNodeWithContentDescription("Earlier").performScrollTo().performClick()
+        text(reportLabel(ReportPeriod.WEEK, pages = -1)).performScrollTo().performClick()
+        text(reportLabel(ReportPeriod.WEEK)).assertIsDisplayed()
+
+        text("Settings").performClick()
+        val calendar = hasText("Calendar") and hasAnyAncestor(hasTestTag("Report dates setting"))
+        ui.onNode(calendar).performScrollTo().performClick()
+        ui.waitUntil(10000) { ui.onAllNodes(calendar and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+        captureSearch("Settings-report-dates")
+        text("Reports").performClick()
+        for (period in listOf(ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.YEAR)) {
+            tap(period.label)
+            text(reportLabel(period, ReportDates.CALENDAR)).assertIsDisplayed()
+            ui.onNodeWithContentDescription("Later").assertIsNotEnabled()
+        }
+        tap("Month")
+        captureSearch("Reports-month-calendar")
+    }
+
+    @Test
+    fun totalIsTheNormalBurnChartAndActiveShowsOnlyActiveCalories() {
+        waitFor("Breakfast")
+        val today = java.time.LocalDate.now()
+        val health = (0L..6L).associate { daysAgo ->
+            today.minusDays(daysAgo).toString() to Reading(active = 310.0 + 20 * daysAgo, burn = 2150.0 + daysAgo)
+        }
+        val context = ui.activity.applicationContext
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            LocalDb.open(context).snapshots()
+                .save(Snapshot(json = encode(seed().copy(health = health))))
+        }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        tap("Activity")
+        text("Week").assertIsSelected()
+        val total = ui.onNode(hasText("Total") and isSelectable())
+        val active = ui.onNode(hasText("Active") and isSelectable())
+        total.reveal().assertIsSelected()
+        text("Total  2,150 kcal").assertExists()
+        text("Active  310 kcal").assertExists()
+        captureSearch("Reports-calories-total")
+        active.performClick()
+        active.assertIsSelected()
+        total.assertIsNotSelected()
+        text("Total  2,150 kcal").assertDoesNotExist()
+        text("Active  310 kcal").assertExists()
+        captureSearch("Reports-calories-active-only")
+
+        // The choice stays while moving between weeks.
+        ui.onNodeWithContentDescription("Earlier").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Later").performClick()
+        active.reveal().assertIsSelected()
+        total.performClick()
+        total.assertIsSelected()
+        text("Total  2,150 kcal").assertExists()
     }
 
     @Test
