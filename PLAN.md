@@ -1,5 +1,15 @@
 # MiraFit project plan
 
+## 0.6.6 data safety
+
+[MiraFit-0.6.6.zip](https://chatgpt.com/library?file_id=libfile_eb563fb0cdfc8191b3017d4b3d27d12b&account_id=personal) contains the signed update for the standard installation. All 94 Android tests passed. Lint reported 0 errors and 25 warnings. The APK has the same package ID and certificate as 0.6.5.
+
+- Retain the package and certificate used by MiraFit 4. Install the debug build as MiraFit Debug with separate data.
+- Require the existing certificate for standard updates. Keep a durable owner-controlled copy of the existing keystore and credentials. That copy still needs verification.
+- Show recovery options when the diary fails to open. Preview a verified backup and preserve the previous readable snapshot before replacing it. Use a small floating-point tolerance for saved nutrition checks.
+- Verify backup and restore with synthetic data. The Galaxy's automatic off-phone backup and a clean-device restore of that backup remain open checks. See [testing](docs/TESTING.md).
+- Keep the sync mechanisms until their live use is verified. Defer navigation refactors and storage changes.
+
 ## Released baseline
 
 MiraFit 0.6.4 is the initial Git source baseline, tagged `v0.6.4` locally. The release passed 83 Android tests, and its signing certificate matched 0.6.3. On-device upgrade, SwiftKey, and live Health Connect behavior still need Galaxy S24 Ultra verification. See the [historical roadmap](https://chatgpt.com/library?file_id=libfile_8cde51cf9bbc81919c92bc17e154c262&account_id=personal) for the full evidence and earlier releases.
@@ -30,7 +40,6 @@ Report references are [Cronometer's Nutrition Report](https://support.cronometer
 
 - Explore a suggested calorie target based on goal weight and weight trend. Show the reason, request approval before applying a change, and preserve prior daily targets.
 - Finish the Mira request round trip and review recipe editing through Mira.
-- Verify backups, clean-device restore, and signing continuity outside this workspace.
 - Expand food coverage and improve search relevance against examples from the real diary.
 
 For each release, add the version, Git commit, test results, signing verification and any outstanding phone checks. Keep feature ideas here until their behavior has been verified.

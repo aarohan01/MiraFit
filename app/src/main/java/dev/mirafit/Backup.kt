@@ -14,21 +14,52 @@ internal fun cipher(pass: String, salt: ByteArray, iv: ByteArray, mode: Int): Ci
     }
 }
 
-fun backup(d: Diary, pass: String): ByteArray {
+private const val MEAL_BACKUP_KIND = "MF01"
+private const val RECOVERY_COPY_KIND = "MFR1"
+
+fun backup(d: Diary, pass: String): ByteArray =
+    encryptDiarySnapshot(encode(d.copy(health = emptyMap())), pass, MEAL_BACKUP_KIND)
+
+internal fun encryptedRecoveryCopy(raw: String, pass: String): ByteArray =
+    encryptDiarySnapshot(raw, pass, RECOVERY_COPY_KIND)
+
+private fun encryptDiarySnapshot(json: String, pass: String, kind: String): ByteArray {
     val rng = SecureRandom()
     val salt = ByteArray(16).also { rng.nextBytes(it) }
     val iv = ByteArray(12).also { rng.nextBytes(it) }
-    return "MF01".toByteArray() +
-        salt +
-        iv +
-        cipher(pass, salt, iv, Cipher.ENCRYPT_MODE)
-            .doFinal(encode(d.copy(health = emptyMap())).toByteArray())
+    val header = kind.toByteArray()
+    val encrypt = cipher(pass, salt, iv, Cipher.ENCRYPT_MODE)
+    // The legacy meal header was not AAD. Keep its format compatible with saved backups.
+    if (kind == RECOVERY_COPY_KIND) encrypt.updateAAD(header)
+    return header + salt + iv + encrypt.doFinal(json.toByteArray())
 }
 
-fun restore(bytes: ByteArray, pass: String, d: Diary): Diary {
-    require(bytes.size > 48 && bytes.take(4).toByteArray().decodeToString() == "MF01")
-    val c = cipher(pass, bytes.copyOfRange(4, 20), bytes.copyOfRange(20, 32), Cipher.DECRYPT_MODE)
-    return decode(c.doFinal(bytes, 32, bytes.size - 32).decodeToString()).copy(health = d.health)
+private fun decryptDiarySnapshot(bytes: ByteArray, pass: String, kind: String): String {
+    require(bytes.size > 48 && bytes.copyOfRange(0, 4).decodeToString() == kind)
+    val decrypt =
+        cipher(pass, bytes.copyOfRange(4, 20), bytes.copyOfRange(20, 32), Cipher.DECRYPT_MODE)
+    if (kind == RECOVERY_COPY_KIND) decrypt.updateAAD(bytes.copyOfRange(0, 4))
+    return decrypt.doFinal(bytes, 32, bytes.size - 32).decodeToString()
+}
+
+fun restore(bytes: ByteArray, pass: String, d: Diary): Diary =
+    decode(decryptDiarySnapshot(bytes, pass, MEAL_BACKUP_KIND)).copy(health = d.health)
+
+internal fun recoverDiaryBackup(
+    bytes: ByteArray,
+    pass: String,
+    localHealth: Map<String, Reading>,
+): Diary {
+    val kind = bytes.take(4).toByteArray().decodeToString()
+    return when (kind) {
+        MEAL_BACKUP_KIND ->
+            decode(decryptDiarySnapshot(bytes, pass, kind)).copy(health = localHealth)
+        RECOVERY_COPY_KIND ->
+            decode(decryptDiarySnapshot(bytes, pass, kind)).let {
+                it.copy(health = localHealth + it.health)
+            }
+        else -> error("Unsupported backup file")
+    }
 }
 
 fun csv(d: Diary): String {

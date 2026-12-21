@@ -20,10 +20,21 @@ Run `./gradlew testDebugUnitTest lintDebug assembleDebug`, or use `.\gradlew.bat
 
 | Variant | Use |
 | --- | --- |
-| Debug | Developer build for an emulator or a separate test device. Uses the local debug key. |
+| Debug | Installs as MiraFit Debug (`dev.mirafit.debug`) and uses a local debug key. Use synthetic data for dangerous operations such as restore tests. |
 | Personal | The standard distributed MiraFit package, `dev.mirafit.colorcheck`. Updating an installed copy requires its existing signing certificate. |
 | Release | Unsigned APK for the separately managed `dev.mirafit` installation. Sign with that installation's existing private key. |
 
-Use `assemblePersonal` for a standard distributable only when the matching signer is available. Compare package ID, version code, and signer fingerprint to the installed release before handing off an in-place update. For the separate Windows signer, build `assembleRelease`, copy `app/build/outputs/apk/release/app-release-unsigned.apk` next to `tools/windows/Sign-MiraFit.cmd` as `MiraFit-unsigned.apk`, then run the command and use the existing signing identity. Store the signing key and passphrase in your private backup.
+For a standard update, set these environment variables locally using the existing MiraFit 4 signing identity.
+
+| Variable | Value |
+| --- | --- |
+| `MIRAFIT_SIGNING_STORE` | Path to the existing keystore outside the checkout |
+| `MIRAFIT_SIGNING_STORE_PASSWORD` | Keystore password |
+| `MIRAFIT_SIGNING_KEY_ALIAS` | Alias for the existing signing key |
+| `MIRAFIT_SIGNING_KEY_PASSWORD` | Key password |
+
+Run `./gradlew assemblePersonal`. The build requires an explicit signer and checks its certificate before packaging. Check the package ID, version code, and signer fingerprint of the resulting `app/build/outputs/apk/personal/app-personal.apk` against the previous distributed APK. Use `apksigner verify --print-certs` to inspect the public certificate. Back up the original keystore in private encrypted storage and keep the credentials in your password manager. Test that a recovered copy passes `./gradlew :app:verifyPersonalSigning`. Without the existing key, Android will reject an in-place update.
+
+For the separate Windows signer, build `assembleRelease`, copy `app/build/outputs/apk/release/app-release-unsigned.apk` next to `tools/windows/Sign-MiraFit.cmd` as `MiraFit-unsigned.apk`, then run the command and use that installation’s existing signing identity.
 
 Increment `versionCode` and `versionName` in `app/build.gradle` for a release. Test upgrade and restore on synthetic data, check APK alignment and signing, record known device gaps in the plan, and tag the verified source. Package every delivered APK in a ZIP archive and verify the extracted APK matches the original signed file. Store the ZIP and test evidence with release artifacts. Keep keys, backups, generated files and health exports out of commits.

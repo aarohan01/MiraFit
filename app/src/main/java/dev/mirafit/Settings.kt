@@ -184,6 +184,18 @@ fun Settings(d: Diary, save: (Diary) -> Unit) {
             }
         }
     }
+    val previousSnapshot = remember { recoverySnapshotFile(c) }
+    if (previousSnapshot.baseFile.isFile) {
+        Panel {
+            Heading("Previous recovery copy")
+            Hint(
+                "MiraFit kept your earlier snapshot before a restore. Export it to an encrypted file for safekeeping."
+            )
+            RecoveryExportButton(pass, "Export previous recovery copy") {
+                previousSnapshot.openRead().bufferedReader().use { it.readText() }
+            }
+        }
+    }
     AutoPanel(pass)
     HealthTransfer(d, pass, save)
     preview?.let { v ->

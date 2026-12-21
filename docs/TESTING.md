@@ -1,5 +1,12 @@
 # MiraFit verification
 
+## 0.6.6 data safety
+
+- Automated tests restore an encrypted meal backup into a fresh Room database, verify startup recovery for malformed data, and check that an archive failure leaves the original diary in place.
+- On Android, install MiraFit Debug beside MiraFit 4. Open both and verify they have separate diaries. For a standard update, compare the old and new APK package IDs and signer fingerprints before tapping Update. Verify the meals, recipes and goals after the update.
+- On the Galaxy, save an encrypted meal backup to Google Drive and confirm the file is available off the phone. If using automatic Drive backups, check a new backup and its verified time after a diary edit. Restore that file on a clean emulator or spare device with **Settings → Check & restore backup**. Compare meals, recipes, quantities, favorites and goals. Meal backups omit health readings. Use the separate health export if you need local health history.
+- In an isolated test installation, verify Retry, the encrypted recovery export, the restore preview, and the previous-copy export after a restore. Keep the real diary on the Galaxy during these tests.
+
 ## 0.6.5 on the Galaxy
 
 1. In Settings → Diary health summary, try **Off**, **2×2**, and **Compact row**. Reopen the app and confirm the choice persists. Test the compact row at large font sizes.

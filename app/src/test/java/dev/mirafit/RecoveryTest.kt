@@ -31,6 +31,27 @@ class RecoveryTest {
     }
 
     @Test
+    fun validationToleratesOnlyFloatingPointNoiseAndKeepsSavedValues() {
+        val diary = seed().put(stamp, 0, Portion("egg", 1.0, "egg"), "old-entry")
+        val entry = diary.log.single()
+        val close = entry.n.copy(kcal = Math.nextUp(entry.n.kcal))
+        val old = diary.copy(log = listOf(entry.copy(n = close)))
+        assertEquals(close, decode(encode(old)).log.single().n)
+        val changed = entry.n.copy(kcal = entry.n.kcal + 0.01)
+        assertThrows(IllegalArgumentException::class.java) {
+            diary.copy(log = listOf(entry.copy(n = changed))).validate()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            diary.copy(log = listOf(entry.copy(n = entry.n.copy(fiber = null)))).validate()
+        }
+        val gravy = diary.food("gravy")
+        val recipe = gravy.copy(n = gravy.n.copy(kcal = Math.nextUp(gravy.n.kcal)))
+        val revised =
+            diary.copy(foods = diary.foods.map { if (it.key == recipe.key) recipe else it })
+        assertEquals(recipe.n, decode(encode(revised)).food(recipe.key).n)
+    }
+
+    @Test
     fun partialData() {
         val mixed = hc.fillMissing(manual)
         assertEquals(84.0, mixed.kg!!, 0.0)

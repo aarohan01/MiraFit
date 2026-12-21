@@ -2,7 +2,13 @@
 
 ## Install on your Galaxy
 
-Extract [MiraFit-0.6.5.zip](https://chatgpt.com/library?file_id=libfile_eb096be3e81081918a39410d603de5f1&account_id=personal), open the signed APK inside, and tap **Update** over the standard 0.6.4 installation or an earlier standard installation with the same signing certificate. The app icon still says MiraFit 4. There is no need to set up Windows signing, Google Drive, Mira sync or watch permissions to try these features. If you used your own key and installed the separate dev.mirafit package, use the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing) instead. If Android asks you to uninstall anything, cancel.
+Extract [MiraFit-0.6.6.zip](https://chatgpt.com/library?file_id=libfile_eb563fb0cdfc8191b3017d4b3d27d12b&account_id=personal), open the signed APK, and tap **Update** over the standard 0.6.5 installation or an earlier standard installation with the same signing certificate. The app icon still says MiraFit 4. If you installed the separate `dev.mirafit` build with your own key, follow the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing). If Android asks you to uninstall, cancel.
+
+## Recover a diary
+
+If MiraFit cannot open its saved diary, tap **Retry opening diary**. If the recovery screen returns, enter a passphrase and use **Export recovery copy** to save an encrypted copy of the readable snapshot. Keep its passphrase separately from the file.
+
+To restore from an existing encrypted meal backup, enter the passphrase for that backup, tap **Choose backup**, and check the entry and food counts before confirming. After a successful recovery, **Settings** also offers **Export previous recovery copy** if the old snapshot was readable. A recovery copy contains the snapshot as stored, so it may still have the issue that prevented the app from opening it. Meal backups and local health exports are separate in normal Settings.
 
 ## Navigation
 

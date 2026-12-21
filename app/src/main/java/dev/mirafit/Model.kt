@@ -42,6 +42,23 @@ data class Nutrition(
             missing or y.missing,
         )
 
+    internal fun matchesSaved(saved: Nutrition): Boolean {
+        saved.check()
+        fun close(a: Double, b: Double): Boolean {
+            val scale = maxOf(kotlin.math.abs(a), kotlin.math.abs(b))
+            return kotlin.math.abs(a - b) <= maxOf(1e-9, scale * 1e-12)
+        }
+
+        val savedFiber = saved.fiber
+        return missing == saved.missing &&
+            close(kcal, saved.kcal) &&
+            close(protein, saved.protein) &&
+            close(carbs, saved.carbs) &&
+            close(fat, saved.fat) &&
+            if (fiber == null || savedFiber == null) fiber == savedFiber
+            else close(fiber, savedFiber)
+    }
+
     fun check() =
         require(
             missing in 0..7 &&
@@ -215,7 +232,7 @@ data class Diary(
             f.check()
             require(f.key !in seen)
             if (f.recipe)
-                require(f.parts.map { it.of(seen.getValue(it.food)) }.total() == f.n) {
+                require(f.parts.map { it.of(seen.getValue(it.food)) }.total().matchesSaved(f.n)) {
                     "Invalid or circular recipe"
                 }
             seen[f.key] = f
@@ -224,15 +241,23 @@ data class Diary(
             LocalDate.parse(it.date)
             require(
                 it.category in categories.indices &&
-                    it.portion.of(seen.getValue(it.portion.food)) == it.n
+                    it.portion.of(seen.getValue(it.portion.food)).matchesSaved(it.n)
             )
         }
-        health.forEach { (k, r) ->
-            LocalDate.parse(k)
-            require(listOfNotNull(r.kg, r.steps, r.active, r.burn).all { it.isFinite() && it >= 0 })
-        }
+        validateHealthHistory(health)
         complete.forEach { LocalDate.parse(it) }
         return this
+    }
+}
+
+internal fun validateHealthHistory(health: Map<String, Reading>) {
+    health.forEach { (day, reading) ->
+        LocalDate.parse(day)
+        require(
+            listOfNotNull(reading.kg, reading.steps, reading.active, reading.burn).all {
+                it.isFinite() && it >= 0
+            }
+        )
     }
 }
 

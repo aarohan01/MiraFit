@@ -232,29 +232,45 @@ fun Tracker() {
     var data by remember { mutableStateOf<Diary?>(null) }
     var previous by remember { mutableStateOf<Diary?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("Opening MiraFit…") }
+    var loadFailed by remember { mutableStateOf(false) }
+    var unreadableSnapshot by remember { mutableStateOf<String?>(null) }
+    var loadAttempt by remember { mutableIntStateOf(0) }
     fun say(t: String) {
         c.mainExecutor.execute { Toast.makeText(c, t, Toast.LENGTH_LONG).show() }
     }
-    LaunchedEffect(Unit) {
-        withContext(Dispatchers.Main.immediate) {
-            try {
-                data =
-                    withContext(Dispatchers.IO) {
-                        (LocalDb.open(c).snapshots().get()?.let { decode(it.json) } ?: seed())
-                            .catalogUpdate()
-                    }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                message = "Couldn’t open your diary. Existing data was left in place."
-            }
+    LaunchedEffect(loadAttempt) {
+        var raw: String? = null
+        try {
+            raw = withContext(Dispatchers.IO) { LocalDb.open(c).snapshots().get()?.json }
+            data = withContext(Dispatchers.IO) { (raw?.let(::decode) ?: seed()).catalogUpdate() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            unreadableSnapshot = raw
+            loadFailed = true
         }
     }
     val d =
         data
             ?: run {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(message) }
+                if (loadFailed)
+                    DiaryRecovery(
+                        unreadableSnapshot,
+                        retry = {
+                            loadFailed = false
+                            unreadableSnapshot = null
+                            loadAttempt++
+                        },
+                        recovered = {
+                            unreadableSnapshot = null
+                            loadFailed = false
+                            data = it
+                        },
+                    )
+                else
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Opening MiraFit…")
+                    }
                 return
             }
     var tab by remember { mutableIntStateOf(0) }

@@ -4,7 +4,7 @@ MiraFit is a personal, offline-first Android diary for food, recipes, nutrition,
 
 ## Open and run
 
-Install Android Studio with JDK 17 or newer and Android SDK 35. Open this directory as the Android Studio project and let Gradle sync. Run the **debug** variant on an Android 14+ emulator. The emulator is a good first target because a locally generated debug key may differ from the key on an existing MiraFit installation.
+Install Android Studio with JDK 17 or newer and Android SDK 35. Open this directory as the Android Studio project and let Gradle sync. Run the **debug** variant on an Android 14+ emulator. Debug installs as **MiraFit Debug** (`dev.mirafit.debug`) alongside the standard MiraFit 4 app and has its own diary.
 
 From this directory on Windows:
 
@@ -40,5 +40,6 @@ Android Studio sets the SDK directory when it opens the project. From a terminal
 - [Build and release](docs/BUILD-AND-RELEASE.md) covers Git, APK variants, signing, and upgrades.
 - [User guide](docs/USER-GUIDE.md) covers recipes, portions, search, and label scanning.
 - [Integrations](docs/INTEGRATIONS.md) covers Health Connect, backups, and Mira.
+- [Changelog](CHANGELOG.md) records changes by release.
 
-MiraFit 0.6.5 adds graphical Reports, weight entry and configurable Diary health tiles. Extract [MiraFit-0.6.5.zip](https://chatgpt.com/library?file_id=libfile_eb096be3e81081918a39410d603de5f1&account_id=personal), then open the signed APK inside to update the standard installation. The first Git baseline was MiraFit 0.6.4. The [0.6.4 release ZIP](https://chatgpt.com/library?file_id=libfile_f1ab2927cf048191b38fdc507b323ab4&account_id=personal) includes the signed in-place upgrade. The previous [project roadmap](https://chatgpt.com/library?file_id=libfile_8cde51cf9bbc81919c92bc17e154c262&account_id=personal) contains release history and earlier design decisions.
+MiraFit 0.6.6 adds diary recovery and separates debug installs. Extract [MiraFit-0.6.6.zip](https://chatgpt.com/library?file_id=libfile_eb563fb0cdfc8191b3017d4b3d27d12b&account_id=personal) and open the signed APK to update the standard MiraFit 4 installation. See the [project roadmap](https://chatgpt.com/library?file_id=libfile_8cde51cf9bbc81919c92bc17e154c262&account_id=personal) for previous releases and design decisions.

@@ -350,6 +350,29 @@ class FlowTest {
     }
 
     @Test
+    fun invalidDiaryOpensRecoveryAndCanRetry() {
+        waitFor("Breakfast")
+        val context = ui.activity.applicationContext
+        val badSnapshot = "{broken"
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            LocalDb.open(context).snapshots().save(Snapshot(json = badSnapshot))
+        }
+        ui.activityRule.scenario.recreate()
+        waitFor("Diary recovery")
+        text("Retry opening diary").assertIsDisplayed()
+        text("Export recovery copy").assertExists()
+        text("Choose backup").assertExists()
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            val storage = LocalDb.open(context).snapshots()
+            Assert.assertEquals(badSnapshot, storage.get()!!.json)
+            storage.save(Snapshot(json = encode(seed())))
+        }
+        text("Retry opening diary").performClick()
+        waitFor("Breakfast")
+        text("Diary recovery").assertDoesNotExist()
+    }
+
+    @Test
     fun database() {
         val c = ui.activity.applicationContext
         val d = seed().put("2026-12-18", 1, Portion("plate", 0.5, "plate"))

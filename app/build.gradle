@@ -2,6 +2,15 @@ apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 apply plugin: 'com.google.devtools.ksp'
+def personalSigning = [
+    store: providers.environmentVariable('MIRAFIT_SIGNING_STORE').orNull,
+    storePassword: providers.environmentVariable('MIRAFIT_SIGNING_STORE_PASSWORD').orNull,
+    alias: providers.environmentVariable('MIRAFIT_SIGNING_KEY_ALIAS').orNull,
+    keyPassword: providers.environmentVariable('MIRAFIT_SIGNING_KEY_PASSWORD').orNull,
+]
+def personalSigningReady = personalSigning.values().every { it }
+def installedCertificateSha256 = 'aded13da188bcbf6ea14096f5f4dff60384225c820e903e23f7bb864b0f9dcb5'
+
 android {
     namespace 'dev.mirafit'
     compileSdk 35
@@ -9,8 +18,9 @@ android {
         applicationId 'dev.mirafit'
         minSdk 34
         targetSdk 35
-        versionCode 13
-        versionName '0.6.5'
+        versionCode 14
+        versionName '0.6.6'
+        resValue 'string', 'mirafit_app_name', 'MiraFit 4'
     }
     buildFeatures { compose true }
     compileOptions {
@@ -18,9 +28,59 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = '17' }
+    signingConfigs {
+        personalRelease {
+            if (personalSigningReady) {
+                storeFile file(personalSigning.store)
+                storePassword personalSigning.storePassword
+                keyAlias personalSigning.alias
+                keyPassword personalSigning.keyPassword
+            }
+        }
+    }
     buildTypes {
-        debug { applicationIdSuffix '.colorcheck' }
-        personal { initWith release; applicationIdSuffix '.colorcheck'; signingConfig signingConfigs.debug; matchingFallbacks = ['release'] }
+        debug {
+            applicationIdSuffix '.debug'
+            resValue 'string', 'mirafit_app_name', 'MiraFit Debug'
+        }
+        personal {
+            initWith release
+            applicationIdSuffix '.colorcheck'
+            signingConfig signingConfigs.personalRelease
+            matchingFallbacks = ['release']
+        }
+    }
+}
+def verifyPersonalSigning = tasks.register('verifyPersonalSigning') {
+    group = 'verification'
+    description = 'Verify that a standard APK will update the installed MiraFit app.'
+    doLast {
+        if (!personalSigningReady) {
+            throw new GradleException('Set the four MIRAFIT_SIGNING variables to the existing MiraFit signing identity. See docs/BUILD-AND-RELEASE.md.')
+        }
+        def storeFile = file(personalSigning.store)
+        if (!storeFile.isFile()) {
+            throw new GradleException('The configured MiraFit signing keystore is unavailable.')
+        }
+        def password = personalSigning.storePassword.toCharArray()
+        try {
+            def store = java.security.KeyStore.getInstance(storeFile, password)
+            def cert = store.getCertificate(personalSigning.alias)
+            if (cert == null || !store.isKeyEntry(personalSigning.alias)) {
+                throw new GradleException('The configured alias does not hold a MiraFit signing key.')
+            }
+            def digest = java.security.MessageDigest.getInstance('SHA-256').digest(cert.encoded)
+            if (java.util.HexFormat.of().formatHex(digest) != installedCertificateSha256) {
+                throw new GradleException('The configured signing certificate cannot update the installed MiraFit app.')
+            }
+        } finally {
+            java.util.Arrays.fill(password, (char) 0)
+        }
+    }
+}
+tasks.configureEach {
+    if (name in ['validateSigningPersonal', 'packagePersonal']) {
+        dependsOn(verifyPersonalSigning)
     }
 }
 dependencies {
