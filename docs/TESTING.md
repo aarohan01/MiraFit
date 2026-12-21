@@ -1,5 +1,11 @@
 # MiraFit verification
 
+## 0.6.9 Diary on the Galaxy
+
+1. In the two-row layout, check that the burn track lines up with the Total burned value and sits above the second row. In Compact row, check that the track and its caption sit beneath the four readings.
+2. Swipe right from Today to Yesterday, then left to Today. Swipe left again and confirm the date stays on Today. Repeat with the week strip hidden.
+3. Change a layout preference and verify no Undo appears. Delete a test diary entry and undo it from the notification. Change tabs after another data edit and verify Undo does not follow you.
+
 ## 0.6.8 Diary follow-up on the Galaxy
 
 1. In OLED Black and with larger text, verify the Activity title fits and the four values line up. Test both layouts with live data.

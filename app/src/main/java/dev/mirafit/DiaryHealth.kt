@@ -128,6 +128,10 @@ internal fun DiaryHealth(
     val total = timeline.forDay(diary, date, HealthMetric.TOTAL)
     val share = burnShare(active?.value, total?.value, date, now)
     val mixedSources = share?.splitKnown == true && active?.source != total?.source
+    val burnCaption = listOfNotNull(
+        if (mixedSources) "Estimated split" else null,
+        if (today && share != null) remainingDayLabel(share.minutesLeft) else null,
+    ).joinToString(" · ")
     val sleep = timeline.forDay(diary, date, HealthMetric.SLEEP)
     val canRequestSleep = timeline.access.available && !timeline.access.canRead(HealthMetric.SLEEP)
     Panel {
@@ -193,14 +197,34 @@ internal fun DiaryHealth(
                                         maxLines = if (compact) 1 else Int.MAX_VALUE,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    if (metric == HealthMetric.TOTAL && !compact) {
+                                        Column(
+                                            Modifier.padding(top = 6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            BurnBar(share, Modifier.widthIn(max = 152.dp).fillMaxWidth())
+                                            if (burnCaption.isNotEmpty()) BurnCaption(burnCaption)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                if (compact) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.weight(1f, fill = false)) {
+                            BurnBar(share, Modifier.widthIn(max = 132.dp).fillMaxWidth())
+                        }
+                        if (burnCaption.isNotEmpty()) BurnCaption(burnCaption)
+                    }
+                }
             }
         }
-        BurnBar(share, today, mixedSources)
         if (sleep == null && date <= now.toLocalDate() && canRequestSleep) {
             TextButton({ requestSleep.launch(HealthMetric.SLEEP.permission) }) {
                 Text("Allow sleep access")
@@ -318,45 +342,37 @@ internal fun DiarySleepPage(diary: Diary, date: LocalDate, save: (Diary) -> Unit
 }
 
 @Composable
-private fun BurnBar(share: BurnShare?, today: Boolean, mixedSources: Boolean) {
+private fun BurnBar(share: BurnShare?, modifier: Modifier) {
     val track = MaterialTheme.colorScheme.outlineVariant
     val active = share?.active ?: 0f
     val blue = share?.passive ?: 0f
-    Column(
-        Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+    Row(
+        modifier.height(5.dp).clip(CircleShape)
+            .background(track)
+            .semantics {
+                contentDescription = when {
+                    share?.splitKnown == true -> "Active burn, passive burn, and day remaining"
+                    share?.totalKnown == true -> "Total burn and day remaining"
+                    else -> "Burn breakdown unavailable"
+                }
+            },
     ) {
-        Row(
-            Modifier.widthIn(max = 225.dp).fillMaxWidth(0.9f).height(6.dp).clip(CircleShape)
-                .background(track)
-                .semantics {
-                    contentDescription = when {
-                        share?.splitKnown == true -> "Active burn, passive burn, and day remaining"
-                        share?.totalKnown == true -> "Total burn and day remaining"
-                        else -> "Burn breakdown unavailable"
-                    }
-                },
-        ) {
-            if (active > 0f) {
-                Spacer(Modifier.weight(active).fillMaxHeight().background(Color(0xFFFF881D)))
-            }
-            if (blue > 0f) {
-                Spacer(Modifier.weight(blue).fillMaxHeight().background(Color(0xFF0092D9)))
-            }
-            val gray = (1f - active - blue).coerceAtLeast(0f)
-            if (gray > 0f) Spacer(Modifier.weight(gray))
+        if (active > 0f) {
+            Spacer(Modifier.weight(active).fillMaxHeight().background(Color(0xFFFF881D)))
         }
-        val caption = listOfNotNull(
-            if (mixedSources) "Estimated split" else null,
-            if (today && share != null) remainingDayLabel(share.minutesLeft) else null,
-        ).joinToString(" · ")
-        if (caption.isNotEmpty()) {
-            Text(
-                caption,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (blue > 0f) {
+            Spacer(Modifier.weight(blue).fillMaxHeight().background(Color(0xFF0092D9)))
         }
+        val gray = (1f - active - blue).coerceAtLeast(0f)
+        if (gray > 0f) Spacer(Modifier.weight(gray))
     }
+}
+
+@Composable
+private fun BurnCaption(caption: String) {
+    Text(
+        caption,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

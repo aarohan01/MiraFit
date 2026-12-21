@@ -1,5 +1,13 @@
 # MiraFit project plan
 
+## 0.6.9 Diary placement, swipe limit, and Undo
+
+[MiraFit-0.6.9.zip](https://chatgpt.com/library?file_id=libfile_f73de4e5229881919bdb34884d82bba0&account_id=personal) contains the signed in-place update. All 99 Android tests passed. Lint reported 0 errors and 25 warnings. The APK matches the 0.6.8 package and certificate.
+
+- Align the Activity burn bar with Total burned in the two-row layout and with the left edge of the readings in Compact row.
+- Stop forward swipes at Today. A backward swipe from a future date chosen through the calendar returns to Today.
+- Show Undo briefly after meal, food, recipe, or health-data changes. Routine preferences stay quiet, and leaving the screen dismisses the action.
+
 ## 0.6.8 Diary follow-up
 
 [MiraFit-0.6.8.zip](https://chatgpt.com/library?file_id=libfile_b5d62a12c2508191a9101b73d8497d65&account_id=personal) contains the signed in-place update. All 99 Android tests passed. Lint reported 0 errors and 25 warnings. The APK matches the 0.6.7 package and certificate.

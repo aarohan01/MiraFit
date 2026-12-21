@@ -1,5 +1,11 @@
 # MiraFit changelog
 
+## 0.6.9
+
+- Placed the Activity burn bar under Total burned in the two-row layout. In Compact row, the bar starts beneath the readings with its caption beside it.
+- Stopped forward Diary swipes at Today.
+- Moved Undo from the header to a short notification for data changes on the screen where they happen.
+
 ## 0.6.8
 
 - Kept the Activity title on one line and aligned the readings in both layouts.

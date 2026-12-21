@@ -13,7 +13,7 @@ import androidx.compose.ui.semantics.testTag
 import kotlinx.coroutines.*
 
 @Composable
-fun Settings(d: Diary, save: (Diary) -> Unit, saveDiaryDisplay: (Diary) -> Unit) {
+fun Settings(d: Diary, save: (Diary) -> Unit) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var kcal by remember(d.goal) { mutableStateOf(d.goal.f()) }
@@ -32,7 +32,7 @@ fun Settings(d: Diary, save: (Diary) -> Unit, saveDiaryDisplay: (Diary) -> Unit)
         Column(Modifier.semantics { testTag = "Diary health layout settings" }) {
             Text("Activity layout", style = MaterialTheme.typography.titleSmall)
             Chips(DiaryHealthLayout.entries.map { it.label }, d.healthLayout.ordinal) {
-                saveDiaryDisplay(d.copy(diaryHealthLayout = DiaryHealthLayout.entries[it].name))
+                save(d.copy(diaryHealthLayout = DiaryHealthLayout.entries[it].name))
             }
         }
         HorizontalDivider()
@@ -40,7 +40,7 @@ fun Settings(d: Diary, save: (Diary) -> Unit, saveDiaryDisplay: (Diary) -> Unit)
             Text("Show week strip", Modifier.weight(1f))
             Switch(
                 checked = d.hideDiaryWeek != true,
-                onCheckedChange = { saveDiaryDisplay(d.copy(hideDiaryWeek = !it)) },
+                onCheckedChange = { save(d.copy(hideDiaryWeek = !it)) },
                 modifier = Modifier.semantics {
                     testTag = "Diary week strip setting"
                     contentDescription = "Show week strip"

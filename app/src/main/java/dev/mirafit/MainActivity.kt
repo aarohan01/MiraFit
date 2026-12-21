@@ -225,13 +225,21 @@ fun Portion.label() =
 
 fun <T> Set<T>.toggle(x: T) = if (x in this) this - x else this + x
 
+private data class DiaryUndo(
+    val before: Diary,
+    val tab: Int,
+    val date: LocalDate,
+    val message: String,
+)
+
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun Tracker() {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<Diary?>(null) }
-    var previous by remember { mutableStateOf<Diary?>(null) }
+    var pendingUndo by remember { mutableStateOf<DiaryUndo?>(null) }
+    val snackbars = remember { SnackbarHostState() }
     var busy by remember { mutableStateOf(false) }
     var loadFailed by remember { mutableStateOf(false) }
     var unreadableSnapshot by remember { mutableStateOf<String?>(null) }
@@ -280,9 +288,12 @@ fun Tracker() {
     var date by remember { mutableStateOf(LocalDate.now()) }
     var diarySwipeDirection by remember { mutableIntStateOf(0) }
     fun selectDate(day: LocalDate, swipe: Boolean = false) {
-        if (day == date) return
-        diarySwipeDirection = if (swipe) day.compareTo(date).coerceIn(-1, 1) else 0
-        date = day
+        val today = LocalDate.now()
+        if (swipe && day > date && date >= today) return
+        val destination = if (swipe) minOf(day, today) else day
+        if (destination == date) return
+        diarySwipeDirection = if (swipe) destination.compareTo(date).coerceIn(-1, 1) else 0
+        date = destination
     }
     val now by produceState(ZonedDateTime.now()) {
         while (isActive) {
@@ -293,16 +304,21 @@ fun Tracker() {
     var cat by remember { mutableIntStateOf(0) }
     var chosen by remember { mutableStateOf<Food?>(null) }
     var edit by remember { mutableStateOf<Entry?>(null) }
+    var sheet by remember { mutableStateOf("") }
     fun save(
         next: Diary,
         undo: Boolean = false,
-        diaryDisplayOnly: Boolean = false,
         after: () -> Unit = {},
     ) {
         if (busy || data !== d) {
             say("Diary changed. Please try again.")
             return
         }
+        val originTab = tab
+        val originDate = date
+        val originPage = page
+        val originSheet = sheet
+        pendingUndo = null
         busy = true
         scope.launch(Dispatchers.Main.immediate) {
             try {
@@ -310,16 +326,20 @@ fun Tracker() {
                     LocalDb.open(c).snapshots().save(Snapshot(json = encode(next.validate())))
                 }
                 runCatching { scheduleBackup(c) }
-                previous = when {
-                    undo -> null
-                    diaryDisplayOnly -> previous?.copy(
-                        diaryHealthLayout = next.diaryHealthLayout,
-                        hideDiaryWeek = next.hideDiaryWeek,
-                    )
-                    else -> d
-                }
+                val stillInOrigin =
+                    tab == originTab && date == originDate && page == originPage && sheet == originSheet
                 data = next
                 after()
+                val message = when {
+                    undo -> null
+                    next.applied != d.applied -> "Request applied"
+                    next.log != d.log -> "Diary updated"
+                    next.foods != d.foods -> "Kitchen updated"
+                    next.health != d.health -> "Readings saved"
+                    else -> null
+                }
+                pendingUndo = if (message != null && stillInOrigin && page.isEmpty() && sheet.isEmpty())
+                    DiaryUndo(d, tab, date, message) else null
             } catch (e: Exception) {
                 say("Could not save. " + (e.message ?: "Verify values."))
             } finally {
@@ -327,12 +347,29 @@ fun Tracker() {
             }
         }
     }
+    val applyUndo by rememberUpdatedState<(Diary) -> Unit> { save(it, undo = true) }
+    LaunchedEffect(pendingUndo, tab, date, page, sheet) {
+        val notice = pendingUndo ?: return@LaunchedEffect
+        if (notice.tab != tab || notice.date != date || page.isNotEmpty() || sheet.isNotEmpty()) {
+            pendingUndo = null
+            return@LaunchedEffect
+        }
+        val result = snackbars.showSnackbar(
+            message = notice.message,
+            actionLabel = "Undo",
+            withDismissAction = true,
+            duration = SnackbarDuration.Long,
+        )
+        if (pendingUndo === notice) {
+            pendingUndo = null
+            if (result == SnackbarResult.ActionPerformed) applyUndo(notice.before)
+        }
+    }
     val commit: (Diary) -> Unit = { save(it.catalogUpdate()) }
     fun persistIngredient(f: Food, after: () -> Unit) {
         if (d.foods.any { it.key == f.key }) after()
         else save(d.copy(foods = d.foods + f)) { after() }
     }
-    var sheet by remember { mutableStateOf("") }
     var replacing by remember { mutableStateOf(false) }
     var initialPortion by remember { mutableStateOf<Portion?>(null) }
     val close = {
@@ -458,15 +495,18 @@ fun Tracker() {
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Scaffold(
         bottomBar = {
-            if (page == "" && !keyboardVisible)
-                BottomTabs(
-                    tab,
-                    { tab = it },
-                    {
-                        if (tab == 1) sheet = "kitchen"
-                        else if (tab == 3) sheet = "reading" else add()
-                    },
-                )
+            Column {
+                SnackbarHost(snackbars, Modifier.imePadding())
+                if (page == "" && !keyboardVisible)
+                    BottomTabs(
+                        tab,
+                        { tab = it },
+                        {
+                            if (tab == 1) sheet = "kitchen"
+                            else if (tab == 3) sheet = "reading" else add()
+                        },
+                    )
+            }
         }
     ) { pad ->
         Column(
@@ -547,8 +587,7 @@ fun Tracker() {
                         val compact =
                             diary &&
                                 (maxWidth < 300.dp ||
-                                    LocalDensity.current.fontScale > 1.2f ||
-                                    (previous != null && maxWidth < 350.dp))
+                                    LocalDensity.current.fontScale > 1.2f)
                         Column {
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -576,13 +615,6 @@ fun Tracker() {
                                     letterSpacing = (-.7).sp,
                                 )
                                 if (busy) CircularProgressIndicator(Modifier.size(20.dp))
-                                else if (page == "" && previous != null)
-                                    TextButton(
-                                        { previous?.let { save(it, true) } },
-                                        contentPadding = PaddingValues(4.dp),
-                                    ) {
-                                        Text("Undo")
-                                    }
                                 if (!compact) {
                                     DiaryControls()
                                     HealthControl()
@@ -707,7 +739,7 @@ fun Tracker() {
                                             DateStrip(date) { selectDate(it) }
                                             key(date) { HealthPanel(d, date, commit) }
                                         }
-                                        4 -> Settings(d, commit) { save(it, diaryDisplayOnly = true) }
+                                        4 -> Settings(d, commit)
                                     }
                             }
                             Spacer(Modifier.height(24.dp))

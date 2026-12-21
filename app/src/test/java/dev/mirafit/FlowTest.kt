@@ -122,6 +122,7 @@ class FlowTest {
         waitFor("Undo")
         text("Protein oats").assertExists()
         text("Reports").performClick()
+        text("Undo").assertDoesNotExist()
         text("By meal").assertExists()
         tap("Month")
         tap("Day")
@@ -134,10 +135,8 @@ class FlowTest {
         text("Settings").performClick()
         text("Backup & recovery").performScrollTo().assertIsDisplayed()
         text("Diary").performClick()
-        text("Undo").performClick()
-        ui.waitUntil(10000) {
-            ui.onAllNodesWithText("Protein oats").fetchSemanticsNodes().isEmpty()
-        }
+        text("Undo").assertDoesNotExist()
+        text("Protein oats").assertExists()
     }
 
     @Test
@@ -279,12 +278,18 @@ class FlowTest {
             .performTextInput("7400")
         tap("Save readings")
         waitFor("Undo")
-        text("Reports").performClick()
-        ui.onNodeWithText("Steps 7400", substring = true).performScrollTo().assertIsDisplayed()
         text("Undo").performClick()
         ui.waitUntil(10000) {
-            ui.onAllNodesWithText("Steps 7400", substring = true).fetchSemanticsNodes().isEmpty()
+            ui.onAllNodes(hasSetTextAction() and hasText("7400")).fetchSemanticsNodes().isEmpty()
         }
+        ui.onNode(hasSetTextAction() and hasText("Steps"))
+            .performScrollTo()
+            .performTextInput("7400")
+        tap("Save readings")
+        waitFor("Undo")
+        text("Reports").performClick()
+        ui.onNodeWithText("Steps 7400", substring = true).performScrollTo().assertIsDisplayed()
+        text("Undo").assertDoesNotExist()
     }
 
     @Test
@@ -309,7 +314,11 @@ class FlowTest {
         }
         text("Diary").performClick()
         text("Undo").assertDoesNotExist()
-        ui.onNodeWithTag("Diary health compact").assertExists()
+        val compact = ui.onNodeWithTag("Diary health compact").fetchSemanticsNode().boundsInRoot
+        val compactBar =
+            ui.onNodeWithContentDescription("Burn breakdown unavailable", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+        Assert.assertTrue(compactBar.left - compact.left < compact.width * 0.05f)
         captureSearch("Diary-health-compact")
         text("Reports").performClick()
         text("Calorie intake").assertExists()
@@ -339,7 +348,16 @@ class FlowTest {
         ui.activityRule.scenario.recreate()
         waitFor("Breakfast")
         ui.onNodeWithTag("Diary week strip").assertExists()
-        ui.onNodeWithContentDescription("Active burn, passive burn, and day remaining").assertExists()
+        val bar = ui.onNodeWithContentDescription(
+            "Active burn, passive burn, and day remaining",
+            useUnmergedTree = true,
+        ).fetchSemanticsNode().boundsInRoot
+        val total = ui.onNodeWithText("Burned so far", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val active = ui.onNodeWithText("Active calories", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        Assert.assertEquals(total.left, bar.left, 1f)
+        Assert.assertTrue(bar.top > total.bottom && bar.bottom < active.top)
         captureSearch("Diary-activity-grid")
         text("Mark day complete").assertDoesNotExist()
 
@@ -357,6 +375,10 @@ class FlowTest {
             swipe(Offset(left + 24f, top + 40f), Offset(right - 24f, top + 40f))
         }
         text("Yesterday").assertIsDisplayed()
+        diary.performTouchInput {
+            swipe(Offset(right - 24f, top + 40f), Offset(left + 24f, top + 40f))
+        }
+        text("Today").assertIsDisplayed()
         diary.performTouchInput {
             swipe(Offset(right - 24f, top + 40f), Offset(left + 24f, top + 40f))
         }
