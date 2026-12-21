@@ -1,0 +1,254 @@
+package dev.mirafit
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.abs
+import kotlinx.coroutines.flow.filterNotNull
+
+// The calendar button offers dates from 1900, so every one of them has a page.
+private val firstDay = LocalDate.of(1900, 1, 1)
+private val weekday = DateTimeFormatter.ofPattern("EEE")
+private val month = DateTimeFormatter.ofPattern("MMM")
+
+internal fun dayPage(day: LocalDate): Int =
+    (day.toEpochDay() - firstDay.toEpochDay()).toInt().coerceAtLeast(0)
+
+/**
+ * The Diary's days as pages, ending today. A later date chosen elsewhere sits right after today, so
+ * one swipe back from it returns to today.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Stable
+internal class DiaryDays(initial: LocalDate, today: LocalDate) {
+    /** An animation to a chosen day. [standIn] is the page that shows [from] while it slides out. */
+    private class Move(val from: LocalDate, val fromPage: Int, val standIn: Int?, val to: Int)
+
+    var today by mutableStateOf(today)
+    private var later by mutableStateOf(initial.takeIf { it > today })
+    private var move by mutableStateOf<Move?>(null)
+    private var swiped: LocalDate? = initial
+
+    val lastPage: Int
+        get() = dayPage(today)
+    val pager = PagerState(page(initial)) { lastPage + if (later != null) 2 else 1 }
+
+    fun page(day: LocalDate): Int = minOf(dayPage(day), dayPage(today) + 1)
+
+    fun day(page: Int): LocalDate {
+        move?.let { if (page == it.standIn) return it.from }
+        return later?.takeIf { page > lastPage } ?: firstDay.plusDays(page.toLong())
+    }
+
+    /** Where the highlight belongs, counted in days, between two days while a page slides. */
+    val position: Double
+        get() {
+            val at = pager.currentPage + pager.currentPageOffsetFraction.toDouble()
+            val far = move?.takeIf { it.standIn != null } ?: return at
+            val progress = (1 - abs(at - far.to)).coerceIn(0.0, 1.0)
+            return far.fromPage + (far.to - far.fromPage) * progress
+        }
+
+    /** Reports the day under the finger. Days passed on the way to a chosen day are left out. */
+    suspend fun follow(select: (LocalDate) -> Unit) {
+        snapshotFlow { if (move == null) day(pager.currentPage) else null }
+            .filterNotNull()
+            .collect {
+                swiped = it
+                select(it)
+            }
+    }
+
+    /** Opens a [day] that was chosen outside the pager. A distant day still slides in as one page. */
+    suspend fun open(day: LocalDate, slide: Boolean) {
+        if (day == swiped) return
+        swiped = null
+        if (day > today) later = day
+        val to = page(day)
+        val fromPage = pager.currentPage
+        val neighbor = if (fromPage < to) to - 1 else to + 1
+        val standIn = neighbor.takeIf { slide && fromPage != to && it != fromPage }
+        val current = Move(day(fromPage), fromPage, standIn, to)
+        move = current
+        try {
+            if (slide) {
+                if (standIn != null) pager.scrollToPage(standIn)
+                pager.animateScrollToPage(to, animationSpec = tween(320, easing = FastOutSlowInEasing))
+            } else pager.scrollToPage(to)
+        } finally {
+            // A newer choice may already have taken over.
+            if (move === current) move = null
+        }
+    }
+
+    fun settled() {
+        if (move == null && pager.settledPage <= lastPage && pager.currentPage <= lastPage) later = null
+    }
+}
+
+/** The week strip and the day pages. They scroll sideways separately and share the selected day. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun DiaryPages(
+    d: Diary,
+    date: LocalDate,
+    today: LocalDate,
+    slide: Boolean,
+    select: (day: LocalDate, slide: Boolean) -> Unit,
+    page: @Composable (day: LocalDate, settled: Boolean) -> Unit,
+) {
+    val days = remember { DiaryDays(date, today) }
+    val animated = LocalMotion.current.value == Motion.SUBTLE
+    val choose by rememberUpdatedState(select)
+    SideEffect { days.today = today }
+    LaunchedEffect(date) { days.open(date, slide && animated) }
+    LaunchedEffect(days) { days.follow { choose(it, true) } }
+    LaunchedEffect(days.pager.settledPage) { days.settled() }
+    if (d.hideDiaryWeek != true) Week(d, date, today, days, animated) { select(it, true) }
+    HorizontalPager(
+        days.pager,
+        Modifier.fillMaxWidth().semantics { testTag = "Diary day navigation" },
+        pageSpacing = 16.dp,
+        verticalAlignment = Alignment.Top,
+        flingBehavior =
+            if (animated) PagerDefaults.flingBehavior(days.pager, snapPositionalThreshold = .3f)
+            else PagerDefaults.flingBehavior(days.pager, snapAnimationSpec = snap(), snapPositionalThreshold = .3f),
+    ) { index ->
+        val day = days.day(index)
+        key(day) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                page(day, days.pager.settledPage == index)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Week(
+    d: Diary,
+    date: LocalDate,
+    today: LocalDate,
+    days: DiaryDays,
+    animated: Boolean,
+    move: (LocalDate) -> Unit,
+) {
+    val last = dayPage(today)
+    // Opens on the last seven days, or on the week that ends with an older selected day.
+    val state = remember {
+        LazyListState((if (date >= today.minusDays(6)) last - 6 else dayPage(date) - 6).coerceAtLeast(0))
+    }
+    LaunchedEffect(date, today) {
+        val items = state.layoutInfo.visibleItemsInfo
+        val first = items.firstOrNull() ?: return@LaunchedEffect
+        val selected = minOf(dayPage(date), last)
+        // The last visible day may lose a few pixels to rounding.
+        val shown = items.filter { it.offset >= 0 && it.offset + it.size <= state.layoutInfo.viewportEndOffset + 7 }
+        if (shown.any { it.index == selected }) return@LaunchedEffect
+        val start = if (selected <= first.index) selected else selected - 6
+        if (animated && abs(start - first.index) <= 31)
+            state.animateScrollBy(
+                first.offset + (start - first.index) * first.size.toFloat(),
+                tween(320, easing = FastOutSlowInEasing),
+            )
+        else state.scrollToItem((selected - 6).coerceAtLeast(0))
+    }
+    // At midnight the new day joins the row when the row is still on the current week.
+    LaunchedEffect(today) { if (date >= today.minusDays(6)) state.scrollToItem((last - 6).coerceAtLeast(0)) }
+    val eaten = remember(d.log) { d.log.groupingBy { it.date }.fold(0.0) { sum, entry -> sum + entry.n.kcal } }
+    val c = MaterialTheme.colorScheme
+    val highlight = c.primaryContainer
+    LazyRow(
+        Modifier.fillMaxWidth()
+            .semantics { testTag = "Diary week strip" }
+            .clipToBounds()
+            .drawBehind {
+                val first = state.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@drawBehind
+                val left = first.offset + (days.position - first.index) * first.size
+                drawRoundRect(
+                    highlight,
+                    Offset(left.toFloat(), 0f),
+                    Size(first.size.toFloat(), size.height),
+                    CornerRadius(15.dp.toPx()),
+                )
+            },
+        state,
+        flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
+    ) {
+        items(last + 1) { index ->
+            val day = firstDay.plusDays(index.toLong())
+            val selected = date == day
+            val dayColor = if (selected) c.onPrimaryContainer else c.onBackground
+            Column(
+                Modifier.fillParentMaxWidth(1f / 7)
+                    .clip(RoundedCornerShape(15.dp))
+                    .selectable(selected, role = Role.Tab) { move(day) }
+                    .semantics { contentDescription = day.toString() }
+                    .padding(vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // The first of a month carries its name, so older weeks can be told apart.
+                val newMonth = day.dayOfMonth == 1
+                Text(
+                    day.format(if (newMonth) month else weekday),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = if (newMonth) FontWeight.Bold else null,
+                    color = if (selected) dayColor else if (newMonth) c.primary else c.onSurfaceVariant,
+                )
+                Text(day.dayOfMonth.toString(), fontWeight = FontWeight.Bold, color = dayColor)
+                val v = eaten[day.toString()] ?: 0.0
+                val progress = intakeColor(level(v, d.goal), bar = true)
+                Box(
+                    Modifier.padding(top = 4.dp)
+                        .width(22.dp)
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(if (progress == Color(0xFFEB6000)) Color.White else c.outlineVariant)
+                ) {
+                    if (v > 0)
+                        Box(
+                            Modifier.fillMaxHeight()
+                                .fillMaxWidth((v / d.goal).coerceIn(.04, 1.0).toFloat())
+                                .background(progress)
+                        )
+                }
+            }
+        }
+    }
+}

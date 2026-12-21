@@ -1,0 +1,176 @@
+package dev.mirafit
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import java.time.LocalDate
+import org.junit.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w412dp-h850dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DiaryPagesTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    private val today = LocalDate.now()
+    private val strip
+        get() = ui.onNodeWithTag("Diary week strip")
+    private val pages
+        get() = ui.onNodeWithTag("Diary day navigation")
+
+    /** One quick entry on each of the last forty days, named after how long ago it was. */
+    @Before
+    fun seedDays() {
+        waitFor("Breakfast")
+        val diary = (0L..40L).fold(seed()) { all, ago ->
+            all.quick(today.minusDays(ago), 0, "Meal $ago", 600.0 + 40 * (ago % 9), 30.0)
+        }
+        val context = ui.activity.applicationContext
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            LocalDb.open(context).snapshots().save(Snapshot(json = encode(diary)))
+        }
+        ui.activityRule.scenario.recreate()
+        waitFor("Meal 0")
+    }
+
+    @After
+    fun reset() {
+        val context = ui.activity.applicationContext
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            LocalDb.open(context).snapshots().clearRows()
+        }
+        context.getSharedPreferences("appearance", 0).edit().clear().commit()
+    }
+
+    private fun waitFor(label: String) {
+        ui.waitUntil(20000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun day(ago: Long) = ui.onNodeWithContentDescription(today.minusDays(ago).toString())
+
+    private fun capture(name: String) {
+        val image = ui.runOnUiThread {
+            val view = ui.activity.window.decorView
+            android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+                .also { view.draw(android.graphics.Canvas(it)) }
+        }
+        java.io.File("build/previews/$name.png").let { file ->
+            file.parentFile!!.mkdirs()
+            file.outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    @Test
+    fun thePageFollowsTheFingerWithTheNextDayBesideIt() {
+        day(0).assertIsSelected()
+        pages.performTouchInput {
+            down(Offset(left + 40f, top + 60f))
+            repeat(6) { moveBy(Offset(width * .05f, 0f)) }
+        }
+        // Both days are on screen while the finger is down, and a short drag springs back.
+        ui.onNodeWithText("Meal 0").assertExists()
+        ui.onNodeWithText("Meal 1").assertExists()
+        capture("Diary-swipe-halfway")
+        pages.performTouchInput {
+            moveBy(Offset(-width * .2f, 0f))
+            advanceEventTime(300)
+            up()
+        }
+        ui.onNodeWithText("Meal 1").assertDoesNotExist()
+        day(0).assertIsSelected()
+
+        pages.performTouchInput { swipe(Offset(left + 24f, top + 60f), Offset(right - 24f, top + 60f)) }
+        ui.onNodeWithText("Yesterday").assertIsDisplayed()
+        ui.onNodeWithText("Meal 1").assertExists()
+        ui.onNodeWithText("Meal 0").assertDoesNotExist()
+        day(1).assertIsSelected()
+    }
+
+    @Test
+    fun theCalendarRowScrollsWithoutChangingTheDay() {
+        capture("Diary-calendar-row")
+        day(7).assertDoesNotExist()
+        strip.performTouchInput {
+            swipe(Offset(left + 24f, centerY), Offset(right - 24f, centerY), durationMillis = 1200)
+        }
+        day(7).assertExists()
+        day(0).assertDoesNotExist()
+        ui.onNodeWithText("Today").assertIsDisplayed()
+        ui.onNodeWithText("Meal 0").assertExists()
+        capture("Diary-calendar-row-scrolled")
+
+        // It rests on whole days.
+        val row = strip.fetchSemanticsNode().boundsInRoot
+        val days = ui.onAllNodes(hasAnyAncestor(hasTestTag("Diary week strip")) and hasClickAction())
+            .fetchSemanticsNodes().map { it.positionInRoot.x }
+        Assert.assertTrue("$row $days", days.any { kotlin.math.abs(it - row.left) <= 1f })
+
+        // A tapped day opens, and the row keeps showing it.
+        day(7).performClick()
+        ui.onNodeWithText("Meal 7").assertExists()
+        ui.onNodeWithText("Meal 0").assertDoesNotExist()
+        day(7).assertIsSelected()
+
+        // Swiping on from the newest day brings the row along.
+        repeat(7) {
+            pages.performTouchInput { swipe(Offset(right - 24f, top + 60f), Offset(left + 24f, top + 60f)) }
+        }
+        ui.onNodeWithText("Meal 0").assertExists()
+        day(0).assertIsDisplayed().assertIsSelected()
+        strip.performTouchInput { swipe(Offset(right - 24f, centerY), Offset(left + 24f, centerY)) }
+        day(0).assertIsDisplayed()
+        ui.onNodeWithContentDescription(today.plusDays(1).toString()).assertDoesNotExist()
+    }
+
+    @Test
+    fun aDistantDaySlidesInAsOnePageAndQuickTapsEndOnTheLastOne() {
+        ui.mainClock.autoAdvance = false
+        day(5).performClick()
+        ui.mainClock.advanceTimeBy(160)
+        // The days between are never shown.
+        for (ago in 1L..4L) ui.onNodeWithText("Meal $ago").assertDoesNotExist()
+        ui.onNodeWithText("Meal 5").assertExists()
+        capture("Diary-tapped-day-sliding")
+        day(2).performClick()
+        ui.mainClock.advanceTimeBy(80)
+        day(5).performClick()
+        ui.mainClock.autoAdvance = true
+        ui.waitForIdle()
+        day(5).assertIsSelected()
+        ui.onNodeWithText("Meal 5").assertExists()
+        ui.onNodeWithText("Meal 2").assertDoesNotExist()
+    }
+
+    @Test
+    fun addingFoodAfterASwipeUsesTheDayOnScreen() {
+        pages.performTouchInput { swipe(Offset(left + 24f, top + 60f), Offset(right - 24f, top + 60f)) }
+        ui.reveal(ui.onNodeWithText("Quick add")).performClick()
+        ui.onNodeWithText("Description").performTextInput("Snack bar")
+        ui.onNodeWithText("Calories").performTextInput("202")
+        ui.onNodeWithText("Add to diary").performClick()
+        waitFor("Meal 1")
+        ui.onNodeWithText("Yesterday").assertIsDisplayed()
+        ui.onNodeWithText("Snack bar").assertExists()
+        day(0).performClick()
+        ui.onNodeWithText("Meal 0").assertExists()
+        ui.onNodeWithText("Snack bar").assertDoesNotExist()
+    }
+
+    @Test
+    fun daysMapToPagesAndALaterDaySitsRightAfterToday() {
+        val now = LocalDate.of(2026, 12, 21)
+        val days = DiaryDays(now, now)
+        Assert.assertEquals(days.lastPage, days.pager.currentPage)
+        Assert.assertEquals(days.lastPage + 1, days.pager.pageCount)
+        for (ago in listOf(0L, 1L, 21L, 400L)) Assert.assertEquals(now.minusDays(ago), days.day(days.page(now.minusDays(ago))))
+        val later = DiaryDays(now.plusDays(9), now)
+        Assert.assertEquals(later.lastPage + 1, later.pager.currentPage)
+        Assert.assertEquals(later.lastPage + 2, later.pager.pageCount)
+        Assert.assertEquals(now.plusDays(9), later.day(later.pager.currentPage))
+        Assert.assertEquals(now, later.day(later.pager.currentPage - 1))
+    }
+}
