@@ -1,5 +1,12 @@
 # MiraFit verification
 
+## Unreleased: faster Reports and averages
+
+1. Open Reports → Year twice, closing the app in between. The first time, charts should fill one after another. The second time, they should appear at once. Note how long each takes.
+2. Revoke one Health Connect permission and reopen Reports. That chart should lose its synced readings. Grant it again and confirm they return.
+3. Tap Daily, Average, and Both in each period and in Nutrition. Day has no choice. Week and Month show a flat average, and 3 mo and Year a 7-day line. In Year, Daily shows only the monthly bars.
+4. Compare one Week average with the daily values by hand, leaving out today. Exclude a food day and confirm the calorie average changes.
+
 ## 0.6.12 Reports
 
 1. In Reports → Trends, open Day, Week, Month, 3 mo, and Year. Each should end today with Later turned off. Go back two periods and return with Later, then with a tap on the dates.
@@ -41,7 +48,7 @@
 ## 0.6.6 data safety
 
 - Automated tests restore an encrypted meal backup into a fresh Room database, verify startup recovery for malformed data, and check that an archive failure leaves the original diary in place.
-- On Android, install MiraFit Debug beside MiraFit 4. Open both and verify they have separate diaries. For a standard update, compare the old and new APK package IDs and signer fingerprints before tapping Update. Verify the meals, recipes and goals after the update.
+- On Android, install MiraFit Debug beside MiraFit. Open both and verify they have separate diaries. For a standard update, compare the old and new APK package IDs and signer fingerprints before tapping Update. Verify the meals, recipes and goals after the update.
 - On the Galaxy, save an encrypted meal backup to Google Drive and confirm the file is available off the phone. If using automatic Drive backups, check a new backup and its verified time after a diary edit. Restore that file on a clean emulator or spare device with **Settings → Check & restore backup**. Compare meals, recipes, quantities, favorites and goals. Meal backups omit health readings. Use the separate health export if you need local health history.
 - In an isolated test installation, verify Retry, the encrypted recovery export, the restore preview, and the previous-copy export after a restore. Keep the real diary on the Galaxy during these tests.
 
@@ -86,7 +93,7 @@
 
 ## Galaxy checks (physical device required)
 
-1. Back up important existing data. Extract the ZIP, open the signed APK over the real tracker (MiraFit 4), and choose Update. Do not uninstall. Check your existing diary, saved recipes, preferences and selected theme.
+1. Back up important existing data. Extract the ZIP, open the signed APK over the real tracker (MiraFit), and choose Update. Do not uninstall. Check your existing diary, saved recipes, preferences and selected theme.
 2. In Kitchen, tap + → New recipe. Name a recipe. Tap Add ingredient. The search should move to the top above results and the keyboard should open. Type e, then eg, then egg. Results should show immediately from the first character, with no arbitrary suggestions when cleared. Check that the search stays visible while scrolling with the Samsung keyboard on screen. Tap Done; additions should remain. Press Back, reopen the new recipe and confirm the draft is restored.
 3. Tap a quantity chip for an apple; switch between grams and a size, confirm the equivalent calories don't jump, and choose two apples before adding. Add eggs and cashews by count; check that grams are offered where the conversion is known. Tap + on another ingredient; no second Add confirmation should be needed.
 4. Save a one-serving test recipe, add it inside another recipe, log the parent, edit the child, and verify the old diary entry is unchanged while the next parent portion reflects the new recipe. Try deleting a recipe and undoing the change.

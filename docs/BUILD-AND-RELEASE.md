@@ -26,7 +26,7 @@ Use preview APKs for layout and visual review. Verify functional changes separat
 | Personal | The standard distributed MiraFit package, `dev.mirafit.colorcheck`. Updating an installed copy requires its existing signing certificate. |
 | Release | Unsigned APK for the separately managed `dev.mirafit` installation. Sign with that installation's existing private key. |
 
-For a standard update, set these environment variables locally using the existing MiraFit 4 signing identity.
+For a standard update, set these environment variables locally using the existing MiraFit signing identity.
 
 | Variable | Value |
 | --- | --- |

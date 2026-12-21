@@ -479,6 +479,13 @@ class FlowTest {
         tap("Nutrition")
         ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days").assertExists()
         captureSearch("Reports-nutrition")
+        // Today is unfinished, so five of the six logged days count.
+        ui.onAllNodesWithText("Average 1,270 kcal a day", substring = true).onFirst().assertExists()
+        tap("Daily")
+        ui.onAllNodesWithText("Average 1,270 kcal a day", substring = true).assertCountEquals(0)
+        tap("Average")
+        captureSearch("Reports-nutrition-average")
+        tap("Both")
         tap("Trends")
         val chart = ui.onNodeWithContentDescription("Weight trend graph, 6 recorded days")
         chart.reveal().assertIsDisplayed()
@@ -486,6 +493,15 @@ class FlowTest {
         text(reportLabel(ReportPeriod.YEAR)).assertIsDisplayed()
         chart.reveal().assertIsDisplayed()
         captureSearch("Reports-weight-year")
+        tap("Average")
+        ui.onNodeWithContentDescription("Weight trend graph, 5 recorded days").reveal().assertIsDisplayed()
+        captureSearch("Reports-weight-year-average")
+        // Day has no average, so the choice goes away and the reading stays.
+        tap("Day")
+        ui.onNodeWithTag("Report averages").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Weight trend graph, 1 recorded days").assertExists()
+        tap("Year")
+        tap("Both")
         ui.onNodeWithContentDescription("Report options").performScrollTo().performClick()
         text("Custom range").performClick()
         text("Report dates").assertIsDisplayed()
@@ -533,6 +549,7 @@ class FlowTest {
         ui.onNodeWithContentDescription("Later").assertIsNotEnabled()
         ui.onNodeWithContentDescription("Steps graph, 7 recorded days").assertExists()
         captureSearch("Reports-week-rolling")
+        ui.onNodeWithTag("Report averages").assertExists()
 
         // Steps come before calories.
         val steps = ui.onNodeWithContentDescription("Steps graph, 7 recorded days").fetchSemanticsNode().positionInRoot.y

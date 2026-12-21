@@ -2,7 +2,7 @@
 
 ## Install on your Galaxy
 
-Extract [MiraFit-0.6.10.zip](https://chatgpt.com/library?file_id=libfile_15991bc1d1d0819187031299be31a201&account_id=personal), open the signed APK, and tap **Update** over the standard 0.6.9 installation or an earlier standard installation with the same signing certificate. The app icon still says MiraFit 4. If you installed the separate `dev.mirafit` build with your own key, follow the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing). If Android asks you to uninstall, cancel.
+Extract [MiraFit-0.6.10.zip](https://chatgpt.com/library?file_id=libfile_15991bc1d1d0819187031299be31a201&account_id=personal), open the signed APK, and tap **Update** over the standard 0.6.9 installation or an earlier standard installation with the same signing certificate. The app icon still says MiraFit. If you installed the separate `dev.mirafit` build with your own key, follow the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing). If Android asks you to uninstall, cancel.
 
 ## Recover a diary
 
