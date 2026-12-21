@@ -26,14 +26,18 @@ internal fun recoverySnapshotFile(context: Context): AtomicFile =
     AtomicFile(File(context.noBackupFilesDir, "previous-diary-recovery.json"))
 
 internal fun keepRecoverySnapshot(file: AtomicFile, json: String) {
+    val bytes = json.toByteArray()
     val output = file.startWrite()
     try {
-        output.write(json.toByteArray())
-        file.finishWrite(output)
+        output.write(bytes)
+        output.fd.sync()
     } catch (e: Exception) {
         file.failWrite(output)
         throw e
     }
+    file.finishWrite(output)
+    // AtomicFile reports some finalization errors only in the system log.
+    check(file.readFully().contentEquals(bytes)) { "Could not verify the previous diary copy" }
 }
 
 internal fun validLocalHealth(raw: String?): Map<String, Reading> {

@@ -1,19 +1,25 @@
 package dev.mirafit
 
+import android.util.AtomicFile
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DiaryRestoreTest {
     private val date = "2026-12-18"
     private val password = "synthetic-restore-test"
+
+    @get:Rule val temporaryFolder = TemporaryFolder()
 
     private val database = lazy {
         Room.inMemoryDatabaseBuilder(
@@ -65,9 +71,9 @@ class DiaryRestoreTest {
             installRecoveredDiary(db, recovered) { error("Disk full") }
         }
         assertEquals(original, db.snapshots().get()!!.json)
-        val archived = mutableListOf<String>()
-        val reopened = installRecoveredDiary(db, recovered) { archived.add(it) }
-        assertEquals(listOf(original), archived)
+        val archived = AtomicFile(File(temporaryFolder.newFolder(), "recovery.json"))
+        val reopened = installRecoveredDiary(db, recovered) { keepRecoverySnapshot(archived, it) }
+        assertArrayEquals(original.toByteArray(), archived.readFully())
         assertEquals(reopened, decode(db.snapshots().get()!!.json))
     }
 
