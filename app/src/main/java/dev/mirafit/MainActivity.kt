@@ -667,7 +667,7 @@ fun Tracker() {
                                     if (diary) Modifier
                                         .semantics { testTag = "Diary day navigation" }
                                         .swipeDiaryDay(date) { selectDate(it, swipe = true) }
-                                        .pageMotion(date, diarySwipeDirection)
+                                        .diaryDayMotion(date, diarySwipeDirection)
                                     else Modifier
                                 )
                                 .verticalScroll(rememberScrollState())

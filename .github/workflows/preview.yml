@@ -28,6 +28,8 @@ jobs:
           - name: apk
             task: assembleDebug
     name: ${{ matrix.name }}
+    env:
+      ANDROID_USER_HOME: /home/runner/.android-preview
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -39,8 +41,9 @@ jobs:
       - uses: actions/cache@v4
         if: matrix.name == 'apk'
         with:
-          path: ~/.android/debug.keystore
+          path: /home/runner/.android-preview/debug.keystore
           key: preview-debug-key
+      - run: mkdir -p "$ANDROID_USER_HOME"
       - run: ./gradlew --no-daemon ${{ matrix.task }}
       - uses: actions/upload-artifact@v4
         if: always()
