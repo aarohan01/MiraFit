@@ -6,7 +6,7 @@ MiraFit 0.6.4 is the initial Git source baseline, tagged `v0.6.4` locally. The r
 
 ## 0.6.5 Reports and Diary health
 
-The signed [MiraFit-0.6.5.apk](https://chatgpt.com/library?file_id=libfile_f3890b63156c81919a2e3f54ce5391e5&account_id=personal) is available for the standard installation.
+[MiraFit-0.6.5.zip](https://chatgpt.com/library?file_id=libfile_eb096be3e81081918a39410d603de5f1&account_id=personal) contains the signed APK for the standard installation.
 
 | Area | Delivered behavior | Galaxy acceptance |
 | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 ## Install on your Galaxy
 
-Open the signed [MiraFit-0.6.5.apk](https://chatgpt.com/library?file_id=libfile_f3890b63156c81919a2e3f54ce5391e5&account_id=personal) and tap **Update** over the standard 0.6.4 installation or an earlier standard installation with the same signing certificate. The app icon still says MiraFit 4. There is no need to set up Windows signing, Google Drive, Mira sync or watch permissions to try these features. If you used your own key and installed the separate dev.mirafit package, use the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing) instead. If Android asks you to uninstall anything, cancel.
+Extract [MiraFit-0.6.5.zip](https://chatgpt.com/library?file_id=libfile_eb096be3e81081918a39410d603de5f1&account_id=personal), open the signed APK inside, and tap **Update** over the standard 0.6.4 installation or an earlier standard installation with the same signing certificate. The app icon still says MiraFit 4. There is no need to set up Windows signing, Google Drive, Mira sync or watch permissions to try these features. If you used your own key and installed the separate dev.mirafit package, use the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing) instead. If Android asks you to uninstall anything, cancel.
 
 ## Navigation
 
