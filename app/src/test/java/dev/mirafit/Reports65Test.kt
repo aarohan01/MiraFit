@@ -187,7 +187,6 @@ class Reports65Test {
                 older to mapOf(HealthMetric.WORKOUT to workout),
             ),
             emptySet(),
-            fullAccess = true,
         )
         val updates = mergeHealthHistory(existing, history)
         val saved = decode(encode(seed().copy(health = existing + updates))).health

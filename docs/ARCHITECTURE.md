@@ -6,7 +6,7 @@
 
 The USDA asset in `app/src/main/assets/usda.tsv` works offline. `Ingredient.kt` handles lookup and matching. `Search.kt` groups personal and catalog foods. A catalog food used in a recipe or log keeps its stable reference and nutrition. Explicitly saving a catalog food adds it to the Kitchen list. `Portions.kt` owns unit conversion, and `RecipeEditor.kt` keeps drafts and stages added ingredients.
 
-`Dashboard.kt` renders the selected day's Diary. `Reports.kt` summarizes dates, nutrients and logged meals and feeds the Compose charts in `ReportChart.kt`. `DiaryHealth.kt` shows selected-day readings using the same on-device timeline. `HealthConnection.kt` checks what Health Connect makes available, and `Health.kt` handles reviewed imports and manual entries. Total energy already includes active energy. Aggregate each source through Health Connect and keep the selected day's total burn independent of the food target.
+`Dashboard.kt` renders the selected day's Diary. `Reports.kt` summarizes dates, nutrients and logged meals and feeds the Compose charts in `ReportChart.kt`. `DiaryHealth.kt` shows selected-day readings using the same on-device timeline. `HealthConnection.kt` checks what Health Connect makes available, `HealthSetup.kt` asks for all access and imports history in one press, and `Health.kt` handles reviewed day and week imports and manual entries. Total energy already includes active energy. Aggregate each source through Health Connect and keep the selected day's total burn independent of the food target.
 
 ## Data flow
 

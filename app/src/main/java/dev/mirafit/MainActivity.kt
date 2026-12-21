@@ -372,6 +372,11 @@ fun Tracker() {
         }
     }
     val commit: (Diary) -> Unit = { save(it.catalogUpdate()) }
+    val healthSetup = rememberHealthSetup(d, busy) { next, after -> save(next, undo = true, after = after) }
+    if (page == "" && sheet == "")
+        HealthSetupDialogs(healthSetup, d.health, offer = tab == 0) { change ->
+            save(d.copy(health = change.apply(d.health)), undo = true) { healthSetup.undone() }
+        }
     fun persistIngredient(f: Food, after: () -> Unit) {
         if (d.foods.any { it.key == f.key }) after()
         else save(d.copy(foods = d.foods + f)) { after() }
@@ -453,7 +458,7 @@ fun Tracker() {
         }
         "sleep" -> {
             Sheet("Sleep", dismiss) {
-                DiarySleepPage(d, date) { next -> save(next) { dismiss() } }
+                DiarySleepPage(d, date, { dismiss(); healthSetup.connect() }) { next -> save(next) { dismiss() } }
             }
             return
         }
@@ -749,6 +754,7 @@ fun Tracker() {
                                                     transfer = EntryTransfer(entry, duplicate)
                                                     sheet = "entry destination"
                                                 },
+                                                healthSetup,
                                             ) { k, e ->
                                                 if (e == null) add(k)
                                                 else {
@@ -762,7 +768,7 @@ fun Tracker() {
                                         }
                                         2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, reportsFromActivity)
                                         3 -> {
-                                            HealthConnection(d.health)
+                                            HealthConnection(d.health, healthSetup)
                                             DateStrip(date) { selectDate(it) }
                                             key(date) { HealthPanel(d, date, commit) }
                                         }

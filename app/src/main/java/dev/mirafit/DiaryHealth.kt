@@ -1,8 +1,6 @@
 package dev.mirafit
 
 import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -126,13 +124,12 @@ internal fun DiaryHealth(
     openSleep: () -> Unit,
     openHealth: () -> Unit,
     openReports: () -> Unit,
+    setup: HealthSetup? = null,
 ) {
     if (diary.healthLayout == DiaryHealthLayout.OFF) return
     val today = date == now.toLocalDate()
-    var requestedRefresh by remember { mutableIntStateOf(0) }
     val timeRefresh = if (today) (now.toEpochSecond() / 300).toInt() else 0
-    val timeline = rememberHealthTimeline(date, date, diaryHealthMetrics.toSet(), timeRefresh + requestedRefresh)
-    val requestSleep = rememberLauncherForActivityResult(RequestPermission()) { requestedRefresh++ }
+    val timeline = rememberHealthTimeline(date, date, diaryHealthMetrics.toSet(), timeRefresh)
     var details by remember(date) { mutableStateOf<HealthMetric?>(null) }
     val active = timeline.forDay(diary, date, HealthMetric.ACTIVE)
     val total = timeline.forDay(diary, date, HealthMetric.TOTAL)
@@ -142,8 +139,6 @@ internal fun DiaryHealth(
         if (mixedSources) "Estimated split" else null,
         if (today && share != null) remainingDayLabel(share.minutesLeft) else null,
     ).joinToString(" · ")
-    val sleep = timeline.forDay(diary, date, HealthMetric.SLEEP)
-    val canRequestSleep = timeline.access.available && !timeline.access.canRead(HealthMetric.SLEEP)
     Panel {
         Column {
             Liner {
@@ -244,11 +239,11 @@ internal fun DiaryHealth(
                 }
             }
         }
-        if (sleep == null && date <= now.toLocalDate() && canRequestSleep) {
-            TextButton({ requestSleep.launch(HealthMetric.SLEEP.permission) }) {
-                Text("Allow sleep access")
+        if (date <= now.toLocalDate())
+            setup?.let {
+                val action = it.diaryAction(diary.health)
+                if (action != null) TextButton(it::connect) { Text(action) }
             }
-        }
     }
     details?.let { metric ->
         val reading = timeline.forDay(diary, date, metric)
@@ -297,14 +292,13 @@ internal fun DiaryHealth(
 }
 
 @Composable
-internal fun DiarySleepPage(diary: Diary, date: LocalDate, save: (Diary) -> Unit) {
+internal fun DiarySleepPage(diary: Diary, date: LocalDate, connect: () -> Unit, save: (Diary) -> Unit) {
     val metric = HealthMetric.SLEEP
     val context = LocalContext.current
     var settingsError by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     val timeline = rememberHealthTimeline(date, date, setOf(metric), refresh)
     val reading = timeline.forDay(diary, date, metric)
-    val requestSleep = rememberLauncherForActivityResult(RequestPermission()) { refresh++ }
     val canRequestSleep = timeline.access.available && !timeline.access.canRead(metric)
     val pastOrToday = date <= LocalDate.now()
     val dayKey = date.toString()
@@ -318,7 +312,7 @@ internal fun DiarySleepPage(diary: Diary, date: LocalDate, save: (Diary) -> Unit
             Hint("Source · " + reading.source)
         }
         if (pastOrToday && canRequestSleep) {
-            TextButton({ requestSleep.launch(metric.permission) }) { Text("Allow sleep access") }
+            TextButton(connect) { Text(HealthNeed.ACCESS.action) }
         }
         if (pastOrToday && timeline.access.available) {
             if (timeline.access.canRead(metric)) {

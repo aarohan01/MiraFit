@@ -1,5 +1,10 @@
 # MiraFit changelog
 
+## Unreleased
+
+- Connect Health Connect with one press. It asks for every metric, sleep included, and for older history, then imports and saves all missing days up to yesterday. Saved and manual readings stay as they are, and Undo removes only what the import added.
+- Offer to connect and import when access or imported data is missing. After Not now, a short line in the Diary Activity panel replaces the offer.
+
 ## 0.6.12
 
 - End every report at today. Week, Month, and 3 mo show the last 7, 30, and 90 days, and Year shows the last 12 months. Later stops at today, and Custom range no longer accepts future dates.

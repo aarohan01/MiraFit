@@ -1,0 +1,243 @@
+package dev.mirafit
+
+import android.app.Application
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import java.time.Duration
+import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w412dp-h850dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class HealthSetupTest {
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+
+    private val all = HealthMetric.entries.toSet()
+    private val yesterday = LocalDate.of(2026, 12, 20)
+    private val history = HealthHistoryPreview(
+        mapOf(
+            yesterday to mapOf(HealthMetric.STEPS to HealthSample(9000.0, yesterday, "Zepp")),
+            yesterday.minusYears(1) to
+                mapOf(HealthMetric.SLEEP to HealthSample(420.0, yesterday.minusYears(1), "Zepp")),
+        ),
+        emptySet(),
+    )
+    private val app: Application get() = ui.activity.application
+    private val asked = mutableListOf<Set<String>>()
+    private var reads = 0
+
+    @Before
+    fun forget() {
+        app.getSharedPreferences("health-setup", 0).edit().clear().commit()
+        shadowOf(app).denyPermissions(*healthSetupPermissions(app).toTypedArray())
+    }
+
+    private fun newSetup() =
+        HealthSetup(
+            ui.activity,
+            CoroutineScope(Dispatchers.Unconfined),
+            readAccess = { HealthAccess(true, healthAccess(it).granted) },
+        ) {
+            reads++
+            history
+        }.also { setup -> setup.askForAccess = { asked += it.toSet() } }
+
+    private fun allow(permissions: Collection<String>) =
+        shadowOf(app).grantPermissions(*permissions.toTypedArray())
+
+    private fun capture(name: String) {
+        val file = java.io.File("build/previews/$name.png")
+        file.parentFile!!.mkdirs()
+        val image = ui.onNode(isDialog()).captureToImage().asAndroidBitmap()
+        file.outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun needFollowsAccessAndImports() {
+        val connected = HealthAccess(true, all)
+        assertEquals(HealthNeed.NONE, healthNeed(HealthAccess(false, emptySet()), emptySet(), false))
+        assertEquals(HealthNeed.CONNECT, healthNeed(HealthAccess(true, emptySet()), emptySet(), true))
+        assertEquals(HealthNeed.ACCESS, healthNeed(connected, setOf(HISTORY_PERMISSION), true))
+        assertEquals(HealthNeed.IMPORT, healthNeed(connected, emptySet(), false))
+        assertEquals(HealthNeed.NONE, healthNeed(connected, emptySet(), true))
+    }
+
+    @Test
+    fun earlierImportsAreRecognizedButManualReadingsAreNot() {
+        assertFalse(hasImportedReadings(mapOf("2026-12-20" to Reading(kg = 80.0, weightSource = "Manual"))))
+        assertTrue(hasImportedReadings(mapOf("2026-12-20" to Reading(steps = 5.0, source = "Health Connect"))))
+        assertTrue(hasImportedReadings(mapOf("2026-12-20" to Reading(kg = 80.0, steps = 5.0, stepsSource = "Zepp"))))
+    }
+
+    @Test
+    fun undoRemovesOnlyWhatTheImportAdded() {
+        val before = mapOf("2026-12-20" to Reading(kg = 80.0, weightSource = "Manual"))
+        val added = mergeHealthHistory(before, history)
+        val undo = HealthImportUndo(added.keys.associateWith { before[it] }, added)
+        assertEquals(80.0, added.getValue("2026-12-20").kg!!, 0.0)
+        assertEquals(before, undo.apply(before + added))
+        val edited = Reading(sleepMinutes = 400.0, sleepSource = "Manual")
+        assertEquals(before + ("2025-12-20" to edited), undo.apply(before + added + ("2025-12-20" to edited)))
+    }
+
+    @Test
+    fun onePressAsksForEverythingAndThenImports() {
+        val setup = newSetup()
+        val permissions = healthSetupPermissions(app).toSet()
+        assertTrue(HealthMetric.SLEEP.permission in permissions && HealthMetric.WORKOUT.permission in permissions)
+        assertEquals(HealthNeed.CONNECT.action, setup.diaryAction(emptyMap()))
+        setup.connect()
+        setup.connect()
+        assertEquals(listOf(permissions), asked)
+        assertEquals(0, reads)
+        allow(permissions)
+        setup.accessAnswered()
+        assertEquals(HealthStep.Read(history), setup.step)
+        assertEquals(1, reads)
+        assertTrue(setup.answered)
+    }
+
+    @Test
+    fun partialAccessImportsAndNamesWhatIsStillOff() {
+        val setup = newSetup()
+        setup.connect()
+        allow(healthSetupPermissions(app) - HealthMetric.SLEEP.permission)
+        setup.accessAnswered()
+        val added = mergeHealthHistory(emptyMap(), history)
+        setup.saved(history, emptyMap(), added)
+        val done = setup.step as HealthStep.Done
+        assertTrue(done.message, "2 days" in done.message && "still off for sleep" in done.message)
+        setup.close()
+        assertEquals(HealthNeed.ACCESS.action, setup.diaryAction(added))
+    }
+
+    @Test
+    fun aRefusalImportsNothingAndALockedRequestOpensSettings() {
+        val setup = newSetup()
+        setup.connect()
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(5))
+        setup.accessAnswered()
+        assertEquals("Not connected", (setup.step as HealthStep.Done).title)
+        assertNull(shadowOf(ui.activity).nextStartedActivity)
+        // Android answers at once when it no longer shows its screen.
+        setup.connect()
+        setup.accessAnswered()
+        assertEquals(HealthStep.InSettings, setup.step)
+        assertEquals(
+            android.health.connect.HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS,
+            shadowOf(ui.activity).nextStartedActivity.action,
+        )
+        // MiraFit resumes briefly before the settings cover it.
+        setup.resumed()
+        assertEquals(HealthStep.InSettings, setup.step)
+        setup.paused()
+        allow(healthSetupPermissions(app))
+        setup.resumed()
+        assertEquals(HealthStep.Read(history), setup.step)
+    }
+
+    @Test
+    fun notNowLastsUntilAllAccessIsLost() {
+        val first = newSetup()
+        assertFalse(first.answered)
+        first.notNow()
+        assertTrue(newSetup().answered)
+        allow(healthSetupPermissions(app))
+        assertTrue(newSetup().answered)
+        shadowOf(app).denyPermissions(*healthSetupPermissions(app).toTypedArray())
+        val lost = newSetup()
+        assertFalse(lost.answered)
+        lost.notNow()
+        assertTrue(newSetup().answered)
+    }
+
+    @Test
+    fun importWaitsForTheDiaryThenSavesOnceAndCanBeUndone() {
+        allow(healthSetupPermissions(app))
+        val setup = newSetup()
+        var diary by mutableStateOf(seed())
+        var busy by mutableStateOf(true)
+        var saves = 0
+        ui.setContent {
+            MiraTheme {
+                SaveHealthImport(setup, diary, busy) { next, after ->
+                    saves++
+                    diary = next
+                    after()
+                }
+                HealthSetupDialogs(setup, diary.health, offer = true) { change ->
+                    diary = diary.copy(health = change.apply(diary.health))
+                    setup.undone()
+                }
+            }
+        }
+        ui.onNodeWithText("Import all your health data?").assertExists()
+        ui.onNodeWithText("Import").performClick()
+        ui.onNodeWithText("Importing health data").assertExists()
+        assertEquals(0, saves)
+        ui.runOnIdle { busy = false }
+        ui.onNodeWithText("Health data imported").assertExists()
+        capture("Health-result")
+        assertEquals(1, saves)
+        assertEquals(2, diary.health.size)
+        assertEquals(HealthNeed.NONE, setup.need(diary.health))
+        ui.onNodeWithText("Undo").performClick()
+        ui.waitForIdle()
+        assertTrue(diary.health.isEmpty())
+        ui.onNodeWithText("Import all your health data?").assertDoesNotExist()
+        assertEquals(HealthNeed.IMPORT, setup.need(diary.health))
+    }
+
+    @Test
+    fun aFailedSaveIsReportedOnce() {
+        allow(healthSetupPermissions(app))
+        val setup = newSetup()
+        var saves = 0
+        ui.setContent {
+            MiraTheme {
+                SaveHealthImport(setup, seed(), false) { _, _ -> saves++ }
+                HealthSetupDialogs(setup, emptyMap(), offer = false) {}
+            }
+        }
+        ui.runOnIdle { setup.connect() }
+        ui.onNodeWithText("Import stopped").assertExists()
+        assertEquals(1, saves)
+    }
+
+    @Test
+    fun offerNamesTheAccessItNeeds() {
+        var need by mutableStateOf(HealthNeed.CONNECT)
+        var pressed = ""
+        ui.setContent {
+            MiraTheme {
+                HealthOffer(
+                    need, setOf(HealthMetric.SLEEP.permission, HISTORY_PERMISSION),
+                    { pressed = "connect" }, { pressed = "later" },
+                )
+            }
+        }
+        ui.onNodeWithText("Connect Health Connect?").assertExists()
+        capture("Health-offer")
+        ui.onNodeWithText("Not now").performClick()
+        assertEquals("later", pressed)
+        ui.runOnIdle { need = HealthNeed.ACCESS }
+        ui.onNodeWithText("sleep, older history", substring = true).assertExists()
+        ui.onNodeWithText("Connect and import").performClick()
+        assertEquals("connect", pressed)
+    }
+}
