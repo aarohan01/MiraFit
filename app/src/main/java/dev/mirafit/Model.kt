@@ -132,6 +132,11 @@ data class Reading(
     val weightSource: String? = null,
     val sleepMinutes: Double? = null,
     val sleepSource: String? = null,
+    val workoutCalories: Double? = null,
+    val workoutSource: String? = null,
+    val stepsSource: String? = null,
+    val activeSource: String? = null,
+    val burnSource: String? = null,
 ) {
     fun deficit(n: Nutrition) = burn?.minus(n.kcal)
 }
@@ -259,7 +264,10 @@ internal fun validateHealthHistory(health: Map<String, Reading>) {
     health.forEach { (day, reading) ->
         LocalDate.parse(day)
         require(
-            listOfNotNull(reading.kg, reading.steps, reading.active, reading.burn, reading.sleepMinutes).all {
+            listOfNotNull(
+                reading.kg, reading.steps, reading.active, reading.burn,
+                reading.sleepMinutes, reading.workoutCalories,
+            ).all {
                 it.isFinite() && it >= 0
             }
         )
@@ -275,12 +283,14 @@ fun range(day: LocalDate, mode: Int): Pair<LocalDate, LocalDate> {
         when (mode) {
             1 -> day.minusDays(day.dayOfWeek.value - 1L)
             2 -> day.withDayOfMonth(1)
+            3 -> day.withDayOfYear(1)
             else -> day
         }
     return start to
         when (mode) {
             1 -> start.plusDays(6)
             2 -> start.plusMonths(1).minusDays(1)
+            3 -> start.plusYears(1).minusDays(1)
             else -> day
         }
 }

@@ -202,7 +202,7 @@ internal fun DiaryHealth(
                                             Modifier.padding(top = 6.dp),
                                             verticalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
-                                            BurnBar(share, Modifier.widthIn(max = 152.dp).fillMaxWidth())
+                                            BurnBar(share, Modifier.widthIn(max = 104.dp).fillMaxWidth())
                                             if (burnCaption.isNotEmpty()) BurnCaption(burnCaption)
                                         }
                                     }
@@ -218,7 +218,7 @@ internal fun DiaryHealth(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.weight(1f, fill = false)) {
-                            BurnBar(share, Modifier.widthIn(max = 132.dp).fillMaxWidth())
+                            BurnBar(share, Modifier.widthIn(max = 96.dp).fillMaxWidth())
                         }
                         if (burnCaption.isNotEmpty()) BurnCaption(burnCaption)
                     }

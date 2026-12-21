@@ -13,7 +13,7 @@ import androidx.compose.ui.semantics.testTag
 import kotlinx.coroutines.*
 
 @Composable
-fun Settings(d: Diary, save: (Diary) -> Unit) {
+fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var kcal by remember(d.goal) { mutableStateOf(d.goal.f()) }
@@ -48,6 +48,7 @@ fun Settings(d: Diary, save: (Diary) -> Unit) {
             )
         }
     }
+    TextButton(openHealth) { Text("Health Connect") }
     Panel {
         Heading("Daily targets")
         Liner {

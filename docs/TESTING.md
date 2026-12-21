@@ -1,5 +1,13 @@
 # MiraFit verification
 
+## 0.6.10 Diary and Health Connect
+
+1. Check the shorter burn bar in both Activity layouts. Open Health Connect from Activity and Settings, including when Activity is Off.
+2. Log food and confirm there is no Undo prompt. Use the food menu to edit, move, copy, and delete. Verify calories and portion on the destination meal. Undo a move and a deletion from the notification.
+3. Check the quantity and add controls in both the food search results and Selected foods at normal and larger font sizes.
+4. Open Year in Nutrition, Weight, and Activity. Navigate to the prior year and back. Confirm the year and the metric names.
+5. Import history with and without permission to access older data. Compare the oldest and newest dates against Health Connect on the Galaxy. Keep existing manual readings, retry the import to confirm it does not duplicate days, and verify a missing or failed metric is reported accurately.
+
 ## 0.6.9 Diary on the Galaxy
 
 1. In the two-row layout, check that the burn track lines up with the Total burned value and sits above the second row. In Compact row, check that the track and its caption sit beneath the four readings.

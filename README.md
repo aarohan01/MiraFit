@@ -42,4 +42,4 @@ Android Studio sets the SDK directory when it opens the project. From a terminal
 - [Integrations](docs/INTEGRATIONS.md) covers Health Connect, backups, and Mira.
 - [Changelog](CHANGELOG.md) records changes by release.
 
-MiraFit 0.6.9 aligns the Activity burn bar, stops forward swipes at Today, and limits Undo to a brief notification. Extract [MiraFit-0.6.9.zip](https://chatgpt.com/library?file_id=libfile_f73de4e5229881919bdb34884d82bba0&account_id=personal) and open the signed APK to update the standard MiraFit 4 installation. See the [project roadmap](https://chatgpt.com/library?file_id=libfile_8cde51cf9bbc81919c92bc17e154c262&account_id=personal) for previous releases and design decisions.
+MiraFit 0.6.10 adds Diary food actions, Health Connect history import, and calendar-year reports. Extract [MiraFit-0.6.10.zip](https://chatgpt.com/library?file_id=libfile_15991bc1d1d0819187031299be31a201&account_id=personal) and open the signed APK to update the standard MiraFit 4 installation. See the [project roadmap](https://chatgpt.com/library?file_id=libfile_8cde51cf9bbc81919c92bc17e154c262&account_id=personal) for previous releases and design decisions.

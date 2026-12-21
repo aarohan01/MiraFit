@@ -102,6 +102,7 @@ fun Reading.fillMissing(previous: Reading?): Reading {
                 active to previous.active,
                 burn to previous.burn,
                 sleepMinutes to previous.sleepMinutes,
+                workoutCalories to previous.workoutCalories,
             )
             .any { it.first == null && it.second != null }
     return Reading(
@@ -115,6 +116,11 @@ fun Reading.fillMissing(previous: Reading?): Reading {
         sleepMinutes ?: previous.sleepMinutes,
         if (sleepMinutes == null && previous.sleepMinutes != null) previous.sleepSource ?: previous.source
         else sleepSource,
+        workoutCalories ?: previous.workoutCalories,
+        if (workoutCalories == null) previous.workoutSource else workoutSource,
+        if (steps == null && previous.steps != null) previous.stepsSource ?: previous.source else stepsSource,
+        if (active == null && previous.active != null) previous.activeSource ?: previous.source else activeSource,
+        if (burn == null && previous.burn != null) previous.burnSource ?: previous.source else burnSource,
     )
 }
 
@@ -133,7 +139,7 @@ fun importWeek(previous: Map<String, Reading>, readings: Map<String, Reading>) =
                 old != null && (old.weightSource == "Manual" || old.sleepSource == "Manual") &&
                     (old.kg == null || old.weightSource == "Manual") &&
                     (old.sleepMinutes == null || old.sleepSource == "Manual") &&
-                    listOfNotNull(old.steps, old.burn, old.active).isEmpty()
+                    listOfNotNull(old.steps, old.burn, old.active, old.workoutCalories).isEmpty()
             if (
                 old != null &&
                     !manualWeightOrSleepOnly &&
@@ -148,6 +154,8 @@ fun importWeek(previous: Map<String, Reading>, readings: Map<String, Reading>) =
         }
         .toMap()
 
+private enum class HealthImport { DAY, WEEK, HISTORY }
+
 @Composable
 fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Boolean = false) {
     val c = LocalContext.current
@@ -157,14 +165,28 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
     var info by remember { mutableStateOf("") }
     var input by remember(key, old) { mutableStateOf(old ?: Reading()) }
     var loading by remember { mutableStateOf(false) }
-    var week by remember { mutableStateOf(false) }
+    var importMode by remember { mutableStateOf(HealthImport.DAY) }
     var pending by remember(d, key) { mutableStateOf<Map<String, Reading>>(emptyMap()) }
     fun load() {
         scope.launch {
             loading = true
             try {
                 pending = emptyMap()
-                if (week) {
+                if (importMode == HealthImport.HISTORY) {
+                    val preview = readHealthHistory(c, LocalDate.now()) { start, end ->
+                        info = "Reading $start – $end"
+                    }
+                    pending = mergeHealthHistory(d.health, preview)
+                    val first = preview.samples.keys.minOrNull()
+                    val last = preview.samples.keys.maxOrNull()
+                    val coverage = if (first == null) "No readable history was found."
+                        else "${preview.samples.size} days found · $first – $last"
+                    val partial = if (preview.unread.isEmpty()) ""
+                        else " Some history could not be read for " +
+                            preview.unread.joinToString { it.title.lowercase() } + "."
+                    val access = if (preview.fullAccess) "" else " Using the history Android currently allows."
+                    info = "$coverage ${pending.size} days have new readings.$access$partial"
+                } else if (importMode == HealthImport.WEEK) {
                     val readings = mutableMapOf<String, Reading>()
                     for (i in 0L..6L) {
                         val day = date.minusDays(i)
@@ -215,12 +237,12 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
                 "Read daily averages for weight and totals for steps and energy. Saved readings stay on this device. Sync your watch in Zepp first and allow sharing to Health Connect if available. Missing values keep earlier readings."
             )
             Action(if (loading) "Reading…" else "Read Health Connect", available && !loading) {
-                week = false
+                importMode = HealthImport.DAY
                 ask.launch(permissions.toTypedArray())
             }
             OutlinedButton(
                 {
-                    week = true
+                    importMode = HealthImport.WEEK
                     ask.launch(permissions.toTypedArray())
                 },
                 enabled = available && !loading,
@@ -228,15 +250,26 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
             ) {
                 Text("Preview 7 days through $date")
             }
+            OutlinedButton(
+                {
+                    importMode = HealthImport.HISTORY
+                    val requested = HealthMetric.entries.map { it.permission }.toMutableList()
+                    if (healthHistoryAvailable(c)) requested += HISTORY_PERMISSION
+                    ask.launch(requested.toTypedArray())
+                },
+                enabled = available && !loading,
+                shape = ControlShape,
+            ) { Text("Import all history") }
             if (info.isNotBlank()) Text(info)
             if (pending.isNotEmpty()) {
-                pending.forEach { (day, r) ->
+                pending.entries.toList().takeLast(7).reversed().forEach { (day, r) ->
                     Text(
                         "$day · ${r.kg?.f()?:"—"} kg · ${r.steps?.f()?:"—"} steps · ${r.active?.f()?:"—"} active · ${r.burn?.f()?:"—"} total kcal" +
                             (r.sleepMinutes?.let { " · ${HealthMetric.SLEEP.display(it)} sleep" } ?: "")
                     )
                     Hint(r.source)
                 }
+                if (pending.size > 7) Hint("Showing the seven most recent changes. Saving includes all ${pending.size} days.")
                 Action("Save ${pending.size} days", !loading) {
                     save(d.copy(health = d.health + pending))
                     pending = emptyMap()
@@ -282,6 +315,11 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
                     parsed[0], parsed[1], parsed[2], parsed[3],
                     sleepMinutes = input.sleepMinutes,
                     sleepSource = input.sleepSource,
+                    workoutCalories = input.workoutCalories,
+                    workoutSource = input.workoutSource,
+                    stepsSource = if (parsed[1] == input.steps) input.stepsSource else "Manual",
+                    activeSource = if (parsed[2] == input.active) input.activeSource else "Manual",
+                    burnSource = if (parsed[3] == input.burn) input.burnSource else "Manual",
                 )
                 save(
                     d.copy(

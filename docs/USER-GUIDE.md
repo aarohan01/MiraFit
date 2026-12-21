@@ -2,7 +2,7 @@
 
 ## Install on your Galaxy
 
-Extract [MiraFit-0.6.9.zip](https://chatgpt.com/library?file_id=libfile_f73de4e5229881919bdb34884d82bba0&account_id=personal), open the signed APK, and tap **Update** over the standard 0.6.8 installation or an earlier standard installation with the same signing certificate. The app icon still says MiraFit 4. If you installed the separate `dev.mirafit` build with your own key, follow the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing). If Android asks you to uninstall, cancel.
+Extract [MiraFit-0.6.10.zip](https://chatgpt.com/library?file_id=libfile_15991bc1d1d0819187031299be31a201&account_id=personal), open the signed APK, and tap **Update** over the standard 0.6.9 installation or an earlier standard installation with the same signing certificate. The app icon still says MiraFit 4. If you installed the separate `dev.mirafit` build with your own key, follow the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing). If Android asks you to uninstall, cancel.
 
 ## Recover a diary
 
@@ -18,14 +18,18 @@ The active tab has a solid icon and a short line under its label. Both use your 
 
 - Open **Settings → Diary display** for **Off**, **2×2**, or **Compact row**, and to toggle **Show week strip**. Compact row centers all four readings at standard text sizes. At narrow widths or larger text sizes it uses two rows for readability.
 - Tap an Activity reading for its source and date. The burn bar sits under Total burned in the two-row layout. In Compact row, it aligns with the left edge of the readings. The orange portion is active burn, the blue portion is total burn minus active burn, and gray shows the remaining part of today. The orange and blue portions together fill the elapsed part of the day. If active falls within total, the bar shows the split and labels it estimated when the sources differ. With total alone the blue section is the total. The bar uses recorded energy without predicting the rest of the day.
-- Swipe right to go back a day and left to go forward. Forward swipes stop at Today. The calendar button opens the date picker with the week strip shown or hidden. Use the trash icon to remove a diary entry. Tap Undo in the brief confirmation if you want the entry back. Leaving the screen dismisses Undo.
+- Swipe right to go back a day and left to go forward. Forward swipes stop at Today. The calendar button opens the date picker with the week strip shown or hidden. Open the three-dot menu next to a Diary food to edit, delete, move, or copy it. Move and copy let you pick a date and meal. A brief Undo appears after delete, move, and copy. Leaving the screen dismisses it.
 - If Sleep is blank, tap it to check permissions, retry after a sync, or enter the duration for the selected wake date. A manually saved duration takes priority on that date until you choose **Remove manual sleep**.
 - Reports automatically include past days with logged meals in averages. To leave out a partial day, open **Reports → Nutrition → By day** and choose **Exclude from averages**. This keeps the day visible in the totals and charts. Use **Include in averages** to reverse it.
+
+## Import Health Connect history
+
+Open the heart in the Diary Activity panel or choose **Settings → Health Connect**. In **Import readings**, choose **Import all history**. Allow the metrics you want, approve Android’s older-history permission when offered, and review the dates and count before saving. The import adds missing days and fields while keeping already saved values. It reads supported metrics shared to Health Connect, including workout calories when a matching energy reading is available.
 
 ## 0.6.5 — Diary health and Reports
 
 - Use **Reports → Nutrition** for food and energy charts, **Weight** to log a weigh-in and see the trend, and **Activity** for steps, sleep and energy. Tap a graph to inspect a date.
-- Use Day, Week, Month or Custom to pick a range. Missing activity readings are displayed as gaps.
+- Use Day, Week, Month, Year, or Custom to pick a range. Year opens the full calendar year and the arrows move one year at a time. Missing activity readings are displayed as gaps.
 
 ## 0.6.4 — portions, ingredient search and Health
 

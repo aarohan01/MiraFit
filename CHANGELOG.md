@@ -1,5 +1,13 @@
 # MiraFit changelog
 
+## 0.6.10
+
+- Shortened the Activity bar and moved Health Connect access to Activity and Settings.
+- Added a food-row menu for Edit, Delete, Move to, and Copy to in Diary. Routine food logging stays quiet. Delete, move, and copy offer a brief Undo.
+- Simplified quantity selectors and add and selected states in the food picker.
+- Added a calendar Year view for Nutrition, Weight, and Activity, and corrected the Activity chart labels to match their readings.
+- Added an all-history Health Connect import with an on-device preview and optional permission for older readings. Existing saved readings are kept.
+
 ## 0.6.9
 
 - Placed the Activity burn bar under Total burned in the two-row layout. In Compact row, the bar starts beneath the readings with its caption beside it.

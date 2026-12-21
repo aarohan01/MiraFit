@@ -1,5 +1,14 @@
 # MiraFit project plan
 
+## 0.6.10 Diary actions, health history, and Year reports
+
+[MiraFit-0.6.10.zip](https://chatgpt.com/library?file_id=libfile_15991bc1d1d0819187031299be31a201&account_id=personal) contains the signed in-place update. All 101 Android tests passed. Lint reported 0 errors and 25 warnings. The APK matches the 0.6.9 package and certificate.
+
+- Shorten the Activity burn bar, remove the top Health button, and keep Health Connect accessible from the Activity panel and Settings.
+- Add the food-row menu with Edit, Delete, Move to, and Copy to. Transfers preserve the logged nutrition snapshot and use the selected date and meal. Routine logging has no Undo prompt. Restyle portion and add or selected controls in the food picker.
+- Add a calendar Year range across reports, with accurate metric names and date navigation by one year.
+- Import available history in day batches, using Android’s optional history grant. Review new coverage before saving. Existing saved data stays intact, and unsupported or unavailable readings remain missing.
+
 ## 0.6.9 Diary placement, swipe limit, and Undo
 
 [MiraFit-0.6.9.zip](https://chatgpt.com/library?file_id=libfile_f73de4e5229881919bdb34884d82bba0&account_id=personal) contains the signed in-place update. All 99 Android tests passed. Lint reported 0 errors and 25 warnings. The APK matches the 0.6.8 package and certificate.

@@ -14,6 +14,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.*
@@ -98,10 +99,10 @@ fun Portion.shortLabel() =
     amount.f() + " " + displayUnit(unit) + if (edible < 100) " edible" else ""
 
 @Composable
-fun PortionChip(p: Portion, f: Food, click: () -> Unit) {
+fun PortionChip(p: Portion, f: Food, muted: Boolean = false, click: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Surface(
-        Modifier.clip(RoundedCornerShape(14.dp))
+        Modifier.clip(if (muted) ControlShape else RoundedCornerShape(14.dp))
             .pressMotion(interaction)
             .clickable(
                 interactionSource = interaction,
@@ -110,24 +111,26 @@ fun PortionChip(p: Portion, f: Food, click: () -> Unit) {
             )
             .semantics { contentDescription = "Change " + f.name }
             .heightIn(min = 44.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shape = RoundedCornerShape(14.dp),
+        color = if (muted) Color.Transparent else MaterialTheme.colorScheme.primaryContainer,
+        shape = if (muted) ControlShape else RoundedCornerShape(14.dp),
     ) {
+        val ink = if (muted) MaterialTheme.colorScheme.onSurfaceVariant
+            else MaterialTheme.colorScheme.onPrimaryContainer
         Row(
-            Modifier.padding(start = 10.dp, end = 5.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.padding(horizontal = if (muted) 6.dp else 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 p.shortLabel(),
                 fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                fontWeight = if (muted) FontWeight.Medium else FontWeight.Bold,
+                color = ink,
             )
             Icon(
                 Icons.Default.KeyboardArrowDown,
                 null,
                 Modifier.size(17.dp),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                tint = ink,
             )
         }
     }
@@ -436,21 +439,13 @@ fun FoodSearchRow(
         fun AddButton() {
             val interaction = remember { MutableInteractionSource() }
             IconButton(add, Modifier.pressMotion(interaction), interactionSource = interaction) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color =
-                        if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.primaryContainer,
-                ) {
-                    Icon(
-                        if (selected) Icons.Default.Check else Icons.Default.Add,
-                        (if (selected) "Deselect " else "Add ") + f.name,
-                        Modifier.padding(6.dp).size(20.dp),
-                        tint =
-                            if (selected) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
+                Icon(
+                    if (selected) Icons.Default.Check else Icons.Default.Add,
+                    (if (selected) "Deselect " else "Add ") + f.name,
+                    Modifier.size(21.dp),
+                    tint = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         if (compact) {
@@ -461,7 +456,7 @@ fun FoodSearchRow(
                 }
                 Liner {
                     Spacer(Modifier.weight(1f))
-                    PortionChip(p, f, choose)
+                    PortionChip(p, f, muted = true, click = choose)
                     AddButton()
                 }
             }
@@ -469,7 +464,7 @@ fun FoodSearchRow(
             Liner {
                 Artwork(f, 38)
                 Identity(Modifier.weight(1f))
-                PortionChip(p, f, choose)
+                PortionChip(p, f, muted = true, click = choose)
                 AddButton()
             }
         }

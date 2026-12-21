@@ -97,6 +97,23 @@ internal fun workoutEnergyByDay(
         .filterValues { it.isNotEmpty() }
 }
 
+internal suspend fun <T : Record> HealthConnectManager.readRecordPage(
+    context: Context,
+    request: ReadRecordsRequestUsingFilters<T>,
+): ReadRecordsResponse<T> =
+    suspendCancellableCoroutine { continuation ->
+        readRecords(
+            request,
+            context.mainExecutor,
+            object : OutcomeReceiver<ReadRecordsResponse<T>, HealthConnectException> {
+                override fun onResult(result: ReadRecordsResponse<T>) = continuation.resume(result)
+
+                override fun onError(error: HealthConnectException) =
+                    continuation.resumeWithException(error)
+            },
+        )
+    }
+
 private suspend fun <T : Record> HealthConnectManager.readIntervals(
     context: Context,
     type: Class<T>,
@@ -110,20 +127,7 @@ private suspend fun <T : Record> HealthConnectManager.readIntervals(
         do {
             val req = ReadRecordsRequestUsingFilters.Builder(type).setTimeRangeFilter(range)
             if (token != -1L) req.setPageToken(token)
-            val response =
-                suspendCancellableCoroutine<ReadRecordsResponse<T>> { continuation ->
-                    readRecords(
-                        req.build(),
-                        context.mainExecutor,
-                        object : OutcomeReceiver<ReadRecordsResponse<T>, HealthConnectException> {
-                            override fun onResult(result: ReadRecordsResponse<T>) =
-                                continuation.resume(result)
-
-                            override fun onError(error: HealthConnectException) =
-                                continuation.resumeWithException(error)
-                        },
-                    )
-                }
+            val response = readRecordPage(context, req.build())
             records.addAll(response.records)
             val next = response.nextPageToken
             require(next == -1L || next != token) { "Health Connect pagination did not advance" }

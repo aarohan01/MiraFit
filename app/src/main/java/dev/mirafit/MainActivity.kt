@@ -232,6 +232,8 @@ private data class DiaryUndo(
     val message: String,
 )
 
+private data class EntryTransfer(val entry: Entry, val duplicate: Boolean)
+
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun Tracker() {
@@ -305,9 +307,11 @@ fun Tracker() {
     var chosen by remember { mutableStateOf<Food?>(null) }
     var edit by remember { mutableStateOf<Entry?>(null) }
     var sheet by remember { mutableStateOf("") }
+    var transfer by remember { mutableStateOf<EntryTransfer?>(null) }
     fun save(
         next: Diary,
         undo: Boolean = false,
+        undoMessage: String? = null,
         after: () -> Unit = {},
     ) {
         if (busy || data !== d) {
@@ -332,9 +336,10 @@ fun Tracker() {
                 after()
                 val message = when {
                     undo -> null
+                    undoMessage != null -> undoMessage
                     next.applied != d.applied -> "Request applied"
-                    next.log != d.log -> "Diary updated"
-                    next.foods != d.foods -> "Kitchen updated"
+                    next.log.size < d.log.size -> "Food deleted"
+                    next.log == d.log && next.foods != d.foods -> "Kitchen updated"
                     next.health != d.health -> "Readings saved"
                     else -> null
                 }
@@ -399,6 +404,7 @@ fun Tracker() {
     }
     val dismiss = {
         sheet = ""
+        transfer = null
         Unit
     }
     var scanning by remember { mutableStateOf(false) }
@@ -447,6 +453,18 @@ fun Tracker() {
         "sleep" -> {
             Sheet("Sleep", dismiss) {
                 DiarySleepPage(d, date) { next -> save(next) { dismiss() } }
+            }
+            return
+        }
+        "entry destination" -> {
+            val action = checkNotNull(transfer)
+            Sheet(if (action.duplicate) "Copy to" else "Move to", dismiss) {
+                EntryDestination(d, action.entry, action.duplicate) { day, category ->
+                    val updated = d.transferEntry(action.entry, day, category, action.duplicate)
+                    save(updated, undoMessage = if (action.duplicate) "Food copied" else "Food moved") {
+                        dismiss()
+                    }
+                }
             }
             return
         }
@@ -570,18 +588,6 @@ fun Tracker() {
                         }
                     }
                 }
-                @Composable
-                fun HealthControl() {
-                    if (page == "" && tab != 3)
-                        IconButton({ tab = 3 }, Modifier.size(48.dp)) {
-                            Glyph(
-                                R.drawable.ic_health,
-                                "Health",
-                                24,
-                                MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                }
                 if (!(page == "" && tab == 1 && keyboardVisible))
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val compact =
@@ -615,16 +621,12 @@ fun Tracker() {
                                     letterSpacing = (-.7).sp,
                                 )
                                 if (busy) CircularProgressIndicator(Modifier.size(20.dp))
-                                if (!compact) {
-                                    DiaryControls()
-                                    HealthControl()
-                                }
+                                if (!compact) DiaryControls()
                             }
                             if (compact)
                                 Liner {
                                     DiaryControls()
                                     Spacer(Modifier.weight(1f))
-                                    HealthControl()
                                 }
                         }
                     }
@@ -722,6 +724,11 @@ fun Tracker() {
                                                 { add(quick = true) },
                                                 { tab = 3 },
                                                 { sheet = "sleep" },
+                                                { entry -> save(d.copy(log = d.log - entry)) },
+                                                { entry, duplicate ->
+                                                    transfer = EntryTransfer(entry, duplicate)
+                                                    sheet = "entry destination"
+                                                },
                                             ) { k, e ->
                                                 if (e == null) add(k)
                                                 else {
@@ -739,7 +746,7 @@ fun Tracker() {
                                             DateStrip(date) { selectDate(it) }
                                             key(date) { HealthPanel(d, date, commit) }
                                         }
-                                        4 -> Settings(d, commit)
+                                        4 -> Settings(d, commit) { tab = 3 }
                                     }
                             }
                             Spacer(Modifier.height(24.dp))

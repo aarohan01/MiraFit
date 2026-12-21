@@ -16,6 +16,20 @@ import java.time.temporal.ChronoUnit
 private const val DAY_MS = 86400000L
 private val reportDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
+private enum class ReportPeriod(val label: String) {
+    DAY("Day"), WEEK("Week"), MONTH("Month"), YEAR("Year"), CUSTOM("Custom");
+
+    fun advance(day: LocalDate, amount: Long): LocalDate =
+        when (this) {
+            DAY -> day.plusDays(amount)
+            WEEK -> day.plusWeeks(amount)
+            MONTH -> day.plusMonths(amount)
+            YEAR -> day.plusYears(amount)
+            CUSTOM -> day
+        }
+}
+
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Reports(
@@ -26,39 +40,36 @@ fun Reports(
     openHealth: () -> Unit,
 ) {
     var day by remember { mutableStateOf(initial) }
-    var period by remember { mutableIntStateOf(1) }
+    var period by remember { mutableStateOf(ReportPeriod.WEEK) }
     var section by remember { mutableIntStateOf(0) }
     var custom by remember { mutableStateOf(initial.minusDays(29) to initial) }
     var picking by remember { mutableStateOf(false) }
     Chips(listOf("Nutrition", "Weight", "Activity"), section, flat = true) { section = it }
-    Chips(listOf("Day", "Week", "Month", "Custom"), period) {
-        if (it == 3) picking = true else period = it
+    Chips(ReportPeriod.entries.map { it.label }, period.ordinal, flat = true) { index ->
+        val selected = ReportPeriod.entries[index]
+        if (selected == ReportPeriod.CUSTOM) picking = true else period = selected
     }
-    val (start, end) = if (period == 3) custom else range(day, period)
-    fun move(n: Long) {
-        day =
-            when (period) {
-                0 -> day.plusDays(n)
-                1 -> day.plusWeeks(n)
-                else -> day.plusMonths(n)
-            }
+    val (start, end) = if (period == ReportPeriod.CUSTOM) custom else range(day, period.ordinal)
+    fun move(amount: Long) {
+        day = period.advance(day, amount)
     }
     Liner {
-        if (period != 3)
+        if (period != ReportPeriod.CUSTOM)
             IconButton({ move(-1) }) { Icon(Icons.Default.KeyboardArrowLeft, "Earlier") }
         TextButton(
-            { if (period == 3) picking = true else day = today },
+            { if (period == ReportPeriod.CUSTOM) picking = true else day = today },
             Modifier.weight(1f),
         ) {
             Text(
-                if (start == end) start.format(reportDate)
+                if (period == ReportPeriod.YEAR) start.year.toString()
+                else if (start == end) start.format(reportDate)
                 else
                     start.format(DateTimeFormatter.ofPattern("MMM d")) +
                         " – " +
                         end.format(reportDate)
             )
         }
-        if (period != 3) IconButton({ move(1) }) { Icon(Icons.Default.KeyboardArrowRight, "Later") }
+        if (period != ReportPeriod.CUSTOM) IconButton({ move(1) }) { Icon(Icons.Default.KeyboardArrowRight, "Later") }
     }
     if (picking) {
         val picker =
@@ -75,7 +86,7 @@ fun Reports(
                 TextButton(
                     {
                         custom = first!! to last!!
-                        period = 3
+                        period = ReportPeriod.CUSTOM
                         picking = false
                     },
                     enabled = first != null && last != null && !maxSpan,
@@ -164,7 +175,7 @@ internal fun Diary.recordWeight(day: LocalDate, kg: Double): Diary {
 }
 
 @Composable
-private fun NutritionReports(report: Report, period: Int, save: (Diary) -> Unit) {
+private fun NutritionReports(report: Report, period: ReportPeriod, save: (Diary) -> Unit) {
     val d = report.d
     val start = report.start
     val end = report.end
@@ -263,8 +274,8 @@ private fun NutritionReports(report: Report, period: Int, save: (Diary) -> Unit)
             )
         } ?: Hint("Past days with food logged are included automatically unless you exclude them.")
     }
-    if (period == 1 || period == 2) {
-        val last = if (period == 1) start.minusWeeks(1) else start.minusMonths(1)
+    if (period in setOf(ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.YEAR)) {
+        val last = period.advance(start, -1)
         val stop = minOf(end, today.minusDays(1))
         val span = ChronoUnit.DAYS.between(start, stop)
         val previous = if (span >= 0) {
@@ -462,18 +473,20 @@ private fun WeightEntry(
 
 @Composable
 private fun ActivityReports(d: Diary, start: LocalDate, end: LocalDate, openHealth: () -> Unit) {
-    val timeline = rememberHealthTimeline(start, end, diaryHealthMetrics.toSet())
+    val metrics = listOf(
+        HealthMetric.STEPS, HealthMetric.SLEEP, HealthMetric.ACTIVE, HealthMetric.WORKOUT, HealthMetric.TOTAL,
+    )
+    val timeline = rememberHealthTimeline(start, end, metrics.toSet())
     val c = MaterialTheme.colorScheme
-    val names = listOf("Steps", "Sleep", "Workout calories", "Total burned")
-    diaryHealthMetrics.forEachIndexed { i, metric ->
+    metrics.forEachIndexed { index, metric ->
         val points = reportHealthSeries(d, timeline, metric, start, end)
-        val title = names[i]
+        val title = if (metric == HealthMetric.TOTAL) "Total burned" else metric.title
         ReportChart(
             title,
             start,
             end,
             listOf(
-                ChartTrack(title, points, if (i % 2 == 0) c.primary else c.tertiary, bars = true)
+                ChartTrack(title, points, if (index % 2 == 0) c.primary else c.tertiary, bars = true)
             ),
             metric::display,
             timeline.missing(metric),

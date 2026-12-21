@@ -52,6 +52,43 @@ class Reports65Test {
     }
 
     @Test
+    fun healthHistoryFillsMissingDaysAndMetricsAndPreservesManualReadings() {
+        val older = day.minusYears(2)
+        val existing = mapOf(day.toString() to Reading(steps = 8000.0))
+        val newer = HealthSample(9000.0, day, "Zepp")
+        val sleep = HealthSample(480.0, day, "Samsung Health")
+        val workout = HealthSample(150.0, older, "Zepp")
+        val history = HealthHistoryPreview(
+            mapOf(
+                day to mapOf(HealthMetric.STEPS to newer, HealthMetric.SLEEP to sleep),
+                older to mapOf(HealthMetric.WORKOUT to workout),
+            ),
+            emptySet(),
+            fullAccess = true,
+        )
+        val updates = mergeHealthHistory(existing, history)
+        val saved = decode(encode(seed().copy(health = existing + updates))).health
+        assertEquals(8000.0, saved.getValue(day.toString()).steps!!, 0.0)
+        assertEquals(sleep, savedHealthSample(saved.getValue(day.toString()), HealthMetric.SLEEP, day))
+        assertEquals(workout, savedHealthSample(saved.getValue(older.toString()), HealthMetric.WORKOUT, older))
+        assertTrue(mergeHealthHistory(saved, history).isEmpty())
+    }
+
+    @Test
+    fun diaryTransferPreservesTheHistoricalPortionAndNutrition() {
+        val logged = seed().quick(day, 0, "Example breakfast", 400.0, 20.0)
+        val original = logged.log.single()
+        val tomorrow = day.plusDays(1)
+        val moved = logged.transferEntry(original, tomorrow, 2, duplicate = false)
+        assertEquals(original.copy(date = tomorrow.toString(), category = 2), moved.log.single())
+        val copied = moved.transferEntry(moved.log.single(), day, 4, duplicate = true)
+        assertEquals(2, copied.log.size)
+        assertNotEquals(original.key, copied.log.last().key)
+        assertEquals(original.portion, copied.log.last().portion)
+        assertEquals(original.n, copied.log.last().n)
+    }
+
+    @Test
     fun sleepUsesWakeDateAndDoesNotDoubleCountOverlaps() {
         val watch = HealthInterval(start, start.plusSeconds(7 * 3600), "watch", 406.0)
         val other =

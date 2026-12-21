@@ -236,6 +236,8 @@ fun Daily(
     quick: () -> Unit,
     openHealth: () -> Unit,
     openSleep: () -> Unit,
+    removeEntry: (Entry) -> Unit,
+    transferEntry: (Entry, Boolean) -> Unit,
     open: (Int, Entry?) -> Unit,
 ) {
     val today = date.toString()
@@ -347,13 +349,24 @@ fun Daily(
                                                 )
                                             }
                                         }
-                                        IconButton({ save(d.copy(log = d.log - e)) }) {
-                                            Icon(
-                                                Icons.Default.Delete,
-                                                "Remove " + d.food(e.portion.food).name,
-                                                Modifier.size(19.dp),
-                                                c.onSurfaceVariant,
-                                            )
+                                        Box {
+                                            var menu by remember { mutableStateOf(false) }
+                                            IconButton({ menu = true }) {
+                                                Icon(
+                                                    Icons.Default.MoreVert,
+                                                    "Actions for " + d.food(e.portion.food).name,
+                                                    tint = c.onSurfaceVariant,
+                                                )
+                                            }
+                                            DropdownMenu(menu, { menu = false }) {
+                                                DropdownMenuItem({ Text("Edit") }, { menu = false; open(i, e) })
+                                                DropdownMenuItem(
+                                                    { Text("Delete", color = c.error) },
+                                                    { menu = false; removeEntry(e) },
+                                                )
+                                                DropdownMenuItem({ Text("Move to") }, { menu = false; transferEntry(e, false) })
+                                                DropdownMenuItem({ Text("Copy to") }, { menu = false; transferEntry(e, true) })
+                                            }
                                         }
                                     }
                                 }
@@ -448,5 +461,63 @@ private fun BottomTab(id: Int, label: String, outline: Int, active: Boolean, mod
                     .background(ink, CircleShape)
             )
         }
+    }
+}
+
+internal fun Diary.transferEntry(entry: Entry, date: LocalDate, category: Int, duplicate: Boolean): Diary {
+    val original = log.first { it.key == entry.key }
+    val updated = original.copy(date = date.toString(), category = category)
+    val entries =
+        if (duplicate) log + updated.copy(key = id())
+        else log.map { if (it.key == original.key) updated else it }
+    return copy(log = entries)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun EntryDestination(
+    diary: Diary,
+    entry: Entry,
+    duplicate: Boolean,
+    choose: (LocalDate, Int) -> Unit,
+) {
+    val originalDate = LocalDate.parse(entry.date)
+    var date by remember { mutableStateOf(originalDate) }
+    var category by remember { mutableIntStateOf(entry.category) }
+    var calendar by remember { mutableStateOf(false) }
+    Panel {
+        FoodName(diary.food(entry.portion.food))
+        Hint(entry.portion.label())
+        Liner {
+            IconButton({ date = date.minusDays(1) }) {
+                Icon(Icons.Default.KeyboardArrowLeft, "Previous date")
+            }
+            TextButton({ calendar = true }, Modifier.weight(1f)) {
+                Text(date.format(DateTimeFormatter.ofPattern("MMM d, yyyy")))
+            }
+            IconButton({ date = date.plusDays(1) }) {
+                Icon(Icons.Default.KeyboardArrowRight, "Next date")
+            }
+        }
+        Chips(diary.categories, category) { category = it }
+        Action(
+            if (duplicate) "Copy food" else "Move food",
+            duplicate || date != originalDate || category != entry.category,
+        ) {
+            choose(date, category)
+        }
+    }
+    if (calendar) {
+        val picker = rememberDatePickerState(initialSelectedDateMillis = date.toEpochDay() * 86400000L)
+        DatePickerDialog(
+            onDismissRequest = { calendar = false },
+            confirmButton = {
+                TextButton({
+                    picker.selectedDateMillis?.let { date = LocalDate.ofEpochDay(it / 86400000L) }
+                    calendar = false
+                }) { Text("Select date") }
+            },
+            dismissButton = { TextButton({ calendar = false }) { Text("Cancel") } },
+        ) { DatePicker(picker) }
     }
 }

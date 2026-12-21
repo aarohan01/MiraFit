@@ -18,7 +18,7 @@ class FlowTest {
     @Test
     fun newControls() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Health").performClick()
+        ui.onNodeWithContentDescription("Open Health").performScrollTo().performClick()
         ui.onNodeWithText("Preview 7 days", substring = true).performScrollTo().assertIsDisplayed()
         text("Settings").performClick()
         text("Open request file").performScrollTo().assertIsDisplayed()
@@ -119,14 +119,21 @@ class FlowTest {
         plus("Protein oats")
         ui.waitForIdle()
         text("Log portion").performClick()
-        waitFor("Undo")
+        waitFor("Reports")
         text("Protein oats").assertExists()
+        text("Undo").assertDoesNotExist()
         text("Reports").performClick()
         text("Undo").assertDoesNotExist()
         text("By meal").assertExists()
+        tap("Year")
+        text(java.time.LocalDate.now().year.toString()).assertExists()
+        ui.onNodeWithContentDescription("Earlier").performClick()
+        text((java.time.LocalDate.now().year - 1).toString()).assertExists()
+        ui.onNodeWithContentDescription("Later").performClick()
         tap("Month")
         tap("Day")
-        ui.onNodeWithContentDescription("Health").performClick()
+        text("Diary").performClick()
+        ui.onNodeWithContentDescription("Open Health").performScrollTo().performClick()
         text("Health Connect").assertExists()
         text("Manage permissions").assertExists()
         text("Active calories").assertExists()
@@ -271,7 +278,7 @@ class FlowTest {
     @Test
     fun manualHealth() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Health").performClick()
+        ui.onNodeWithContentDescription("Open Health").performScrollTo().performClick()
         captureSearch("Health-connection")
         ui.onNode(hasSetTextAction() and hasText("Steps"))
             .performScrollTo()
@@ -494,8 +501,7 @@ class FlowTest {
         ui.onNodeWithTag("Amount wheel").assertIsDisplayed()
         ui.onNodeWithTag("Unit wheel").assertExists()
         tap("Log portion")
-        waitFor("Undo")
-        text("Chicken gravy • example").assertExists()
+        waitFor("Chicken gravy • example")
     }
 
     @Test
@@ -527,14 +533,28 @@ class FlowTest {
         plus("Egg. • Boiled.")
         plus("Apple. • With skin.")
         text("Log 3 items · 324 kcal").performClick()
-        waitFor("Undo")
-        text("1476").assertExists()
+        waitFor("1476")
+        text("Undo").assertDoesNotExist()
         tap("Breakfast")
         text("Egg.").assertDoesNotExist()
         tap("Breakfast")
         text("Egg.").assertExists()
+        ui.onNodeWithContentDescription("Actions for Egg.", substring = true).performScrollTo().performClick()
+        text("Copy to").performClick()
+        tap("Lunch")
+        tap("Copy food")
+        waitFor("Food copied")
         text("Undo").performClick()
-        ui.waitUntil(10000) { ui.onAllNodesWithText("Egg.").fetchSemanticsNodes().isEmpty() }
+        ui.waitUntil(10000) {
+            ui.onAllNodesWithContentDescription("Actions for Egg.", substring = true)
+                .fetchSemanticsNodes().size == 1
+        }
+        ui.onNodeWithContentDescription("Actions for Egg.", substring = true).performScrollTo().performClick()
+        text("Move to").performClick()
+        tap("Lunch")
+        tap("Move food")
+        waitFor("Food moved")
+        text("1476").assertExists()
     }
 
     @Test
@@ -552,9 +572,8 @@ class FlowTest {
         text("Description").performTextInput("Snack bar")
         text("Calories").performTextInput("202")
         text("Add to diary").performClick()
-        waitFor("Undo")
+        waitFor("1598")
         text("Snack bar").assertExists()
-        text("1598").assertExists()
     }
 
     @Test
@@ -579,13 +598,17 @@ class FlowTest {
         ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
         plus("Egg. • Boiled.")
         text("Log portion").performClick()
-        waitFor("Undo")
+        ui.waitUntil(10000) {
+            ui.onAllNodesWithContentDescription(base.plusDays(1).toString())
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         ui.onNodeWithContentDescription(base.plusDays(1).toString()).performClick()
         tap("Repeat yesterday’s meals")
         text("Repeat").performClick()
         waitFor("Egg.")
         text("1722").assertExists()
-        ui.onNodeWithContentDescription("Remove Egg.", substring = true).performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Actions for Egg.", substring = true).performScrollTo().performClick()
+        text("Delete").performClick()
         ui.waitUntil(10000) { ui.onAllNodesWithText("Egg.").fetchSemanticsNodes().isEmpty() }
         text("1800").assertExists()
         text("Undo").performClick()

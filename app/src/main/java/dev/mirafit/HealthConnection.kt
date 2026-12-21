@@ -53,7 +53,7 @@ internal enum class HealthMetric(val title: String, val unit: String, permission
             ACTIVE -> r.active
             TOTAL -> r.burn
             SLEEP -> r.sleepMinutes
-            WORKOUT -> null
+            WORKOUT -> r.workoutCalories
         }
 }
 
@@ -230,7 +230,10 @@ internal fun savedHealthSample(
     val savedSource = when (metric) {
         HealthMetric.WEIGHT -> reading.weightSource ?: reading.source
         HealthMetric.SLEEP -> reading.sleepSource ?: reading.source
-        else -> reading.source
+        HealthMetric.WORKOUT -> reading.workoutSource ?: reading.source
+        HealthMetric.STEPS -> reading.stepsSource ?: reading.source
+        HealthMetric.ACTIVE -> reading.activeSource ?: reading.source
+        HealthMetric.TOTAL -> reading.burnSource ?: reading.source
     }
     val source =
         when {
@@ -282,7 +285,14 @@ internal fun rememberHealthTimeline(
     if (waiting.checkedAt != null) return waiting
     return key(start, end, metrics, access) {
         produceState(waiting, refresh, resume) {
-            value = loadHealthTimeline(context, start, end, metrics)
+            val timeline = loadHealthTimeline(context, start, end, metrics)
+            val recent = LocalDate.now().minusDays(29)
+            value = if (timeline.failed.isNotEmpty() && start < recent && end >= recent &&
+                !hasHealthHistoryAccess(context)
+            ) {
+                val retry = loadHealthTimeline(context, recent, end, timeline.failed)
+                timeline.copy(samples = timeline.samples + retry.samples, failed = retry.failed)
+            } else timeline
         }.value
     }
 }
