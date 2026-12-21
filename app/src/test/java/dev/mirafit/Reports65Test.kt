@@ -22,14 +22,33 @@ class Reports65Test {
         assertEquals(720, share.minutesLeft)
         assertEquals(0f, burnShare(150.0, 1500.0, day.minusDays(1), noon)!!.remaining, 0f)
         assertNull(burnShare(150.0, 1500.0, day.plusDays(1), noon))
-        assertNull(burnShare(null, 1500.0, day, noon))
-        assertNull(burnShare(1600.0, 1500.0, day, noon))
-        assertNull(burnShare(0.0, 0.0, day, noon))
+        val totalOnly = burnShare(null, 1500.0, day, noon)!!
+        assertFalse(totalOnly.splitKnown)
+        assertEquals(0.5f, totalOnly.passive, 0.0001f)
+        assertEquals(totalOnly, burnShare(1600.0, 1500.0, day, noon))
+        assertFalse(burnShare(0.0, 0.0, day, noon)!!.totalKnown)
 
         val spring = ZonedDateTime.parse("2026-03-08T13:00:00-04:00[America/New_York]")
         val shortened = burnShare(0.0, 1500.0, spring.toLocalDate(), spring)!!
         assertEquals(11f / 23f, shortened.remaining, 0.0001f)
         assertEquals(660, shortened.minutesLeft)
+    }
+
+    @Test
+    fun savedSleepSurvivesSnapshottedDataAndAnEnergyImport() {
+        val key = day.toString()
+        val original = seed().copy(
+            health = mapOf(key to Reading(sleepMinutes = 415.0, sleepSource = "Manual"))
+        )
+        val restored = decode(encode(original))
+        val updates = mapOf(key to Reading(
+            burn = 2011.0, source = "Health Connect", sleepMinutes = 400.0, sleepSource = "Zepp",
+        ))
+        val imported = importWeek(restored.health, updates).getValue(key)
+        assertEquals(2011.0, imported.burn!!, 0.0)
+        assertEquals(415.0, imported.sleepMinutes!!, 0.0)
+        val saved = savedHealthSample(imported, HealthMetric.SLEEP, day)
+        assertEquals(HealthSample(415.0, day, "Manual"), saved)
     }
 
     @Test

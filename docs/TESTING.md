@@ -1,5 +1,12 @@
 # MiraFit verification
 
+## 0.6.8 Diary follow-up on the Galaxy
+
+1. In OLED Black and with larger text, verify the Activity title fits and the four values line up. Test both layouts with live data.
+2. Compare total and active calories from Health Connect. With both values, check the orange active and blue passive split. With only total burn, check the blue total and the remaining gray track. Tap Total for the source and meaning of the colors.
+3. Change the Diary layout and week-strip preference without a preceding diary edit. The header should have no Undo action. With an earlier diary edit, undo that edit and confirm the preference stays saved.
+4. Swipe right for the previous date and left for the next, with and without App motion. Check the Sleep tile with permission missing and after granting it. Compare the selected wake date with the same session in Health Connect. Verify the manual duration survives a relaunch.
+
 ## 0.6.7 Diary on the Galaxy
 
 1. Toggle Off, 2×2, and Compact row in **Settings → Diary display**. Check the four values, centered compact layout, large-text fallback, and activity details in a light and a dark theme.

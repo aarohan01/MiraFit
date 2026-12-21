@@ -308,6 +308,7 @@ class FlowTest {
                 .isNotEmpty()
         }
         text("Diary").performClick()
+        text("Undo").assertDoesNotExist()
         ui.onNodeWithTag("Diary health compact").assertExists()
         captureSearch("Diary-health-compact")
         text("Reports").performClick()
@@ -353,20 +354,42 @@ class FlowTest {
         ui.onNodeWithContentDescription("Select date", useUnmergedTree = true).assertExists()
         val diary = ui.onNodeWithTag("Diary day navigation")
         diary.performTouchInput {
-            swipe(Offset(right - 24f, top + 40f), Offset(left + 24f, top + 40f))
+            swipe(Offset(left + 24f, top + 40f), Offset(right - 24f, top + 40f))
         }
         text("Yesterday").assertIsDisplayed()
         diary.performTouchInput {
-            swipe(Offset(left + 24f, top + 40f), Offset(right - 24f, top + 40f))
+            swipe(Offset(right - 24f, top + 40f), Offset(left + 24f, top + 40f))
         }
         text("Today").assertIsDisplayed()
         diary.performTouchInput {
-            swipe(Offset(right - 24f, top + 40f), Offset(left + 24f, top + 40f))
+            swipe(Offset(left + 24f, top + 40f), Offset(right - 24f, top + 40f))
         }
         text("Reports").performClick()
         tap("Exclude from averages")
         waitFor("Include in averages")
         text(yesterday.toString() + " · excluded").assertExists()
+    }
+
+    @Test
+    fun diaryShowsTotalOnlyBarAndAcceptsSleepOnTheSelectedDate() {
+        waitFor("Breakfast")
+        val date = java.time.LocalDate.now().toString()
+        val sample = seed().copy(health = mapOf(date to Reading(burn = 2011.0)))
+        val context = ui.activity.applicationContext
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            LocalDb.open(context).snapshots().save(Snapshot(json = encode(sample)))
+        }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        ui.onNodeWithContentDescription("Total burn and day remaining").assertExists()
+        tap("Sleep")
+        ui.onNode(hasSetTextAction() and hasText("Hours")).performScrollTo().performTextInput("7")
+        ui.onNode(hasSetTextAction() and hasText("Minutes")).performScrollTo().performTextInput("15")
+        tap("Save sleep")
+        waitFor("7h 15m")
+        ui.activityRule.scenario.recreate()
+        waitFor("7h 15m")
+        text("2,011 kcal").assertExists()
     }
 
     @Test

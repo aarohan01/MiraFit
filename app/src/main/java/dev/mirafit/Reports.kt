@@ -121,7 +121,7 @@ internal fun reportHealthSeries(
         .mapNotNull { date ->
             val local = saved[date]
             val sample =
-                if (metric == HealthMetric.WEIGHT && local?.source == "Manual") local
+                if (metric in setOf(HealthMetric.WEIGHT, HealthMetric.SLEEP) && local?.source == "Manual") local
                 else live[date] ?: local
             sample?.let {
                 val detail =

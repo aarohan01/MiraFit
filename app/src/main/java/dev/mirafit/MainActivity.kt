@@ -278,6 +278,12 @@ fun Tracker() {
     var kitchenSection by remember { mutableIntStateOf(0) }
     var page by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(LocalDate.now()) }
+    var diarySwipeDirection by remember { mutableIntStateOf(0) }
+    fun selectDate(day: LocalDate, swipe: Boolean = false) {
+        if (day == date) return
+        diarySwipeDirection = if (swipe) day.compareTo(date).coerceIn(-1, 1) else 0
+        date = day
+    }
     val now by produceState(ZonedDateTime.now()) {
         while (isActive) {
             value = ZonedDateTime.now()
@@ -287,7 +293,12 @@ fun Tracker() {
     var cat by remember { mutableIntStateOf(0) }
     var chosen by remember { mutableStateOf<Food?>(null) }
     var edit by remember { mutableStateOf<Entry?>(null) }
-    fun save(next: Diary, undo: Boolean = false, after: () -> Unit = {}) {
+    fun save(
+        next: Diary,
+        undo: Boolean = false,
+        diaryDisplayOnly: Boolean = false,
+        after: () -> Unit = {},
+    ) {
         if (busy || data !== d) {
             say("Diary changed. Please try again.")
             return
@@ -299,7 +310,14 @@ fun Tracker() {
                     LocalDb.open(c).snapshots().save(Snapshot(json = encode(next.validate())))
                 }
                 runCatching { scheduleBackup(c) }
-                previous = if (undo) null else d
+                previous = when {
+                    undo -> null
+                    diaryDisplayOnly -> previous?.copy(
+                        diaryHealthLayout = next.diaryHealthLayout,
+                        hideDiaryWeek = next.hideDiaryWeek,
+                    )
+                    else -> d
+                }
                 data = next
                 after()
             } catch (e: Exception) {
@@ -389,6 +407,12 @@ fun Tracker() {
             }
             return
         }
+        "sleep" -> {
+            Sheet("Sleep", dismiss) {
+                DiarySleepPage(d, date) { next -> save(next) { dismiss() } }
+            }
+            return
+        }
         "themes" -> {
             Sheet("Themes", dismiss, footer = { Action("Done", click = dismiss) }) { ThemeGrid() }
             return
@@ -411,7 +435,7 @@ fun Tracker() {
                 confirmButton = {
                     TextButton({
                         calendar.selectedDateMillis?.let {
-                            date = LocalDate.ofEpochDay(it / 86400000L)
+                            selectDate(LocalDate.ofEpochDay(it / 86400000L))
                         }
                         dismiss()
                     }) {
@@ -420,7 +444,7 @@ fun Tracker() {
                 },
                 dismissButton = {
                     TextButton({
-                        date = LocalDate.now()
+                        selectDate(LocalDate.now())
                         dismiss()
                     }) {
                         Text("Today")
@@ -591,7 +615,8 @@ fun Tracker() {
                                 .then(
                                     if (diary) Modifier
                                         .semantics { testTag = "Diary day navigation" }
-                                        .swipeDiaryDay(date) { date = it }
+                                        .swipeDiaryDay(date) { selectDate(it, swipe = true) }
+                                        .diaryDayMotion(date, diarySwipeDirection)
                                     else Modifier
                                 )
                                 .verticalScroll(rememberScrollState())
@@ -618,7 +643,7 @@ fun Tracker() {
                                                         if (duplicate) id() else edit?.key ?: id(),
                                                     )
                                             ) {
-                                                date = day
+                                                selectDate(day)
                                                 tab = 0
                                                 close()
                                             }
@@ -656,7 +681,7 @@ fun Tracker() {
                                 else ->
                                     when (tab) {
                                         0 -> {
-                                            if (d.hideDiaryWeek != true) Week(d, date) { date = it }
+                                            if (d.hideDiaryWeek != true) Week(d, date) { selectDate(it) }
                                             Daily(
                                                 d,
                                                 date,
@@ -664,6 +689,7 @@ fun Tracker() {
                                                 commit,
                                                 { add(quick = true) },
                                                 { tab = 3 },
+                                                { sheet = "sleep" },
                                             ) { k, e ->
                                                 if (e == null) add(k)
                                                 else {
@@ -678,10 +704,10 @@ fun Tracker() {
                                         2 -> Reports(d, date, now.toLocalDate(), commit) { tab = 3 }
                                         3 -> {
                                             HealthConnection(d.health)
-                                            DateStrip(date) { date = it }
+                                            DateStrip(date) { selectDate(it) }
                                             key(date) { HealthPanel(d, date, commit) }
                                         }
-                                        4 -> Settings(d, commit)
+                                        4 -> Settings(d, commit) { save(it, diaryDisplayOnly = true) }
                                     }
                             }
                             Spacer(Modifier.height(24.dp))

@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
 
 enum class Motion(val label: String, val enterMillis: Int, val distanceDp: Float) {
     SUBTLE("Subtle", 145, 8f),
@@ -49,6 +50,34 @@ fun Modifier.enterMotion(destination: Any): Modifier {
     return graphicsLayer {
         alpha = .91f + .09f * phase.value
         translationY = distance * (1f - phase.value)
+    }
+}
+
+@Composable
+internal fun Modifier.diaryDayMotion(date: LocalDate, direction: Int): Modifier {
+    val motion = LocalMotion.current.value
+    if (motion == Motion.OFF) return this
+    val distance = with(LocalDensity.current) {
+        if (motion == Motion.SUBTLE) 28.dp.toPx() * direction else 0f
+    }
+    val phase = remember { Animatable(1f) }
+    var lastDate by remember { mutableStateOf(date) }
+    LaunchedEffect(date, direction, motion) {
+        val swiped = lastDate != date && direction != 0
+        lastDate = date
+        if (swiped) {
+            phase.snapTo(0f)
+            phase.animateTo(
+                1f,
+                tween(if (motion == Motion.SUBTLE) 200 else motion.enterMillis, easing = FastOutSlowInEasing),
+            )
+        } else {
+            phase.snapTo(1f)
+        }
+    }
+    return graphicsLayer {
+        alpha = 0.88f + 0.12f * phase.value
+        translationX = distance * (1f - phase.value)
     }
 }
 

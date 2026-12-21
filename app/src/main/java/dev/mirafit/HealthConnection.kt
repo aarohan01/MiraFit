@@ -52,7 +52,7 @@ internal enum class HealthMetric(val title: String, val unit: String, permission
             WEIGHT -> r.kg
             ACTIVE -> r.active
             TOTAL -> r.burn
-            SLEEP,
+            SLEEP -> r.sleepMinutes
             WORKOUT -> null
         }
 }
@@ -227,9 +227,11 @@ internal fun savedHealthSample(
     day: LocalDate,
 ): HealthSample? {
     val value = metric.value(reading) ?: return null
-    val savedSource =
-        if (metric == HealthMetric.WEIGHT) reading.weightSource ?: reading.source
-        else reading.source
+    val savedSource = when (metric) {
+        HealthMetric.WEIGHT -> reading.weightSource ?: reading.source
+        HealthMetric.SLEEP -> reading.sleepSource ?: reading.source
+        else -> reading.source
+    }
     val source =
         when {
             savedSource.endsWith("earlier values") -> "MiraFit"
@@ -291,6 +293,7 @@ internal fun HealthTimeline.missing(metric: HealthMetric): String =
         !access.canRead(metric) -> "Permission needed"
         checkedAt == null -> "Checking for readings…"
         metric in failed -> "Couldn’t read data"
+        metric == HealthMetric.SLEEP -> "No sleep synced"
         metric == HealthMetric.WORKOUT -> "No workout calorie data"
         else -> "No readings"
     }

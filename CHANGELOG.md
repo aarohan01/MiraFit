@@ -1,5 +1,13 @@
 # MiraFit changelog
 
+## 0.6.8
+
+- Kept the Activity title on one line and aligned the readings in both layouts.
+- Kept the burn track visible. Compatible values show the active and passive split even across different source labels, with an estimate label when sources differ. Total-only readings show the total in blue.
+- Swiping right goes back a day and swiping left goes forward. Date changes animate according to the App motion setting.
+- Diary display settings save without creating an Undo action for them.
+- Added direct sleep permission and retry controls and a manual sleep entry. Health Connect imports include sleep when available.
+
 ## 0.6.7
 
 - Refined the two-row Diary Activity panel and centered the four values in Compact row. Show steps, sleep, active calories and total burned.

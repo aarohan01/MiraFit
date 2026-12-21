@@ -142,7 +142,7 @@ internal fun Modifier.swipeDiaryDay(date: LocalDate, move: (LocalDate) -> Unit):
         detectHorizontalDragGestures(
             onDragStart = { drag = 0f },
             onDragEnd = {
-                if (abs(drag) >= threshold) move(date.plusDays(if (drag < 0) -1 else 1))
+                if (abs(drag) >= threshold) move(date.plusDays(if (drag > 0) -1 else 1))
             },
         ) { change, delta ->
             change.consume()
@@ -235,6 +235,7 @@ fun Daily(
     save: (Diary) -> Unit,
     quick: () -> Unit,
     openHealth: () -> Unit,
+    openSleep: () -> Unit,
     open: (Int, Entry?) -> Unit,
 ) {
     val today = date.toString()
@@ -267,7 +268,7 @@ fun Daily(
         )
     }
     Overview(d, entries.map { it.n }.total())
-    DiaryHealth(d, date, now, openHealth)
+    DiaryHealth(d, date, now, openSleep, openHealth)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
         TextButton(quick) {

@@ -130,6 +130,8 @@ data class Reading(
     val burn: Double? = null,
     val source: String = "Manual",
     val weightSource: String? = null,
+    val sleepMinutes: Double? = null,
+    val sleepSource: String? = null,
 ) {
     fun deficit(n: Nutrition) = burn?.minus(n.kcal)
 }
@@ -257,7 +259,7 @@ internal fun validateHealthHistory(health: Map<String, Reading>) {
     health.forEach { (day, reading) ->
         LocalDate.parse(day)
         require(
-            listOfNotNull(reading.kg, reading.steps, reading.active, reading.burn).all {
+            listOfNotNull(reading.kg, reading.steps, reading.active, reading.burn, reading.sleepMinutes).all {
                 it.isFinite() && it >= 0
             }
         )

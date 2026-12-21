@@ -15,7 +15,7 @@ import kotlin.coroutines.*
 import kotlinx.coroutines.*
 
 val permissions =
-    listOf("WEIGHT", "STEPS", "ACTIVE_CALORIES_BURNED", "TOTAL_CALORIES_BURNED").map {
+    listOf("WEIGHT", "STEPS", "ACTIVE_CALORIES_BURNED", "TOTAL_CALORIES_BURNED", "SLEEP").map {
         "android.permission.health.READ_" + it
     }
 
@@ -64,7 +64,19 @@ suspend fun health(c: Context, date: LocalDate): Reading {
     val steps = safe(1, StepsRecord.STEPS_COUNT_TOTAL)?.toDouble()
     val active = safe(2, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.inCalories?.div(1000.0)
     val total = safe(3, TotalCaloriesBurnedRecord.ENERGY_TOTAL)?.inCalories?.div(1000.0)
-    require(listOfNotNull(kg, steps, active, total).isNotEmpty()) {
+    val sleep =
+        if (c.checkSelfPermission(HealthMetric.SLEEP.permission) == PackageManager.PERMISSION_GRANTED) {
+            try {
+                hc.sleepSamples(c, date, date).firstOrNull()
+            } catch (_: TimeoutCancellationException) {
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        } else null
+    require(listOfNotNull(kg, steps, active, total, sleep).isNotEmpty()) {
         "No readings. Check Zepp sync and permissions."
     }
     return Reading(
@@ -76,6 +88,8 @@ suspend fun health(c: Context, date: LocalDate): Reading {
             LocalDateTime.now().withNano(0).toString().replace('T', ' ') +
             " · " +
             providers.joinToString(),
+        sleepMinutes = sleep?.value,
+        sleepSource = sleep?.source,
     )
 }
 
@@ -87,6 +101,7 @@ fun Reading.fillMissing(previous: Reading?): Reading {
                 steps to previous.steps,
                 active to previous.active,
                 burn to previous.burn,
+                sleepMinutes to previous.sleepMinutes,
             )
             .any { it.first == null && it.second != null }
     return Reading(
@@ -97,30 +112,37 @@ fun Reading.fillMissing(previous: Reading?): Reading {
         if (mixed) "$source · includes earlier values" else source,
         if (kg == null && previous.kg != null) previous.weightSource ?: previous.source
         else weightSource,
+        sleepMinutes ?: previous.sleepMinutes,
+        if (sleepMinutes == null && previous.sleepMinutes != null) previous.sleepSource ?: previous.source
+        else sleepSource,
     )
 }
 
-private fun Reading.keepManualWeight(old: Reading?): Reading =
-    if (old?.weightSource == "Manual" && old.kg != null)
-        copy(kg = old.kg, weightSource = old.weightSource)
-    else this
+private fun Reading.keepManualReadings(old: Reading?): Reading {
+    val withWeight = if (old?.weightSource == "Manual" && old.kg != null)
+        copy(kg = old.kg, weightSource = old.weightSource) else this
+    return if (old?.sleepSource == "Manual" && old.sleepMinutes != null)
+        withWeight.copy(sleepMinutes = old.sleepMinutes, sleepSource = old.sleepSource) else withWeight
+}
 
 fun importWeek(previous: Map<String, Reading>, readings: Map<String, Reading>) =
     readings
         .mapNotNull { (day, r) ->
             val old = previous[day]
-            val manualWeightOnly =
-                old?.weightSource == "Manual" &&
+            val manualWeightOrSleepOnly =
+                old != null && (old.weightSource == "Manual" || old.sleepSource == "Manual") &&
+                    (old.kg == null || old.weightSource == "Manual") &&
+                    (old.sleepMinutes == null || old.sleepSource == "Manual") &&
                     listOfNotNull(old.steps, old.burn, old.active).isEmpty()
             if (
                 old != null &&
-                    !manualWeightOnly &&
+                    !manualWeightOrSleepOnly &&
                     (!old.source.startsWith("Health Connect") ||
                         old.source.endsWith("earlier values"))
             )
                 null
             else {
-                val merged = r.keepManualWeight(old).fillMissing(old)
+                val merged = r.keepManualReadings(old).fillMissing(old)
                 if (old?.copy(source = merged.source) == merged) null else day to merged
             }
         }
@@ -157,13 +179,14 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
                         "Read ${readings.size} of 7 days · ${pending.size} new or changed. Manual and mixed days are protected."
                 } else {
                     val fresh = health(c, date)
-                    input = fresh.keepManualWeight(old).fillMissing(old)
+                    input = fresh.keepManualReadings(old).fillMissing(old)
                     val missing =
                         listOf(
                                 "weight" to fresh.kg,
                                 "steps" to fresh.steps,
                                 "active" to fresh.active,
                                 "total" to fresh.burn,
+                                "sleep" to fresh.sleepMinutes,
                             )
                             .filter { it.second == null }
                             .joinToString { it.first }
@@ -209,7 +232,8 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
             if (pending.isNotEmpty()) {
                 pending.forEach { (day, r) ->
                     Text(
-                        "$day · ${r.kg?.f()?:"—"} kg · ${r.steps?.f()?:"—"} steps · ${r.active?.f()?:"—"} active · ${r.burn?.f()?:"—"} total kcal"
+                        "$day · ${r.kg?.f()?:"—"} kg · ${r.steps?.f()?:"—"} steps · ${r.active?.f()?:"—"} active · ${r.burn?.f()?:"—"} total kcal" +
+                            (r.sleepMinutes?.let { " · ${HealthMetric.SLEEP.display(it)} sleep" } ?: "")
                     )
                     Hint(r.source)
                 }
@@ -238,6 +262,7 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
         Panel {
             Heading("Review or enter manually")
             Hint(input.source)
+            input.sleepMinutes?.let { Hint("Sleep · " + HealthMetric.SLEEP.display(it)) }
             listOf("Weight (kg)", "Steps", "Active kcal", "Total kcal including active")
                 .forEachIndexed { i, label -> Input(label, values[i], true) { values[i] = it } }
             val parsed = values.map { it.toDoubleOrNull() }
@@ -253,7 +278,11 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
                         } == true
                 }
             Action("Save readings", ok && parsed.any { it != null }) {
-                val r = Reading(parsed[0], parsed[1], parsed[2], parsed[3])
+                val r = Reading(
+                    parsed[0], parsed[1], parsed[2], parsed[3],
+                    sleepMinutes = input.sleepMinutes,
+                    sleepSource = input.sleepSource,
+                )
                 save(
                     d.copy(
                         health =
