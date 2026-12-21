@@ -1,5 +1,11 @@
 # MiraFit changelog
 
+## Unreleased
+
+- Slide between Diary days like Reports periods. The page follows the finger with the next day beside it, and a day tapped in the week strip slides in too.
+- Scroll the week strip sideways to earlier days. It stops at today, the highlight moves with the page, and the first of each month shows the month's name. Swiping on the strip scrolls it and no longer changes the day.
+- Keep the Diary's Health Connect readings while the app is open, read the days nearby early, and show each reading as it arrives.
+
 ## 0.6.12
 
 - End every report at today. Week, Month, and 3 mo show the last 7, 30, and 90 days, and Year shows the last 12 months. Later stops at today, and Custom range no longer accepts future dates.

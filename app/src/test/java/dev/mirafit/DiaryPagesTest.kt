@@ -128,13 +128,17 @@ class DiaryPagesTest {
 
     @Test
     fun aDistantDaySlidesInAsOnePageAndQuickTapsEndOnTheLastOne() {
+        fun shown() = (0L..5L).filter { ui.onAllNodesWithText("Meal $it").fetchSemanticsNodes().isNotEmpty() }
         ui.mainClock.autoAdvance = false
         day(5).performClick()
-        ui.mainClock.advanceTimeBy(160)
-        // The days between are never shown.
-        for (ago in 1L..4L) ui.onNodeWithText("Meal $ago").assertDoesNotExist()
-        ui.onNodeWithText("Meal 5").assertExists()
-        capture("Diary-tapped-day-sliding")
+        // Only the day left behind and the chosen day appear, side by side for most of the way.
+        val seen = (1..40).map {
+            ui.mainClock.advanceTimeByFrame()
+            ui.waitForIdle()
+            shown().also { if (it.size == 2 && !java.io.File("build/previews/Diary-tapped-day.png").exists()) capture("Diary-tapped-day") }
+        }
+        Assert.assertEquals("$seen", setOf(listOf(0L), listOf(0L, 5L), listOf(5L)), seen.toSet())
+        Assert.assertTrue("$seen", seen.count { it.size == 2 } >= 10)
         day(2).performClick()
         ui.mainClock.advanceTimeBy(80)
         day(5).performClick()
