@@ -1,6 +1,50 @@
 # MiraFit project plan
 
-## 0.6.11 Reports and sleep
+## Active roadmap
+
+This file is the shared roadmap for MiraFit. Update it alongside the work so another session can resume from GitHub. Use the latest code and dated decisions where earlier release notes describe older behavior. The [original Tracker-Plan.md](https://chatgpt.com/library?file_id=libfile_8cde51cf9bbc81919c92bc17e154c262&account_id=personal) remains available in ChatGPT Library for the detailed design, test history, and preview evidence.
+
+### Baseline when this roadmap moved to GitHub
+
+- Latest signed app is **MiraFit 4 version 0.6.11**, version code 19 and package `dev.mirafit.colorcheck`. Release source is [355da4a](https://github.com/aarohan01/MiraFit/commit/355da4a47cb1c3006b086be3c69e55b8654d403b). See the release notes below for the ZIP, 104 passing Android tests, lint results, and signing verification.
+- Treat release delivery, automated verification, installation, and live integration results as separate milestones. Confirmation of the 0.6.11 upgrade and Zepp sleep sync on the owner's Galaxy S24 Ultra is pending.
+
+### Approved product decisions
+
+- **Diary and navigation.** Keep the compact visual style, existing themes, intake colors, filled selected-tab icon with short underline, and accessible Back and motion controls. Use flat pages for full-height flows and support narrow widths, large text, and SwiftKey. Keep the independent date button available when the week strip is hidden. The current gestures are swipe right for the previous day and left for the next day, capped at Today. Keep the selected date consistent.
+- **Activity.** Keep Off, 2×2, and centered Compact row layouts with Steps, Sleep, Active calories, and Total burned. Keep the compact row free of vertical dividers. Tap Activity to open Trends and keep a distinct Health Connect entry point. The short burn track uses orange for active, blue for the remaining part of measured total when a split is valid, and gray for today's remaining time. Use clear fallbacks for total-only and missing readings. Keep weight in Reports.
+- **Diary actions.** Quick add stays at the right with repeat-all inside it. Entry menus offer Edit, Move to, Copy to, and Delete. Moving and copying preserve the entry's portion and nutrition snapshot. Use brief contextual Undo for eligible mutations. Routine logging and display changes stay quiet. Past logged days are included in Nutrition averages with a per-day exclusion for partial logs. The center plus changes its action according to the current tab.
+- **Food search and scanning.** Reuse search across Diary, Kitchen, and recipes. Prioritize saved foods, exact brands and descriptors, and first-character prefix matches. Extend with the offline USDA catalog, keep stable catalog IDs, and distinguish using a food from explicitly adding it to Kitchen. Use accurate artwork or a neutral fallback. Preserve Title Case food names, brand, and preparation descriptors. Keep scan review editable, save a confirmed ingredient independently from its recipe draft, and retain known nutrient fields and corrections during rescans.
+- **Portions and recipes.** Keep amount and unit independently scrollable. Offer grams, milliliters, counts, and sizes where reliable conversions exist. Equivalent units preserve nutrition. Keep raw and cooked references distinct, and distinguish estimated from measured yields. Default a recipe to one serving, with optional finished weight and further servings. Add results directly and edit portions inline. Start search within reach, pin it above results while typing, and retain the draft through Back or Done. An empty recipe search shows the added ingredients. Support nested recipes with cycle checks, propagate edits to future recipe use, and preserve past diary snapshots. Kitchen Copy creates a new draft with the suffix “copy”. Batch and pack tracking remain outside the recipe flow.
+- **Reports.** Trends opens with total and active calories burned, steps, weight, and sleep. Nutrition stays separate. Keep three-month and calendar-year views, Custom range in report options, separate From and To fields, and the Weight chart ahead of its latest-reading summary. Keep gaps for missing metrics. Daily weights and the labeled trailing trend stay distinct. Keep food targets independent of energy expenditure and get approval before applying adaptive target changes.
+- **Health and data.** Assign overnight sleep to the wake date and avoid double counting overlapping sessions or stages. Show metric source, access, and refresh status. Respect Android's history grant and per-metric permissions. Keep saved/manual entries during reviewed imports. Total energy already includes active energy. Workout-specific estimates are a separate metric. Room owns the local diary. Preserve encrypted meal backups and separate health exports. The private Mira inbox and authorized Sheet are optional exchange routes. A request is pending until the phone has applied and acknowledged it.
+
+### Open checks and priorities
+
+| Priority | Acceptance to record |
+| --- | --- |
+| Signing continuity and recovery | Verify an independently recovered owner-controlled key. Confirm the 0.6.11 upgrade on the Galaxy preserves meals, recipes, goals, and settings. |
+| Off-phone backup | Verify an automatic encrypted Drive backup after a change and restore the resulting file to a clean emulator or spare device. Compare meals, recipes, portions, favorites, and goals. Synthetic clean-database restore has passed. |
+| Zepp and Health Connect | Check a real overnight session in Health Connect, grant read access, open the wake date and refresh twice. Compare date, duration, and source. Locate the problem at the source, permission, or app layer if missing. Verify the oldest/newest available history, stable repeat imports, and retained manual readings. |
+| Galaxy layout and controls | Check Diary swipes and date selection, health display layouts, report ranges, SwiftKey and recipe drafts, large text, light and dark themes, and real camera/gallery recognition when relevant. |
+| Mira phone round trip | Use synthetic data to verify a queued request, two sync attempts, deduplication, conflict handling, acknowledgment, and undo. Keep private exports and credentials outside Git. |
+| Backlog | Improve food coverage, sourcing, and relevance against real search examples. Review recipe editing through Mira, refine reports, and discuss adaptive goals if requested. |
+
+See [Testing](docs/TESTING.md), [Architecture](docs/ARCHITECTURE.md), [Integrations](docs/INTEGRATIONS.md), and [Build and release](docs/BUILD-AND-RELEASE.md) for implementation and verification details.
+
+### Record each update
+
+Add one dated entry to **Update log** with the request, approval state, decisions, affected areas, branch and commit, version and ZIP if built, tests actually run, phone findings, blockers, and next action. Keep release notes in [CHANGELOG.md](CHANGELOG.md) and keep the open checks current. Put unapproved work on an authorized private working branch, or preserve a patch and its exact base if it cannot be pushed. Keep main for approved changes. Preview APKs serve visual review. Verify functional behavior with the relevant build and device or integration. Deliver APKs in ZIP archives.
+
+When passing the project to another assistant, produce one cumulative **MiraFit-Return-Handoff.md** across the entire work period. Include the starting and ending SHAs, an ordered list of updates and their outcomes, current deployed or installed evidence, the latest usable artifact, remaining work, and any unpublished patch and new files. Link the update log and commit or PR history so the account can be checked against GitHub.
+
+### Update log
+
+- **2026-12-21 · Roadmap consolidation.** Folded the active Tracker-Plan decisions, verification backlog, and handoff workflow into this file. The app remains at 0.6.11.
+
+## Release history and earlier evidence
+
+### 0.6.11 Reports and sleep
 
 [MiraFit-0.6.11.zip](https://chatgpt.com/library?file_id=libfile_312c7a6300548191a9df989c8e52d0ab&account_id=personal) contains the signed in-place update. All 104 Android tests passed. Lint reported 0 errors and 25 warnings. The package and signing certificate match 0.6.10.
 
@@ -8,7 +52,7 @@ The signed in-place update adds the Trends view, three-month and year ranges, a 
 
 Preview APKs are for visual review. Verify behavior and integrations with the relevant app build and source data. A live Zepp sleep transfer still needs verification on the Galaxy.
 
-## 0.6.10 Diary actions, health history, and Year reports
+### 0.6.10 Diary actions, health history, and Year reports
 
 [MiraFit-0.6.10.zip](https://chatgpt.com/library?file_id=libfile_15991bc1d1d0819187031299be31a201&account_id=personal) contains the signed in-place update. All 101 Android tests passed. Lint reported 0 errors and 25 warnings. The APK matches the 0.6.9 package and certificate.
 
@@ -17,7 +61,7 @@ Preview APKs are for visual review. Verify behavior and integrations with the re
 - Add a calendar Year range across reports, with accurate metric names and date navigation by one year.
 - Import available history in day batches, using Android’s optional history grant. Review new coverage before saving. Existing saved data stays intact, and unsupported or unavailable readings remain missing.
 
-## 0.6.9 Diary placement, swipe limit, and Undo
+### 0.6.9 Diary placement, swipe limit, and Undo
 
 [MiraFit-0.6.9.zip](https://chatgpt.com/library?file_id=libfile_f73de4e5229881919bdb34884d82bba0&account_id=personal) contains the signed in-place update. All 99 Android tests passed. Lint reported 0 errors and 25 warnings. The APK matches the 0.6.8 package and certificate.
 
@@ -25,7 +69,7 @@ Preview APKs are for visual review. Verify behavior and integrations with the re
 - Stop forward swipes at Today. A backward swipe from a future date chosen through the calendar returns to Today.
 - Show Undo briefly after meal, food, recipe, or health-data changes. Routine preferences stay quiet, and leaving the screen dismisses the action.
 
-## 0.6.8 Diary follow-up
+### 0.6.8 Diary follow-up
 
 [MiraFit-0.6.8.zip](https://chatgpt.com/library?file_id=libfile_b5d62a12c2508191a9101b73d8497d65&account_id=personal) contains the signed in-place update. All 99 Android tests passed. Lint reported 0 errors and 25 warnings. The APK matches the 0.6.7 package and certificate.
 
@@ -33,7 +77,7 @@ Preview APKs are for visual review. Verify behavior and integrations with the re
 - Swipe right for the previous date and left for the next. Animate the incoming date under the normal motion preference, fade under Reduced, and honor Off. Save Diary display preferences without adding an Undo action.
 - Request the sleep permission from Diary, distinguish missing sessions from access or read problems, and include sleep in the explicit Health Connect import. A user can record sleep manually on the selected date. Verify actual sleep sessions on Rohan’s Galaxy.
 
-## 0.6.7 Diary
+### 0.6.7 Diary
 
 [MiraFit-0.6.7.zip](https://chatgpt.com/library?file_id=libfile_b0c9ce8914f88191971530b11e0fedb9&account_id=personal) contains the signed in-place update. All 97 Android tests passed. Lint reported 0 errors and 25 warnings. The APK matches the 0.6.6 package and certificate.
 
@@ -42,7 +86,7 @@ Preview APKs are for visual review. Verify behavior and integrations with the re
 - The calendar button remains visible when the week strip is hidden. Swiping left goes back a day and swiping right goes forward. Use the entry's trash button to delete.
 - Report averages include past days with logged meals by default. Exclude or re-include a partial day from the Nutrition report. Unlogged days, today, and future dates stay out of averages. Earlier log entries and manual completion markers are kept.
 
-## 0.6.6 data safety
+### 0.6.6 data safety
 
 [MiraFit-0.6.6.zip](https://chatgpt.com/library?file_id=libfile_eb563fb0cdfc8191b3017d4b3d27d12b&account_id=personal) contains the signed update for the standard installation. All 94 Android tests passed. Lint reported 0 errors and 25 warnings. The APK has the same package ID and certificate as 0.6.5.
 
@@ -52,11 +96,11 @@ Preview APKs are for visual review. Verify behavior and integrations with the re
 - Verify backup and restore with synthetic data. The Galaxy's automatic off-phone backup and a clean-device restore of that backup remain open checks. See [testing](docs/TESTING.md).
 - Keep the sync mechanisms until their live use is verified. Defer navigation refactors and storage changes.
 
-## Released baseline
+### Released baseline
 
 MiraFit 0.6.4 is the initial Git source baseline, tagged `v0.6.4` locally. The release passed 83 Android tests, and its signing certificate matched 0.6.3. On-device upgrade, SwiftKey, and live Health Connect behavior still need Galaxy S24 Ultra verification. See the [historical roadmap](https://chatgpt.com/library?file_id=libfile_8cde51cf9bbc81919c92bc17e154c262&account_id=personal) for the full evidence and earlier releases.
 
-## 0.6.5 Reports and Diary health
+### 0.6.5 Reports and Diary health
 
 [MiraFit-0.6.5.zip](https://chatgpt.com/library?file_id=libfile_eb096be3e81081918a39410d603de5f1&account_id=personal) contains the signed APK for the standard installation.
 
@@ -70,18 +114,10 @@ MiraFit 0.6.4 is the initial Git source baseline, tagged `v0.6.4` locally. The r
 
 Report references are [Cronometer's Nutrition Report](https://support.cronometer.com/hc/en-us/articles/360018569691-Nutrition-Report), [MacroFactor's Weight Trend](https://help.macrofactorapp.com/en/articles/21-weight-trend), and [Health Connect's source priority guide](https://support.google.com/android/answer/12990553). MiraFit will use its own layout and clearly label observed values, estimates and data gaps.
 
-## 0.6.5 method and source notes
+### 0.6.5 method and source notes
 
 - Nutrition charts show individual logged days, with partial logs identified in the reading detail. Period averages use only days marked complete. Comparison uses past complete food days with a total-burn reading. Goal lines show your current targets.
 - Weight charts show recorded daily weight and a trailing seven-day average where two or more measurements exist in that window. The average uses only real readings. Reports can add or edit one manual weight per date. A manual weight takes precedence in Reports for the same day and leaves other metrics intact.
 - Steps and total energy use Health Connect aggregation. Sleep uses the day the session ended and deduplicates overlapping copies. Workout calories require same-source active-energy intervals covering the workout. The app labels this a session estimate and leaves gaps without adequate data. Health Connect reads for the charts take place on the device.
 - The Diary summary defaults to 2×2. Settings also offers Off and Compact row. The compact row wraps when the available width or font size makes four columns crowded.
 - 89 Android tests passed across 16 suites, with no skips. Lint reported 0 errors, 25 warnings. Standard and unsigned APKs built and passed alignment checks. The standard APK matches the 0.6.4 signing certificate and package ID. Galaxy upgrade, SwiftKey and live Health Connect remain device checks.
-
-## Later
-
-- Explore a suggested calorie target based on goal weight and weight trend. Show the reason, request approval before applying a change, and preserve prior daily targets.
-- Finish the Mira request round trip and review recipe editing through Mira.
-- Expand food coverage and improve search relevance against examples from the real diary.
-
-For each release, add the version, Git commit, test results, signing verification and any outstanding phone checks. Keep feature ideas here until their behavior has been verified.
