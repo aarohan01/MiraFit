@@ -15,6 +15,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -34,13 +35,17 @@ fun Glyph(
     Icon(painterResource(icon), label, Modifier.size(size.dp), tint)
 }
 
-data class FoodArtwork(val resource: Int, val photo: Boolean = false)
+// A food shows a picture only when one of the illustrated dishes really matches it.
+// Everything else gets a plain initial, so no food is shown as something it is not.
+data class FoodArtwork(val resource: Int, val photo: Boolean = false, val letter: String = "")
 
 // Match ingredient identity rather than arbitrary substrings in preparation details.
 fun foodArtwork(f: Food): FoodArtwork {
-    val main = tokens(if (f.recipe) f.name else parseTitle(f.name).main)
+    val title = if (f.recipe) f.name else parseTitle(f.name).main
+    val main = tokens(title)
     fun photo(res: Int) = FoodArtwork(res, true)
-    fun icon(res: Int) = FoodArtwork(res)
+    val initial =
+        FoodArtwork(0, letter = title.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "•")
     if (f.recipe) {
         return when {
             "tikka" in main -> photo(R.drawable.dish_tikka)
@@ -48,7 +53,7 @@ fun foodArtwork(f: Food): FoodArtwork {
             "gravy" in main || "curry" in main -> photo(R.drawable.dish_gravy)
             "coffee" in main -> photo(R.drawable.dish_cup)
             "oat" in main -> photo(R.drawable.dish_bowl)
-            else -> icon(R.drawable.ic_cookingpot)
+            else -> initial
         }
     }
     return when {
@@ -58,24 +63,7 @@ fun foodArtwork(f: Food): FoodArtwork {
             main == listOf("brown", "rice") -> photo(R.drawable.dish_rice)
         main == listOf("coffee") -> photo(R.drawable.dish_cup)
         main == listOf("oat") || main == listOf("oatmeal") -> photo(R.drawable.dish_bowl)
-        main in
-            listOf(listOf("chicken"), listOf("chicken", "thigh"), listOf("chicken", "breast")) ->
-            icon(R.drawable.ic_drumstick)
-        main in
-            listOf(
-                listOf("milk"),
-                listOf("chocolate", "milk"),
-                listOf("whole", "milk"),
-                listOf("skim", "milk"),
-                listOf("milk", "powder"),
-            ) -> icon(R.drawable.ic_milk)
-        main == listOf("apple") -> icon(R.drawable.ic_apple)
-        main == listOf("oil") || main.lastOrNull() == "oil" -> icon(R.drawable.ic_droplet)
-        main == listOf("mint") || main == listOf("coriander") -> icon(R.drawable.ic_leaf)
-        main == listOf("cashew") || main == listOf("cashew", "nut") -> icon(R.drawable.ic_nut)
-        main == listOf("wheat") || main == listOf("wheat", "flour") -> icon(R.drawable.ic_wheat)
-        main == listOf("chili") -> icon(R.drawable.ic_flame)
-        else -> icon(R.drawable.ic_salad)
+        else -> initial
     }
 }
 
@@ -88,7 +76,14 @@ fun Artwork(f: Food, size: Int = 44) {
         contentAlignment = Alignment.Center,
     ) {
         if (art.photo) Image(painterResource(art.resource), null, Modifier.fillMaxSize())
-        else Glyph(art.resource, size = size / 2, tint = c.secondary)
+        else
+            Text(
+                art.letter,
+                color = c.secondary,
+                fontWeight = FontWeight.Bold,
+                fontSize = (size * 0.42f).sp,
+                lineHeight = (size * 0.5f).sp,
+            )
     }
 }
 
@@ -236,7 +231,8 @@ fun Daily(
 ) {
     val today = date.toString()
     val entries = d.log.filter { it.date == today }
-    val prev = d.log.filter { it.date == date.minusDays(1).toString() }
+    val yesterday = date.minusDays(1).toString()
+    val prev = d.log.filter { it.date == yesterday }
     var repeat by remember(date) { mutableStateOf<Int?>(null) }
     if (repeat != null) {
         val cat = repeat!!.takeIf { it >= 0 }
@@ -248,7 +244,7 @@ fun Daily(
                     "Add " +
                         prev.count { cat == null || it.category == cat } +
                         " entries to " +
-                        today +
+                        date.format(DateTimeFormatter.ofPattern("EEE, MMM d")) +
                         " and keep existing meals?"
                 )
             },
@@ -263,7 +259,36 @@ fun Daily(
             dismissButton = { TextButton({ repeat = null }) { Text("Cancel") } },
         )
     }
-    Overview(d, entries.map { it.n }.total())
+    // Averages only count complete days, so ask about yesterday instead of relying on
+    // remembering to mark it.
+    if (date == LocalDate.now() && prev.isNotEmpty() && yesterday !in d.complete) {
+        val prefs = LocalContext.current.getSharedPreferences("prompts", 0)
+        var skipped by
+            remember(yesterday) { mutableStateOf(prefs.getString("skipped", "") == yesterday) }
+        if (!skipped)
+            Panel {
+                Text("Was yesterday complete?", fontWeight = FontWeight.Bold)
+                Hint(
+                    "${prev.map { it.n }.total().kcal.roundToInt()} kcal logged. Complete days count toward your averages in Reports."
+                )
+                Liner {
+                    Button(
+                        { save(d.copy(complete = d.complete + yesterday)) },
+                        Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = ControlShape,
+                    ) {
+                        Text("Mark complete")
+                    }
+                    TextButton({
+                        prefs.edit().putString("skipped", yesterday).apply()
+                        skipped = true
+                    }) {
+                        Text("Not now")
+                    }
+                }
+            }
+    }
+    Overview(d, entries.map { it.n }.total(), entries.map { it.n })
     DiaryHealth(d, date, openHealth)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
@@ -326,10 +351,23 @@ fun Daily(
                             items.forEach { e ->
                                 key(e.key) {
                                     SwipeRow(remove = { save(d.copy(log = d.log - e)) }) {
+                                        // Swipe left to remove, with Undo in the header. The
+                                        // same action is offered to screen readers.
                                         Liner {
                                             Row(
                                                 Modifier.weight(1f)
                                                     .clickable { open(i, e) }
+                                                    .semantics {
+                                                        customActions =
+                                                            listOf(
+                                                                CustomAccessibilityAction(
+                                                                    "Remove"
+                                                                ) {
+                                                                    save(d.copy(log = d.log - e))
+                                                                    true
+                                                                }
+                                                            )
+                                                    }
                                                     .padding(vertical = 9.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -343,14 +381,6 @@ fun Daily(
                                                             " · ${e.n.kcal.roundToInt()} kcal"
                                                     )
                                                 }
-                                            }
-                                            IconButton({ save(d.copy(log = d.log - e)) }) {
-                                                Icon(
-                                                    Icons.Default.Delete,
-                                                    "Remove " + d.food(e.portion.food).name,
-                                                    Modifier.size(19.dp),
-                                                    c.onSurfaceVariant,
-                                                )
                                             }
                                         }
                                     }

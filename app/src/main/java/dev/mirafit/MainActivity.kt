@@ -24,7 +24,9 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -382,10 +384,6 @@ fun Tracker() {
             }
             return
         }
-        "themes" -> {
-            Sheet("Themes", dismiss, footer = { Action("Done", click = dismiss) }) { ThemeGrid() }
-            return
-        }
         "quick",
         "add" -> {
             AddSheet(d, date, cat, sheet == "quick", dismiss, ::persistIngredient) { next ->
@@ -463,43 +461,6 @@ fun Tracker() {
             } else {
                 val diary = page == "" && tab == 0
                 @Composable
-                fun DiaryControls() {
-                    if (diary) {
-                        TextButton(
-                            { sheet = "date" },
-                            contentPadding = PaddingValues(horizontal = 6.dp),
-                        ) {
-                            Glyph(R.drawable.ic_calendardays, "Select date", 16)
-                            Text(" " + date.format(DateTimeFormatter.ofPattern("MMM d")))
-                        }
-                        IconButton({ sheet = "themes" }, Modifier.size(40.dp)) {
-                            Box(
-                                Modifier.size(22.dp)
-                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                    .semantics { contentDescription = "Change theme" },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(
-                                    Modifier.size(14.dp)
-                                        .background(
-                                            MaterialTheme.colorScheme.background,
-                                            CircleShape,
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Box(
-                                        Modifier.size(7.dp)
-                                            .background(
-                                                MaterialTheme.colorScheme.primary,
-                                                CircleShape,
-                                            )
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                @Composable
                 fun HealthControl() {
                     if (page == "" && tab != 3)
                         IconButton({ tab = 3 }, Modifier.size(48.dp)) {
@@ -512,58 +473,57 @@ fun Tracker() {
                         }
                 }
                 if (!(page == "" && tab == 1 && keyboardVisible))
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val compact =
-                            diary &&
-                                (maxWidth < 300.dp ||
-                                    LocalDensity.current.fontScale > 1.2f ||
-                                    (previous != null && maxWidth < 350.dp))
-                        Column {
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (page != "")
-                                    IconButton(close, enabled = !busy) {
-                                        Icon(Icons.Default.ArrowBack, "Back")
-                                    }
-                                val title =
-                                    if (page != "") page
-                                    else if (diary)
-                                        when (date) {
-                                            LocalDate.now() -> "Today"
-                                            LocalDate.now().minusDays(1) -> "Yesterday"
-                                            else -> "Diary"
-                                        }
-                                    else tabs[tab]
-                                Text(
-                                    title,
-                                    Modifier.weight(1f),
-                                    fontSize = 24.sp,
-                                    lineHeight = 27.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-.7).sp,
-                                )
-                                if (busy) CircularProgressIndicator(Modifier.size(20.dp))
-                                else if (page == "" && previous != null)
-                                    TextButton(
-                                        { previous?.let { save(it, true) } },
-                                        contentPadding = PaddingValues(4.dp),
-                                    ) {
-                                        Text("Undo")
-                                    }
-                                if (!compact) {
-                                    DiaryControls()
-                                    HealthControl()
-                                }
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (page != "")
+                            IconButton(close, enabled = !busy) {
+                                Icon(Icons.Default.ArrowBack, "Back")
                             }
-                            if (compact)
-                                Liner {
-                                    DiaryControls()
-                                    Spacer(Modifier.weight(1f))
-                                    HealthControl()
+                        val title =
+                            if (page != "") page
+                            else if (diary)
+                                when (date) {
+                                    LocalDate.now() -> "Today"
+                                    LocalDate.now().minusDays(1) -> "Yesterday"
+                                    else -> date.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
                                 }
+                            else tabs[tab]
+                        // On the Diary the title is the date; tap it to jump to another day.
+                        Row(
+                            Modifier.weight(1f)
+                                .clip(ControlShape)
+                                .then(
+                                    if (diary)
+                                        Modifier.clickable(onClickLabel = "Choose date") {
+                                            sheet = "date"
+                                        }
+                                    else Modifier
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                title,
+                                Modifier.weight(1f, fill = false),
+                                fontSize = 24.sp,
+                                lineHeight = 27.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-.7).sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (diary) Icon(Icons.Default.ArrowDropDown, null)
                         }
+                        if (busy) CircularProgressIndicator(Modifier.size(20.dp))
+                        else if (page == "" && previous != null)
+                            TextButton(
+                                { previous?.let { save(it, true) } },
+                                contentPadding = PaddingValues(4.dp),
+                            ) {
+                                Text("Undo")
+                            }
+                        HealthControl()
                     }
                 if (page == "" && tab == 1) {
                     Kitchen(

@@ -9,10 +9,12 @@ class RecipeRemovalTest {
 
     @Test
     fun progressBoundaries() {
+        // Green up to the target, orange up to 10% over, red beyond.
         assertEquals(Intake.OPEN, level(84.9, 100.0))
-        assertEquals(Intake.APPROACHING, level(85.0, 100.0))
-        assertEquals(Intake.APPROACHING, level(100.0, 100.0))
-        assertEquals(Intake.ABOVE, level(101.0, 100.0))
+        assertEquals(Intake.OPEN, level(100.0, 100.0))
+        assertEquals(Intake.APPROACHING, level(101.0, 100.0))
+        assertEquals(Intake.APPROACHING, level(110.0, 100.0))
+        assertEquals(Intake.ABOVE, level(111.0, 100.0))
         assertEquals(Intake.BUILDING, level(100.0, 140.0, true))
         assertEquals(Intake.REACHED, level(140.0, 140.0, true))
         assertEquals(Intake.REACHED, level(175.0, 140.0, true))

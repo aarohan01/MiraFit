@@ -44,10 +44,8 @@ internal fun DiaryHealth(diary: Diary, date: LocalDate, openHealth: () -> Unit) 
     var details by remember(date) { mutableStateOf<HealthMetric?>(null) }
     val today = date == LocalDate.now()
     Panel {
-        Liner {
-            Box(Modifier.weight(1f)) { Heading("Activity & sleep") }
-            IconButton(openHealth) { Glyph(R.drawable.ic_health, "Open Health") }
-        }
+        // The header heart already opens Health; each tile's details offer it too.
+        Heading("Activity & sleep")
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact =
                 diary.healthLayout == DiaryHealthLayout.COMPACT &&

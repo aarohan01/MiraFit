@@ -67,13 +67,15 @@ enum class Intake {
     REACHED,
 }
 
+// Limits stay green up to the target, so being on track never looks like a warning.
+// Up to 10% over is orange; beyond that is red.
 fun level(value: Double, goal: Double, minimum: Boolean = false): Intake {
     val ratio = value / goal
     return when {
         minimum && ratio >= 1.0 - 1e-9 -> Intake.REACHED
         minimum -> Intake.BUILDING
-        ratio > 1.0 + 1e-9 -> Intake.ABOVE
-        ratio >= .85 - 1e-9 -> Intake.APPROACHING
+        ratio > 1.1 + 1e-9 -> Intake.ABOVE
+        ratio > 1.0 + 1e-9 -> Intake.APPROACHING
         else -> Intake.OPEN
     }
 }
@@ -116,9 +118,9 @@ fun IntakeLine(
     val description =
         when {
             value == null -> "Missing data"
-            value > goal && !minimum -> "Over target"
             minimum && value >= goal -> "Goal reached"
-            !minimum && value >= goal * .85 -> "Near target"
+            state == Intake.ABOVE -> "Over target"
+            state == Intake.APPROACHING -> "Slightly over target"
             else -> "In progress"
         }
     Box(
@@ -137,21 +139,41 @@ fun IntakeLine(
     }
 }
 
+// Sum of the known values, and how many items had no value. A single quick add or
+// a food without fiber data no longer hides the rest of the day.
+data class Partial(val known: Double?, val unknown: Int)
+
+fun List<Nutrition>.partial(pick: (Nutrition) -> Double?): Partial {
+    if (isEmpty()) return Partial(0.0, 0)
+    val values = map(pick)
+    val unknown = values.count { it == null }
+    return Partial(if (unknown == size) null else values.filterNotNull().sum(), unknown)
+}
+
 @Composable
-fun Measure(name: String, amount: Double?, target: Double, minimum: Boolean, modifier: Modifier) {
+fun Measure(
+    name: String,
+    amount: Double?,
+    target: Double,
+    minimum: Boolean,
+    modifier: Modifier,
+    unknown: Int = 0,
+) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(name, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp)
         IntakeLine(amount, target, name, minimum)
         Text(
             if (amount == null) "Missing data"
             else
-                grams(amount) +
-                    " · " +
-                    when {
-                        amount < target -> grams(target - amount) + " left"
-                        minimum || amount == target -> "Goal met"
-                        else -> grams(amount - target) + " over"
-                    },
+                // Non-breaking spaces keep each number with its unit when the line wraps.
+                (grams(amount) +
+                        " · " +
+                        when {
+                            amount < target -> grams(target - amount) + " left"
+                            minimum || amount == target -> "Goal met"
+                            else -> grams(amount - target) + " over"
+                        })
+                    .replace(" g", "\u00A0g") + if (unknown > 0) "\n+ $unknown unknown" else "",
             fontSize = 13.sp,
             lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -160,7 +182,11 @@ fun Measure(name: String, amount: Double?, target: Double, minimum: Boolean, mod
 }
 
 @Composable
-fun Overview(d: Diary, n: Nutrition) {
+fun Overview(d: Diary, n: Nutrition, items: List<Nutrition> = listOf(n)) {
+    val protein = items.partial { it.knownProtein }
+    val carbs = items.partial { it.knownCarbs }
+    val fat = items.partial { it.knownFat }
+    val fiber = items.partial { it.fiber }
     val left = d.goal - n.kcal
     val state = level(n.kcal, d.goal)
     val tint = intakeColor(state)
@@ -214,12 +240,19 @@ fun Overview(d: Diary, n: Nutrition) {
             color = MaterialTheme.colorScheme.outlineVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            Measure("Protein", n.knownProtein, d.protein, true, Modifier.weight(1f))
-            Measure("Carbohydrates", n.knownCarbs, d.carbTarget, false, Modifier.weight(1f))
+            Measure("Protein", protein.known, d.protein, true, Modifier.weight(1f), protein.unknown)
+            Measure(
+                "Carbohydrates",
+                carbs.known,
+                d.carbTarget,
+                false,
+                Modifier.weight(1f),
+                carbs.unknown,
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            Measure("Fat", n.knownFat, d.fatTarget, false, Modifier.weight(1f))
-            Measure("Fiber", n.fiber, d.fiberTarget, true, Modifier.weight(1f))
+            Measure("Fat", fat.known, d.fatTarget, false, Modifier.weight(1f), fat.unknown)
+            Measure("Fiber", fiber.known, d.fiberTarget, true, Modifier.weight(1f), fiber.unknown)
         }
     }
 }

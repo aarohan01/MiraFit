@@ -450,9 +450,9 @@ class FlowTest {
     fun quickAndThemes() {
         waitFor("Breakfast")
         text("1800").assertExists()
-        ui.onNodeWithContentDescription("Change theme").performClick()
+        text("Settings").performClick()
         tap("OLED Black")
-        text("Done").performClick()
+        text("Diary").performClick()
         Assert.assertEquals(
             1,
             ui.activity.getSharedPreferences("appearance", 0).getInt("nightPalette", -1),
