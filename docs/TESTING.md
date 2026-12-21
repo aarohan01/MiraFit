@@ -1,6 +1,6 @@
 # MiraFit verification
 
-## Unreleased Reports dates
+## 0.6.12 Reports
 
 1. In Reports → Trends, open Day, Week, Month, 3 mo, and Year. Each should end today with Later turned off. Go back two periods and return with Later, then with a tap on the dates.
 2. Swipe right for the previous period and left for the next, starting outside a chart. The page should slide without a jump or a flash of empty charts. Swipe left on the current period and confirm it springs back. Vertical scrolling should still work.

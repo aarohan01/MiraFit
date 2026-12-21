@@ -1,6 +1,6 @@
 # MiraFit changelog
 
-## Unreleased
+## 0.6.12
 
 - End every report at today. Week, Month, and 3 mo show the last 7, 30, and 90 days, and Year shows the last 12 months. Later stops at today, and Custom range no longer accepts future dates.
 - Add Rolling and Calendar under Settings → Report dates. Calendar keeps Monday weeks and calendar months and years, and the current one stops at today.

@@ -6,8 +6,9 @@ This file is the shared roadmap for MiraFit. Update it alongside the work so ano
 
 ### Baseline when this roadmap moved to GitHub
 
+- Source on `main` is **version 0.6.12**, version code 20. Its signed Personal APK is still to be built with the existing MiraFit 4 key.
 - Latest signed app is **MiraFit 4 version 0.6.11**, version code 19 and package `dev.mirafit.colorcheck`. Release source is [355da4a](https://github.com/aarohan01/MiraFit/commit/355da4a47cb1c3006b086be3c69e55b8654d403b). See the release notes below for the ZIP, 104 passing Android tests, lint results, and signing verification.
-- Treat release delivery, automated verification, installation, and live integration results as separate milestones. Confirmation of the 0.6.11 upgrade and Zepp sleep sync on the owner's Galaxy S24 Ultra is pending.
+- Treat release delivery, automated verification, installation, and live integration results as separate milestones. Confirmation of the 0.6.12 upgrade and Zepp sleep sync on the owner's Galaxy S24 Ultra is pending.
 
 ### Approved product decisions
 
@@ -23,7 +24,7 @@ This file is the shared roadmap for MiraFit. Update it alongside the work so ano
 
 | Priority | Acceptance to record |
 | --- | --- |
-| Signing continuity and recovery | Verify an independently recovered owner-controlled key. Confirm the 0.6.11 upgrade on the Galaxy preserves meals, recipes, goals, and settings. |
+| Signing continuity and recovery | Verify an independently recovered owner-controlled key. Confirm the 0.6.12 upgrade on the Galaxy preserves meals, recipes, goals, and settings. |
 | Off-phone backup | Verify an automatic encrypted Drive backup after a change and restore the resulting file to a clean emulator or spare device. Compare meals, recipes, portions, favorites, and goals. Synthetic clean-database restore has passed. |
 | Zepp and Health Connect | Check a real overnight session in Health Connect, grant read access, open the wake date and refresh twice. Compare date, duration, and source. Locate the problem at the source, permission, or app layer if missing. Verify the oldest/newest available history, stable repeat imports, and retained manual readings. |
 | Galaxy layout and controls | Check Diary swipes and date selection, health display layouts, report ranges, SwiftKey and recipe drafts, large text, light and dark themes, and real camera/gallery recognition when relevant. |
@@ -40,11 +41,18 @@ When passing the project to another assistant, produce one cumulative **MiraFit-
 
 ### Update log
 
-- **2026-12-21 · Reports preview feedback. Awaiting preview approval.** After trying the preview, Rohan asked for a smooth period swipe, Steps above Calories burned (replacing calories first), Total as the normal view with Active for active calories only, and charts that read out each value under the finger with a light vibration. Rohan approved the plan the same day. Reports now uses sliding pages on `claude/project-thread-jmsehi` and reads the neighbouring periods early. Sliding on a chart reads values, and swiping elsewhere changes the period. The Nov and Dec names on the Year weight chart no longer touch. `main` is unchanged. [Preview build 50922176584](https://github.com/aarohan01/MiraFit/actions/runs/50922176584) of `b05c31e` passed all 113 Android tests, and lint reported 0 errors and 25 warnings. Later previews are signed with one permanent MiraFit Debug key kept as a repository secret, separate from the MiraFit 4 signer. Next: Rohan checks the swipe and vibration on the phone.
-- **2026-12-21 · Reports dates, swipes, and active-only calories. Awaiting preview approval.** Rohan approved applying the earlier Reports patch (`eb1111e`, based on `355da4a`) on the branch `claude/project-thread-jmsehi`, with right swipe for the previous period, calories before steps, and rolling dates by default. Today's total burn is read only up to the current time, and tapping Total leaves only active calories. The Reports tab opens on today, and the Activity heading keeps the Diary date. The patch's two new screen tests failed in their setup and are corrected here. In [Preview build 50915073637](https://github.com/aarohan01/MiraFit/actions/runs/50915073637), all 111 Android tests passed, lint reported 0 errors and 25 warnings, and the MiraFit Debug preview built. Its screenshots showed that the Year weight chart skipped the Feb and Dec labels, which a follow-up commit on this branch corrects. Areas: Reports, chart legend, Health Connect reads, Settings, shared swipe and motion, tests, and docs. The version stays at 0.6.11 until release. Next: Rohan reviews the preview, then compares today's total burn with Health Connect on the phone. `main` is unchanged.
+- **2026-12-21 · Release 0.6.12 to main.** Rohan approved applying the Reports changes after the MiraFit Debug previews. Version 0.6.12, version code 20. Affected areas are Reports, charts, live Health Connect reads, Settings, tests, and docs. Next: build the signed Personal APK on Rohan's PC, confirm the in-place upgrade keeps all data, and compare today's total burn with Health Connect.
+- **2026-12-21 · Reports preview feedback. Released in 0.6.12.** After trying the preview, Rohan asked for a smooth period swipe, Steps above Calories burned (replacing calories first), Total as the normal view with Active for active calories only, and charts that read out each value under the finger with a light vibration. Rohan approved the plan the same day. Reports now uses sliding pages on `claude/project-thread-jmsehi` and reads the neighbouring periods early. Sliding on a chart reads values, and swiping elsewhere changes the period. The Nov and Dec names on the Year weight chart no longer touch. [Preview build 50922176584](https://github.com/aarohan01/MiraFit/actions/runs/50922176584) of `b05c31e` passed all 113 Android tests, and lint reported 0 errors and 25 warnings. Later previews are signed with one permanent MiraFit Debug key kept as a repository secret, separate from the MiraFit 4 signer.
+- **2026-12-21 · Reports dates, swipes, and active-only calories. Released in 0.6.12.** Rohan approved applying the earlier Reports patch (`eb1111e`, based on `355da4a`) on the branch `claude/project-thread-jmsehi`, with right swipe for the previous period, calories before steps, and rolling dates by default. Today's total burn is read only up to the current time, and tapping Total leaves only active calories. The Reports tab opens on today, and the Activity heading keeps the Diary date. The patch's two new screen tests failed in their setup and are corrected here. In [Preview build 50915073637](https://github.com/aarohan01/MiraFit/actions/runs/50915073637), all 111 Android tests passed, lint reported 0 errors and 25 warnings, and the MiraFit Debug preview built. Its screenshots showed that the Year weight chart skipped the Feb and Dec labels, which a follow-up commit on this branch corrects. Areas: Reports, chart legend, Health Connect reads, Settings, shared swipe and motion, tests, and docs.
 - **2026-12-21 · Roadmap consolidation.** Folded the active Tracker-Plan decisions, verification backlog, and handoff workflow into this file. The app remains at 0.6.11.
 
 ## Release history and earlier evidence
+
+### 0.6.12 Reports dates, swipes, and chart reading
+
+All 113 Android tests passed in the previews. Lint reported 0 errors and 25 warnings. The signed APK and its in-place upgrade still need verification.
+
+Reports end at today, with rolling periods by default and calendar periods in Settings. Pages slide between periods, Steps comes first, Total and Active are separate calorie views, and sliding along a chart reads its values with a light vibration. Today's total burn is read only up to the current time.
 
 ### 0.6.11 Reports and sleep
 
