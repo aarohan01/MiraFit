@@ -324,6 +324,78 @@ internal fun lastSavedMetric(
         }
         .maxByOrNull { it.day }
 
+/** Live readings for a screen. Reads recent days alone when Android denies the older ones. */
+private suspend fun readHealthTimeline(
+    context: Context,
+    start: LocalDate,
+    end: LocalDate,
+    metrics: Set<HealthMetric>,
+): HealthTimeline {
+    val timeline = loadHealthTimeline(context, start, end, metrics, burnSoFar = true)
+    val recent = LocalDate.now().minusDays(29)
+    if (timeline.failed.isEmpty() || start >= recent || end < recent || hasHealthHistoryAccess(context))
+        return timeline
+    val retry = loadHealthTimeline(context, recent, end, timeline.failed, burnSoFar = true)
+    return timeline.copy(samples = timeline.samples + retry.samples, failed = retry.failed)
+}
+
+/**
+ * Keeps the readings of report pages, so a page that slides in already has its charts. Returning to
+ * the app reads them again, and the earlier readings stay on screen until the new ones arrive.
+ */
+@Stable
+internal class HealthPages(private val context: Context) {
+    private data class Range(val start: LocalDate, val end: LocalDate, val metrics: Set<HealthMetric>)
+
+    private val saved = mutableStateMapOf<Range, Pair<Int, HealthTimeline>>()
+    private var access by mutableStateOf(healthAccess(context))
+    var visit by mutableIntStateOf(0)
+        private set
+
+    fun resume() {
+        val current = healthAccess(context)
+        if (current != access) saved.clear()
+        access = current
+        visit++
+    }
+
+    suspend fun load(start: LocalDate, end: LocalDate, metrics: Set<HealthMetric>) {
+        if (metrics.none(access::canRead)) return
+        val range = Range(start, end, metrics)
+        val reading = visit
+        val known = saved[range]
+        val recent = known?.second?.checkedAt?.isAfter(LocalDateTime.now().minusMinutes(1)) == true
+        if (known?.first == reading && recent) return
+        saved[range] = reading to readHealthTimeline(context, start, end, metrics)
+    }
+
+    @Composable
+    fun timeline(start: LocalDate, end: LocalDate, metrics: Set<HealthMetric>): HealthTimeline {
+        LaunchedEffect(start, end, metrics, visit) { load(start, end, metrics) }
+        return saved[Range(start, end, metrics)]?.second ?: remember(access, metrics) {
+            HealthTimeline(
+                access,
+                checkedAt = if (metrics.none(access::canRead)) LocalDateTime.now() else null,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun rememberHealthPages(): HealthPages {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    val pages = remember(context) { HealthPages(context) }
+    DisposableEffect(owner, pages) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) pages.resume()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    return pages
+}
+
 @Composable
 internal fun rememberHealthTimeline(
     start: LocalDate,
@@ -353,14 +425,7 @@ internal fun rememberHealthTimeline(
     return key(start, end, metrics, access) {
         produceState(waiting, refresh, resume) {
             value = waiting
-            val timeline = loadHealthTimeline(context, start, end, metrics, burnSoFar = true)
-            val recent = LocalDate.now().minusDays(29)
-            value = if (timeline.failed.isNotEmpty() && start < recent && end >= recent &&
-                !hasHealthHistoryAccess(context)
-            ) {
-                val retry = loadHealthTimeline(context, recent, end, timeline.failed, burnSoFar = true)
-                timeline.copy(samples = timeline.samples + retry.samples, failed = retry.failed)
-            } else timeline
+            value = readHealthTimeline(context, start, end, metrics)
         }.value
     }
 }

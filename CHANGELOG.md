@@ -5,8 +5,9 @@
 - End every report at today. Week, Month, and 3 mo show the last 7, 30, and 90 days, and Year shows the last 12 months. Later stops at today, and Custom range no longer accepts future dates.
 - Add Rolling and Calendar under Settings → Report dates. Calendar keeps Monday weeks and calendar months and years, and the current one stops at today.
 - Count total burn for today only up to the current time in Reports, the Diary, and Health. Dates ahead no longer show an estimated total.
-- Tap Total in the Calories burned legend to show only active calories.
-- Swipe right in Reports for the previous period and left for the next, as in the Diary.
+- Put Steps above Calories burned. Tap Active to show only active calories and Total to return to the full chart.
+- Swipe right in Reports for the previous period and left for the next, as in the Diary. The page follows the finger and slides in with its charts already filled.
+- Slide along any Reports chart to read each day or month, with a light vibration at every step.
 - Open the Reports tab on today instead of the date selected in the Diary. The Diary Activity heading still opens the selected date.
 
 ## 0.6.11

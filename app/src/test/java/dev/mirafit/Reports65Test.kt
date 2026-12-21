@@ -99,6 +99,31 @@ class Reports65Test {
     }
 
     @Test
+    fun reportPagesReachTodayFromAnEarlierDay() {
+        val today = date("2026-12-21")
+        val custom = date("2026-12-01") to date("2026-12-05")
+        val week = ReportPages(ReportPeriod.WEEK, ReportDates.ROLLING, date("2026-12-10"), today, custom)
+        assertEquals(date("2026-12-04") to date("2026-12-10"), week.dates(week.first))
+        assertEquals(date("2026-11-27") to date("2026-12-03"), week.dates(week.first - 1))
+        assertEquals(week.first + 3, week.count)
+        assertEquals(date("2026-12-15") to today, week.dates(week.count - 1))
+        val chosen = week.copy(period = ReportPeriod.CUSTOM)
+        assertEquals(1, chosen.count)
+        assertEquals(custom, chosen.dates(0))
+        for (style in ReportDates.entries) for (period in ReportPeriod.entries - ReportPeriod.CUSTOM) {
+            val pages = ReportPages(period, style, today, today, custom)
+            assertEquals("$style $period", pages.first + 1, pages.count)
+        }
+    }
+
+    @Test
+    fun shortMonthsAtTheEdgeKeepTheirNamesApart() {
+        assertEquals(0f, monthLabelShift(31, 30, .83f, 24f))
+        assertEquals(2.8f, monthLabelShift(21, 30, .83f, 24f)!!, .1f)
+        assertNull(monthLabelShift(3, 30, .83f, 24f))
+    }
+
+    @Test
     fun monthNamesTakeTheWidthOfTheirDays() {
         assertEquals(
             listOf("2026-09-01" to 8, "2026-10-01" to 31, "2026-11-01" to 30, "2026-12-01" to 21),

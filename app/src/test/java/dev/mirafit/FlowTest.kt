@@ -1,6 +1,8 @@
 package dev.mirafit
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.room.Room
@@ -44,7 +46,34 @@ class FlowTest {
         ui.waitUntil(20000) { ui.onAllNodesWithText(s).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    fun tap(s: String) = text(s).performScrollTo().performClick()
+    fun tap(s: String) = text(s).reveal().performClick()
+
+    // performScrollTo only moves the nearest scroller, which inside a report is the page swipe.
+    fun SemanticsNodeInteraction.reveal(): SemanticsNodeInteraction {
+        val pages = hasTestTag("Report pages")
+        if (!hasAnyAncestor(pages).matches(fetchSemanticsNode())) return performScrollTo()
+        val screen = ui.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(pages)
+        )
+        val view = screen.fetchSemanticsNode()
+        val node = fetchSemanticsNode()
+        val middle = node.positionInRoot.y + node.size.height / 2f
+        screen.performSemanticsAction(SemanticsActions.ScrollBy) {
+            it(0f, middle - view.positionInRoot.y - view.size.height / 2f)
+        }
+        ui.waitForIdle()
+        return this
+    }
+
+    private fun lastHaptics(): Set<Int> {
+        fun views(view: android.view.View): List<android.view.View> = listOf(view) +
+            ((view as? android.view.ViewGroup)?.let { group -> (0 until group.childCount).flatMap { views(group.getChildAt(it)) } }
+                ?: emptyList())
+        return ui.runOnIdle {
+            views(ui.activity.window.decorView)
+                .map { org.robolectric.Shadows.shadowOf(it).lastHapticFeedbackPerformed() }.toSet()
+        }
+    }
 
     fun plus(name: String) =
         ui.onAllNodesWithContentDescription("Add " + name)
@@ -342,7 +371,7 @@ class FlowTest {
         waitFor("Undo")
         ui.onNodeWithContentDescription("Weight trend graph, 1 recorded days").assertExists()
         captureSearch("Reports-weight")
-        text("Sleep").performScrollTo().assertIsDisplayed()
+        text("Sleep").reveal().assertIsDisplayed()
     }
 
     @Test
@@ -452,10 +481,10 @@ class FlowTest {
         captureSearch("Reports-nutrition")
         tap("Trends")
         val chart = ui.onNodeWithContentDescription("Weight trend graph, 6 recorded days")
-        chart.performScrollTo().assertIsDisplayed()
+        chart.reveal().assertIsDisplayed()
         tap("Year")
         text(reportLabel(ReportPeriod.YEAR)).assertIsDisplayed()
-        chart.performScrollTo().assertIsDisplayed()
+        chart.reveal().assertIsDisplayed()
         captureSearch("Reports-weight-year")
         ui.onNodeWithContentDescription("Report options").performScrollTo().performClick()
         text("Custom range").performClick()
@@ -505,11 +534,11 @@ class FlowTest {
         ui.onNodeWithContentDescription("Steps graph, 7 recorded days").assertExists()
         captureSearch("Reports-week-rolling")
 
-        // Calories come before steps.
+        // Steps come before calories.
         val steps = ui.onNodeWithContentDescription("Steps graph, 7 recorded days").fetchSemanticsNode().positionInRoot.y
         val calories = ui.onNodeWithContentDescription("Calories burned graph, 7 recorded days")
             .fetchSemanticsNode().positionInRoot.y
-        Assert.assertTrue(calories < steps)
+        Assert.assertTrue(steps < calories)
 
         // Right opens the earlier page, left comes back, and left stops at today.
         val pages = ui.onNodeWithTag("Report pages")
@@ -525,9 +554,28 @@ class FlowTest {
         swipePage(left = true)
         text(reportLabel(ReportPeriod.WEEK)).assertIsDisplayed()
 
-        // A swipe that starts on a chart turns the page too.
-        ui.onNodeWithContentDescription("Steps graph, 7 recorded days").performScrollTo().performTouchInput { swipeRight() }
-        text(reportLabel(ReportPeriod.WEEK, pages = -1)).assertExists()
+        // Sliding along a chart reads its days and leaves the page where it is.
+        val chart = ui.onNodeWithContentDescription("Steps graph, 7 recorded days").reveal()
+        text("Steps  6,000").assertExists()
+        chart.performTouchInput {
+            down(Offset(left + 8f, centerY))
+            moveTo(Offset(left + 80f, centerY))
+            moveTo(center)
+        }
+        ui.onNodeWithTag("Chart bubble").assertExists()
+        text("Steps  6,270").assertExists()
+        Assert.assertTrue(android.view.HapticFeedbackConstants.SEGMENT_TICK in lastHaptics())
+        captureSearch("Reports-chart-slide")
+        chart.performTouchInput {
+            moveTo(Offset(right - 8f, centerY))
+            up()
+        }
+        ui.onNodeWithTag("Chart bubble").assertDoesNotExist()
+        text("Steps  6,000").assertExists()
+        text(reportLabel(ReportPeriod.WEEK)).assertExists()
+
+        // A tap on the dates returns to today.
+        ui.onNodeWithContentDescription("Earlier").performScrollTo().performClick()
         text(reportLabel(ReportPeriod.WEEK, pages = -1)).performScrollTo().performClick()
         text(reportLabel(ReportPeriod.WEEK)).assertIsDisplayed()
 
@@ -547,7 +595,7 @@ class FlowTest {
     }
 
     @Test
-    fun totalBurnCanBeHiddenToShowOnlyActiveCalories() {
+    fun totalIsTheNormalBurnChartAndActiveShowsOnlyActiveCalories() {
         waitFor("Breakfast")
         val today = java.time.LocalDate.now()
         val health = (0L..6L).associate { daysAgo ->
@@ -562,13 +610,15 @@ class FlowTest {
         waitFor("Breakfast")
         tap("Activity")
         text("Week").assertIsSelected()
-        val total = ui.onNode(hasText("Total") and isToggleable())
-        total.performScrollTo().assertIsOn()
+        val total = ui.onNode(hasText("Total") and isSelectable())
+        val active = ui.onNode(hasText("Active") and isSelectable())
+        total.reveal().assertIsSelected()
         text("Total  2,150 kcal").assertExists()
         text("Active  310 kcal").assertExists()
         captureSearch("Reports-calories-total")
-        total.performClick()
-        total.assertIsOff()
+        active.performClick()
+        active.assertIsSelected()
+        total.assertIsNotSelected()
         text("Total  2,150 kcal").assertDoesNotExist()
         text("Active  310 kcal").assertExists()
         captureSearch("Reports-calories-active-only")
@@ -576,7 +626,9 @@ class FlowTest {
         // The choice stays while moving between weeks.
         ui.onNodeWithContentDescription("Earlier").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Later").performClick()
-        total.performScrollTo().assertIsOff().performClick()
+        active.reveal().assertIsSelected()
+        total.performClick()
+        total.assertIsSelected()
         text("Total  2,150 kcal").assertExists()
     }
 
