@@ -254,10 +254,10 @@ internal fun ReportChart(
                         val compactTicks = monthCount > 6 && width / monthCount < labelWidth
                         Row(Modifier.fillMaxWidth()) {
                             spans.forEachIndexed { index, (date, length) ->
-                                // Daily charts can start or stop partway through a month.
+                                // Daily charts can start or stop partway through a month. Skip only the names of short pieces.
                                 val weight = if (monthlyValues) 1f else length.toFloat()
                                 val showLabel = (!compactTicks || index % 2 == 1) &&
-                                    (monthlyValues || width * (weight / slots) >= labelWidth)
+                                    (monthlyValues || length >= 20 || width * (weight / slots) >= labelWidth)
                                 Text(
                                     if (showLabel) date.format(month) else "",
                                     Modifier.weight(weight).wrapContentWidth(unbounded = true),
