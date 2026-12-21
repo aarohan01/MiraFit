@@ -3,7 +3,6 @@ package dev.mirafit
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.time.Duration
@@ -63,7 +62,12 @@ class HealthSetupTest {
     private fun capture(name: String) {
         val file = java.io.File("build/previews/$name.png")
         file.parentFile!!.mkdirs()
-        val image = ui.onNode(isDialog()).captureToImage().asAndroidBitmap()
+        ui.waitForIdle()
+        val image = ui.runOnIdle {
+            val view = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+            android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+                .also { view.draw(android.graphics.Canvas(it)) }
+        }
         file.outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
