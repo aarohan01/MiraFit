@@ -46,6 +46,10 @@ data class Palette(val name: String, val light: Boolean, val hex: String) {
             inverseSurface = p[6],
             inverseOnSurface = p[0],
             inversePrimary = p[9],
+            // Second chart series (total burn, 7-day average, sleep). Without this the
+            // charts fell back to Material's default pink in every theme.
+            tertiary = if (light) Color(0xFFB85C00) else Color(0xFFFFB37A),
+            onTertiary = if (light) Color.White else Color(0xFF4A2500),
             error = if (light) Color(0xFFAE2439) else Color(0xFFFF8589),
         )
     }

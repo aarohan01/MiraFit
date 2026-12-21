@@ -277,9 +277,15 @@ internal fun rememberHealthTimeline(
                 checkedAt = if (metrics.none(access::canRead)) LocalDateTime.now() else null,
             )
         }
+    // Keep showing the last readings for this range while refreshing, so values don't
+    // blank out every time the app returns to the foreground.
+    var last by remember(start, end, metrics) { mutableStateOf<HealthTimeline?>(null) }
     if (waiting.checkedAt != null) return waiting
     return key(start, end, metrics, refresh, resume) {
-        produceState(waiting) { value = loadHealthTimeline(context, start, end, metrics) }.value
+        produceState(last?.copy(access = access, checkedAt = null) ?: waiting) {
+                value = loadHealthTimeline(context, start, end, metrics).also { last = it }
+            }
+            .value
     }
 }
 

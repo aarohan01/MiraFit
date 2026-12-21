@@ -25,7 +25,13 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-internal data class ChartValue(val day: LocalDate, val value: Double, val detail: String? = null)
+internal data class ChartValue(
+    val day: LocalDate,
+    val value: Double,
+    val detail: String? = null,
+    // Days not marked complete are drawn lighter; they stay out of the averages.
+    val faded: Boolean = false,
+)
 
 internal data class ChartTrack(
     val name: String,
@@ -45,6 +51,7 @@ internal fun ReportChart(
     target: Double? = null,
     targetName: String = "Current goal",
     scaleFromZero: Boolean = true,
+    note: String? = null,
 ) {
     val days = tracks.flatMap { it.values }.map { it.day }.distinct().sorted()
     var selected by remember(start, end, title, days) { mutableStateOf(days.lastOrNull()) }
@@ -65,7 +72,7 @@ internal fun ReportChart(
         val slots = (ChronoUnit.DAYS.between(start, end) + 1).toInt()
         val axis = MaterialTheme.colorScheme.outlineVariant
         val focus = MaterialTheme.colorScheme.onSurfaceVariant
-        val targetColor = MaterialTheme.colorScheme.tertiary
+        val targetColor = MaterialTheme.colorScheme.onSurfaceVariant
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(
                 Modifier.height(150.dp).widthIn(min = 41.dp).padding(end = 7.dp),
@@ -134,7 +141,11 @@ internal fun ReportChart(
                             val base = y(lower)
                             val top = y(point.value)
                             drawRoundRect(
-                                track.color.copy(alpha = if (point.day == selected) 1f else .68f),
+                                track.color.copy(
+                                    alpha =
+                                        (if (point.day == selected) 1f else .68f) *
+                                            (if (point.faded) .45f else 1f)
+                                ),
                                 Offset(x(point.day) + offset - barWidth * .45f, top),
                                 Size(barWidth * .9f, (base - top).coerceAtLeast(1.dp.toPx())),
                                 CornerRadius(2.dp.toPx()),
@@ -169,6 +180,7 @@ internal fun ReportChart(
             if (end != start) Text(end.format(format), style = MaterialTheme.typography.labelSmall)
         }
         if (target != null) Hint(targetName + " · " + label(target))
+        if (note != null) Hint(note)
         selected?.let { day ->
             val index = days.indexOf(day)
             Row(verticalAlignment = Alignment.CenterVertically) {

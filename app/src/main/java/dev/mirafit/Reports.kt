@@ -170,6 +170,7 @@ private fun NutritionReports(report: Report, period: Int) {
                     LocalDate.parse(date),
                     it,
                     if (date in report.done) "Complete day" else "Partial log",
+                    faded = date !in report.done,
                 )
             }
         }
@@ -184,6 +185,7 @@ private fun NutritionReports(report: Report, period: Int) {
         "Log a meal to see daily calories.",
         target = d.goal,
         targetName = "Current calorie goal",
+        note = "Lighter bars are days not marked complete.",
     )
     ReportChart(
         "Protein",
@@ -194,6 +196,7 @@ private fun NutritionReports(report: Report, period: Int) {
         "No protein data for these dates.",
         target = d.protein,
         targetName = "Current protein goal",
+        note = "Lighter bars are days not marked complete.",
     )
     var macro by remember { mutableIntStateOf(0) }
     val macros = listOf("Carbs", "Fat", "Fiber")
@@ -257,12 +260,12 @@ private fun NutritionReports(report: Report, period: Int) {
         val span = ChronoUnit.DAYS.between(start, stop)
         val current = Report(d, start, stop)
         val previous = Report(d, last, minOf(last.plusDays(span), start.minusDays(1)))
-        Panel {
-            Heading("Daily averages")
-            Hint("Complete days only · matched elapsed dates")
-            Text("Selected · " + (current.average?.summary() ?: "No complete days"))
-            Text("Previous · " + (previous.average?.summary() ?: "No complete days"))
-        }
+        CompareAverages(
+            current.average,
+            previous.average,
+            if (period == 1) "This week" else "This month",
+            if (period == 1) "Last week" else "Last month",
+        )
     }
     Panel {
         Heading("By meal")
@@ -274,45 +277,68 @@ private fun NutritionReports(report: Report, period: Int) {
     }
     Panel {
         Heading("By day")
+        // Same burn values as the Intake & total burn chart: live Health Connect readings
+        // where available, otherwise the readings saved in MiraFit.
+        val burnByDay =
+            reportHealthSeries(d, timeline, HealthMetric.TOTAL, start, end).associate {
+                it.day.toString() to it.value
+            }
         val savedDays = d.health.keys.filter { it in start.toString()..end.toString() }
         val dates = (report.days.keys + savedDays).sortedDescending()
+        var allDays by remember(start, end) { mutableStateOf(false) }
         if (dates.isEmpty()) Hint("No days with readings or meals in this period.")
-        dates.forEach { date ->
+        dates.take(if (allDays) dates.size else 7).forEach { date ->
             val n = report.days[date]
             Text(
-                date +
-                    if (date in report.done) " · complete" else if (n != null) " · partial" else ""
+                LocalDate.parse(date).format(DateTimeFormatter.ofPattern("EEE, MMM d")) +
+                    if (date in report.done) " · complete" else if (n != null) " · partial" else "",
+                fontWeight = FontWeight.Medium,
             )
             Hint(n?.summary() ?: "No meals")
-            d.health[date]?.let { reading ->
-                val values =
-                    listOfNotNull(
-                        reading.kg?.let { "Weight " + it.f() + " kg" },
-                        reading.steps?.let { "Steps " + it.f() },
-                        reading.burn?.let { "Total burn " + it.f() + " kcal" },
-                    )
-                if (values.isNotEmpty()) Hint(values.joinToString(" · "))
-                if (n != null && date in report.done && LocalDate.parse(date) < LocalDate.now())
-                    reading.deficit(n)?.let { difference ->
-                        Hint(
-                            if (difference >= 0) "Estimated deficit " + difference.f() + " kcal"
-                            else "Estimated surplus " + (-difference).f() + " kcal"
-                        )
-                    }
+            val reading = d.health[date]
+            val burn = burnByDay[date] ?: reading?.burn
+            val values =
+                listOfNotNull(
+                    reading?.kg?.let { "Weight " + it.f() + " kg" },
+                    reading?.steps?.let { "Steps " + it.f() },
+                    burn?.let { "Total burn " + it.f() + " kcal" },
+                )
+            if (values.isNotEmpty()) Hint(values.joinToString(" · "))
+            if (
+                n != null &&
+                    burn != null &&
+                    date in report.done &&
+                    LocalDate.parse(date) < LocalDate.now()
+            ) {
+                val difference = burn - n.kcal
+                Hint(
+                    if (difference >= 0) "Estimated deficit " + difference.f() + " kcal"
+                    else "Estimated surplus " + (-difference).f() + " kcal"
+                )
             }
         }
+        if (dates.size > 7)
+            TextButton({ allDays = !allDays }) {
+                Text(if (allDays) "Show recent days" else "Show all ${dates.size} days")
+            }
     }
     if (report.entries.isNotEmpty())
         Panel {
             Heading("Foods & recipes")
-            report.entries
-                .groupBy { it.portion.food }
-                .mapValues { it.value.map { entry -> entry.n }.total() }
-                .entries
-                .sortedByDescending { it.value.kcal }
-                .forEach { (k, n) ->
-                    FoodName(d.food(k))
-                    Hint(n.summary())
+            val foods =
+                report.entries
+                    .groupBy { it.portion.food }
+                    .mapValues { it.value.map { entry -> entry.n }.total() }
+                    .entries
+                    .sortedByDescending { it.value.kcal }
+            var allFoods by remember(start, end) { mutableStateOf(false) }
+            foods.take(if (allFoods) foods.size else 10).forEach { (k, n) ->
+                FoodName(d.food(k))
+                Hint(n.summary())
+            }
+            if (foods.size > 10)
+                TextButton({ allFoods = !allFoods }) {
+                    Text(if (allFoods) "Show top 10" else "Show all ${foods.size}")
                 }
         }
 }
@@ -327,6 +353,7 @@ private fun WeightReports(
     openHealth: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
+    HistoryNote(start)
     val timeline = rememberHealthTimeline(start.minusDays(6), end, setOf(HealthMetric.WEIGHT))
     val all = reportHealthSeries(d, timeline, HealthMetric.WEIGHT, start.minusDays(6), end)
     val readings = all.filter { it.day >= start }
@@ -440,6 +467,7 @@ private fun WeightEntry(
 private fun ActivityReports(d: Diary, start: LocalDate, end: LocalDate, openHealth: () -> Unit) {
     val timeline = rememberHealthTimeline(start, end, diaryHealthMetrics.toSet())
     val c = MaterialTheme.colorScheme
+    HistoryNote(start)
     val names = listOf("Steps", "Sleep", "Workout calories", "Total burned")
     diaryHealthMetrics.forEachIndexed { i, metric ->
         val points = reportHealthSeries(d, timeline, metric, start, end)
@@ -456,4 +484,42 @@ private fun ActivityReports(d: Diary, start: LocalDate, end: LocalDate, openHeal
         )
     }
     TextButton(openHealth) { Text("Open Health") }
+}
+
+// Health Connect only returns data from up to 30 days before an app was first given
+// access, unless the app holds the separate history permission.
+@Composable
+private fun HistoryNote(start: LocalDate) {
+    if (start < LocalDate.now().minusDays(30))
+        Hint(
+            "Health Connect only shares readings from up to 30 days before MiraFit was first given access. Older days show only readings saved in MiraFit."
+        )
+}
+
+@Composable
+private fun CompareAverages(current: Nutrition?, previous: Nutrition?, now: String, then: String) {
+    Panel {
+        Heading("Daily averages")
+        Hint("Complete days only · matched elapsed dates")
+        @Composable
+        fun row(name: String, a: String, b: String, bold: Boolean = false) {
+            Row {
+                Text(name, Modifier.weight(1.3f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(a, Modifier.weight(1f), fontWeight = if (bold) FontWeight.Bold else null)
+                Text(b, Modifier.weight(1f), fontWeight = if (bold) FontWeight.Bold else null)
+            }
+        }
+        fun g(n: Nutrition?, pick: (Nutrition) -> Double?) = n?.let { grams(pick(it)) } ?: "—"
+        row("", now, then, true)
+        row(
+            "Calories",
+            current?.let { chartInteger(it.kcal) } ?: "—",
+            previous?.let { chartInteger(it.kcal) } ?: "—",
+        )
+        row("Protein", g(current) { it.knownProtein }, g(previous) { it.knownProtein })
+        row("Carbs", g(current) { it.knownCarbs }, g(previous) { it.knownCarbs })
+        row("Fat", g(current) { it.knownFat }, g(previous) { it.knownFat })
+        row("Fiber", g(current) { it.fiber }, g(previous) { it.fiber })
+        if (current == null && previous == null) Hint("No complete days yet.")
+    }
 }
