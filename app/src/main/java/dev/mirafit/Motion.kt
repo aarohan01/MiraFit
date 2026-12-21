@@ -54,7 +54,7 @@ fun Modifier.enterMotion(destination: Any): Modifier {
 }
 
 @Composable
-internal fun Modifier.diaryDayMotion(date: LocalDate, direction: Int): Modifier {
+internal fun Modifier.pageMotion(date: LocalDate, direction: Int): Modifier {
     val motion = LocalMotion.current.value
     if (motion == Motion.OFF) return this
     val distance = with(LocalDensity.current) {

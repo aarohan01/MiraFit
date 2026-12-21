@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.health.connect.AggregateRecordsGroupedByPeriodResponse
 import android.health.connect.AggregateRecordsRequest
+import android.health.connect.AggregateRecordsResponse
 import android.health.connect.HealthConnectException
 import android.health.connect.HealthConnectManager
 import android.health.connect.LocalTimeRangeFilter
@@ -113,27 +114,53 @@ internal fun healthSource(context: Context, packages: Set<String>): String =
         .joinToString()
         .ifEmpty { "Health Connect" }
 
+/**
+ * Splits a total-burn read into finished days and today so far. Health Connect fills hours without
+ * a reading with resting burn, including hours that have not happened yet.
+ */
+internal data class BurnRead(
+    val finished: Pair<LocalDate, LocalDate>?,
+    val soFar: Pair<LocalDateTime, LocalDateTime>?,
+)
+
+internal fun burnRead(start: LocalDate, end: LocalDate, now: LocalDateTime): BurnRead {
+    val today = now.toLocalDate()
+    val lastFinished = minOf(end, today.minusDays(1))
+    val midnight = today.atStartOfDay()
+    return BurnRead(
+        finished = if (start <= lastFinished) start to lastFinished else null,
+        soFar = if (today in start..end && now > midnight) midnight to now else null,
+    )
+}
+
+/**
+ * [burnSoFar] stops total burn at the current time for the screens that show live readings. History
+ * import leaves it off, because it keeps the first total it saves for a day.
+ */
 internal suspend fun loadHealthTimeline(
     context: Context,
     start: LocalDate,
     end: LocalDate,
     metrics: Set<HealthMetric>,
+    burnSoFar: Boolean = false,
 ): HealthTimeline = coroutineScope {
     val access = healthAccess(context)
     val manager =
         context.getSystemService(HealthConnectManager::class.java)
             ?: return@coroutineScope HealthTimeline(access, checkedAt = LocalDateTime.now())
-    val range =
-        LocalTimeRangeFilter.Builder()
-            .setStartTime(start.atStartOfDay())
-            .setEndTime(end.plusDays(1).atStartOfDay())
-            .build()
+    fun range(from: LocalDateTime, until: LocalDateTime) =
+        LocalTimeRangeFilter.Builder().setStartTime(from).setEndTime(until).build()
 
     suspend fun <T : Any> daily(
         type: AggregationType<T>,
+        first: LocalDate = start,
+        last: LocalDate = end,
         convert: (T) -> Double,
     ): List<HealthSample> {
-        val request = AggregateRecordsRequest.Builder<T>(range).addAggregationType(type).build()
+        val request =
+            AggregateRecordsRequest.Builder<T>(range(first.atStartOfDay(), last.plusDays(1).atStartOfDay()))
+                .addAggregationType(type)
+                .build()
         val result =
             withTimeout(6000) {
                 suspendCancellableCoroutine<List<AggregateRecordsGroupedByPeriodResponse<T>>> {
@@ -178,6 +205,48 @@ internal suspend fun loadHealthTimeline(
         }
     }
 
+    suspend fun <T : Any> single(
+        type: AggregationType<T>,
+        from: LocalDateTime,
+        until: LocalDateTime,
+        convert: (T) -> Double,
+    ): HealthSample? {
+        val request = AggregateRecordsRequest.Builder<T>(range(from, until)).addAggregationType(type).build()
+        val result =
+            withTimeout(6000) {
+                suspendCancellableCoroutine<AggregateRecordsResponse<T>> { continuation ->
+                    manager.aggregate(
+                        request,
+                        context.mainExecutor,
+                        object : OutcomeReceiver<AggregateRecordsResponse<T>, HealthConnectException> {
+                            override fun onResult(response: AggregateRecordsResponse<T>) {
+                                continuation.resume(response)
+                            }
+
+                            override fun onError(error: HealthConnectException) {
+                                continuation.resumeWithException(error)
+                            }
+                        },
+                    )
+                }
+            }
+        val value = result.get(type) ?: return null
+        return HealthSample(
+            convert(value),
+            from.toLocalDate(),
+            healthSource(context, result.getDataOrigins(type).orEmpty().map { it.packageName }.toSet()),
+        )
+    }
+
+    suspend fun totalBurn(): List<HealthSample> {
+        val type = TotalCaloriesBurnedRecord.ENERGY_TOTAL
+        if (!burnSoFar) return daily(type) { it.inCalories / 1000.0 }
+        val read = burnRead(start, end, LocalDateTime.now())
+        val finished = read.finished?.let { (first, last) -> daily(type, first, last) { it.inCalories / 1000.0 } }
+        val today = read.soFar?.let { (from, until) -> single(type, from, until) { it.inCalories / 1000.0 } }
+        return finished.orEmpty() + listOfNotNull(today)
+    }
+
     val checked =
         metrics
             .filter(access::canRead)
@@ -195,10 +264,7 @@ internal suspend fun loadHealthTimeline(
                                         daily(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL) {
                                             it.inCalories / 1000.0
                                         }
-                                    HealthMetric.TOTAL ->
-                                        daily(TotalCaloriesBurnedRecord.ENERGY_TOTAL) {
-                                            it.inCalories / 1000.0
-                                        }
+                                    HealthMetric.TOTAL -> totalBurn()
                                     HealthMetric.SLEEP -> manager.sleepSamples(context, start, end)
                                     HealthMetric.WORKOUT ->
                                         manager.workoutSamples(context, start, end)
@@ -287,12 +353,12 @@ internal fun rememberHealthTimeline(
     return key(start, end, metrics, access) {
         produceState(waiting, refresh, resume) {
             value = waiting
-            val timeline = loadHealthTimeline(context, start, end, metrics)
+            val timeline = loadHealthTimeline(context, start, end, metrics, burnSoFar = true)
             val recent = LocalDate.now().minusDays(29)
             value = if (timeline.failed.isNotEmpty() && start < recent && end >= recent &&
                 !hasHealthHistoryAccess(context)
             ) {
-                val retry = loadHealthTimeline(context, recent, end, timeline.failed)
+                val retry = loadHealthTimeline(context, recent, end, timeline.failed, burnSoFar = true)
                 timeline.copy(samples = timeline.samples + retry.samples, failed = retry.failed)
             } else timeline
         }.value

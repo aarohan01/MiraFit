@@ -15,6 +15,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -26,22 +28,58 @@ private val reportDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
 internal enum class ReportPeriod(val label: String) {
     DAY("Day"), WEEK("Week"), MONTH("Month"), THREE_MONTHS("3 mo"), YEAR("Year"), CUSTOM("Custom");
 
-    fun dates(day: LocalDate): Pair<LocalDate, LocalDate> = when (this) {
-        DAY -> range(day, 0)
-        WEEK -> range(day, 1)
-        MONTH -> range(day, 2)
-        THREE_MONTHS -> day.withDayOfMonth(1).minusMonths(2) to range(day, 2).second
-        YEAR -> range(day, 3)
-        CUSTOM -> error("Custom dates are selected by the user")
+    /** The period that holds [day]. It never runs past [today]. */
+    fun dates(day: LocalDate, today: LocalDate, style: ReportDates): Pair<LocalDate, LocalDate> {
+        val anchor = minOf(day, today)
+        val (start, end) = when (style) {
+            ReportDates.ROLLING -> when (this) {
+                DAY -> anchor to anchor
+                WEEK -> anchor.minusDays(6) to anchor
+                MONTH -> anchor.minusDays(29) to anchor
+                THREE_MONTHS -> anchor.minusDays(89) to anchor
+                // Year draws one bar per month, so it uses twelve whole months.
+                YEAR -> anchor.withDayOfMonth(1).minusMonths(11) to range(anchor, 2).second
+                CUSTOM -> error("Custom dates are selected by the user")
+            }
+            ReportDates.CALENDAR -> when (this) {
+                DAY -> range(anchor, 0)
+                WEEK -> range(anchor, 1)
+                MONTH -> range(anchor, 2)
+                THREE_MONTHS -> anchor.withDayOfMonth(1).minusMonths(2) to range(anchor, 2).second
+                YEAR -> range(anchor, 3)
+                CUSTOM -> error("Custom dates are selected by the user")
+            }
+        }
+        return start to minOf(end, today)
     }
 
-    fun advance(day: LocalDate, amount: Long): LocalDate = when (this) {
+    fun advance(day: LocalDate, amount: Long, style: ReportDates): LocalDate = when (this) {
         DAY -> day.plusDays(amount)
         WEEK -> day.plusWeeks(amount)
-        MONTH -> day.plusMonths(amount)
-        THREE_MONTHS -> day.plusMonths(3 * amount)
+        MONTH -> if (style == ReportDates.ROLLING) day.plusDays(30 * amount) else day.plusMonths(amount)
+        THREE_MONTHS -> if (style == ReportDates.ROLLING) day.plusDays(90 * amount) else day.plusMonths(3 * amount)
         YEAR -> day.plusYears(amount)
         CUSTOM -> day
+    }
+}
+
+internal enum class ReportDates(val label: String, val explanation: String) {
+    ROLLING("Rolling", "Week, Month and 3 mo show the last 7, 30 and 90 days, ending today. Year shows the last 12 months."),
+    CALENDAR("Calendar", "Week starts on Monday. Month, 3 mo and Year follow the calendar. The current one stops at today."),
+}
+
+internal val Diary.reportDateStyle: ReportDates
+    get() = ReportDates.entries.firstOrNull { it.name == reportDates } ?: ReportDates.ROLLING
+
+internal fun reportDateLabel(period: ReportPeriod, style: ReportDates, start: LocalDate, end: LocalDate): String {
+    fun span(from: String, to: String) =
+        start.format(DateTimeFormatter.ofPattern(if (start.year == end.year) from else to)) + " – " +
+            end.format(DateTimeFormatter.ofPattern(to))
+    return when {
+        period == ReportPeriod.YEAR && style == ReportDates.CALENDAR -> start.year.toString()
+        period == ReportPeriod.YEAR -> span("MMM", "MMM yyyy")
+        start == end -> start.format(reportDate)
+        else -> span("MMM d", "MMM d, yyyy")
     }
 }
 
@@ -54,60 +92,80 @@ fun Reports(
     openHealth: () -> Unit,
     fromActivity: Boolean = false,
 ) {
-    var day by remember { mutableStateOf(initial) }
+    val style = d.reportDateStyle
+    // The Reports tab opens on today. The Diary's Activity heading opens the day it was showing.
+    var day by remember { mutableStateOf(if (fromActivity) minOf(initial, today) else today) }
+    var swipeDirection by remember { mutableIntStateOf(0) }
     var period by remember { mutableStateOf(if (fromActivity) ReportPeriod.WEEK else ReportPeriod.THREE_MONTHS) }
     var section by remember { mutableIntStateOf(0) }
-    var custom by remember { mutableStateOf(initial.minusDays(29) to initial) }
+    var custom by remember { mutableStateOf(day.minusDays(29) to day) }
     var picking by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    Liner {
-        Box(Modifier.weight(1f)) {
-            Chips(listOf("Trends", "Nutrition"), section, flat = true) { section = it }
-        }
-        Box {
-            IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "Report options") }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text("Custom range") }, {
-                    menu = false
-                    picking = true
-                })
+    val (start, end) = if (period == ReportPeriod.CUSTOM) custom else period.dates(day, today, style)
+    val hasLater = period != ReportPeriod.CUSTOM && end < today
+    fun turn(earlier: Boolean, direction: Int = 0) {
+        if (period == ReportPeriod.CUSTOM || !earlier && !hasLater) return
+        swipeDirection = direction
+        day = minOf(period.advance(day, if (earlier) -1 else 1, style), today)
+    }
+    // Same finger directions as the Diary: right goes back in time.
+    val turnBySwipe: (Boolean) -> Unit = { right ->
+        turn(earlier = right, direction = if (right) -1 else 1)
+    }
+    val swiped by rememberUpdatedState(turnBySwipe)
+    Column(
+        Modifier.fillMaxWidth()
+            .semantics { testTag = "Report pages" }
+            .horizontalSwipe(Unit) { swiped(it) }
+            .pageMotion(day, swipeDirection),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Liner {
+            Box(Modifier.weight(1f)) {
+                Chips(listOf("Trends", "Nutrition"), section, flat = true) { section = it }
+            }
+            Box {
+                IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "Report options") }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text("Custom range") }, {
+                        menu = false
+                        picking = true
+                    })
+                }
             }
         }
-    }
-    val presets = ReportPeriod.entries.dropLast(1)
-    Chips(presets.map { it.label }, presets.indexOf(period), flat = true) { period = presets[it] }
-    val (start, end) = if (period == ReportPeriod.CUSTOM) custom else period.dates(day)
-    Liner {
-        if (period != ReportPeriod.CUSTOM)
-            IconButton({ day = period.advance(day, -1) }) { Icon(Icons.Default.KeyboardArrowLeft, "Earlier") }
-        TextButton(
-            { if (period == ReportPeriod.CUSTOM) picking = true else day = today },
-            Modifier.weight(1f),
-        ) {
-            Text(
-                when {
-                    period == ReportPeriod.YEAR -> start.year.toString()
-                    start == end -> start.format(reportDate)
-                    start.year == end.year -> start.format(DateTimeFormatter.ofPattern("MMM d")) + " – " + end.format(reportDate)
-                    else -> start.format(reportDate) + " – " + end.format(reportDate)
+        val presets = ReportPeriod.entries.dropLast(1)
+        Chips(presets.map { it.label }, presets.indexOf(period), flat = true) { period = presets[it] }
+        Liner {
+            if (period != ReportPeriod.CUSTOM)
+                IconButton({ turn(earlier = true) }) { Icon(Icons.Default.KeyboardArrowLeft, "Earlier") }
+            TextButton(
+                {
+                    swipeDirection = 0
+                    if (period == ReportPeriod.CUSTOM) picking = true else day = today
+                },
+                Modifier.weight(1f),
+            ) {
+                Text(reportDateLabel(period, style, start, end))
+            }
+            if (period != ReportPeriod.CUSTOM)
+                IconButton({ turn(earlier = false) }, enabled = hasLater) {
+                    Icon(Icons.Default.KeyboardArrowRight, "Later")
                 }
-            )
         }
-        if (period != ReportPeriod.CUSTOM)
-            IconButton({ day = period.advance(day, 1) }) { Icon(Icons.Default.KeyboardArrowRight, "Later") }
-    }
-    if (picking) {
-        ReportDateDialog(custom, { picking = false }) { first, last ->
-            custom = first to last
-            period = ReportPeriod.CUSTOM
-            picking = false
+        if (picking) {
+            ReportDateDialog(custom, today, { picking = false }) { first, last ->
+                custom = first to last
+                period = ReportPeriod.CUSTOM
+                picking = false
+            }
         }
-    }
-    if (section == 0) {
-        TrendReports(d, start, end, today, day, period, save, openHealth)
-    } else {
-        val report = remember(d, start, end, today) { Report(d, start, end, today) }
-        NutritionReports(report, period, save)
+        if (section == 0) {
+            TrendReports(d, start, end, today, day, period, save, openHealth)
+        } else {
+            val report = remember(d, start, end, today) { Report(d, start, end, today) }
+            NutritionReports(report, period, style, save)
+        }
     }
 }
 
@@ -115,12 +173,19 @@ fun Reports(
 @Composable
 private fun ReportDateDialog(
     initial: Pair<LocalDate, LocalDate>,
+    today: LocalDate,
     close: () -> Unit,
     apply: (LocalDate, LocalDate) -> Unit,
 ) {
     val picker = rememberDateRangePickerState(
         initialSelectedStartDateMillis = initial.first.toEpochDay() * DAY_MS,
         initialSelectedEndDateMillis = initial.second.toEpochDay() * DAY_MS,
+        selectableDates = remember(today) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis < (today.toEpochDay() + 1) * DAY_MS
+                override fun isSelectableYear(year: Int) = year <= today.year
+            }
+        },
     )
     val first = picker.selectedStartDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY_MS)) }
     val last = picker.selectedEndDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY_MS)) }
@@ -169,7 +234,7 @@ private fun ReportDateDialog(
                     ) {
                         TextButton(close) { Text("Cancel") }
                         TextButton({ apply(checkNotNull(first), checkNotNull(last)) },
-                            enabled = first != null && last != null && !tooLong) { Text("Apply dates") }
+                            enabled = first != null && last != null && last <= today && !tooLong) { Text("Apply dates") }
                     }
                 }
             }
@@ -242,7 +307,7 @@ internal fun Diary.recordWeight(day: LocalDate, kg: Double): Diary {
 }
 
 @Composable
-private fun NutritionReports(report: Report, period: ReportPeriod, save: (Diary) -> Unit) {
+private fun NutritionReports(report: Report, period: ReportPeriod, style: ReportDates, save: (Diary) -> Unit) {
     val d = report.d
     val start = report.start
     val end = report.end
@@ -342,7 +407,7 @@ private fun NutritionReports(report: Report, period: ReportPeriod, save: (Diary)
         } ?: Hint("Past days with food logged are included automatically unless you exclude them.")
     }
     if (period in setOf(ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.THREE_MONTHS, ReportPeriod.YEAR)) {
-        val last = period.advance(start, -1)
+        val last = period.advance(start, -1, style)
         val stop = minOf(end, today.minusDays(1))
         val span = ChronoUnit.DAYS.between(start, stop)
         val previous = if (span >= 0) {
@@ -573,7 +638,7 @@ private fun TrendReports(
     ReportChart(
         "Calories burned", start, end,
         listOf(
-            ChartTrack("Total", displayedTotal, BurnPassiveColor, bars = true),
+            ChartTrack("Total", displayedTotal, BurnPassiveColor, bars = true, canHide = true),
             ChartTrack("Active", displayedActive, BurnActiveColor, bars = true),
         ),
         HealthMetric.TOTAL::display,

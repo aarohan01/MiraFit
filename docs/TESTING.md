@@ -1,5 +1,14 @@
 # MiraFit verification
 
+## Unreleased Reports dates
+
+1. In Reports → Trends, open Day, Week, Month, 3 mo, and Year. Each should end today with Later turned off. Go back two periods and return with Later, then with a tap on the dates.
+2. Swipe right for the previous period and left for the next, starting on a chart and between charts. Swipe left on the current period and confirm it stays. Vertical scrolling and chart taps should still work.
+3. Compare **Total** for today with Health Connect in the morning and again in the evening. It should grow through the day and never start at a full day of resting burn. Check that the Diary shows the same total.
+4. Tap Total above Calories burned. It should turn gray-blue, leave only the orange bars, and rescale. Tap again to restore it.
+5. Select an earlier Diary date, then tap the Reports tab. It should open on today. Tap Activity on that same Diary date and confirm the week ends on it.
+6. Switch Settings → Report dates to Calendar, relaunch, and confirm the week starts on Monday and stops at today.
+
 ## 0.6.10 Diary and Health Connect
 
 1. Check the shorter burn bar in both Activity layouts. Open Health Connect from Activity and Settings, including when Activity is Off.

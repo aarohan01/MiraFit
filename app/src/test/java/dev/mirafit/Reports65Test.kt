@@ -8,14 +8,102 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class Reports65Test {
+    private fun date(text: String) = LocalDate.parse(text)
+
     @Test
-    fun threeMonthsCrossesYearsAndYearKeepsItsCalendarBoundaries() {
-        val january = LocalDate.of(2026, 1, 19)
-        assertEquals(LocalDate.of(2025, 11, 1) to LocalDate.of(2026, 1, 31),
-            ReportPeriod.THREE_MONTHS.dates(january))
-        assertEquals(LocalDate.of(2026, 4, 19), ReportPeriod.THREE_MONTHS.advance(january, 1))
-        assertEquals(LocalDate.of(2026, 1, 1) to LocalDate.of(2026, 12, 31),
-            ReportPeriod.YEAR.dates(january))
+    fun calendarPeriodsKeepTheirBoundariesAndStopAtToday() {
+        val style = ReportDates.CALENDAR
+        val january = date("2026-01-19")
+        val later = date("2026-12-21")
+        assertEquals(date("2025-11-01") to date("2026-01-31"), ReportPeriod.THREE_MONTHS.dates(january, later, style))
+        assertEquals(date("2026-04-19"), ReportPeriod.THREE_MONTHS.advance(january, 1, style))
+        assertEquals(date("2025-01-01") to date("2025-12-31"), ReportPeriod.YEAR.dates(date("2025-06-01"), later, style))
+
+        // December 21, 2026 is a Monday, so the calendar week has one day so far.
+        assertEquals(later to later, ReportPeriod.WEEK.dates(later, later, style))
+        assertEquals(date("2026-12-14") to date("2026-12-20"),
+            ReportPeriod.WEEK.dates(ReportPeriod.WEEK.advance(later, -1, style), later, style))
+        assertEquals(date("2026-12-01") to later, ReportPeriod.MONTH.dates(later, later, style))
+        assertEquals(date("2026-10-01") to later, ReportPeriod.THREE_MONTHS.dates(later, later, style))
+        assertEquals(date("2026-01-01") to later, ReportPeriod.YEAR.dates(later, later, style))
+    }
+
+    @Test
+    fun rollingPeriodsEndTodayAndPagesMeetWithoutGaps() {
+        val style = ReportDates.ROLLING
+        val today = date("2026-12-21")
+        assertEquals(style, seed().reportDateStyle)
+        assertEquals(today to today, ReportPeriod.DAY.dates(today, today, style))
+        assertEquals(date("2026-12-15") to today, ReportPeriod.WEEK.dates(today, today, style))
+        assertEquals(date("2026-11-22") to today, ReportPeriod.MONTH.dates(today, today, style))
+        assertEquals(date("2026-09-23") to today, ReportPeriod.THREE_MONTHS.dates(today, today, style))
+        assertEquals(date("2026-01-01") to today, ReportPeriod.YEAR.dates(today, today, style))
+        assertEquals(date("2025-03-01") to date("2026-02-28"),
+            ReportPeriod.YEAR.dates(date("2026-02-10"), today, style))
+
+        for (now in listOf(today, date("2028-02-29"), date("2027-03-31"), date("2027-01-01"))) {
+            for (period in ReportPeriod.entries - ReportPeriod.CUSTOM) {
+                var anchor = now
+                var next = period.dates(anchor, now, style)
+                assertEquals("$period ends today", now, next.second)
+                repeat(5) {
+                    anchor = period.advance(anchor, -1, style)
+                    val page = period.dates(anchor, now, style)
+                    assertEquals("$period from $now", next.first.minusDays(1), page.second)
+                    next = page
+                }
+            }
+        }
+    }
+
+    @Test
+    fun everyPeriodStaysOutOfTheFuture() {
+        val today = date("2026-12-21")
+        for (style in ReportDates.entries) for (period in ReportPeriod.entries - ReportPeriod.CUSTOM) {
+            for (offset in -40L..40L) {
+                val (start, end) = period.dates(today.plusDays(offset), today, style)
+                assertTrue("$style $period $offset", start <= end && end <= today)
+            }
+        }
+        val saved = decode(encode(seed().copy(reportDates = ReportDates.CALENDAR.name)))
+        assertEquals(ReportDates.CALENDAR, saved.reportDateStyle)
+        assertEquals(ReportDates.ROLLING, seed().copy(reportDates = "UNKNOWN").reportDateStyle)
+    }
+
+    @Test
+    fun reportDateLabelsNameTheYearOnce() {
+        val rolling = ReportDates.ROLLING
+        fun label(period: ReportPeriod, style: ReportDates, start: String, end: String) =
+            reportDateLabel(period, style, date(start), date(end))
+        assertEquals("Dec 15 – Dec 21, 2026", label(ReportPeriod.WEEK, rolling, "2026-12-15", "2026-12-21"))
+        assertEquals("Dec 29, 2026 – Jan 4, 2027", label(ReportPeriod.WEEK, rolling, "2026-12-29", "2027-01-04"))
+        assertEquals("Dec 21, 2026", label(ReportPeriod.DAY, rolling, "2026-12-21", "2026-12-21"))
+        assertEquals("Jan – Dec 2026", label(ReportPeriod.YEAR, rolling, "2026-01-01", "2026-12-21"))
+        assertEquals("Feb 2026 – Jan 2027", label(ReportPeriod.YEAR, rolling, "2026-02-01", "2027-01-05"))
+        assertEquals("2026", label(ReportPeriod.YEAR, ReportDates.CALENDAR, "2026-01-01", "2026-12-21"))
+    }
+
+    @Test
+    fun totalBurnReadStopsAtTheCurrentTime() {
+        val today = date("2026-12-21")
+        val now = today.atTime(9, 4)
+        assertEquals(
+            BurnRead(date("2026-12-15") to date("2026-12-20"), today.atStartOfDay() to now),
+            burnRead(date("2026-12-15"), date("2026-12-27"), now),
+        )
+        assertEquals(BurnRead(null, today.atStartOfDay() to now), burnRead(today, today, now))
+        assertEquals(BurnRead(date("2026-12-01") to date("2026-12-07"), null),
+            burnRead(date("2026-12-01"), date("2026-12-07"), now))
+        assertEquals(BurnRead(null, null), burnRead(today.plusDays(1), today.plusDays(3), now))
+        assertEquals(BurnRead(null, null), burnRead(today, today, today.atStartOfDay()))
+    }
+
+    @Test
+    fun monthNamesTakeTheWidthOfTheirDays() {
+        assertEquals(
+            listOf("2026-09-01" to 8, "2026-10-01" to 31, "2026-11-01" to 30, "2026-12-01" to 21),
+            monthSpans(date("2026-09-23"), date("2026-12-21")).map { (month, days) -> month.toString() to days },
+        )
     }
 
     private val day = LocalDate.of(2026, 12, 20)

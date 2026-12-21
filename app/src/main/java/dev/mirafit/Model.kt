@@ -160,6 +160,7 @@ data class Diary(
     val diaryHealthLayout: String? = null,
     val hideDiaryWeek: Boolean? = null,
     val excludedReportDays: Set<String>? = null,
+    val reportDates: String? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget

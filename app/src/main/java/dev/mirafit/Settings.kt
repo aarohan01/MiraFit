@@ -48,6 +48,15 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
             )
         }
     }
+    Panel {
+        Heading("Report dates")
+        Column(Modifier.semantics { testTag = "Report dates setting" }) {
+            Chips(ReportDates.entries.map { it.label }, d.reportDateStyle.ordinal) {
+                save(d.copy(reportDates = ReportDates.entries[it].name))
+            }
+        }
+        Hint(d.reportDateStyle.explanation)
+    }
     TextButton(openHealth) { Text("Health Connect") }
     Panel {
         Heading("Daily targets")

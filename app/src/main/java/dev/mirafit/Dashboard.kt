@@ -136,13 +136,16 @@ fun SwipeRow(enabled: Boolean = true, remove: () -> Unit, content: @Composable (
 }
 
 internal fun Modifier.swipeDiaryDay(date: LocalDate, move: (LocalDate) -> Unit): Modifier =
-    pointerInput(date) {
+    horizontalSwipe(date) { right -> move(date.plusDays(if (right) -1 else 1)) }
+
+internal fun Modifier.horizontalSwipe(key: Any, swiped: (right: Boolean) -> Unit): Modifier =
+    pointerInput(key) {
         var drag = 0f
         val threshold = 64.dp.toPx()
         detectHorizontalDragGestures(
             onDragStart = { drag = 0f },
             onDragEnd = {
-                if (abs(drag) >= threshold) move(date.plusDays(if (drag > 0) -1 else 1))
+                if (abs(drag) >= threshold) swiped(drag > 0)
             },
         ) { change, delta ->
             change.consume()
