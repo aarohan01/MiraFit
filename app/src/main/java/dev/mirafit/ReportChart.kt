@@ -402,15 +402,6 @@ internal fun ReportChart(
                                     ),
                             )
                         }
-                        if (selected != null && readable) {
-                            val position = size.width * marker.value
-                            drawLine(
-                                guide.copy(alpha = .45f),
-                                Offset(position, inset),
-                                Offset(position, size.height - inset),
-                                1.dp.toPx(),
-                            )
-                        }
                         val barCount = if (overlayBars) 1 else shown.count { it.bars }.coerceAtLeast(1)
                         val barWidth = (step * .72f / barCount).coerceAtMost(28.dp.toPx())
                         val corner = CornerRadius(2.dp.toPx())
@@ -422,7 +413,7 @@ internal fun ReportChart(
                         }
                         fun barOffset(index: Int) =
                             if (overlayBars) 0f else (index - (barCount - 1) / 2f) * barWidth
-                        // The bars are translucent, so a flat average is left out where they stand.
+                        // The bars are translucent, so the guide and a flat average are left out where they stand.
                         val covered = Path().apply {
                             if (!onlyAverage) shown.filter { it.bars }.forEachIndexed { index, track ->
                                 track.values.filterNot { it.markerOnly && shown.size > 1 }
@@ -431,6 +422,15 @@ internal fun ReportChart(
                         }
                         val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.dp.toPx()))
                         clipPath(covered, ClipOp.Difference) {
+                            if (selected != null && readable) {
+                                val position = size.width * marker.value
+                                drawLine(
+                                    guide.copy(alpha = .45f),
+                                    Offset(position, inset),
+                                    Offset(position, size.height - inset),
+                                    1.dp.toPx(),
+                                )
+                            }
                             averaged.forEach { track ->
                                 track.average!!.flat?.let {
                                     drawLine(averageColors.getValue(track.name), Offset(0f, y(it)), Offset(size.width, y(it)),
