@@ -70,7 +70,11 @@ jobs:
           keytool -exportcert -keystore "$ANDROID_USER_HOME/debug.keystore" -storepass android \
             -alias androiddebugkey -file "$RUNNER_TEMP/preview.cer" ||
             fail "MIRAFIT_PREVIEW_KEYSTORE_B64 is not a keystore with the standard Android debug alias and password."
-      - run: ./gradlew --no-daemon ${{ matrix.task }}
+      - run: |
+          # Shows where a stuck test is.
+          ( sleep 330; for i in 1 2 3; do for p in $(jps -l | grep -i GradleWorkerMain | cut -d' ' -f1); do
+              jstack "$p" | grep -A70 -E '"(SDK 34 Main Thread|Test worker|main)"' | grep -E '^"|dev\.mirafit|compose.ui.test' | head -40; echo ---; done; sleep 40; done ) &
+          ./gradlew --no-daemon ${{ matrix.task }}
       - name: Check the preview signature
         if: matrix.name == 'apk'
         run: |
