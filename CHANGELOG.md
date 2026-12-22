@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add ingredients to a recipe the way foods are added in the Diary. An added ingredient stays in the results with a tick, and a second tap takes it out. Calories and protein for the recipe stay in view, and Frequent, Recent, Recipes, and Favorites are listed before you type. After a label scan or a new ingredient, the search stays open.
+- Leave out recipes that already use the recipe being edited, so a recipe cannot end up inside itself.
 - Swipe left on a food to delete it in the Diary, on an ingredient in the recipe builder, on a selected food in Add food, and on a recipe in Kitchen. Every swipe deletes at once and offers a brief Undo. Swiping a Kitchen recipe no longer asks first, and the menus work as before. Other swipes in the Diary still change the day.
 - Keep Save recipe and the other full pages above the phone's navigation bar.
 - Even out the space around the heart in Kitchen recipes, and line up the hearts when recipes and foods are listed together.

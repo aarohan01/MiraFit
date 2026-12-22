@@ -202,7 +202,7 @@ class FlowTest {
         query.performTextInput("g")
         ui.onNodeWithContentDescription("Add Egg. • Boiled.").assertIsDisplayed()
         plus("Egg. • Boiled.")
-        text("1 ingredient").assertExists()
+        ui.onNodeWithText("1 ingredient · ", substring = true).assertIsDisplayed()
         text("Done").performClick()
         text("Egg.").assertExists()
         ui.onNodeWithTag("recipe add ingredient bar").assertIsDisplayed()
@@ -916,6 +916,58 @@ class FlowTest {
     }
 
     @Test
+    fun addedIngredientsKeepTheirTickLikeFoodsInTheDiary() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        text("New recipe").performClick()
+        text("Name").performTextInput("Ticks")
+        searchRecipe("egg")
+        waitFor("USDA foods")
+        plus("Egg. • Boiled.")
+        // It stays in the results with a tick, and the total follows.
+        val ticked = ui.onNodeWithContentDescription("Deselect Egg. • Boiled.")
+        ticked.assertExists()
+        ui.onNodeWithText("1 ingredient · ", substring = true).assertIsDisplayed()
+        captureSearch("Diary-recipe-ticks")
+        ticked.performScrollTo().performClick()
+        ticked.assertDoesNotExist()
+        ui.onNodeWithText("1 ingredient · ", substring = true).assertDoesNotExist()
+        plus("Egg. • Boiled.")
+
+        // Without a search, added ingredients come first and foods to add follow.
+        text("Review ingredients").performClick()
+        ticked.assertExists()
+        text("Frequent").assertExists()
+        captureSearch("Diary-recipe-suggestions")
+        text("Recipes").performScrollTo().performClick()
+        plus("Tikka • example")
+        ui.onNodeWithContentDescription("Deselect Tikka • example").assertExists()
+        ui.onNodeWithText("2 ingredients · ", substring = true).assertIsDisplayed()
+
+        // Changing an added amount changes that ingredient and does not add another.
+        ui.onNodeWithContentDescription("Change Egg. • Boiled.").performScrollTo().performClick()
+        text("Apply amount").performScrollTo().performClick()
+        ui.onNodeWithText("2 ingredients · ", substring = true).assertIsDisplayed()
+        text("Done").performClick()
+        text("2 ingredients").assertExists()
+    }
+
+    @Test
+    fun aRecipeIsNotOfferedToItselfOrToWhatItIsMadeFrom() {
+        Assert.assertEquals(setOf("tikka", "gravy", "plate"), seed().dependents("tikka"))
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        ui.onNodeWithContentDescription("Actions for Chicken gravy • example").performScrollTo().performClick()
+        text("Edit").performClick()
+        text("Add ingredient").performClick()
+        text("Recipes").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Add Protein oats").assertExists()
+        ui.onNodeWithContentDescription("Add Chicken gravy • example").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Add Gravy & rice • example").assertDoesNotExist()
+    }
+
+    @Test
     fun scanWithinDraft() {
         waitFor("Breakfast")
         text("Kitchen").performClick()
@@ -948,6 +1000,9 @@ class FlowTest {
                     ?.any { it.name.startsWith("My Greek Yogurt.") } == true
             }
         }
+        // The search stays open with the new ingredient ticked.
+        ui.onNodeWithContentDescription("Deselect My Greek Yogurt.", substring = true).assertExists()
+        text("Done").performClick()
         text("Save recipe").performClick()
         waitFor("Undo")
         tap("My shake")

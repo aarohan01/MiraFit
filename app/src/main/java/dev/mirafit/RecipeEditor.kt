@@ -130,6 +130,9 @@ fun RecipeEditor(
         )
     var search by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    // Opening the search shows the keyboard. Coming back to it from another page does not.
+    var typing by remember { mutableStateOf(false) }
+    var kind by remember { mutableIntStateOf(0) }
     var nested by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
     var editIndex by remember { mutableIntStateOf(-1) }
@@ -144,6 +147,15 @@ fun RecipeEditor(
         focus.clearFocus(force = true)
         search = false
         query = ""
+    }
+    fun openQuantity(index: Int, f: Food, p: Portion) {
+        typing = false
+        editIndex = index
+        editing = f to p
+    }
+    fun openNew(page: Int) {
+        typing = false
+        nested = page
     }
     fun add(f: Food, p: Portion) {
         if (original.foods.none { it.key == f.key }) staged[f.key] = f
@@ -182,6 +194,10 @@ fun RecipeEditor(
             },
             dismissButton = { TextButton({ discard = false }) { Text("Cancel") } },
         )
+    val excluded = base?.let { if (replace) original.dependents(it.key) else setOf(it.key) }.orEmpty()
+    val groups = sharedFoodSearch(d.foods, if (search) query else "", excluded)
+    val scroll = remember(search) { ScrollState(0) }
+    LaunchedEffect(query) { if (search) scroll.scrollTo(0) }
     if (nested != 0) {
         Column(
             Modifier.fillMaxSize().enterMotion("ingredient"),
@@ -201,7 +217,10 @@ fun RecipeEditor(
                     persist(f) {
                         add(f, f.standard())
                         nested = 0
-                        endSearch()
+                        // The recipe or the search shows the new ingredient, whichever was open.
+                        keyboard?.hide()
+                        focus.clearFocus(force = true)
+                        query = ""
                     }
                 }
             }
@@ -221,12 +240,8 @@ fun RecipeEditor(
                 }
             }
             .getOrNull()
-    val per =
-        runCatching {
-                parts.map { d.calc(it) }.total() *
-                    (1.0 / (servings?.takeIf { it.positive() } ?: 1.0))
-            }
-            .getOrNull()
+    val total = runCatching { parts.map { d.calc(it) }.total() }.getOrNull()
+    val per = total?.let { it * (1.0 / (servings?.takeIf { n -> n.positive() } ?: 1.0)) }
     editing?.let { (f, p) ->
         Column(
             Modifier.fillMaxSize().enterMotion("quantity"),
@@ -282,8 +297,6 @@ fun RecipeEditor(
             text = { Nutrients(per, "Per serving") },
             confirmButton = { TextButton({ showMacros = false }) { Text("Done") } },
         )
-    val excluded = parts.map { it.food }.toSet() + listOfNotNull(base?.key)
-    val groups = sharedFoodSearch(d.foods, if (search) query else "", excluded)
     Column(
         Modifier.fillMaxSize().padding(bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -295,8 +308,8 @@ fun RecipeEditor(
                     { query = it },
                     Modifier.weight(1f),
                     "Add ingredient",
-                    true,
-                    scan = { nested = 2 },
+                    typing,
+                    scan = { openNew(2) },
                 )
                 TextButton({ endSearch() }) { Text("Done") }
             }
@@ -308,51 +321,35 @@ fun RecipeEditor(
                 TextButton({ discard = true }) { Text("Discard") }
             }
         key(search) {
-            val scroll = rememberScrollState()
-            LaunchedEffect(query) { if (search) scroll.scrollTo(0) }
             Column(
                 Modifier.weight(1f).verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (search && query.isNotBlank()) {
-                    GroupedFoodResults(
+                if (search) {
+                    IngredientPicker(
+                        d,
                         groups,
                         query,
-                        "No new matches. Try another name or scan a label.",
-                    ) { f, _ ->
-                        val p = d.suggestedPortion(f)
-                        FoodSearchRow(
-                            f,
-                            p,
-                            {
-                                editIndex = -1
-                                editing = f to p
-                            },
-                            { add(f, p) },
-                            related = SearchRow(f).related(tokens(query)),
-                        )
-                    }
+                        parts,
+                        excluded,
+                        kind,
+                        { kind = it },
+                        ::openQuantity,
+                        ::add,
+                        ::remove,
+                        ::openNew,
+                    )
+                    return@Column
                 }
-                val countLabel =
-                    if (parts.size == 1) "1 ingredient" else parts.size.toString() + " ingredients"
-                if (search) {
-                    TextButton({ nested = 1 }) { Text("New ingredient") }
-                    if (query.isNotBlank()) {
-                        Hint(countLabel)
-                        return@Column
-                    }
-                    if (name.isNotBlank()) Hint("Adding to " + name)
-                } else {
-                    Input(
-                        "Name",
-                        name,
-                        textStyle =
-                            MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                    ) {
-                        name = it
-                    }
+                Input(
+                    "Name",
+                    name,
+                    textStyle =
+                        MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                ) {
+                    name = it
                 }
                 Liner {
                     Text(
@@ -361,7 +358,7 @@ fun RecipeEditor(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.weight(1f))
-                    Hint(countLabel)
+                    Hint(ingredientCount(parts))
                 }
                 Panel {
                     if (parts.isEmpty()) Hint("No ingredients yet")
@@ -375,10 +372,7 @@ fun RecipeEditor(
                                     Column(
                                         Modifier.weight(1f).clickable {
                                             if (f.recipe) expanded[f.key] = expanded[f.key] != true
-                                            else {
-                                                editIndex = i
-                                                editing = f to p
-                                            }
+                                            else openQuantity(i, f, p)
                                         }
                                     ) {
                                         FoodName(f)
@@ -393,10 +387,7 @@ fun RecipeEditor(
                                                 else "View ingredients"
                                             )
                                     }
-                                    PortionChip(p, f) {
-                                        editIndex = i
-                                        editing = f to p
-                                    }
+                                    PortionChip(p, f) { openQuantity(i, f, p) }
                                 }
                             }
                         }
@@ -425,6 +416,17 @@ fun RecipeEditor(
             }
         }
         notice.Host()
+        if (search && parts.isNotEmpty() && total != null)
+            Column {
+                Liner {
+                    Box(Modifier.weight(1f)) {
+                        Hint(ingredientCount(parts) + " · " + total.kcal.roundToInt() + " kcal")
+                    }
+                    Text(grams(total.knownProtein) + " protein", fontWeight = FontWeight.Bold)
+                }
+                if (query.isNotBlank())
+                    TextButton({ query = "" }) { Text("Review ingredients") }
+            }
         if (!search) {
             Surface(
                 modifier =
@@ -436,7 +438,10 @@ fun RecipeEditor(
                     Row(
                         Modifier.weight(1f)
                             .clip(ControlShape)
-                            .clickable { search = true }
+                            .clickable {
+                                typing = true
+                                search = true
+                            }
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -444,7 +449,7 @@ fun RecipeEditor(
                         Spacer(Modifier.width(10.dp))
                         Text("Add ingredient")
                     }
-                    IconButton({ nested = 2 }) { Glyph(R.drawable.ic_scan, "Scan label", 22) }
+                    IconButton({ openNew(2) }) { Glyph(R.drawable.ic_scan, "Scan label", 22) }
                 }
             }
             if (per != null)
@@ -474,4 +479,73 @@ fun RecipeEditor(
             }
         }
     }
+}
+
+private fun ingredientCount(parts: List<Portion>) =
+    if (parts.size == 1) "1 ingredient" else parts.size.toString() + " ingredients"
+
+/** Finds ingredients the way Add food finds foods. Added ones stay in the list with a tick. */
+@Composable
+private fun IngredientPicker(
+    d: Diary,
+    groups: FoodSearchGroups,
+    query: String,
+    parts: List<Portion>,
+    excluded: Set<String>,
+    kind: Int,
+    selectKind: (Int) -> Unit,
+    openQuantity: (Int, Food, Portion) -> Unit,
+    add: (Food, Portion) -> Unit,
+    remove: (Int) -> Unit,
+    openNew: (Int) -> Unit,
+) {
+    if (query.isNotBlank()) {
+        val nothing = groups.empty && !groups.loading
+        if (nothing)
+            Liner {
+                TextButton({ openNew(1) }) { Text("New ingredient") }
+                TextButton({ openNew(2) }) { Text("Scan label") }
+            }
+        GroupedFoodResults(groups, query) { f, _ ->
+            val i = parts.indexOfFirst { it.food == f.key }
+            val p = parts.getOrNull(i) ?: d.suggestedPortion(f)
+            FoodSearchRow(
+                f,
+                p,
+                { openQuantity(i, f, p) },
+                { if (i >= 0) remove(i) else add(f, p) },
+                i >= 0,
+                SearchRow(f).related(tokens(query)),
+            )
+        }
+        if (!nothing) TextButton({ openNew(1) }) { Text("New ingredient") }
+        return
+    }
+    if (parts.isNotEmpty())
+        Panel {
+            Heading("Ingredients")
+            parts.forEachIndexed { i, p ->
+                if (i > 0) HorizontalDivider()
+                val f = d.food(p.food)
+                key(i, p.food) {
+                    SwipeRow(remove = { remove(i) }) {
+                        FoodSearchRow(f, p, { openQuantity(i, f, p) }, { remove(i) }, true)
+                    }
+                }
+            }
+        }
+    Chips(listOf("Frequent", "Recent", "Recipes", "Favorites"), kind, flat = true, action = selectKind)
+    var limit by remember(kind) { mutableIntStateOf(30) }
+    val foods = remember(d, kind, excluded) { d.suggestions(null, "", kind).filter { it.key !in excluded } }
+    val available = foods.filter { f -> parts.none { it.food == f.key } }
+    if (available.isNotEmpty())
+        Panel {
+            available.take(limit).forEachIndexed { i, f ->
+                if (i > 0) HorizontalDivider()
+                val p = d.suggestedPortion(f)
+                key(f.key) { FoodSearchRow(f, p, { openQuantity(-1, f, p) }, { add(f, p) }) }
+            }
+        }
+    if (available.size > limit) TextButton({ limit += 30 }) { Text("Show more") }
+    TextButton({ openNew(1) }) { Text("New ingredient") }
 }

@@ -1,5 +1,12 @@
 # MiraFit verification
 
+## Adding ingredients to a recipe
+
+1. In Build recipe, tap Add ingredient and search for egg. Tap plus. The food stays in the list with a tick, and the ingredient count, calories, and protein show at the bottom. Tap the tick to take it out.
+2. Clear the search. Added ingredients come first, then Frequent, Recent, Recipes, and Favorites. Add one without typing, then change its amount and confirm it is not added twice.
+3. Scan a label from the search. After saving, the search is still open with the new ingredient ticked. Tap Done and save the recipe.
+4. Edit a recipe that another recipe uses. The other recipe should not be offered as an ingredient.
+
 ## Swipe to delete and page edges
 
 1. In the Diary, swipe a food left and let go once the phone vibrates. It should disappear with an Undo, and the day should stay. Undo it. A short swipe should spring back.
