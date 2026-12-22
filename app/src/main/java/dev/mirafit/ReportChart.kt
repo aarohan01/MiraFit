@@ -280,7 +280,6 @@ internal fun ReportChart(
                 }
             }
         }
-        subtitle?.let { Hint(it) }
         if (tracks.all { it.values.isEmpty() }) {
             Hint(empty)
             return@Panel
@@ -486,7 +485,7 @@ internal fun ReportChart(
                             val color = averageColors.getValue(track.name)
                             val line = track.average!!.line
                             // The card's color around the line keeps it clear of the readings beneath.
-                            for ((paint, width) in listOf(card.copy(alpha = .7f) to 6.dp, color to 3.dp))
+                            for ((paint, width) in listOf(card.copy(alpha = .7f) to 3.5.dp, color to 1.75.dp))
                                 line.zipWithNext().forEach { (a, b) ->
                                     drawLine(
                                         paint,
@@ -500,7 +499,7 @@ internal fun ReportChart(
                                 drawCircle(color, 2.4.dp.toPx(), Offset(step * linePlace(it.day), y(it.value)))
                             }
                             if (onLine) line.firstOrNull { it.day == selected }?.let {
-                                drawCircle(color, 4.dp.toPx(), Offset(step * linePlace(it.day), y(it.value)))
+                                drawCircle(color, 3.dp.toPx(), Offset(step * linePlace(it.day), y(it.value)))
                             }
                         }
                     }
@@ -546,6 +545,7 @@ internal fun ReportChart(
                 }
             }
         }
+        subtitle?.let { Hint(it) }
         if (target != null) Hint(targetName + " · " + label(target))
         val details = points.mapNotNull { (track, point) -> point.detail?.let { track.name to it } } +
             averaged.mapNotNull { track ->

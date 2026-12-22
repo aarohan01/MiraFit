@@ -6,6 +6,7 @@
 - Add Actual and Average buttons above the Reports charts. Both start on, and either can be switched off. Week and Month show one average, and 3 mo and Year show a 7-day line. Today's unfinished day and excluded food days don't count.
 - Show the touched day and the average side by side above each chart, with the change from the same days of the period before. Days that reach the average are brighter, and a thin dashed line behind the bars marks it.
 - Label every month in Year with its first letter.
+- Draw the 7-day average in 3 mo and Year as a thinner line, and show notes such as Daily average by month below every chart.
 - Keep the period and dates in view while scrolling Reports.
 - Show the latest 7 days under By day in Nutrition, with a button for the rest.
 - Call the app MiraFit instead of MiraFit 4. Updates still install over the current app.
