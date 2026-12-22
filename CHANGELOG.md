@@ -1,5 +1,13 @@
 # MiraFit changelog
 
+## Unreleased
+
+- Photograph labels with Google's document scanner, which crops and straightens the label on the phone. The phone's camera app remains as a fallback.
+- Read calories on standard US labels, "less than 1 g" (entered as 0.5 g), plain Fat, units printed beside the name, and values whose g was misread as another digit.
+- Keep names and values on the same row in tilted photos.
+- Offer a choice when a label has several columns, such as per serving and per container.
+- Name the values a scan could not find, and point out when the calories do not fit the other values.
+
 ## 0.6.12
 
 - End every report at today. Week, Month, and 3 mo show the last 7, 30, and 90 days, and Year shows the last 12 months. Later stops at today, and Custom range no longer accepts future dates.

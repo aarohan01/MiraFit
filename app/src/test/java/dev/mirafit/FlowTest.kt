@@ -878,6 +878,30 @@ class FlowTest {
     }
 
     @Test
+    fun labelColumnChoice() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        text("Scan nutrition label").performClick()
+        tap("Paste label text")
+        text("Nutrition facts text")
+            .performScrollTo()
+            .performTextInput(
+                "Nutrition Facts\n5 servings per container\nServing size 1 pouch (48g)\nPer serving Per container\nCalories 130 670\nTotal Fat 3.5g 4% 18g 23%\nTotal Carbohydrate 24g 9% 118g 43%\nProtein <1g 12g"
+            )
+        tap("Fill fields")
+        text("This label has 2 columns. Choose the one you want to use.").assertExists()
+        text("Per serving · 48 g · 130 kcal").assertExists()
+        tap("Per container · 240 g · 670 kcal")
+        text("Per serving · 48 g · 130 kcal").assertDoesNotExist()
+        text("Calories (kcal)").performScrollTo().assertTextContains("670")
+        text("Protein (g)").assertTextContains("12")
+        text("Carbohydrate (g)").assertTextContains("118")
+        text("Fat (g)").assertTextContains("18")
+        text("Unit, e.g. g, ml, slice").assertTextContains("g")
+    }
+
+    @Test
     fun ingredientFromLocalCatalog() {
         waitFor("Breakfast")
         text("Kitchen").performClick()

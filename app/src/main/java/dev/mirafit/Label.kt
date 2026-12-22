@@ -1,134 +1,29 @@
 package dev.mirafit
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.ImageDecoder
 import android.net.Uri
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 import kotlinx.coroutines.*
-
-data class LabelDraft(
-    val title: FoodTitle,
-    val amount: String,
-    val unit: String,
-    val nutrients: List<String>,
-    val ambiguous: Boolean,
-)
-
-fun guessProduct(text: String): FoodTitle {
-    val top =
-        text
-            .substringBefore("Nutrition Facts", text)
-            .lines()
-            .map { it.trim() }
-            .filter {
-                it.length in 2..80 &&
-                    !it.contains(
-                        Regex(
-                            "(?i)serving|calories|contains|ingredients|nutrition|% daily|distributed by|per container|^net |^total |^protein |^sodium|^amount per|^dietary |^incl\\.|^vitamin|^saturated|^trans |^cholesterol|^\\d"
-                        )
-                    )
-            }
-            .take(4)
-    val near = (top.joinToString(" ") + " " + text.take(280)).lowercase()
-    val carb = Regex("[ck]arb\\s*master").containsMatchIn(near)
-    val brand =
-        when {
-            carb -> "Kroger CARBmaster"
-            "chobani" in near -> "Chobani"
-            "fage" in near -> "FAGE"
-            "fairlife" in near -> "fairlife"
-            else -> ""
-        }
-    val name =
-        when {
-            "chocolate" in near && "milk" in near -> "Chocolate Milk"
-            "greek" in near && ("yogurt" in near || "yoghurt" in near) -> "Greek Yogurt"
-            "chicken" in near && "thigh" in near -> "Chicken Thighs"
-            "milk" in near && top.any { it.contains("milk", true) } -> "Milk"
-            else ->
-                top.firstOrNull { !it.equals(brand, true) && it.any(Char::isLetter) }
-                    ?.lowercase()
-                    ?.let(::titleWords) ?: ""
-        }
-    val attrs =
-        listOf(
-                "Nonfat" to "non[- ]?fat|fat[- ]free|0% fat",
-                "Lactose Free" to "lactose[- ]free",
-                "Raw" to "\\braw\\b",
-                "Skinless" to "skinless",
-                "Boneless" to "boneless",
-                "Plain" to "\\bplain\\b",
-            )
-            .filter { Regex(it.second).containsMatchIn(near) }
-            .joinToString(", ") { it.first }
-    return FoodTitle(name, brand, attrs)
-}
-
-fun parseNutrition(raw: String): LabelDraft {
-    val s =
-        raw.lowercase()
-            .replace('’', '\'')
-            .replace(Regex("(?<=\\d),(?=\\d{3}\\b)"), "")
-            .replace(Regex("(?<=\\d),(?=\\d)"), ".")
-            .replace(Regex("[ \\t]+"), " ")
-    val servings =
-        Regex("serving\\s*size\\s*:?\\s*([^\\n]{0,72})")
-            .find(s)
-            ?.groupValues
-            ?.get(1)
-            ?.substringBefore("calories")
-            ?.substringBefore("amount per")
-            ?.substringBefore("total fat") ?: ""
-    val metric = Regex("""(\d+(?:\.\d+)?)\s*(ml|milliliters?|g|grams?)\b""")
-    val basis =
-        metric.find(servings)
-            ?: Regex("""(?:per|serving size[^\n]{0,42}\n\s*\(?)\s*(\d+(?:\.\d+)?)\s*(ml|g)\b""")
-                .find(s)
-    val unit = basis?.groupValues?.get(2)?.let { if (it.startsWith("m")) "ml" else "g" } ?: ""
-    val amount = basis?.groupValues?.get(1) ?: ""
-    val multiple =
-        Regex("""per\s+(?:container|package)\b""")
-            .containsMatchIn(s.replace(Regex("""servings?\s+per\s+(container|package)"""), "")) &&
-            s.contains("per serving") ||
-            Regex("""\b(?:per\s+100\s*(?:g|ml))\b""").containsMatchIn(s) &&
-                s.contains("per serving") ||
-            Regex("""calories\s+\d+\s+\d+\b""").containsMatchIn(s)
-    fun value(label: String, cal: Boolean = false): String {
-        val suffix = if (cal) """(?![\d.])(?!(?:\s*%))""" else """\s*(?:g|grams?)\b"""
-        val re = Regex("""(?:^|\s)(?:$label)\s*:?\s*(\d+(?:\.\d+)?)$suffix""")
-        val values = re.findAll(s).map { it.groupValues[1] }.distinct().toList()
-        return if (multiple || values.size != 1) "" else values.single()
-    }
-    val kcal =
-        value("calories(?: per serving)?|energy \\(kcal\\)", true).ifEmpty {
-            if (multiple) ""
-            else Regex("""\b(\d+(?:\.\d+)?)\s*kcal\b""").find(s)?.groupValues?.get(1) ?: ""
-        }
-    return LabelDraft(
-        guessProduct(raw),
-        amount,
-        unit,
-        listOf(
-            kcal,
-            value("protein"),
-            value("total carbohydrates?|total carbs?\\.?|carbohydrates?"),
-            value("total fat"),
-            value("dietary fib(?:er|re)|fib(?:er|re)"),
-        ),
-        multiple,
-    )
-}
 
 private fun capture(c: Context): File =
     File(File(c.cacheDir, "label-capture").apply { mkdirs() }, "package.jpg")
@@ -139,7 +34,7 @@ private fun readLabel(c: Context, uri: Uri): String {
             decoder,
             info,
             _ ->
-            val scale = 2000.0 / maxOf(info.size.width, info.size.height)
+            val scale = 3200.0 / maxOf(info.size.width, info.size.height)
             if (scale < 1)
                 decoder.setTargetSize(
                     (info.size.width * scale).toInt().coerceAtLeast(1),
@@ -150,37 +45,63 @@ private fun readLabel(c: Context, uri: Uri): String {
     val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     try {
         val result = Tasks.await(client.process(InputImage.fromBitmap(bitmap, 0)))
-        val rows = mutableListOf<MutableList<com.google.mlkit.vision.text.Text.Line>>()
-        result.textBlocks
-            .flatMap { it.lines }
-            .filter { it.boundingBox != null }
-            .sortedBy { it.boundingBox!!.centerY() }
-            .forEach { line ->
-                val box = line.boundingBox!!
-                val before = rows.lastOrNull()?.firstOrNull()?.boundingBox
-                if (
-                    before != null &&
-                        kotlin.math.abs(before.centerY() - box.centerY()) <
-                            0.45 * minOf(before.height(), box.height())
-                )
-                    rows.last().add(line)
-                else rows.add(mutableListOf(line))
-            }
-        return rows
-            .joinToString("\n") { row ->
-                row.sortedBy { it.boundingBox!!.left }.joinToString(" ") { it.text }
-            }
-            .ifBlank { result.text }
-            .take(6000)
+        val pieces =
+            result.textBlocks
+                .flatMap { it.lines }
+                .mapNotNull { line ->
+                    val corners = line.cornerPoints?.map { it.x to it.y }
+                    if (corners?.size == 4) labelPiece(line.text, corners) else null
+                }
+        return labelRows(pieces).ifBlank { result.text }.take(6000)
     } finally {
         client.close()
         bitmap.recycle()
     }
 }
 
+/** Google's scanner finds the label, crops it and straightens it before the text is read. */
+private val labelScanner by lazy {
+    GmsDocumentScanning.getClient(
+        GmsDocumentScannerOptions.Builder()
+            .setGalleryImportAllowed(false)
+            .setPageLimit(1)
+            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_BASE_WITH_FILTER)
+            .build()
+    )
+}
+
+private fun describe(draft: LabelDraft, text: String): String {
+    val names = listOf("calories", "protein", "carbohydrate", "fat", "fiber")
+    val missing = names.filterIndexed { i, _ -> draft.nutrients[i].isEmpty() }
+    val small =
+        if (!Regex("(?i)<|less than").containsMatchIn(text)) emptyList()
+        else names.filterIndexed { i, _ -> i in listOf(1, 2, 4) && draft.nutrients[i] == "0.5" }
+    return listOfNotNull(
+            "Read ${5 - missing.size} of 5 values.",
+            missing.takeIf { it.isNotEmpty() }?.let { "Not found: ${it.joinToString(", ")}." },
+            small
+                .takeIf { it.isNotEmpty() }
+                ?.let { "Less than 1 g is entered as 0.5 g for ${it.joinToString(" and ")}." },
+            "The calories don't fit the other values, so one of them may be misread."
+                .takeIf { !caloriesAgree(draft.nutrients) },
+            "Check each field and the serving amount before saving.",
+        )
+        .joinToString(" ")
+}
+
+private fun describe(column: LabelColumn) =
+    listOfNotNull(
+            column.title,
+            (column.amount + " " + column.unit).takeIf { it.isNotBlank() },
+            column.nutrients[0].takeIf { it.isNotEmpty() }?.let { "$it kcal" },
+        )
+        .joinToString(" · ")
+
 @Composable
 fun LabelScanner(autoOpen: Boolean = false, apply: (LabelDraft, Boolean) -> Unit) {
     val c = LocalContext.current
+    val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var front by rememberSaveable { mutableStateOf(false) }
@@ -189,23 +110,29 @@ fun LabelScanner(autoOpen: Boolean = false, apply: (LabelDraft, Boolean) -> Unit
     var show by remember { mutableStateOf(false) }
     var paste by remember { mutableStateOf(false) }
     var raw by remember { mutableStateOf("") }
+    var choices by remember { mutableStateOf<LabelDraft?>(null) }
+    var opening by remember { mutableStateOf(false) }
+    var plain by remember { mutableStateOf(false) }
     fun use(text: String) {
         recognized = text
         val r = parseNutrition(text)
+        choices = r.takeIf { !front && it.columns.isNotEmpty() }
         message =
             when {
                 text.isBlank() -> "No readable text. Try a closer, flatter photo."
                 front && r.title.main.isBlank() ->
                     "Enter the name below. The package name was unclear."
                 front -> "Check the suggested name. Nutrition values were kept."
+                choices != null ->
+                    "This label has ${r.columns.size} columns. Choose the one you want to use."
                 r.ambiguous -> "Multiple columns detected. Enter the values for one column below."
-                else ->
-                    "Read ${r.nutrients.count{it.isNotEmpty()}} of 5 values. Check each field and the serving amount before saving."
+                else -> describe(r, text)
             }
-        if (text.isNotBlank()) apply(r, front)
+        if (text.isNotBlank() && choices == null) apply(r, front)
     }
     fun scan(uri: Uri, remove: Boolean) {
         busy = true
+        choices = null
         message = "Reading on this phone…"
         scope.launch {
             try {
@@ -214,7 +141,7 @@ fun LabelScanner(autoOpen: Boolean = false, apply: (LabelDraft, Boolean) -> Unit
                 message = "Could not read this image. Try another photo or enter values manually."
             } finally {
                 busy = false
-                if (remove) capture(c).delete()
+                if (remove) uri.path?.let { File(it).delete() }
             }
         }
     }
@@ -232,11 +159,43 @@ fun LabelScanner(autoOpen: Boolean = false, apply: (LabelDraft, Boolean) -> Unit
             }
             .onFailure { message = "Open a photo instead." }
     }
+    val pages =
+        rememberLauncherForActivityResult(StartIntentSenderForResult()) { result ->
+            val page =
+                GmsDocumentScanningResult.fromActivityResultIntent(result.data)
+                    ?.pages
+                    ?.firstOrNull()
+                    ?.imageUri
+            if (result.resultCode == Activity.RESULT_OK && page != null)
+                scan(page, page.scheme == "file")
+            else plain = true
+        }
+    /** Opens Google's scanner, or the phone's camera when the scanner is unavailable. */
+    fun photograph() {
+        val host = activity ?: return camera()
+        opening = true
+        fun fallBack() {
+            opening = false
+            plain = true
+            camera()
+        }
+        runCatching {
+                labelScanner
+                    .getStartScanIntent(host)
+                    .addOnSuccessListener { sender ->
+                        opening = false
+                        runCatching { pages.launch(IntentSenderRequest.Builder(sender).build()) }
+                            .onFailure { fallBack() }
+                    }
+                    .addOnFailureListener { fallBack() }
+            }
+            .onFailure { fallBack() }
+    }
     var launched by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(autoOpen) {
         if (autoOpen && !launched) {
             launched = true
-            camera()
+            photograph()
         }
     }
     Panel {
@@ -247,15 +206,31 @@ fun LabelScanner(autoOpen: Boolean = false, apply: (LabelDraft, Boolean) -> Unit
         Hint(
             if (front) "Use the front of the package for the name and brand."
             else
-                "Fill the frame with the serving size and a single column of values. Partial rescans keep known values; conflicts need your review."
+                "Fit the whole nutrition panel in the frame, from the serving size to the protein. Drag the corners to crop it. Partial rescans keep known values; conflicts need your review."
         )
         Liner {
-            Button({ camera() }, enabled = !busy) { Text("Camera") }
+            Button({ photograph() }, enabled = !busy && !opening) { Text("Camera") }
             OutlinedButton({ choose.launch(arrayOf("image/*")) }, enabled = !busy) {
                 Text("Choose photo")
             }
         }
+        if (plain) TextButton({ camera() }, enabled = !busy) { Text("Use the phone's camera app") }
         if (message.isNotEmpty()) Text(message)
+        choices?.let { draft ->
+            draft.columns.forEach { column ->
+                OutlinedButton(
+                    {
+                        val picked = draft.pick(column)
+                        choices = null
+                        message = column.title + ": " + describe(picked, recognized)
+                        apply(picked, false)
+                    },
+                    Modifier.fillMaxWidth(),
+                ) {
+                    Text(describe(column))
+                }
+            }
+        }
         if (recognized.isNotEmpty()) {
             TextButton({ show = !show }) { Text(if (show) "Hide text" else "Review detected text") }
             if (show) Hint(recognized)

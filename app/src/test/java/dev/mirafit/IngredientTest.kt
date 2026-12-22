@@ -84,7 +84,7 @@ class IngredientTest {
             )
         assertEquals("170", d.amount)
         assertEquals("g", d.unit)
-        assertEquals(listOf("100", "17", "6", "0.5", ""), d.nutrients)
+        assertEquals(listOf("100", "17", "6", "0.5", "0.5"), d.nutrients)
         assertEquals("", parseNutrition("Saturated Fat 4g\nTotal Sugars 3g").nutrients[3])
         assertTrue(
             parseNutrition("Nutrition Facts\nPer serving Per container\nCalories 120 340").ambiguous
