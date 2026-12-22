@@ -72,9 +72,11 @@ jobs:
             fail "MIRAFIT_PREVIEW_KEYSTORE_B64 is not a keystore with the standard Android debug alias and password."
       - run: |
           # Shows where a stuck test is.
-          ( sleep 330; for i in 1 2 3; do for p in $(jps -l | grep -i GradleWorkerMain | cut -d' ' -f1); do
-              jstack "$p" | grep -A70 -E '"(SDK 34 Main Thread|Test worker|main)"' | grep -E '^"|dev\.mirafit|compose.ui.test' | head -40; echo ---; done; sleep 40; done ) &
-          ./gradlew --no-daemon ${{ matrix.task }}
+          echo 'allprojects { tasks.withType(Test).configureEach { testLogging { events "started", "failed" } } }' > "$RUNNER_TEMP/log.gradle"
+          ( sleep 270; for i in 1 2 3; do for p in $(jps -l | grep -i GradleWorkerMain | cut -d' ' -f1); do
+              jstack "$p" > "$RUNNER_TEMP/stack"; awk '/^"SDK 34 Main Thread" #17/{on=1} on&&/^$/{exit} on' "$RUNNER_TEMP/stack" | tee "$RUNNER_TEMP/main" | head -25
+              grep -E "dev.mirafit|compose.ui.test|compose.runtime.Recomposer" "$RUNNER_TEMP/main" | head -40; echo ---; done; sleep 25; done ) &
+          ./gradlew --no-daemon -I "$RUNNER_TEMP/log.gradle" ${{ matrix.task }}
       - name: Check the preview signature
         if: matrix.name == 'apk'
         run: |
