@@ -63,7 +63,7 @@ fun Settings(
         Hint(d.reportDateStyle.explanation)
     }
     Panel {
-        Heading("Kitchen")
+        Heading("Food photos")
         Liner {
             Text("Offer a photo when saving", Modifier.weight(1f))
             Switch(

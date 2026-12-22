@@ -19,7 +19,7 @@ class FlowTest {
     fun newControls() {
         waitFor("Breakfast")
         ui.onNodeWithContentDescription("Open Health").reveal().performClick()
-        text("Manage permissions").performScrollTo().assertIsDisplayed()
+        text("Unavailable on this device").assertIsDisplayed()
         text("Settings").performClick()
         text("Open request file").performScrollTo().assertIsDisplayed()
         text("Choose backup folder").performScrollTo().assertIsNotEnabled()
@@ -159,7 +159,7 @@ class FlowTest {
         text("Diary").performClick()
         ui.onNodeWithContentDescription("Open Health").reveal().performClick()
         text("Health Connect").assertExists()
-        text("Manage permissions").assertExists()
+        text("Unavailable on this device").assertExists()
         text("Manual entries").assertExists()
         text("Settings").performClick()
         text("Backup & recovery").performScrollTo().assertIsDisplayed()
@@ -1125,7 +1125,9 @@ class FlowTest {
         saveNew("Save recipe")
         waitFor("Undo")
         tap("My shake")
-        ui.onAllNodesWithText("100 kcal").assertCountEquals(2)
+        text("Nutrition for 100 g").assertExists()
+        text("59 kcal").assertExists()
+        text("Makes about 170 g · 100 kcal").assertExists()
         text("My Greek Yogurt.").assertExists()
     }
 }

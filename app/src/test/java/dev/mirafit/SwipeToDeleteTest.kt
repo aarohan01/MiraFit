@@ -107,7 +107,7 @@ class SwipeToDeleteTest {
 
     private val portions = SemanticsMatcher("an ingredient's portion") { node ->
         node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }
-            .any { it.startsWith("Change ") && it != "Change yield" }
+            .any { it.startsWith("Change ") && it != "Change total weight" && it != "Change icon" }
     }
 
     private fun ingredients() = ui.onAllNodes(portions).fetchSemanticsNodes()

@@ -80,11 +80,26 @@ abstract class ReviewBase {
     fun tab(s: String) { ui.onNode(hasText(s) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick(); ui.waitForIdle() }
     fun back() { ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle() }
 
+    /** Draws every window, so dialogs and sheets show too. */
+    @Suppress("UNCHECKED_CAST")
     fun snap(name: String) {
         ui.waitForIdle()
         val image = ui.runOnIdle {
+            val type = Class.forName("android.view.WindowManagerGlobal")
+            val global = type.getMethod("getInstance").invoke(null)
+            val views = type.getDeclaredField("mViews").apply { isAccessible = true }.get(global) as List<android.view.View>
             val v = ui.activity.window.decorView
-            android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888).also { v.draw(android.graphics.Canvas(it)) }
+            android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
+                val canvas = android.graphics.Canvas(bitmap)
+                v.draw(canvas)
+                views.filter { it !== v && it.isShown && it.width > 0 }.forEach { w ->
+                    canvas.drawColor(0x66000000)
+                    canvas.save()
+                    canvas.translate((v.width - w.width) / 2f, (v.height - w.height) / 2f)
+                    w.draw(canvas)
+                    canvas.restore()
+                }
+            }
         }
         File("build/previews/$name.png").apply { parentFile!!.mkdirs() }.outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -138,61 +153,71 @@ class ReviewProbe : ReviewBase() {
         RuntimeEnvironment.setFontScale(1f)
     }
 
-    private fun changed(prefix: String) {
-        step("quick") { snap("$prefix-c-diary-quick"); ui.reveal(ui.onAllNodesWithText("Meals").onFirst()); snap("$prefix-c-diary-meals") }
-        step("ingredient") {
-            tab("Kitchen"); icon("Add to Kitchen"); tap("New ingredient")
-            ui.reveal(ui.onNodeWithText("Amount & units")); snap("$prefix-c-units-1")
-            tap("Add 100 g"); snap("$prefix-c-units-2")
-            ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("cup")); ui.onNodeWithText("cup").performClick(); ui.waitForIdle()
-            tap("Add 1 cup"); tap("Add custom portion"); snap("$prefix-c-units-3")
-            ui.onNodeWithText("Save ingredient").performScrollTo(); snap("$prefix-c-units-save")
-            ui.onNodeWithText("Ingredient name").performScrollTo().performTextInput("Test"); back(); snap("$prefix-c-leave")
-            tap("Discard") }
-        step("draft") { tab("Kitchen"); icon("Add to Kitchen"); tap("New recipe"); ui.onNodeWithText("Name").performTextInput("Lemon rice")
-            snap("$prefix-c-draft-builder"); icon("Back"); snap("$prefix-c-draft-kitchen") }
-    }
-
-    private fun later(prefix: String) {
-        fun search(q: String, wait: String) { ui.onNode(hasSetTextAction()).performTextReplacement(q); waitFor(wait, true) }
-        step("portion") { icon("Add to Lunch"); search("skim milk powder", "Nonfat"); snap("$prefix-d-search-milk") }
-        step("portion2") { search("chicken thigh", "Chicken Thighs"); tap("Chicken Thighs."); snap("$prefix-d-portion")
-            back(); back(); runCatching { tap("Discard") } }
-        step("byday") { tab("Reports"); tap("Week"); tap("Nutrition"); ui.reveal(ui.onAllNodesWithText("Period total").onFirst()); snap("$prefix-d-report-total")
-            ui.reveal(ui.onAllNodesWithText("By day").onFirst()); snap("$prefix-d-report-day") }
-        step("trends") { tap("Trends"); ui.reveal(ui.onAllNodesWithText("Calories burned").onFirst()); snap("$prefix-d-burned") }
-        step("settings") { tab("Settings"); ui.onNodeWithText("Backup & recovery").performScrollTo(); snap("$prefix-d-backup")
-            ui.onNodeWithText("Open Mira inbox").performScrollTo(); snap("$prefix-d-mira") }
-        step("health") { tab("Diary"); icon("Open Health"); snap("$prefix-d-health")
-            ui.onNodeWithText("Review or enter manually").performScrollTo(); snap("$prefix-d-health-2") }
-        step("bones") { back(); tab("Diary"); icon("Add to Lunch"); search("chicken drumstick", "Drumstick"); ui.onAllNodesWithText("Drumstick", substring = true).onFirst().performClick()
-            ui.waitForIdle(); snap("$prefix-d-bones-1"); tap("Weighed with bones or peel?"); snap("$prefix-d-bones-2") }
-    }
-
-    @Test fun laterDark() { load(quick()); later("dark") }
-    @Test fun laterLight() { load(quick(), 6); later("light") }
-
-    @Test
-    fun laterLarge() {
-        waitFor("Breakfast")
-        RuntimeEnvironment.setFontScale(1.5f)
-        load(quick()); later("large")
-        RuntimeEnvironment.setFontScale(1f)
-    }
-
     private fun quick() = sample().let { d ->
         val named = d.health.mapValues { it.value.copy(stepsSource = "com.android.healthconnect.phone.jd5bdd37e1a8d3667a05d0abebfc4a89e") }
         d.copy(health = named).quick(today, 3, "Tea biscuit", 60.0, null).quick(today.minusDays(2), 3, "Tea biscuit", 60.0, null)
+            .withIcon("gravy", photo()).withIcon("bowl", "soup")
     }
 
-    @Test fun changedDark() { load(quick()); changed("dark") }
-    @Test fun changedLight() { load(quick(), 6); changed("light") }
+    /** A drawn bowl of food in place of a real photo. */
+    private fun photo(): String {
+        val image = android.graphics.Bitmap.createBitmap(900, 700, android.graphics.Bitmap.Config.ARGB_8888)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        android.graphics.Canvas(image).apply {
+            drawColor(0xFFD9C7A8.toInt())
+            for ((r, color) in listOf(300f to 0xFFF4F1EA, 250f to 0xFFB6531C, 90f to 0xFF6E8F3A)) drawCircle(450f, 350f, r, paint.apply { this.color = color.toInt() })
+        }
+        val c = RuntimeEnvironment.getApplication()
+        val file = File(c.cacheDir, "drawn.png")
+        file.outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return FoodPhotos.keep(c, Uri.fromFile(file))!!
+    }
+
+    private fun nine(prefix: String) {
+        fun to(s: String) { ui.reveal(ui.onAllNodesWithText(s).onFirst()); ui.waitForIdle() }
+        step("n-icon") {
+            val c = ui.activity
+            val image = android.graphics.Bitmap.createBitmap(216, 216, android.graphics.Bitmap.Config.ARGB_8888)
+            c.getDrawable(c.applicationInfo.icon)!!.apply { setBounds(0, 0, 216, 216) }.draw(android.graphics.Canvas(image))
+            File("build/previews/$prefix-n-app-icon.png").outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        step("n-diary") { snap("$prefix-n-diary"); to("Meals"); snap("$prefix-n-diary-meals") }
+        step("n-reports") {
+            tab("Reports")
+            for (period in listOf("Week", "Month", "3 mo", "Year")) {
+                tap(period); val p = period.replace(" ", "").lowercase()
+                snap("$prefix-n-$p-1"); to("Calories burned"); snap("$prefix-n-$p-2"); to("Sleep"); snap("$prefix-n-$p-3"); to("Weight trend"); snap("$prefix-n-$p-4")
+                to("Steps")
+            }
+            tap("Day"); snap("$prefix-n-day-1"); tap("Week"); tap("Nutrition"); snap("$prefix-n-nutrition-1"); to("Protein"); snap("$prefix-n-nutrition-2")
+        }
+        step("n-health") { tab("Diary"); icon("Open Health"); snap("$prefix-n-health-1")
+            ui.onNodeWithText("Save readings").performScrollTo(); snap("$prefix-n-health-2"); targets("Health") }
+        step("n-kitchen") { tab("Kitchen"); snap("$prefix-n-kitchen"); tap("Chicken gravy • example"); snap("$prefix-n-recipe")
+            tap("Log portion"); snap("$prefix-n-recipe-log"); back() }
+        step("n-builder") { tab("Kitchen"); icon("Actions for Chicken gravy • example"); tap("Edit"); snap("$prefix-n-builder")
+            tap("Total weight"); snap("$prefix-n-builder-weight"); tap("Done"); tap("All nutrients"); snap("$prefix-n-builder-nutrients"); tap("Done"); icon("Back") }
+        step("n-new-recipe") { icon("Add to Kitchen"); tap("New recipe"); snap("$prefix-n-new-1")
+            val name = ui.onNode(hasSetTextAction() and hasText("Name")); name.performTextInput("Lemon rice"); name.performImeAction(); snap("$prefix-n-new-2")
+            ui.onNode(hasSetTextAction() and hasText("Add ingredient")).performTextInput("rice"); waitFor("Your kitchen")
+            ui.onAllNodesWithContentDescription("Add White Rice. • Cooked.").onFirst().performScrollTo().performClick(); snap("$prefix-n-new-3"); tap("Done"); snap("$prefix-n-new-4")
+            icon("Change icon"); snap("$prefix-n-icons"); icon("Leaf"); snap("$prefix-n-new-5")
+            icon("Change icon"); tap("Use the automatic icon"); tap("Save recipe"); snap("$prefix-n-offer"); tap("Save without a photo"); waitFor("Lemon rice") }
+        step("n-units") { tab("Kitchen"); icon("Add to Kitchen"); tap("New ingredient"); snap("$prefix-n-ingredient")
+            tap("Add 100 g"); ui.reveal(ui.onNodeWithText("Amount & units")); snap("$prefix-n-units-1")
+            ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("cup")); ui.onNodeWithText("cup").performClick(); ui.waitForIdle()
+            tap("Add 1 cup"); ui.reveal(ui.onNodeWithText("Amount & units")); snap("$prefix-n-units-2"); back() }
+        step("n-settings") { tab("Settings"); ui.onNodeWithTag("Photo offer setting").performScrollTo(); snap("$prefix-n-settings") }
+    }
+
+    @Test fun nineDark() { load(quick()); nine("dark") }
+    @Test fun nineLight() { load(quick(), 6); nine("light") }
 
     @Test
-    fun changedLarge() {
+    fun nineLarge() {
         waitFor("Breakfast")
         RuntimeEnvironment.setFontScale(1.5f)
-        load(quick()); changed("large")
+        load(quick()); nine("large")
         RuntimeEnvironment.setFontScale(1f)
     }
 }

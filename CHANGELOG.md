@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Log recipes in grams, ounces, or as a part of the recipe, the way ingredients are logged. The choice between a serving and the whole recipe is gone. A recipe's page shows its nutrition for 100 g and what the whole recipe makes. Earlier entries in servings keep their numbers.
+- Give a recipe without a weight one that is added up from its ingredients, counting 1 mL as 1 g and marked as "about". Total weight in the recipe builder takes the weight of the finished food instead.
+- Fill in every other weight when one is added to an ingredient, and every other volume when one volume is added. The converted amounts are listed under the one that was added.
+- Choose an icon for any recipe or ingredient by tapping its picture, while creating it or later. Pick one of the built-in icons, take a photo, or choose one from the phone.
+- Offer to add a photo when a new recipe or ingredient is saved, typed or scanned. After a scan, the photo of the front of the package can be used. Settings → Food photos turns the question off.
+- Keep food photos on the phone and in encrypted meal backups.
+- Start a new recipe in its name field. Enter moves on to the ingredients.
+- Keep the Health screen to the connection, syncing, import, permissions, and manual entries, with buttons and fields of one size. Daily readings are in the Diary and Reports.
+- Put weight, steps, calories, and sleep for a day in one form under Manual entries, with its own date.
+- Clean up the text below the Reports charts. Notes such as "so far" stand beside the date they belong to, and one line names the sources.
+- Use one size for the numbers above every chart, so the three in Calories burned match the others. Make the period average slightly bolder.
+- Put Sleep above Weight in Reports, and line up the calendar button with the dates.
+- Give MiraFit Debug an orange icon, so it is easy to tell from MiraFit.
 - Move an open Diary to the new day at midnight, so food is not logged on the day before.
 - Keep a copy of the current diary on the phone before a backup replaces it. Settings can go back to that copy.
 - Count what is known in daily totals, meals, and reports, and mark the rest, such as "32.4 g + 1 item unknown". One quick entry no longer hides the day's nutrients. Averages use the days that state the whole amount and say how many.

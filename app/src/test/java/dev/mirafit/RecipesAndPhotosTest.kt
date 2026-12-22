@@ -219,14 +219,14 @@ class FoodPicturesTest {
 
         // The same for an ingredient that is already saved.
         ui.onNodeWithText("Foods").performClick()
-        tap("Egg.")
+        tap("Whole Wheat Atta.")
         ui.onNodeWithContentDescription("Change icon").performClick()
         waitFor("Choose an icon")
         ui.onNodeWithContentDescription("Leaf").performClick()
-        ui.waitUntil(20000) { saved().food("egg").icon == "leaf" }
+        ui.waitUntil(20000) { saved().food("atta").icon == "leaf" }
         ui.onNodeWithContentDescription("Change icon").performClick()
         ui.onNodeWithText("Use the automatic icon").performClick()
-        ui.waitUntil(20000) { saved().food("egg").icon == null }
+        ui.waitUntil(20000) { saved().food("atta").icon == null }
     }
 
     @Test

@@ -2,9 +2,16 @@ package dev.mirafit
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import java.time.Duration
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
@@ -221,6 +228,83 @@ class HealthSetupTest {
         ui.runOnIdle { setup.connect() }
         ui.onNodeWithText("Import stopped").assertExists()
         assertEquals(1, saves)
+    }
+
+    private fun page(name: String, setup: HealthSetup, pages: HealthPages) {
+        var diary by mutableStateOf(seed().copy(health = mapOf("2026-12-20" to Reading(kg = 80.0, sleepMinutes = 405.0, stepsSource = "Zepp"))))
+        ui.setContent {
+            MiraTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        HealthConnection(diary.health, setup, pages)
+                        ManualReadings(diary, yesterday, yesterday.plusDays(2)) { diary = it }
+                    }
+                }
+            }
+        }
+        ui.waitForIdle()
+        val image = ui.runOnIdle {
+            val view = ui.activity.window.decorView
+            android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+                .also { view.draw(android.graphics.Canvas(it)) }
+        }
+        java.io.File("build/previews/$name.png").apply { parentFile!!.mkdirs() }
+            .outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun pages(access: HealthAccess, read: suspend (HealthMetric) -> HealthTimeline) =
+        HealthPages(
+            java.io.File(app.cacheDir, "pages-" + id() + ".txt"),
+            CoroutineScope(Dispatchers.Unconfined),
+            { access },
+            { true },
+        ) { metric, _, _ -> read(metric) }
+
+    @Test
+    fun theHealthPageHasButtonsOfOneSizeAndSyncsOnRequest() {
+        allow(healthSetupPermissions(app))
+        val access = HealthAccess(true, all)
+        val synced = mutableListOf<HealthMetric>()
+        val time = java.time.LocalDateTime.now()
+        val pages = pages(access) { metric ->
+            synced += metric
+            HealthTimeline(access, mapOf(metric to emptyList()), checkedAt = time)
+        }
+        val setup = newSetup()
+        page("Health-page-connected", setup, pages)
+        ui.onNodeWithText("Connected").assertExists()
+        val buttons = listOf("Sync now", "Import all data again", "Manage permissions", "Save readings")
+            .map { ui.onNodeWithText(it).fetchSemanticsNode().size }
+        assertEquals(buttons.toString(), 1, buttons.toSet().size)
+        ui.onNodeWithText("Sync now").performClick()
+        ui.waitUntil(20000) { synced.toSet() == all - HealthMetric.WORKOUT }
+        ui.onNodeWithText("Last synced", substring = true).assertExists()
+
+        // One form takes every reading of the day, and Save waits for a change that makes sense.
+        fun field(label: String) = ui.onNode(hasSetTextAction() and hasText(label))
+        ui.onNodeWithText("Save readings").assertIsNotEnabled()
+        field("Weight (kg)").assertTextContains("80")
+        field("Sleep (hours)").assertTextContains("6")
+        field("Sleep (minutes)").assertTextContains("45").performTextReplacement("75")
+        ui.onNodeWithText("Save readings").assertIsNotEnabled()
+        field("Sleep (minutes)").performTextReplacement("50")
+        field("Steps").performTextInput("9120")
+        ui.onNodeWithText("Save readings").performScrollTo().assertIsEnabled().performClick()
+        field("Steps").assertTextContains("9120")
+        field("Sleep (minutes)").assertTextContains("50")
+        ui.onNodeWithText("Save readings").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theHealthPageOffersToConnectFirst() {
+        page("Health-page-connect", newSetup(), pages(HealthAccess(true, emptySet())) { error("Not allowed") })
+        ui.onNodeWithText("Not connected").assertExists()
+        ui.onNodeWithText("Connect and import all data").assertExists()
+        ui.onNodeWithText("Sync now").assertDoesNotExist()
+        ui.onNodeWithText("Last synced", substring = true).assertDoesNotExist()
     }
 
     @Test
