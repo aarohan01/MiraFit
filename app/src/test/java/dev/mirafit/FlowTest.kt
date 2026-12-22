@@ -476,7 +476,8 @@ class FlowTest {
         ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days").assertExists()
         captureSearch("Reports-nutrition")
         // Today is unfinished, so five of the six logged days count.
-        fun averages() = ui.onAllNodesWithText("1,270 kcal")
+        fun averages() =
+            ui.onAllNodes(hasText("1,270 kcal") and !hasAnyAncestor(hasTestTag("Average per included day")))
         averages().onFirst().assertExists()
         // Both are on at first. Either can go off, but never both.
         chartButton("Calorie intake", "Actual").assertIsOn()
@@ -547,7 +548,7 @@ class FlowTest {
 
         tap("Month")
         tap("Nutrition")
-        val oldest = hasText(today.minusDays(9).toString(), substring = true)
+        val oldest = hasText(today.minusDays(9).shown(), substring = true)
         ui.onNode(oldest).assertDoesNotExist()
         text("By day").reveal().assertIsDisplayed()
         text(reportLabel(ReportPeriod.MONTH)).assertIsDisplayed()
@@ -784,7 +785,7 @@ class FlowTest {
         plus("Egg. • Boiled.")
         plus("Apple. • With skin.")
         text("Log 3 items · 324 kcal").performClick()
-        waitFor("1476")
+        waitFor("1,476")
         text("Undo").assertDoesNotExist()
         tap("Breakfast")
         text("Egg.").assertDoesNotExist()
@@ -823,7 +824,7 @@ class FlowTest {
         text("Description").performTextInput("Snack bar")
         text("Calories").performTextInput("202")
         text("Add to diary").performClick()
-        waitFor("1598")
+        waitFor("1,598")
         text("Snack bar").assertExists()
     }
 

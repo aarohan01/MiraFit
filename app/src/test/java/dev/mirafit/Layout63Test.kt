@@ -142,7 +142,7 @@ class Layout63Test {
         ui.onNode(selectedAmount and hasText("100")).assertIsDisplayed()
         val unitLabel = selectedUnit or hasAnyAncestor(selectedUnit)
         ui.onNode(unitLabel and hasText("mL")).assertIsDisplayed()
-        unit.performScrollToIndex(1)
+        unit.performScrollToIndex(2)
         ui.onNode(unitLabel and hasText("cup")).assertIsDisplayed()
         ui.onNode(selectedAmount and hasText("0.417")).assertIsDisplayed()
         amount.performTouchInput { swipeUp(durationMillis = 1200) }
