@@ -56,11 +56,18 @@ fun Diary.revise(original: Food?, version: Food): Diary {
         .deleteRecipe(original.key)
 }
 
-fun Diary.suggestions(cat: Int, query: String, filter: Int): List<Food> {
+/** Foods to offer for the meal [cat], or for a recipe when it is null. */
+fun Diary.suggestions(cat: Int?, query: String, filter: Int): List<Food> {
     val recent = log.asReversed().map { it.portion.food }.distinct()
-    val counts = log.filter { it.category == cat }.groupingBy { it.portion.food }.eachCount()
+    val used =
+        if (cat != null) log.filter { it.category == cat }.map { it.portion.food }
+        else
+            log.map { it.portion.food } +
+                foods.filter { it.recipe && !it.deleted }.flatMap { r -> r.parts.map { it.food } }
+    val counts = used.groupingBy { it }.eachCount()
     val starters =
-        if (cat < 2) listOf("cup", "egg", "bowl", "apple", "milk")
+        if (cat == null) emptyList()
+        else if (cat < 2) listOf("cup", "egg", "bowl", "apple", "milk")
         else listOf("gravy", "rice", "plate", "tikka", "bowl")
     val pool = foods.filterNot { it.deleted }.matched(query)
     if (query.isNotBlank() && filter == 0) return pool
@@ -78,6 +85,14 @@ fun Diary.suggestions(cat: Int, query: String, filter: Int): List<Food> {
                     .thenByDescending { it.key in favorites }
             )
     }
+}
+
+/** [key] and every recipe that uses it, directly or through another recipe. */
+internal fun Diary.dependents(key: String): Set<String> {
+    val found = mutableSetOf(key)
+    // Ingredients always precede their parents.
+    foods.forEach { f -> if (f.parts.any { it.food in found }) found += f.key }
+    return found
 }
 
 data class Contribution(
