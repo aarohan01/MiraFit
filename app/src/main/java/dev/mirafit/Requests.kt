@@ -56,7 +56,8 @@ fun Diary.applyRequest(r: Request): Diary {
             }
             "recipe" ->
                 copy(
-                    foods = foods + recipe(r.name, r.parts, r.count, r.unit, r.grams, "req_" + r.id)
+                    foods = (foods + recipe(r.name, r.parts, r.count, r.unit, r.grams, "req_" + r.id))
+                        .withRecipeWeights()
                 )
             "food" -> {
                 require(r.source.isNotBlank() && r.nutrition != null)

@@ -101,30 +101,51 @@ class ReviewFixesTest {
     }
 
     @Test
-    fun servingUnitsConvertOnlyTheSameKind() {
+    fun anAddedWeightBringsAllWeightsAndAnAddedVolumeAllVolumes() {
         val serving = ServingUnits()
         assertEquals(UnitAmount("g", 100.0), serving.reference)
         serving.add()
-        assertFalse("g" in serving.free)
-        serving.choose("oz")
-        assertEquals(100 / 28.35, serving.amount, 1e-9)
+        assertFalse("g" in serving.free || "oz" in serving.free)
+        assertTrue("cup" in serving.free && "ml" in serving.free)
+        val oz = serving.converted(serving.added.single()).single()
+        assertEquals("oz", oz.unit)
+        assertEquals(100 / 28.35, oz.amount, 1e-9)
         serving.choose("cup")
         assertEquals(1.0, serving.amount, 0.0)
         serving.add()
-        serving.choose("tbsp")
-        assertEquals(16.0, serving.amount, 1e-9)
+        assertEquals(listOf("unit"), serving.free)
+        assertEquals(
+            mapOf("ml" to 240.0, "fl oz" to 8.0, "tsp" to 48.0, "tbsp" to 16.0),
+            serving.converted(serving.added.last()).associate { it.unit to it.amount },
+        )
         val food = Food(name = "Yogurt", n = Nutrition(60.0), units = serving.units()).withPortions()
         assertEquals("g", food.units.keys.first())
         assertEquals(240.0, food.units.getValue("ml"), 1e-9)
         assertEquals(8.0, food.units.getValue("fl oz"), 1e-9)
-        assertEquals(listOf(UnitAmount("g", 100.0), UnitAmount("cup", 1.0)).toSet(),
-            food.servingUnits().filter { it.unit in setOf("g", "cup") }.toSet())
+        assertEquals(setOf(UnitAmount("g", 100.0), UnitAmount("cup", 1.0)), food.servingUnits().toSet())
         assertEquals(2, food.servingUnits().size)
-        // Removing the first amount leaves the next one as the reference.
+        // Without the first amount, the nutrition is for the next one.
         serving.remove(UnitAmount("g", 100.0))
         assertEquals(UnitAmount("cup", 1.0), serving.reference)
         serving.clear()
         assertNull(serving.reference)
+    }
+
+    @Test
+    fun everyWeightAndEveryVolumeConverts() {
+        for (kind in listOf(listOf("g", "oz"), listOf("ml", "fl oz", "tsp", "tbsp", "cup")))
+            for (unit in kind) {
+                val serving = ServingUnits(listOf(UnitAmount(unit, 2.0)))
+                assertEquals(unit, (kind - unit).toSet(), serving.converted(serving.added.single()).map { it.unit }.toSet())
+                val saved = Food(name = "Food", n = Nutrition(60.0), units = serving.units()).withPortions()
+                assertTrue(unit, saved.units.keys.containsAll(kind))
+                assertEquals(unit, listOf(UnitAmount(unit, 2.0)), saved.servingUnits())
+            }
+        assertEquals(1.0, equalAmount(mapOf("fl oz" to 1.0), "ml")!! / 30, 1e-9)
+        assertEquals(3.0, equalAmount(mapOf("tbsp" to 1.0), "tsp")!!, 1e-9)
+        // A weight says nothing about a volume, and a count converts to neither.
+        assertNull(equalAmount(mapOf("g" to 100.0), "ml"))
+        assertNull(equalAmount(mapOf("unit" to 1.0), "g"))
     }
 }
 
@@ -219,6 +240,7 @@ class ReviewScreensTest {
         ui.onNodeWithText("Nutrition for 100 g").assertExists()
         tap("Add 100 g")
         ui.onNodeWithText("100 g").assertExists()
+        ui.onNodeWithText("= 3.53 oz").assertExists()
         // The entry row now sits below the list with another unit.
         assertTrue(
             ui.onNodeWithTag("unit entry").fetchSemanticsNode().positionInRoot.y >
@@ -229,6 +251,7 @@ class ReviewScreensTest {
         ui.waitUntil(20000) { shown("Add 1 cup") }
         tap("Add 1 cup")
         ui.onNodeWithText("= 1 cup").assertExists()
+        ui.onNodeWithText("= 240 mL · 8 fl oz · 48 tsp · 16 tbsp").assertExists()
         for ((label, value) in listOf("Calories (kcal)" to "60", "Protein (g)" to "10", "Carbs (g)" to "4", "Fat (g)" to "0"))
             ui.onNodeWithText(label).performScrollTo().performTextInput(value)
         ui.onNodeWithContentDescription("Back").performClick()
@@ -236,6 +259,8 @@ class ReviewScreensTest {
         ui.onNodeWithText("Keep editing").performClick()
         assertFalse(shown("Still needed"))
         tap("Save ingredient")
+        waitFor("Add a photo?")
+        ui.onNodeWithText("Save without a photo").performClick()
         waitFor("Ingredient saved")
         val food = saved().foods.last()
         assertEquals(100.0, food.units.getValue("g"), 0.0)
