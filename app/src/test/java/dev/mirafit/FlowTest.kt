@@ -312,7 +312,7 @@ class FlowTest {
         tap("Save readings")
         waitFor("Undo")
         text("Reports").performClick()
-        ui.onNodeWithText("Steps  7,400").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("7,400").performScrollTo().assertIsDisplayed()
         text("Undo").assertDoesNotExist()
     }
 
@@ -463,13 +463,20 @@ class FlowTest {
         ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days").assertExists()
         captureSearch("Reports-nutrition")
         // Today is unfinished, so five of the six logged days count.
-        text("1,270 kcal a day").assertExists()
-        text("Intake   ·   Average").assertExists()
-        tap("Daily")
-        text("Intake   ·   Average").assertDoesNotExist()
-        averageChoice().performScrollTo().performClick()
+        fun averages() = ui.onAllNodesWithText("1,270 kcal")
+        averages().onFirst().assertExists()
+        // Both are on at first. Either can go off, but never both.
+        chartButton("Actual").assertIsOn()
+        chartButton("Average").assertIsOn().performClick().assertIsOff()
+        averages().assertCountEquals(0)
+        chartButton("Actual").performClick().assertIsOn()
+        captureSearch("Reports-nutrition-actual")
+        chartButton("Average").performClick()
+        chartButton("Actual").performClick().assertIsOff()
+        chartButton("Average").performClick().assertIsOn()
+        averages().onFirst().assertExists()
         captureSearch("Reports-nutrition-average")
-        tap("Both")
+        chartButton("Actual").performClick()
         tap("Trends")
         val chart = ui.onNodeWithContentDescription("Weight trend graph, 6 recorded days")
         chart.reveal().assertIsDisplayed()
@@ -481,7 +488,7 @@ class FlowTest {
         text("Trends").assertIsNotDisplayed()
         captureSearch("Reports-weight-year")
         text("Trends").performScrollTo()
-        averageChoice().performScrollTo().performClick()
+        chartButton("Actual").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Weight trend graph, 5 recorded days").reveal().assertIsDisplayed()
         captureSearch("Reports-weight-year-average")
         // Day has no average, so the choice goes away and the reading stays.
@@ -490,7 +497,7 @@ class FlowTest {
         ui.onNodeWithContentDescription("Weight trend graph, 1 recorded days").assertExists()
         tap("Year")
         text("Trends").performScrollTo()
-        tap("Both")
+        chartButton("Actual").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Report options").performScrollTo().performClick()
         text("Custom range").performClick()
         text("Report dates").assertIsDisplayed()
@@ -500,7 +507,7 @@ class FlowTest {
         text("Report dates").assertDoesNotExist()
     }
 
-    private fun averageChoice() = ui.onNode(hasText("Average") and isSelectable())
+    private fun chartButton(name: String) = ui.onNode(hasText(name) and isToggleable())
 
     @Test
     fun reportsCompareWithTheEarlierPeriodAndShortenTheDayList() {
@@ -521,8 +528,8 @@ class FlowTest {
         waitFor("Breakfast")
         text("Reports").performClick()
         tap("Week")
-        text("8,000 a day").assertIsDisplayed()
-        text("Average · 25% more than the period before").assertIsDisplayed()
+        ui.onAllNodesWithText("8,000").onFirst().assertIsDisplayed()
+        text("25% more than the period before").assertIsDisplayed()
         captureSearch("Reports-week-summary")
 
         tap("Month")
@@ -600,22 +607,20 @@ class FlowTest {
 
         // Sliding along a chart reads its days and leaves the page where it is.
         val chart = ui.onNodeWithContentDescription("Steps graph, 7 recorded days").reveal()
-        text("Steps  6,000").assertExists()
+        text("6,000").assertExists()
         chart.performTouchInput {
             down(Offset(left + 8f, centerY))
             moveTo(Offset(left + 80f, centerY))
             moveTo(center)
         }
-        ui.onNodeWithTag("Chart bubble").assertExists()
-        text("Steps  6,270").assertExists()
+        text("6,270").assertExists()
         Assert.assertTrue(android.view.HapticFeedbackConstants.SEGMENT_TICK in lastHaptics())
         captureSearch("Reports-chart-slide")
         chart.performTouchInput {
             moveTo(Offset(right - 8f, centerY))
             up()
         }
-        ui.onNodeWithTag("Chart bubble").assertDoesNotExist()
-        text("Steps  6,000").assertExists()
+        text("6,000").assertExists()
         text(reportLabel(ReportPeriod.WEEK)).assertExists()
 
         // A tap on the dates returns to today.
@@ -657,14 +662,14 @@ class FlowTest {
         val total = ui.onNode(hasText("Total") and isSelectable())
         val active = ui.onNode(hasText("Active") and isSelectable())
         total.reveal().assertIsSelected()
-        text("Total  2,150 kcal").assertExists()
-        text("Active  310 kcal").assertExists()
+        text("2,150 kcal").assertExists()
+        text("310 kcal").assertExists()
         captureSearch("Reports-calories-total")
         active.performClick()
         active.assertIsSelected()
         total.assertIsNotSelected()
-        text("Total  2,150 kcal").assertDoesNotExist()
-        text("Active  310 kcal").assertExists()
+        text("2,150 kcal").assertDoesNotExist()
+        text("310 kcal").assertExists()
         captureSearch("Reports-calories-active-only")
 
         // The choice stays while moving between weeks.
@@ -673,7 +678,7 @@ class FlowTest {
         active.reveal().assertIsSelected()
         total.performClick()
         total.assertIsSelected()
-        text("Total  2,150 kcal").assertExists()
+        text("2,150 kcal").assertExists()
     }
 
     @Test

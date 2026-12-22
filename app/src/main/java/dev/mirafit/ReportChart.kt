@@ -8,12 +8,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -32,14 +29,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -58,8 +53,11 @@ internal data class ChartValue(
     val markerOnly: Boolean = false,
 )
 
-/** Either one number for the whole chart or a line of moving averages. */
-internal data class ChartAverage(val flat: Double? = null, val line: List<ChartValue> = emptyList())
+/** A line of moving averages, or without one, the [mean] of the whole period drawn as a flat line. */
+internal data class ChartAverage(val mean: Double, val line: List<ChartValue> = emptyList()) {
+    val flat: Double?
+        get() = mean.takeIf { line.isEmpty() }
+}
 
 internal data class ChartTrack(
     val name: String,
@@ -120,53 +118,98 @@ internal fun monthLabelShift(days: Int, neighbourDays: Int, dayWidth: Float, lab
     return if (missing > 8f) null else missing.coerceAtLeast(0f)
 }
 
+@Composable
+private fun ChartButton(
+    name: String,
+    color: Color,
+    chosen: Boolean,
+    modifier: Modifier,
+    line: Boolean = false,
+    mark: Color = color,
+) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.clip(ControlShape)
+            .background(if (chosen) color.copy(alpha = .18f) else Color.Transparent)
+            .border(1.dp, if (chosen) color else muted.copy(alpha = .3f), ControlShape)
+            .then(modifier)
+            .heightIn(min = 44.dp).padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ChartMark(mark, line)
+        Text(name, color = if (chosen) color else muted, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** A dot stands for readings and a short line for an average. */
+@Composable
+private fun ChartMark(color: Color, line: Boolean) {
+    Box((if (line) Modifier.size(14.dp, 3.dp) else Modifier.size(10.dp)).background(color, CircleShape))
+}
+
 /** The first name shows the whole chart. Each other name shows only its own track. */
 @Composable
 private fun ChartChoice(tracks: List<ChartTrack>, focus: String?, choose: (String?) -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         tracks.forEachIndexed { index, track ->
             val name = if (index == 0) null else track.name
             val chosen = focus == name
-            Row(
-                Modifier.clip(ControlShape)
-                    .background(if (chosen) track.color.copy(alpha = .18f) else Color.Transparent)
-                    .border(1.dp, if (chosen) track.color else muted.copy(alpha = .3f), ControlShape)
-                    .selectable(chosen, role = Role.RadioButton) { choose(name) }
-                    .heightIn(min = 44.dp).padding(horizontal = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(10.dp).background(track.color, CircleShape))
-                Text(track.name, color = if (chosen) track.color else muted,
-                    style = MaterialTheme.typography.labelMedium)
-            }
+            ChartButton(track.name, track.color, chosen,
+                Modifier.selectable(chosen, role = Role.RadioButton) { choose(name) })
         }
     }
 }
 
-/** Date and values above the finger while it moves along a chart. */
+/** Turns the readings and their average on or off in every chart. One of them always stays on. */
 @Composable
-private fun ChartBubble(text: AnnotatedString, center: () -> Float) {
-    Surface(
-        Modifier
-            .layout { measurable, constraints ->
-                val bubble = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                layout(constraints.maxWidth, 0) {
-                    val x = (constraints.maxWidth * center() - bubble.width / 2f).roundToInt()
-                    bubble.place(
-                        x.coerceIn(0, (constraints.maxWidth - bubble.width).coerceAtLeast(0)),
-                        -bubble.height - 4.dp.roundToPx(),
-                    )
-                }
-            }
-            .clearAndSetSemantics { testTag = "Chart bubble" },
-        shape = ControlShape,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 4.dp,
+internal fun ChartViewButtons(view: ChartView, choose: (ChartView) -> Unit) {
+    val color = MaterialTheme.colorScheme.primary
+    val readings = view != ChartView.AVERAGE
+    val average = view != ChartView.ACTUAL
+    val off = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f)
+    val tint = averageTint(color)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChartButton("Actual", color, readings, Modifier.toggleable(readings, role = Role.Checkbox) {
+            if (average) choose(if (it) ChartView.BOTH else ChartView.AVERAGE)
+        }, mark = if (readings) color else off)
+        ChartButton("Average", tint, average, Modifier.toggleable(average, role = Role.Checkbox) {
+            if (readings) choose(if (it) ChartView.BOTH else ChartView.ACTUAL)
+        }, line = true, mark = if (average) tint else off)
+    }
+}
+
+/** An average wears a stronger shade of its chart's own color. */
+@Composable
+private fun averageTint(color: Color): Color = lerp(color, MaterialTheme.colorScheme.onSurface, .55f)
+
+private data class ChartFigure(val name: String, val value: String, val color: Color, val line: Boolean = false)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChartFigures(figures: List<ChartFigure>) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium)
+        figures.forEach { figure ->
+            Column {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ChartMark(figure.color, figure.line)
+                    Text(figure.name, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium)
+                }
+                Text(
+                    figure.value,
+                    style = if (figures.size > 2) MaterialTheme.typography.titleMedium
+                        else MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
     }
 }
 
@@ -187,12 +230,11 @@ internal fun ReportChart(
     subtitle: String? = null,
     focus: String? = null,
     onFocus: ((String?) -> Unit)? = null,
-    view: ChartView = ChartView.DAILY,
-    averageUnit: String = " a day",
+    view: ChartView = ChartView.ACTUAL,
     loading: Boolean = false,
 ) {
     val shown = if (focus == null) tracks else tracks.filter { it.name == focus }
-    val averaged = if (view == ChartView.DAILY) emptyList() else shown.filter { it.average != null }
+    val averaged = if (view == ChartView.ACTUAL) emptyList() else shown.filter { it.average != null }
     val onlyAverage = view == ChartView.AVERAGE
     // Without the daily readings, a finger can still follow a line of moving averages.
     val onLine = onlyAverage && averaged.any { it.average!!.line.isNotEmpty() }
@@ -200,7 +242,8 @@ internal fun ReportChart(
         .map { it.day }.distinct().sorted()
     var selected by remember(start, end, title, days) { mutableStateOf(days.lastOrNull()) }
     val byMonth = monthlyValues && !onLine
-    val format = remember(byMonth) { DateTimeFormatter.ofPattern(if (byMonth) "MMM yyyy" else "MMM d") }
+    val format = remember(byMonth) { DateTimeFormatter.ofPattern(if (byMonth) "MMM yyyy" else "EEE, MMM d") }
+    val edgeFormat = remember { DateTimeFormatter.ofPattern("MMM d") }
     val monthCount = ChronoUnit.MONTHS.between(start.withDayOfMonth(1), end.withDayOfMonth(1)).toInt() + 1
     fun slot(date: LocalDate): Long = if (monthlyValues) ChronoUnit.MONTHS.between(start, date)
         else ChronoUnit.DAYS.between(start, date)
@@ -208,57 +251,33 @@ internal fun ReportChart(
     fun linePlace(date: LocalDate): Float = slot(date) +
         if (monthlyValues) (date.dayOfMonth - .5f) / date.lengthOfMonth() else .5f
     fun place(date: LocalDate): Float = if (onLine) linePlace(date) else slot(date) + .5f
-    val ink = MaterialTheme.colorScheme.onSurface
-    fun averageColor(track: ChartTrack) = if (shown.count { it.average != null } > 1) lerp(track.color, ink, .45f) else ink
-    fun averageName(track: ChartTrack): String {
-        val name = if (track.average?.flat != null) "Average" else "7-day average"
-        return if (shown.count { it.average != null } > 1) track.name + " " + name.replaceFirstChar { it.lowercase() } else name
-    }
-    fun readings(day: LocalDate): List<Triple<String, Color, ChartValue>> = buildList {
-        if (!onLine) shown.forEach { track ->
-            track.values.firstOrNull { it.day == day }?.let { add(Triple(track.name, track.color, it)) }
-        }
-        if (onLine || !monthlyValues) averaged.forEach { track ->
-            track.average!!.line.firstOrNull { it.day == day }
-                ?.let { add(Triple(averageName(track), averageColor(track), it)) }
-        }
-    }
+    val compare = shown.size > 1
+    fun averageName(track: ChartTrack, name: String): String =
+        if (compare) track.name + " " + name.replaceFirstChar { it.lowercase() } else name
     // All views share one scale, so the average stays at the same height when the view changes.
     val minMax = shown.flatMap { it.values }.map { it.value } + listOfNotNull(target) +
         shown.mapNotNull { it.average }.flatMap { average -> average.line.map { it.value } + listOfNotNull(average.flat) }
+    val readable = !onlyAverage || onLine
     Panel {
-        Heading(title)
+        val index = days.indexOf(selected)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Heading(title) }
+            if (readable && index >= 0) {
+                IconButton({ selected = days[index - 1] }, enabled = index > 0) {
+                    Icon(Icons.Default.KeyboardArrowLeft, "Previous reading")
+                }
+                IconButton({ selected = days[index + 1] }, enabled = index < days.lastIndex) {
+                    Icon(Icons.Default.KeyboardArrowRight, "Next reading")
+                }
+            }
+        }
         subtitle?.let { Hint(it) }
         if (tracks.all { it.values.isEmpty() }) {
             Hint(empty)
             return@Panel
         }
-        // A chart that compares two readings keeps its averages in the legend.
-        val summary = shown.singleOrNull { it.summary != null }?.summary
-        summary?.let {
-            Text(
-                label(it.average) + averageUnit,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Hint(listOfNotNull("Average", it.change).joinToString(" · "))
-        }
         if (loading) Hint("Loading earlier readings…")
         if (onFocus != null) ChartChoice(tracks, focus, onFocus)
-        val names = if (onlyAverage || onFocus != null || tracks.size == 1 && averaged.isEmpty()) emptyList()
-            else shown.map { it.name to it.color }
-        val averages = averaged.map { track ->
-            val number = track.average!!.flat?.takeIf { summary == null }?.let { " " + label(it) + averageUnit }.orEmpty()
-            averageName(track) + number to averageColor(track)
-        }
-        if (names.size + averages.size > 0) {
-            Text(buildAnnotatedString {
-                (names + averages).forEachIndexed { index, (name, color) ->
-                    if (index > 0) append("   ·   ")
-                    withStyle(SpanStyle(color = color)) { append(name) }
-                }
-            }, style = MaterialTheme.typography.labelMedium)
-        }
         if (onlyAverage && averaged.isEmpty()) {
             Hint("An average needs at least two finished days.")
             return@Panel
@@ -266,6 +285,35 @@ internal fun ReportChart(
         if (days.isEmpty()) {
             Hint("No " + shown.joinToString(" or ") { it.name.lowercase() } + " readings for these dates.")
             return@Panel
+        }
+        val day = selected?.takeIf { readable }
+        val dayName = day?.format(format)
+        if (dayName != null && (compare || onLine)) Text(dayName, style = MaterialTheme.typography.labelLarge)
+        val points = if (onlyAverage || day == null) emptyList()
+            else shown.mapNotNull { track -> track.values.firstOrNull { it.day == day }?.let { track to it } }
+        ChartFigures(
+            points.map { (track, point) ->
+                ChartFigure(if (compare) track.name else dayName.orEmpty(), label(point.value), track.color)
+            } + averaged.map { track ->
+                val average = track.average!!
+                val color = averageTint(track.color)
+                // A month's bar has no single 7-day average, so it stands beside the mean of the period.
+                if (average.line.isEmpty() || byMonth)
+                    ChartFigure(averageName(track, "Average"), label(average.mean), color, line = true)
+                else ChartFigure(
+                    averageName(track, "7-day average"),
+                    average.line.firstOrNull { it.day == day }?.let { label(it.value) } ?: "—",
+                    color,
+                    line = true,
+                )
+            }
+        )
+        averaged.singleOrNull { it.summary != null }?.let { track ->
+            val summary = track.summary!!
+            val period = if (track.average!!.line.isEmpty() || byMonth) null
+                else "Period average " + label(summary.average)
+            listOfNotNull(period, summary.change).takeIf { it.isNotEmpty() }
+                ?.let { Hint(it.joinToString(" · ").replaceFirstChar(Char::uppercase)) }
         }
         val high = minMax.maxOrNull() ?: 0.0
         val low = minMax.minOrNull() ?: 0.0
@@ -277,10 +325,11 @@ internal fun ReportChart(
         val axis = MaterialTheme.colorScheme.outlineVariant
         val guide = MaterialTheme.colorScheme.onSurfaceVariant
         val targetColor = MaterialTheme.colorScheme.tertiary
+        val card = MaterialTheme.colorScheme.surface
+        val averageColors = averaged.associate { it.name to averageTint(it.color) }
         val haptics = LocalHapticFeedback.current
-        var touching by remember { mutableStateOf(false) }
         val pick by rememberUpdatedState { fraction: Float ->
-            val nearest = if (onlyAverage && !onLine) selected
+            val nearest = if (!readable) selected
                 else days.minByOrNull { kotlin.math.abs(place(it) - fraction * slots) }
             if (nearest != selected) {
                 selected = nearest
@@ -289,7 +338,6 @@ internal fun ReportChart(
                 )
             }
         }
-        val readable by rememberUpdatedState(!onlyAverage || onLine)
         // The guide line glides between readings while the finger moves.
         val marker = animateFloatAsState(
             selected?.let { place(it) / slots } ?: 0f,
@@ -316,12 +364,7 @@ internal fun ReportChart(
                             .pointerInput(Unit) { detectTapGestures { pick(it.x / size.width) } }
                             .pointerInput(Unit) {
                                 detectHorizontalDragGestures(
-                                    onDragStart = {
-                                        touching = readable
-                                        pick(it.x / size.width)
-                                    },
-                                    onDragEnd = { touching = false },
-                                    onDragCancel = { touching = false },
+                                    onDragStart = { pick(it.x / size.width) },
                                 ) { change, _ ->
                                     change.consume()
                                     pick(change.position.x / size.width)
@@ -360,6 +403,13 @@ internal fun ReportChart(
                         }
                         val barCount = if (overlayBars) 1 else shown.count { it.bars }.coerceAtLeast(1)
                         val barWidth = (step * .72f / barCount).coerceAtMost(28.dp.toPx())
+                        // A flat average runs behind the bars, so it never cuts them apart.
+                        averaged.forEach { track ->
+                            track.average!!.flat?.let {
+                                drawLine(averageColors.getValue(track.name), Offset(0f, y(it)), Offset(size.width, y(it)),
+                                    1.5.dp.toPx(), StrokeCap.Round)
+                            }
+                        }
                         var barIndex = 0
                         if (!onlyAverage) shown.forEach { track ->
                             val values = track.values.sortedBy { it.day }
@@ -368,7 +418,7 @@ internal fun ReportChart(
                                 values.forEach { point ->
                                     val base = y(lower)
                                     val top = y(point.value)
-                                    val color = track.color.copy(alpha = if (point.day == selected) 1f else .78f)
+                                    val color = track.color.copy(alpha = if (point.day == selected) 1f else .62f).compositeOver(card)
                                     if (point.markerOnly && shown.size > 1) {
                                         drawCircle(color, 3.dp.toPx(), Offset(x(point.day), top))
                                     } else {
@@ -384,10 +434,10 @@ internal fun ReportChart(
                             } else {
                                 values.zipWithNext().forEach { (a, b) ->
                                     drawLine(
-                                        track.color,
+                                        track.color.copy(alpha = .7f),
                                         Offset(x(a.day), y(a.value)),
                                         Offset(x(b.day), y(b.value)),
-                                        2.dp.toPx(),
+                                        1.5.dp.toPx(),
                                     )
                                 }
                                 values.forEach { point ->
@@ -400,20 +450,19 @@ internal fun ReportChart(
                             }
                         }
                         averaged.forEach { track ->
-                            val color = averageColor(track)
-                            track.average!!.flat?.let {
-                                drawLine(color, Offset(0f, y(it)), Offset(size.width, y(it)), 2.dp.toPx())
-                            }
-                            val line = track.average.line
-                            line.zipWithNext().forEach { (a, b) ->
-                                drawLine(
-                                    color,
-                                    Offset(step * linePlace(a.day), y(a.value)),
-                                    Offset(step * linePlace(b.day), y(b.value)),
-                                    2.dp.toPx(),
-                                    StrokeCap.Round,
-                                )
-                            }
+                            val color = averageColors.getValue(track.name)
+                            val line = track.average!!.line
+                            // The card's color around the line keeps it clear of the readings beneath.
+                            for ((paint, width) in listOf(card.copy(alpha = .7f) to 6.dp, color to 3.dp))
+                                line.zipWithNext().forEach { (a, b) ->
+                                    drawLine(
+                                        paint,
+                                        Offset(step * linePlace(a.day), y(a.value)),
+                                        Offset(step * linePlace(b.day), y(b.value)),
+                                        width.toPx(),
+                                        StrokeCap.Round,
+                                    )
+                                }
                             line.singleOrNull()?.let {
                                 drawCircle(color, 2.4.dp.toPx(), Offset(step * linePlace(it.day), y(it.value)))
                             }
@@ -422,46 +471,33 @@ internal fun ReportChart(
                             }
                         }
                     }
-                    if (touching) selected?.let { day ->
-                        ChartBubble(
-                            buildAnnotatedString {
-                                append(day.format(format))
-                                append("\n")
-                                readings(day).forEachIndexed { index, (name, color, point) ->
-                                    if (index > 0) append("  ·  ")
-                                    withStyle(SpanStyle(color = color)) {
-                                        append(name + " " + label(point.value))
-                                    }
-                                }
-                            },
-                        ) { marker.value }
-                    }
                 }
                 if (monthLabels) {
-                    val month = DateTimeFormatter.ofPattern("MMM")
+                    // A year has room for one letter under every month.
+                    val letters = monthCount > 6
+                    val month = DateTimeFormatter.ofPattern(if (letters) "MMMMM" else "MMM")
+                    val fullMonth = DateTimeFormatter.ofPattern("MMMM yyyy")
                     val spans = monthSpans(start, end)
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val width = maxWidth
-                        val labelWidth = 24.dp * LocalDensity.current.fontScale
-                        val compactTicks = monthCount > 6 && width / monthCount < labelWidth
+                        val dayWidth = maxWidth.value / slots
+                        val labelWidth = (if (letters) 10 else 24) * LocalDensity.current.fontScale
                         Row(Modifier.fillMaxWidth()) {
                             spans.forEachIndexed { index, (date, length) ->
                                 // Daily charts can start or stop partway through a month.
                                 val weight = if (monthlyValues) 1f else length.toFloat()
-                                val edge = !monthlyValues && !compactTicks && spans.size > 1
-                                val dayWidth = width.value / slots
+                                val edge = !monthlyValues && spans.size > 1
                                 val shift = when {
-                                    compactTicks && index % 2 == 0 -> null
                                     edge && index == 0 ->
-                                        monthLabelShift(length, spans[1].second, dayWidth, labelWidth.value)?.let { -it }
+                                        monthLabelShift(length, spans[1].second, dayWidth, labelWidth)?.let { -it }
                                     edge && index == spans.lastIndex ->
-                                        monthLabelShift(length, spans[index - 1].second, dayWidth, labelWidth.value)
+                                        monthLabelShift(length, spans[index - 1].second, dayWidth, labelWidth)
                                     else -> 0f
                                 }
                                 Text(
                                     if (shift != null) date.format(month) else "",
                                     Modifier.weight(weight).offset(x = (shift ?: 0f).dp)
-                                        .wrapContentWidth(unbounded = true),
+                                        .wrapContentWidth(unbounded = true)
+                                        .semantics { contentDescription = date.format(fullMonth) },
                                     textAlign = TextAlign.Center,
                                     maxLines = 1,
                                     style = MaterialTheme.typography.labelSmall,
@@ -471,35 +507,20 @@ internal fun ReportChart(
                     }
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(start.format(format), style = MaterialTheme.typography.labelSmall)
-                        if (end != start) Text(end.format(format), style = MaterialTheme.typography.labelSmall)
+                        Text(start.format(edgeFormat), style = MaterialTheme.typography.labelSmall)
+                        if (end != start) Text(end.format(edgeFormat), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
         }
         if (target != null) Hint(targetName + " · " + label(target))
-        if (readable) selected?.let { day ->
-            val index = days.indexOf(day)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ selected = days[index - 1] }, enabled = index > 0) {
-                    Icon(Icons.Default.KeyboardArrowLeft, "Previous reading")
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(day.format(format), style = MaterialTheme.typography.labelLarge)
-                    readings(day).forEach { (name, color, point) ->
-                        Text(
-                            name + "  " + label(point.value),
-                            color = color,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        point.detail?.let { Hint(it) }
-                    }
-                }
-                IconButton({ selected = days[index + 1] }, enabled = index < days.lastIndex) {
-                    Icon(Icons.Default.KeyboardArrowRight, "Next reading")
-                }
+        val details = points.mapNotNull { (track, point) -> point.detail?.let { track.name to it } } +
+            averaged.mapNotNull { track ->
+                track.average!!.line.takeIf { !byMonth }?.firstOrNull { it.day == day }?.detail
+                    ?.let { averageName(track, "7-day average") to it }
             }
-        }
+        if (details.map { it.second }.distinct().size == 1) Hint(details.first().second)
+        else details.forEach { (name, detail) -> Hint("$name · $detail") }
     }
 }
 

@@ -268,9 +268,7 @@ fun Reports(
             }
         }
         if (averageKind(period, start, end) != AverageKind.NONE) {
-            Box(Modifier.semantics { testTag = "Report averages" }) {
-                Chips(ChartView.entries.map { it.label }, view.ordinal) { view = ChartView.entries[it] }
-            }
+            Box(Modifier.semantics { testTag = "Report averages" }) { ChartViewButtons(view) { view = it } }
         }
     }
     key(pager) {
@@ -286,7 +284,7 @@ fun Reports(
         ) { page ->
             val (from, until) = pages.dates(page)
             // One day has no average, so it always shows its reading.
-            val shownView = if (averageKind(period, from, until) == AverageKind.NONE) ChartView.DAILY else view
+            val shownView = if (averageKind(period, from, until) == AverageKind.NONE) ChartView.ACTUAL else view
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (section == 0) {
                     TrendReports(d, from, until, today, pages.day(page), period, style, health, shownView, weightEdit,
@@ -411,7 +409,8 @@ internal fun reportHealthSeries(
         }
 }
 
-internal enum class ChartView(val label: String) { DAILY("Daily"), AVERAGE("Average"), BOTH("Both") }
+/** What the charts show: the readings themselves, their average, or both. */
+internal enum class ChartView { ACTUAL, AVERAGE, BOTH }
 
 internal enum class AverageKind { NONE, FLAT, MOVING }
 
@@ -461,12 +460,13 @@ internal fun chartAverage(
     points: List<ChartValue>,
     start: LocalDate,
     end: LocalDate,
-): ChartAverage? = when (kind) {
-    AverageKind.NONE -> null
-    AverageKind.FLAT -> points.filter { it.day in start..end }.takeIf { it.size >= 2 }
-        ?.let { days -> ChartAverage(flat = days.sumOf { it.value } / days.size) }
-    AverageKind.MOVING -> movingAverage(points, start, end).takeIf { it.isNotEmpty() }
-        ?.let { ChartAverage(line = it) }
+): ChartAverage? {
+    val days = points.filter { it.day in start..end }
+    if (kind == AverageKind.NONE || days.size < 2) return null
+    return ChartAverage(
+        days.sumOf { it.value } / days.size,
+        if (kind == AverageKind.MOVING) movingAverage(points, start, end) else emptyList(),
+    )
 }
 
 internal fun Diary.recordWeight(day: LocalDate, kg: Double): Diary {
@@ -708,8 +708,7 @@ private fun WeightReports(
     val readings = all.filter { it.day >= start }
     val kind = averageKind(period, start, end, weight = true)
     val trend = if (kind == AverageKind.MOVING) weeklyWeightTrend(all, start, end) else emptyList()
-    val average = if (kind == AverageKind.MOVING) trend.takeIf { it.isNotEmpty() }?.let { ChartAverage(line = it) }
-        else chartAverage(kind, all, start, end)
+    val average = chartAverage(kind, all, start, end)?.let { if (trend.isEmpty()) it else it.copy(line = trend) }
     var edit by editing
     var expanded by remember(start, end) { mutableStateOf(false) }
     edit?.let { chosen ->
@@ -731,7 +730,6 @@ private fun WeightReports(
         scaleFromZero = false,
         monthLabels = monthLabels,
         view = view,
-        averageUnit = "",
         loading = HealthMetric.WEIGHT in timeline.pending,
     )
     val latest = readings.lastOrNull()
@@ -929,7 +927,6 @@ private fun TrendReports(
         monthLabels = monthLabels, monthlyValues = monthly,
         subtitle = if (monthly) "Average sleep by month" else "By wake date",
         view = view,
-        averageUnit = " a night",
         loading = HealthMetric.SLEEP in timeline.pending,
     )
     TextButton(openHealth) { Text("Open Health") }
