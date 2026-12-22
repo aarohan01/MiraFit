@@ -21,6 +21,10 @@ import org.robolectric.shadows.ShadowToast
 
 private val today: LocalDate = LocalDate.now()
 
+private val started = System.currentTimeMillis()
+
+private fun trace(line: String) = println("AT " + (System.currentTimeMillis() - started) / 1000 + "s " + line)
+
 private fun note(line: String) {
     println("PROBE| $line")
     File("build/previews/probe.txt").apply { parentFile!!.mkdirs() }.appendText(line + "\n")
@@ -75,14 +79,15 @@ abstract class ReviewBase {
 
     fun shown(s: String, part: Boolean = false) = ui.onAllNodesWithText(s, substring = part).fetchSemanticsNodes().isNotEmpty()
     fun waitFor(s: String, part: Boolean = false) = ui.waitUntil(20000) { shown(s, part) }
-    fun tap(s: String) { ui.onAllNodesWithText(s).onFirst().let { runCatching { ui.reveal(it) }; it.performClick() }; ui.waitForIdle() }
-    fun icon(s: String) { ui.onAllNodesWithContentDescription(s).onFirst().let { runCatching { ui.reveal(it) }; it.performClick() }; ui.waitForIdle() }
+    fun tap(s: String) { trace("tap $s"); ui.onAllNodesWithText(s).onFirst().let { runCatching { ui.reveal(it) }; it.performClick() }; ui.waitForIdle() }
+    fun icon(s: String) { trace("icon $s"); ui.onAllNodesWithContentDescription(s).onFirst().let { runCatching { ui.reveal(it) }; it.performClick() }; ui.waitForIdle() }
     fun tab(s: String) { ui.onNode(hasText(s) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick(); ui.waitForIdle() }
     fun back() { ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle() }
 
     /** Draws every window, so dialogs and sheets show too. */
     @Suppress("UNCHECKED_CAST")
     fun snap(name: String) {
+        trace("snap $name")
         ui.waitForIdle()
         val image = ui.runOnIdle {
             val type = Class.forName("android.view.WindowManagerGlobal")
