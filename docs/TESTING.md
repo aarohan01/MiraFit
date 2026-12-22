@@ -30,8 +30,9 @@
 1. Swipe right for the previous day and left for the next. The page should follow your finger with the other day beside it, and a short drag should spring back. Swipe left on Today and confirm it stays. Scroll down first and check that vertical scrolling still works and the position is kept.
 2. Drag and flick the week strip. It should glide, rest on whole days, and stop at Today without changing the open day. Tap a day several weeks back and confirm it slides in once.
 3. Scroll the strip away, then swipe the page. The strip should return to the selected day.
-4. With Health Connect allowed, swipe back three days at a normal pace. Activity should already be filled for days nearby, and returning to a day should not show dashes again. Open Sleep, tap Refresh sleep, go back, and check that the Diary agrees.
-5. Set App motion to Reduced and Off. Days should snap into place without sliding.
+4. Drag from the selected day along the strip. Each day should open with one light vibration, and the color should change at once. Repeat from another day after pressing it for a moment. Rest your finger at the left end and confirm it keeps going, slowly at first, and stops when you lift. A quick swipe should only scroll.
+5. With Health Connect allowed, swipe back three days at a normal pace. Activity should already be filled for days nearby, and returning to a day should not show dashes again. Open Sleep, tap Refresh sleep, go back, and check that the Diary agrees.
+6. Set App motion to Reduced and Off. Days should snap into place without sliding.
 
 ## Unreleased: Health Connect setup
 
