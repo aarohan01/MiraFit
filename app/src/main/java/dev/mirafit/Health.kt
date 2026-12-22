@@ -52,7 +52,7 @@ internal fun ManualReadings(d: Diary, shown: LocalDate, today: LocalDate, save: 
             }
             val typed = remember { mutableStateListOf<String>().apply { addAll(before) } }
             val labels = listOf(
-                "Weight (kg)", "Steps", "Active (kcal)", "Total burned (kcal)", "Sleep (hours)", "Sleep (minutes)",
+                "Weight (kg)", "Steps", "Active (kcal)", "Burned (kcal)", "Sleep (h)", "Sleep (min)",
             )
             // Two columns, or one when large text would break the labels.
             labels.indices.chunked(if (LocalDensity.current.fontScale > 1.2f) 1 else 2).forEach { row ->

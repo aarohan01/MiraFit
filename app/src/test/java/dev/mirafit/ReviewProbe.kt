@@ -215,12 +215,14 @@ class ReviewProbe : ReviewBase() {
             ui.onNode(hasSetTextAction() and hasText("Add ingredient")).performTextInput("rice"); waitFor("Your kitchen")
             ui.onAllNodesWithContentDescription("Add White Rice. • Cooked.").onFirst().performScrollTo().performClick(); snap("$prefix-n-new-3"); tap("Done"); snap("$prefix-n-new-4")
             icon("Change icon"); snap("$prefix-n-icons"); icon("Leaf"); snap("$prefix-n-new-5")
-            icon("Change icon"); tap("Use the automatic icon"); tap("Save recipe"); snap("$prefix-n-offer"); tap("Save without a photo"); waitFor("Lemon rice") }
+            icon("Change icon"); tap("Use the automatic icon"); tap("Save recipe"); snap("$prefix-n-offer"); tap("Save without a photo")
+            ui.waitUntil(5000) { ui.onAllNodesWithText("Save recipe").fetchSemanticsNodes().isEmpty() } }
         step("n-units") { tab("Kitchen"); icon("Add to Kitchen"); tap("New ingredient"); snap("$prefix-n-ingredient")
             tap("Add 100 g"); ui.reveal(ui.onNodeWithText("Amount & units")); snap("$prefix-n-units-1")
             ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("cup")); ui.onNodeWithText("cup").performClick(); ui.waitForIdle()
-            tap("Add 1 cup"); ui.reveal(ui.onNodeWithText("Amount & units")); snap("$prefix-n-units-2"); back() }
+            tap("Add 1 cup"); ui.reveal(ui.onNodeWithText("Amount & units")); snap("$prefix-n-units-2"); back(); tap("Discard") }
         step("n-settings") { tab("Settings"); ui.onNodeWithTag("Photo offer setting").performScrollTo(); snap("$prefix-n-settings") }
+        step("n-kitchen-photo") { tab("Kitchen"); ui.waitUntil(5000) { true }; Thread.sleep(500); ui.waitForIdle(); snap("$prefix-n-kitchen-photo") }
     }
 
     @Test fun nineDark() { load(quick()); nine("dark") }

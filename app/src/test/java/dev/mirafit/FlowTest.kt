@@ -444,8 +444,8 @@ class FlowTest {
         text("Diary").performClick()
         // The heart leads to Health, where a night can be typed for that day.
         ui.onNodeWithContentDescription("Open Health").reveal().performClick()
-        ui.onNode(hasSetTextAction() and hasText("Sleep (hours)")).performScrollTo().performTextInput("7")
-        ui.onNode(hasSetTextAction() and hasText("Sleep (minutes)")).performScrollTo().performTextInput("15")
+        ui.onNode(hasSetTextAction() and hasText("Sleep (h)")).performScrollTo().performTextInput("7")
+        ui.onNode(hasSetTextAction() and hasText("Sleep (min)")).performScrollTo().performTextInput("15")
         captureSearch("Health-manual-entries")
         tap("Save readings")
         waitFor("Undo")

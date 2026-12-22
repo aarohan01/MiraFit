@@ -287,14 +287,14 @@ class HealthSetupTest {
         fun field(label: String) = ui.onNode(hasSetTextAction() and hasText(label))
         ui.onNodeWithText("Save readings").assertIsNotEnabled()
         field("Weight (kg)").assertTextContains("80")
-        field("Sleep (hours)").assertTextContains("6")
-        field("Sleep (minutes)").assertTextContains("45").performTextReplacement("75")
+        field("Sleep (h)").assertTextContains("6")
+        field("Sleep (min)").assertTextContains("45").performTextReplacement("75")
         ui.onNodeWithText("Save readings").assertIsNotEnabled()
-        field("Sleep (minutes)").performTextReplacement("50")
+        field("Sleep (min)").performTextReplacement("50")
         field("Steps").performTextInput("9120")
         ui.onNodeWithText("Save readings").performScrollTo().assertIsEnabled().performClick()
         field("Steps").assertTextContains("9120")
-        field("Sleep (minutes)").assertTextContains("50")
+        field("Sleep (min)").assertTextContains("50")
         ui.onNodeWithText("Save readings").assertIsNotEnabled()
     }
 
