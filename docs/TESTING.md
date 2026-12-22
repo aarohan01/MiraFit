@@ -1,6 +1,6 @@
 # MiraFit verification
 
-## Unreleased: faster Reports and averages
+## 0.6.13 Reports and averages
 
 1. Open Reports → Year twice, closing the app in between. The first time, charts should fill one after another. The second time, they should appear at once. Note how long each takes.
 2. Revoke one Health Connect permission and reopen Reports. That chart should lose its synced readings. Grant it again and confirm they return.
@@ -10,14 +10,14 @@
 6. Scroll down in Trends and Nutrition. The period and dates should stay at the top, and the arrows and swipes should still work there.
 7. In Nutrition → Month, By day should list 7 days, with a button for the rest.
 
-## Adding ingredients to a recipe
+## 0.6.13 Adding ingredients to a recipe
 
 1. In Build recipe, tap Add ingredient and search for egg. Tap plus. The food stays in the list with a tick, and the ingredient count, calories, and protein show at the bottom. Tap the tick to take it out.
 2. Clear the search. Added ingredients come first, then Frequent, Recent, Recipes, and Favorites. Add one without typing, then change its amount and confirm it is not added twice.
 3. Scan a label from the search. After saving, the search is still open with the new ingredient ticked. Tap Done and save the recipe.
 4. Edit a recipe that another recipe uses. The other recipe should not be offered as an ingredient.
 
-## Swipe to delete and page edges
+## 0.6.13 Swipe to delete and page edges
 
 1. In the Diary, swipe a food left and let go once the phone vibrates. It should disappear with an Undo, and the day should stay. Undo it. A short swipe should spring back.
 2. On an earlier day, swipe right on a food for the previous day, and left on the calories card for the next day. Neither should delete anything.
@@ -25,13 +25,13 @@
 4. Open Build recipe with gesture and three-button navigation. Save recipe should sit fully above the bar, with and without the keyboard having been open.
 5. In Kitchen, compare the gaps on each side of the heart in Recipes, and check that the hearts line up in Favorites.
 
-## Diary Activity card
+## 0.6.13 Diary Activity card
 
 1. Tap the title, each reading, the burn bar, and an empty part of the card. Each tap should open Reports on the week ending that day.
 2. Tap the heart. Health should open with that day's readings, sources, and burn colors at the top. The heart's right edge should line up with the text of the calories card.
 3. Choose Log or refresh sleep, save a duration, and check it in the Diary and in Reports.
 
-## Diary day pages and week strip
+## 0.6.13 Diary day pages and week strip
 
 1. Swipe right for the previous day and left for the next. The page should follow your finger with the other day beside it, and a short drag should spring back. Swipe left on Today and confirm it stays. Scroll down first and check that vertical scrolling still works and the position is kept.
 2. Drag and flick the week strip. It should glide, rest on whole days, and stop at Today without changing the open day. Tap a day several weeks back and confirm it slides in once.
@@ -40,7 +40,7 @@
 5. With Health Connect allowed, swipe back three days at a normal pace. Activity should already be filled for days nearby, and returning to a day should not show dashes again. Tap the heart, then Log or refresh sleep and Refresh sleep, go back, and check that the Diary agrees.
 6. Set App motion to Reduced and Off. Days should snap into place without sliding.
 
-## Unreleased: Health Connect setup
+## 0.6.13 Health Connect setup
 
 1. Open MiraFit without Health Connect access. The offer should appear over the Diary. Choose **Not now**, relaunch, and confirm only the line in Activity remains.
 2. Press that line. Android should ask for all six metrics, sleep included, and older history. Note whether older history is on a second screen. Allow everything and confirm the import starts by itself.
@@ -49,7 +49,7 @@
 5. Press **Undo** on the result and confirm only the imported readings disappear.
 6. Remove all access in Health Connect and reopen MiraFit. The offer should appear once more. Refuse access twice, press again, and confirm the Health Connect settings open.
 
-## Unreleased: label scanning
+## 0.6.13 Label scanning
 
 1. In Kitchen, tap **+** and **Scan nutrition label**. Google's scanner should open. The first use needs internet to download it. Photograph a flat label and compare all five values and the serving amount.
 2. Repeat with a curved can or bottle, a tilted photo, and a small label. Note which values are missing or wrong.

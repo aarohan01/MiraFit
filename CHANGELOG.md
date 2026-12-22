@@ -1,6 +1,6 @@
 # MiraFit changelog
 
-## Unreleased
+## 0.6.13
 
 - Show each Reports chart as soon as its own readings arrive. Finished days are kept on the phone, so Year opens straight away and refreshes in the background.
 - Add Actual and Average buttons to every Reports chart, under its title. Both start on, either can be switched off, and each chart keeps its own choice. Calories burned has Total, Active, and Average. Week and Month show a flat average, and 3 mo and Year a 7-day line.
