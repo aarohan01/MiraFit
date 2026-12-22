@@ -17,6 +17,7 @@
 - Even out the space around the heart in Kitchen recipes, and line up the hearts when recipes and foods are listed together.
 - Slide between Diary days like Reports periods. The page follows the finger with the next day beside it, and a day tapped in the week strip slides in too.
 - Scroll the week strip sideways to earlier days. It stops at today, and the first of each month shows the month's name. Swiping on the strip scrolls it and no longer changes the day.
+- Open Reports from a tap anywhere on the Diary's Activity card, and line up its heart with the text of the cards. The heart opens Health, which now starts with the selected day's readings, their sources, the burn colors, and the sleep entry.
 - Drag along the week strip to move from day to day, with a light vibration at each one. Start on the selected day, or press another day for a moment first. The Diary follows the finger, and holding at the end of the strip keeps going to earlier days.
 - Show the Diary's Health Connect readings from the phone at once, read the days nearby early, and update each reading as it arrives.
 - Connect Health Connect with one press. It asks for every metric, sleep included, and for older history, then imports and saves all missing days up to yesterday. Saved and manual readings stay as they are, and Undo removes only what the import added.

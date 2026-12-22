@@ -11,6 +11,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import java.time.*
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlin.coroutines.*
 import kotlinx.coroutines.*
 
@@ -270,6 +272,7 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
         }
         Panel {
             Heading("Review or enter manually")
+            Hint(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
             Hint(input.source)
             input.sleepMinutes?.let { Hint("Sleep · " + HealthMetric.SLEEP.display(it)) }
             listOf("Weight (kg)", "Steps", "Active kcal", "Total kcal including active")

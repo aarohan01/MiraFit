@@ -25,13 +25,19 @@
 4. Open Build recipe with gesture and three-button navigation. Save recipe should sit fully above the bar, with and without the keyboard having been open.
 5. In Kitchen, compare the gaps on each side of the heart in Recipes, and check that the hearts line up in Favorites.
 
+## Diary Activity card
+
+1. Tap the title, each reading, the burn bar, and an empty part of the card. Each tap should open Reports on the week ending that day.
+2. Tap the heart. Health should open with that day's readings, sources, and burn colors at the top. The heart's right edge should line up with the text of the calories card.
+3. Choose Log or refresh sleep, save a duration, and check it in the Diary and in Reports.
+
 ## Diary day pages and week strip
 
 1. Swipe right for the previous day and left for the next. The page should follow your finger with the other day beside it, and a short drag should spring back. Swipe left on Today and confirm it stays. Scroll down first and check that vertical scrolling still works and the position is kept.
 2. Drag and flick the week strip. It should glide, rest on whole days, and stop at Today without changing the open day. Tap a day several weeks back and confirm it slides in once.
 3. Scroll the strip away, then swipe the page. The strip should return to the selected day.
 4. Drag from the selected day along the strip. Each day should open with one light vibration, and the color should change at once. Repeat from another day after pressing it for a moment. Rest your finger at the left end and confirm it keeps going, slowly at first, and stops when you lift. A quick swipe should only scroll.
-5. With Health Connect allowed, swipe back three days at a normal pace. Activity should already be filled for days nearby, and returning to a day should not show dashes again. Open Sleep, tap Refresh sleep, go back, and check that the Diary agrees.
+5. With Health Connect allowed, swipe back three days at a normal pace. Activity should already be filled for days nearby, and returning to a day should not show dashes again. Tap the heart, then Log or refresh sleep and Refresh sleep, go back, and check that the Diary agrees.
 6. Set App motion to Reduced and Off. Days should snap into place without sliding.
 
 ## Unreleased: Health Connect setup
@@ -91,7 +97,7 @@
 ## 0.6.5 on the Galaxy
 
 1. In Settings → Diary health summary, try **Off**, **2×2**, and **Compact row**. Reopen the app and confirm the choice persists. Test the compact row at large font sizes.
-2. Read Steps, Sleep, Workout calories and Total burned on a recent completed day. Tap a tile to check source and date. Compare that specific day in Health Connect, Zepp and Google Fit. Grant and revoke one metric permission and check its message. Test overnight sleep and a recorded workout.
+2. Read Steps, Sleep, Workout calories and Total burned on a recent completed day. Tap the heart to check each source. Compare that specific day in Health Connect, Zepp and Google Fit. Grant and revoke one metric permission and check its message. Test overnight sleep and a recorded workout.
 3. Open Reports → Nutrition. Check Day, Week, Month and Custom. Tap a plot to inspect a day. Check that partial food logs remain visible and are excluded from the complete-day averages.
 4. In Reports → Weight, log a weight, edit the same date and confirm there's one reading for it. Enter a second date within seven days and check the average. Existing activity readings should remain intact.
 5. Check the recipe title hierarchy, one scanner per search state, and adding from the pinned SwiftKey search. Back and Done should preserve the draft.

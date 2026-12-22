@@ -247,6 +247,29 @@ class DiaryPagesTest {
     }
 
     @Test
+    fun theActivityHeartLinesUpWithTheTextOfTheCards() {
+        val heart = ui.onNodeWithContentDescription("Open Health", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val title = ui.onNodeWithText("Activity", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val edge = ui.onNodeWithText("1800 kcal", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.right
+        val screen = ui.runOnUiThread {
+            val view = ui.activity.window.decorView
+            android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+                .also { view.draw(android.graphics.Canvas(it)) }
+        }
+        // Compare what is drawn, because the icon has space of its own around the heart.
+        val card = screen.getPixel(heart.left.toInt() - 20, heart.center.y.toInt())
+        val drawn = (heart.left.toInt()..heart.right.toInt()).filter { x ->
+            (heart.top.toInt()..heart.bottom.toInt()).any { y -> screen.getPixel(x, y) != card }
+        }
+        val rows = (heart.top.toInt()..heart.bottom.toInt()).filter { y ->
+            (heart.left.toInt()..heart.right.toInt()).any { x -> screen.getPixel(x, y) != card }
+        }
+        val dp = ui.activity.resources.displayMetrics.density
+        Assert.assertEquals("Right edge", edge, drawn.max() + 1f, 1.5f * dp)
+        Assert.assertEquals("Level with the title", title.center.y, (rows.min() + rows.max()) / 2f, 2f * dp)
+    }
+
+    @Test
     fun addingFoodAfterASwipeUsesTheDayOnScreen() {
         pages.performTouchInput { swipe(Offset(left + 24f, top + 60f), Offset(right - 24f, top + 60f)) }
         ui.reveal(ui.onNodeWithText("Quick add")).performClick()

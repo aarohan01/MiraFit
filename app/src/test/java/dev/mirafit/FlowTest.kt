@@ -153,7 +153,8 @@ class FlowTest {
         ui.onNodeWithContentDescription("Open Health").reveal().performClick()
         text("Health Connect").assertExists()
         text("Manage permissions").assertExists()
-        text("Active calories").assertExists()
+        // Once for the selected day and once for the latest reading.
+        ui.onAllNodesWithText("Active calories").assertCountEquals(2)
         text("Total calories").assertExists()
         text("Read Health Connect").assertExists()
         text("Settings").performClick()
@@ -319,7 +320,7 @@ class FlowTest {
     @Test
     fun diaryHealthLayoutsAndReportsWeight() {
         waitFor("Breakfast")
-        ui.onNodeWithTag("Diary health grid").assertExists()
+        ui.onNodeWithTag("Diary health grid", useUnmergedTree = true).assertExists()
         text("Settings").performClick()
         val off = hasText("Off") and hasAnyAncestor(hasTestTag("Diary health layout settings"))
         ui.onNode(off).performScrollTo().performClick()
@@ -327,8 +328,8 @@ class FlowTest {
             ui.onAllNodes(off and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
         text("Diary").performClick()
-        ui.onNodeWithTag("Diary health grid").assertDoesNotExist()
-        ui.onNodeWithTag("Diary health compact").assertDoesNotExist()
+        ui.onNodeWithTag("Diary health grid", useUnmergedTree = true).assertDoesNotExist()
+        ui.onNodeWithTag("Diary health compact", useUnmergedTree = true).assertDoesNotExist()
         text("Settings").performClick()
         tap("Compact row")
         ui.waitUntil(10000) {
@@ -338,7 +339,7 @@ class FlowTest {
         }
         text("Diary").performClick()
         text("Undo").assertDoesNotExist()
-        val compact = ui.onNodeWithTag("Diary health compact").fetchSemanticsNode().boundsInRoot
+        val compact = ui.onNodeWithTag("Diary health compact", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val compactBar =
             ui.onNodeWithContentDescription("Burn breakdown unavailable", useUnmergedTree = true)
                 .fetchSemanticsNode().boundsInRoot
@@ -429,7 +430,19 @@ class FlowTest {
         ui.activityRule.scenario.recreate()
         waitFor("Breakfast")
         ui.onNodeWithContentDescription("Total burn and day remaining").assertExists()
-        tap("Sleep")
+        // Readings belong to the card, so a tap on any of them opens Reports.
+        val sleep = ui.onNodeWithText("Sleep", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+        val pages = ui.onNodeWithTag("Diary day navigation")
+        val corner = pages.fetchSemanticsNode().positionInRoot
+        pages.performTouchInput { click(sleep - corner) }
+        text("Trends").assertIsSelected()
+        text("Week").assertIsSelected()
+        text("Diary").performClick()
+        // The heart leads to the day's sources and to sleep.
+        ui.onNodeWithContentDescription("Open Health").reveal().performClick()
+        text("Total burned").assertExists()
+        captureSearch("Health-day-readings")
+        tap("Log or refresh sleep")
         ui.onNode(hasSetTextAction() and hasText("Hours")).performScrollTo().performTextInput("7")
         ui.onNode(hasSetTextAction() and hasText("Minutes")).performScrollTo().performTextInput("15")
         tap("Save sleep")

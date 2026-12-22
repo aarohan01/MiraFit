@@ -54,9 +54,9 @@ fun Hint(t: String) =
     )
 
 @Composable
-fun Panel(body: @Composable ColumnScope.() -> Unit) {
+fun Panel(modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
     Surface(
-        Modifier.fillMaxWidth(),
+        modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {
@@ -764,7 +764,6 @@ fun Tracker() {
                                                 commit,
                                                 { add(quick = true) },
                                                 { tab = 3 },
-                                                { sheet = "sleep" },
                                                 {
                                                     reportsFromActivity = true
                                                     tab = 2
@@ -789,8 +788,9 @@ fun Tracker() {
                                         2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, scroll,
                                             reportSection, reportsFromActivity)
                                         3 -> {
-                                            HealthConnection(d.health, healthSetup)
                                             DateStrip(date) { selectDate(it) }
+                                            DayReadings(d, date, now, diaryHealth) { sheet = "sleep" }
+                                            HealthConnection(d.health, healthSetup)
                                             key(date) { HealthPanel(d, date, commit) }
                                         }
                                         4 -> Settings(d, commit) { tab = 3 }
