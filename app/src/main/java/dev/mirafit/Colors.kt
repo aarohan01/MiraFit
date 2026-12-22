@@ -127,8 +127,17 @@ val dm = FontFamily(Font(R.font.dm_regular), Font(R.font.dm_bold, FontWeight.Bol
 private val type =
     Typography().let { t ->
         t.copy(
+            displayLarge = t.displayLarge.copy(fontFamily = dm),
+            displayMedium = t.displayMedium.copy(fontFamily = dm),
+            displaySmall = t.displaySmall.copy(fontFamily = dm),
+            headlineLarge = t.headlineLarge.copy(fontFamily = dm),
+            headlineMedium = t.headlineMedium.copy(fontFamily = dm),
+            headlineSmall = t.headlineSmall.copy(fontFamily = dm),
             bodyLarge = t.bodyLarge.copy(fontFamily = dm),
             bodyMedium = t.bodyMedium.copy(fontFamily = dm),
+            bodySmall = t.bodySmall.copy(fontFamily = dm),
+            titleMedium = t.titleMedium.copy(fontFamily = dm),
+            titleSmall = t.titleSmall.copy(fontFamily = dm),
             titleLarge = t.titleLarge.copy(fontFamily = dm),
             labelLarge = t.labelLarge.copy(fontFamily = dm),
             labelMedium = t.labelMedium.copy(fontFamily = dm),
@@ -183,9 +192,10 @@ fun MiraTheme(content: @Composable () -> Unit) {
             typography = type,
             shapes =
                 Shapes(
-                    small = RoundedCornerShape(12.dp),
-                    medium = RoundedCornerShape(16.dp),
-                    large = RoundedCornerShape(20.dp),
+                    small = ControlShape,
+                    medium = CardShape,
+                    large = CardShape,
+                    extraLarge = CardShape,
                 ),
         ) {
             Surface(Modifier.fillMaxSize(), color = colors.background) { content() }
@@ -217,8 +227,8 @@ fun ThemeGrid() {
                         Box(
                             Modifier.fillMaxWidth()
                                 .height(54.dp)
-                                .background(cs.background, RoundedCornerShape(12.dp))
-                                .border(if (on) 2.dp else 1.dp, outline, RoundedCornerShape(12.dp))
+                                .background(cs.background, CardShape)
+                                .border(if (on) 2.dp else 1.dp, outline, CardShape)
                                 .padding(8.dp)
                         ) {
                             Column(

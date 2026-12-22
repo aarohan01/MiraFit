@@ -1,6 +1,6 @@
 package dev.mirafit
 
-// TESTING ONLY. Screens and behavior checks for the 0.6.13 review. Never merge.
+// TESTING ONLY. Screens and behavior checks of the changed app. Never merge.
 
 import android.content.Intent
 import android.net.Uri
@@ -138,151 +138,45 @@ class ReviewProbe : ReviewBase() {
         RuntimeEnvironment.setFontScale(1f)
     }
 
-    @Test
-    fun kitchenForgets() {
-        load(sample())
-        tab("Kitchen"); tap("Foods")
-        ui.onNodeWithText("Search your kitchen").performTextInput("rice"); ui.waitForIdle()
-        note("KITCHEN before: search kept=" + shown("rice"))
-        ui.onAllNodesWithText("White Rice.").onFirst().performClick(); ui.waitForIdle()
-        icon("Back")
-        val sel = ui.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes()
-            .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
-        note("KITCHEN after opening a food and Back: selected=$sel search kept=" + ui.onAllNodes(hasSetTextAction() and hasText("rice")).fetchSemanticsNodes().isNotEmpty())
-        snap("probe-kitchen-after-back")
+    private fun changed(prefix: String) {
+        step("quick") { snap("$prefix-c-diary-quick"); ui.reveal(ui.onAllNodesWithText("Meals").onFirst()); snap("$prefix-c-diary-meals") }
+        step("ingredient") {
+            tab("Kitchen"); icon("Add to Kitchen"); tap("New ingredient")
+            ui.reveal(ui.onNodeWithText("Amount & units")); snap("$prefix-c-units-1")
+            tap("Add 100 g"); snap("$prefix-c-units-2")
+            ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("cup")); ui.onNodeWithText("cup").performClick(); ui.waitForIdle()
+            tap("Add 1 cup"); tap("Add custom portion"); snap("$prefix-c-units-3")
+            ui.onNodeWithText("Save ingredient").performScrollTo(); snap("$prefix-c-units-save")
+            ui.onNodeWithText("Ingredient name").performScrollTo().performTextInput("Test"); back(); snap("$prefix-c-leave")
+            tap("Discard") }
+        step("draft") { tab("Kitchen"); icon("Add to Kitchen"); tap("New recipe"); ui.onNodeWithText("Name").performTextInput("Lemon rice")
+            snap("$prefix-c-draft-builder"); icon("Back"); snap("$prefix-c-draft-kitchen") }
+        step("portion") { tab("Diary"); icon("Add to Lunch"); ui.onNode(hasSetTextAction()).performTextInput("milk powder"); ui.waitForIdle()
+            Thread.sleep(3000); ui.waitForIdle(); snap("$prefix-c-search-milk")
+            ui.onNode(hasSetTextAction()).performTextReplacement("chicken thigh"); Thread.sleep(3000); ui.waitForIdle()
+            tap("Chicken Thigh."); snap("$prefix-c-portion"); icon("Back to foods"); icon("Close") }
+        step("byday") { tab("Reports"); tap("Week"); tap("Nutrition"); ui.reveal(ui.onAllNodesWithText("Period total").onFirst()); snap("$prefix-c-report-total")
+            ui.reveal(ui.onAllNodesWithText("By day").onFirst()); snap("$prefix-c-report-day") }
+        step("trends") { tap("Trends"); ui.reveal(ui.onAllNodesWithText("Calories burned").onFirst()); snap("$prefix-c-burned") }
+        step("settings") { tab("Settings"); ui.onNodeWithText("Backup & recovery").performScrollTo(); snap("$prefix-c-backup")
+            ui.onNodeWithText("Open Mira inbox").performScrollTo(); snap("$prefix-c-mira") }
+        step("health") { tab("Diary"); icon("Open Health"); snap("$prefix-c-health")
+            ui.onNodeWithText("Review or enter manually").performScrollTo(); snap("$prefix-c-health-2") }
     }
 
-    @Test
-    fun reportsForget() {
-        load(sample())
-        tab("Reports"); tap("Week"); tap("Nutrition"); tab("Diary"); tab("Reports")
-        val sel = ui.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes()
-            .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
-        note("REPORTS after leaving Week+Nutrition and returning: selected=$sel")
+    private fun quick() = sample().let { d ->
+        val named = d.health.mapValues { it.value.copy(stepsSource = "com.android.healthconnect.phone.jd5bdd37e1a8d3667a05d0abebfc4a89e") }
+        d.copy(health = named).quick(today, 3, "Tea biscuit", 60.0, null).quick(today.minusDays(2), 3, "Tea biscuit", 60.0, null)
     }
 
-    @Test
-    fun selectionLost() {
-        load(sample())
-        icon("Add to Lunch"); icon("Add Protein oats"); icon("Add Usual coffee • estimate")
-        note("ADD FOOD two picked: " + shown("2 food(s)", true))
-        snap("probe-two-picked")
-        back()
-        note("ADD FOOD after one Back: question shown=" + (shown("Discard") || shown("Discard?", true)) + " on diary=" + shown("Today"))
-        icon("Add to Lunch")
-        note("ADD FOOD reopened: picks kept=" + shown("food(s)", true))
-        icon("Add Protein oats")
-        ui.activityRule.scenario.recreate(); waitFor("Breakfast")
-        note("ADD FOOD after Android rebuilds the screen (as with a dark mode change): still on Add food=" + shown("Add food") + " picks=" + shown("food(s)", true))
-        icon("Add to Kitchen".takeIf { false } ?: "Add food"); icon("Close")
-        tab("Kitchen"); icon("Add to Kitchen"); tap("New ingredient")
-        ui.onNodeWithText("Ingredient name").performTextInput("Test bar"); ui.onNodeWithText("Calories (kcal)").performScrollTo().performTextInput("210")
-        snap("probe-ingredient-half")
-        note("INGREDIENT save enabled with missing fields=" + runCatching { ui.onNodeWithText("Save ingredient").performScrollTo().assertIsEnabled() }.isSuccess + " reason shown=" + shown("required", true))
-        snap("probe-ingredient-disabled")
-        back(); icon("Add to Kitchen"); tap("New ingredient")
-        note("INGREDIENT after Back and reopening: name kept=" + shown("Test bar"))
-    }
+    @Test fun changedDark() { load(quick()); changed("dark") }
+    @Test fun changedLight() { load(quick(), 6); changed("light") }
 
     @Test
-    fun quickAddHidesNutrients() {
-        val d = sample().quick(today.toString().let(LocalDate::parse), 3, "Tea biscuit", 60.0, null)
-        load(d)
-        note("QUICK ADD count of 'Missing data' on the Diary=" + ui.onAllNodesWithText("Missing data").fetchSemanticsNodes().size)
-        snap("probe-quick-add-missing")
-        val week = d.quick(today.minusDays(2), 3, "Tea biscuit", 60.0, null)
-        fun avg(x: Diary) = Report(x, today.minusDays(29), today).average!!
-        note("QUICK ADD 30-day average before: protein=${avg(d).knownProtein} carbs=${avg(d).knownCarbs}; after one quick add two days ago: protein=${avg(week).knownProtein} carbs=${avg(week).knownCarbs} fat=${avg(week).knownFat}")
-        load(week); tab("Reports"); tap("Nutrition"); tap("Month"); snap("probe-quick-add-report")
-    }
-
-    @Test
-    fun recipeEditForgetsUse() {
-        val d = sample()
-        fun rank(x: Diary, name: String) = x.suggestions(0, "", 0).indexOfFirst { it.name == name } + 1
-        fun recent(x: Diary, name: String) = x.suggestions(0, "", 1).indexOfFirst { it.name == name } + 1
-        val old = d.food("cup")
-        val logged = d.put(today.toString(), 0, Portion("cup", 2.0, "cup"))
-        val next = logged.reviseForFuture(old, logged.recipe(old.name, old.parts, 1.0, "serving", null))
-        val f = next.foods.last { it.name == old.name && !it.deleted }
-        note("RECIPE EDIT Frequent place before=${rank(logged, old.name)} after=${rank(next, old.name)}; Recent before=${recent(logged, old.name)} after=${recent(next, old.name)} (0 = gone); suggested before=${logged.suggestedPortion(old, 0).label()} after=${next.suggestedPortion(f, 0).label()}; kept versions=${next.foods.count { it.name == old.name }}")
-    }
-
-    @Test
-    fun manualReadingIgnored() {
-        val key = today.minusDays(1)
-        val d = seed().copy(health = mapOf(key.toString() to Reading(steps = 12000.0, burn = 2600.0, stepsSource = "Manual", burnSource = "Manual")))
-        val live = HealthTimeline(HealthAccess(true, HealthMetric.entries.toSet()), mapOf(
-            HealthMetric.STEPS to listOf(HealthSample(4000.0, key, "Zepp")), HealthMetric.TOTAL to listOf(HealthSample(2000.0, key, "Zepp"))))
-        note("MANUAL steps 12000 with a synced 4000: Diary shows ${live.forDay(d, key, HealthMetric.STEPS)}; chart shows ${reportHealthSeries(d, live, HealthMetric.STEPS, key, key)}")
-    }
-
-    @Test
-    fun healthNavigation() {
-        load(sample())
-        tab("Settings"); ui.onNodeWithText("Health Connect").performScrollTo().performClick(); waitFor("Readings")
-        note("HEALTH back arrow=" + ui.onAllNodesWithContentDescription("Back").fetchSemanticsNodes().isNotEmpty() +
-            " plus is named=" + ui.onAllNodesWithContentDescription("Add food").fetchSemanticsNodes().isNotEmpty() +
-            " selected tabs=" + ui.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().size)
-        icon("Next day"); icon("Next day")
-        snap("probe-health-future")
-        back()
-        note("HEALTH opened from Settings, moved two days ahead, then Back: on Settings=" + shown("Appearance") + " on Diary=" + shown("Diary day", true).or(shown("Meals")))
-        snap("probe-diary-future")
-    }
-
-    @Test
-    fun recipeSavedTwice() {
-        load(sample())
-        tab("Kitchen"); icon("Actions for Chicken gravy • example"); tap("Edit"); waitFor("Save recipe"); tap("Save recipe"); waitFor("Undo")
-        note("RECIPE SAVE toast='" + ShadowToast.getTextOfLatestToast() + "' and bar 'Kitchen updated'=" + shown("Kitchen updated"))
-        snap("probe-recipe-saved")
-        icon("Actions for Protein oats"); tap("Edit"); ui.onNodeWithText("Name").performTextReplacement("Oats changed"); ui.waitForIdle(); icon("Back")
-        note("RECIPE left with Back, unsaved: any sign in Kitchen=" + shown("draft", true) + "; list shows old name=" + shown("Protein oats"))
-        icon("Actions for Protein oats"); tap("Edit")
-        note("RECIPE edited again: shows unsaved name=" + shown("Oats changed") + " says it is a draft=" + shown("draft", true))
-        snap("probe-draft-returns")
-    }
-
-    @Test
-    fun restoreMessage() {
-        val c = RuntimeEnvironment.getApplication()
-        val old = sample(20)
-        val file = File(c.cacheDir, "old.mfit").apply { writeBytes(backup(old, "sample-key-1234")) }
-        load(sample(45))
-        tab("Settings")
-        ui.onNodeWithText("Passphrase · 10+ characters").performScrollTo().performTextInput("sample-key-1234")
-        ui.onNodeWithText("Check & restore backup").performScrollTo().performClick(); ui.waitForIdle()
-        val asked = shadowOf(ui.activity).nextStartedActivityForResult
-        ui.runOnUiThread { shadowOf(ui.activity).receiveResult(asked.intent, android.app.Activity.RESULT_OK, Intent().setData(Uri.fromFile(file))) }
-        waitFor("Replace diary?"); snap("probe-restore-question"); tap("Replace diary"); waitFor("Undo")
-        note("RESTORE message: food deleted=" + shown("Food deleted") + "; safety copy of the replaced diary kept=" + recoverySnapshotFile(c).baseFile.exists())
-        snap("probe-restore-message")
-    }
-
-    @Test
-    fun growth() {
-        for (years in listOf(1, 3, 5)) {
-            val d = sample(365 * years)
-            repeat(3) { encode(d.validate()) }
-            val a = System.nanoTime(); val json = encode(d.validate()); val b = System.nanoTime(); decode(json); val e = System.nanoTime()
-            note("GROWTH $years y: entries=${d.log.size} file=${json.length / 1000} kB save prep=${(b - a) / 1_000_000} ms open=${(e - b) / 1_000_000} ms (server)")
-        }
-    }
-}
-
-/** Whole pages in one picture, to see their length and order. */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w412dp-h5200dp-mdpi")
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-class ReviewTall : ReviewBase() {
-    @Test
-    fun pages() {
-        load(sample())
-        step("diary") { snap("tall-diary") }
-        step("settings") { tab("Settings"); snap("tall-settings") }
-        step("reports") { tab("Reports"); snap("tall-trends"); tap("Nutrition"); snap("tall-nutrition") }
-        step("health") { tab("Diary"); icon("Open Health"); snap("tall-health") }
-        step("ingredient") { tab("Kitchen"); icon("Add to Kitchen"); tap("New ingredient"); snap("tall-ingredient") }
+    fun changedLarge() {
+        waitFor("Breakfast")
+        RuntimeEnvironment.setFontScale(1.5f)
+        load(quick()); changed("large")
+        RuntimeEnvironment.setFontScale(1f)
     }
 }

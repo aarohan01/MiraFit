@@ -146,7 +146,7 @@ private fun ChartButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ChartMark(mark, line)
-        Text(name, color = if (chosen) color else muted, style = MaterialTheme.typography.labelMedium)
+        Text(name, color = if (chosen) MaterialTheme.colorScheme.onSurface else muted, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -577,6 +577,3 @@ internal fun ReportChart(
         else details.forEach { (name, detail) -> Hint("$name · $detail") }
     }
 }
-
-internal fun chartInteger(value: Double): String =
-    java.text.NumberFormat.getIntegerInstance().format(value.roundToInt())

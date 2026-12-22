@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
@@ -24,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.text.NumberFormat
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -100,7 +98,7 @@ internal fun burnShare(
 
 private fun HealthMetric.diaryLabel(compact: Boolean = false): String =
     when (this) {
-        HealthMetric.TOTAL -> if (compact) "Total kcal" else "Total burned"
+        HealthMetric.TOTAL -> if (compact) "Burned kcal" else "Total burned"
         HealthMetric.ACTIVE -> if (compact) "Active kcal" else title
         else -> title
     }
@@ -150,7 +148,7 @@ internal fun DiaryHealth(
     ).joinToString(" · ")
     // The whole card opens Reports. Only the heart and the connect line have their own taps.
     Panel(
-        Modifier.clip(RoundedCornerShape(12.dp))
+        Modifier.clip(CardShape)
             .clickable(role = Role.Button, onClickLabel = "Open activity reports", onClick = openReports)
     ) {
         Column {
@@ -204,7 +202,7 @@ internal fun DiaryHealth(
                                 )
                                 val value = reading?.let {
                                     if (compact && metric in setOf(HealthMetric.ACTIVE, HealthMetric.TOTAL))
-                                        NumberFormat.getIntegerInstance().format(it.value)
+                                        whole(it.value)
                                     else metric.display(it.value)
                                 } ?: "—"
                                 Text(
@@ -286,7 +284,7 @@ internal fun DayReadings(
                                 if (active.source != total.source)
                                     "Estimated split · the readings come from different sources." else null,
                             ).joinToString("\n")
-                        else "Blue shows total burn. An active reading within the total is needed to show the split."
+                        else "Blue shows total burned. An active reading within the total is needed to show the split."
                     )
                 }
             }
@@ -296,7 +294,7 @@ internal fun DayReadings(
                 Text("Log or refresh sleep")
             }
         timeline.checkedAt?.takeIf { it > java.time.LocalDateTime.MIN }?.let {
-            Hint("Last checked " + it.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)))
+            Hint("Last checked " + it.shown())
         }
     }
 }
@@ -314,7 +312,7 @@ internal fun DiarySleepPage(diary: Diary, date: LocalDate, connect: () -> Unit, 
     val dayKey = date.toString()
 
     Panel {
-        Hint(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
+        Hint(date.shown())
         if (reading == null) {
             Text(timeline.missing(metric))
         } else {
@@ -374,7 +372,7 @@ internal fun DiarySleepPage(diary: Diary, date: LocalDate, connect: () -> Unit, 
                     val health = if (updated == Reading()) diary.health - dayKey
                         else diary.health + (dayKey to updated)
                     save(diary.copy(health = health))
-                }) { Text("Remove manual sleep") }
+                }) { Text("Delete manual sleep") }
             }
         }
     }
@@ -391,7 +389,7 @@ private fun BurnBar(share: BurnShare?, modifier: Modifier) {
             .semantics {
                 contentDescription = when {
                     share?.splitKnown == true -> "Active burn, passive burn, and day remaining"
-                    share?.totalKnown == true -> "Total burn and day remaining"
+                    share?.totalKnown == true -> "Total burned and day remaining"
                     else -> "Burn breakdown unavailable"
                 }
             },

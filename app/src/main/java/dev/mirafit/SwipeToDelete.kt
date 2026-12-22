@@ -8,7 +8,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
@@ -38,7 +37,7 @@ fun SwipeRow(enabled: Boolean = true, remove: () -> Unit, content: @Composable (
     val x by animateFloatAsState(drag, if (held || !animated) snap() else tween(160), label = "swipe row")
     val action by rememberUpdatedState(remove)
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))) {
+    Box(Modifier.fillMaxWidth().clip(CardShape)) {
         if (x < 0)
             Box(
                 Modifier.matchParentSize()

@@ -73,7 +73,7 @@ fun MealChoice(d: Diary, cat: Int, select: (Int) -> Unit, modifier: Modifier = M
     val visible = d.categories.indices.filter { it !in d.hidden }
     var show by remember { mutableStateOf(false) }
     Box(modifier) {
-        FilledTonalButton({ show = true }, Modifier.heightIn(min = 48.dp)) {
+        FilledTonalButton({ show = true }, Modifier.heightIn(min = 48.dp), shape = ControlShape) {
             Text(d.categories[cat], Modifier.weight(1f, fill = false))
             Icon(Icons.Default.ArrowDropDown, "Meal category")
         }
@@ -99,6 +99,7 @@ fun AddSheet(
     quickStart: Boolean,
     close: () -> Unit,
     persist: (Food, () -> Unit) -> Unit,
+    repeated: (Diary) -> Unit,
     done: (Diary) -> Unit,
 ) {
     var category by remember { mutableIntStateOf(initial) }
@@ -125,7 +126,7 @@ fun AddSheet(
     val priorMeals = d.log.filter { it.date == date.minusDays(1).toString() }
     val prev = priorMeals.filter { it.category == category }
     var repeatAll by remember { mutableStateOf(false) }
-    if (repeatAll) RepeatMealsDialog(original, date, null, { repeatAll = false }, done)
+    if (repeatAll) RepeatMealsDialog(original, date, null, { repeatAll = false }, repeated)
     val energy = calories.toDoubleOrNull()
     val pro = protein.toDoubleOrNull()
     val valid =
@@ -135,14 +136,26 @@ fun AddSheet(
         selected[f.key] = p
     }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val guard = remember { LeaveGuard() }
+    guard.Watch(
+        parts.isNotEmpty() || listOf(label, calories, protein).any { it.isNotBlank() }
+    )
+    guard.Question(
+        if (parts.isEmpty()) "What you typed in Quick add has not been logged."
+        else "The selected foods have not been logged."
+    )
+    val ingredientGuard = remember { LeaveGuard() }
+    ingredientGuard.Question("The new ingredient has not been saved.")
     Sheet(
         if (editing != null) "Set quantity"
         else if (nested != 0) "New ingredient" else if (quick) "Quick add" else "Add food",
         if (editing != null) {
             { editing = null }
         } else if (nested != 0) {
-            { nested = 0 }
-        } else close,
+            { ingredientGuard.leave { nested = 0 } }
+        } else {
+            { guard.leave(close) }
+        },
         scrollKey = find,
         innerPage = editing != null || nested != 0,
         footer = {
@@ -162,7 +175,8 @@ fun AddSheet(
                                 Liner {
                                     Column(Modifier.weight(1f)) {
                                         Hint(
-                                            "${parts.size} food(s) · ${total.kcal.roundToInt()} kcal"
+                                            (if (parts.size == 1) "1 food" else "${parts.size} foods") +
+                                                " · " + kcalText(total.kcal)
                                         )
                                     }
                                     Text(
@@ -179,7 +193,7 @@ fun AddSheet(
                                     parts.isEmpty() -> "Select foods to log"
                                     parts.size == 1 -> "Log portion"
                                     else ->
-                                        "Log ${parts.size} items · ${total.kcal.roundToInt()} kcal"
+                                        "Log ${parts.size} items · " + kcalText(total.kcal)
                                 },
                                 parts.isNotEmpty() && total != null,
                             ) {
@@ -199,14 +213,16 @@ fun AddSheet(
                                 LocalDensity.current.fontScale > 1.2f ||
                                 d.categories[category].length > 18
                         if (compact) {
-                            Liner {
-                                MealChoice(d, category, { category = it }, Modifier.weight(1f))
-                                Hint(date.format(DateTimeFormatter.ofPattern("MMM d")))
-                            }
-                            if (parts.isEmpty())
-                                TextButton({ quick = !quick }) {
-                                    Text(if (quick) "Foods" else "Quick add")
+                            Column {
+                                Liner {
+                                    MealChoice(d, category, { category = it }, Modifier.weight(1f))
+                                    Hint(date.format(DateTimeFormatter.ofPattern("MMM d")))
                                 }
+                                if (parts.isEmpty())
+                                    TextButton({ quick = !quick }) {
+                                        Text(if (quick) "Foods" else "Quick add")
+                                    }
+                            }
                         } else {
                             Liner {
                                 MealChoice(d, category, { category = it }, Modifier.weight(1f))
@@ -247,7 +263,7 @@ fun AddSheet(
             return@Sheet
         }
         if (nested != 0) {
-            FoodEditor(null, nested == 2, original.foods) { f ->
+            FoodEditor(null, nested == 2, original.foods, ingredientGuard) { f ->
                 persist(f) {
                     select(f, f.standard())
                     nested = 0
@@ -262,13 +278,13 @@ fun AddSheet(
             Input("Description", label) { label = it }
             Input("Calories", calories, true) { calories = it }
             Input("Protein in grams (optional)", protein, true) { protein = it }
-            Hint("Missing nutrients will show as unknown in daily totals.")
+            Hint("The day’s totals count what you enter here and mark the other nutrients as unknown.")
         } else {
             val groups = sharedFoodSearch(d.foods, find)
             val local = remember(d, category, kind) { d.suggestions(category, "", kind) }
             if (prev.isNotEmpty() && parts.isEmpty() && find.isBlank())
-                TextButton({ done(d.repeat(date, category)) }) {
-                    Text("Repeat yesterday’s meal · ${prev.size} items")
+                TextButton({ repeated(d.repeat(date, category)) }) {
+                    Text("Repeat yesterday’s meal · " + itemCount(prev.size))
                 }
             if (find.isBlank())
                 Chips(listOf("Frequent", "Recent", "Recipes", "Favorites"), kind, flat = true) {
@@ -320,9 +336,9 @@ fun AddSheet(
                 if (available.size > limit) TextButton({ limit += 30 }) { Text("Show more") }
             }
             if (parts.isNotEmpty() && total != null) {
-                Nutrients(total, "Selected nutrition")
-                val left = (d.goal - current.kcal - total.kcal).roundToInt()
-                Hint("${abs(left)} kcal " + if (left < 0) "over" else "left")
+                Nutrients(parts.map { d.calc(it) }.text(), "Selected nutrition")
+                val left = d.goal - current.kcal - total.kcal
+                Hint(kcalText(abs(left)) + if (left < 0) " over" else " left")
             }
         }
     }

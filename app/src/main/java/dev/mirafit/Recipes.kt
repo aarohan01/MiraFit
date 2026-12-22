@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -21,9 +22,9 @@ fun DeleteDialog(target: Food, close: () -> Unit, yes: () -> Unit) {
         title = { Text("Delete recipe?") },
         text = {
             Text(
-                "Remove “" +
+                "Delete “" +
                     target.name +
-                    "” from your kitchen? Earlier meals and recipes using it keep their ingredients and nutrition."
+                    "” from your Kitchen? Earlier meals and recipes using it keep their ingredients and nutrition."
             )
         },
         confirmButton = {
@@ -83,6 +84,7 @@ fun Kitchen(
     editRecipe: (Food, Boolean) -> Unit,
     initialSection: Int = 0,
     keyboardVisible: Boolean = false,
+    continueDraft: (UnsavedRecipe) -> Unit = {},
 ) {
     var section by remember { mutableIntStateOf(initialSection) }
     var search by remember { mutableStateOf("") }
@@ -153,6 +155,7 @@ fun Kitchen(
                         }
                         .matched(search)
                 }
+            if (section == 0) UnsavedRecipes(d, continueDraft)
             if (results.isEmpty()) Hint("No matching items")
             var limit by remember(section, search) { mutableIntStateOf(40) }
             results.take(limit).forEach { f ->
@@ -176,7 +179,7 @@ fun Kitchen(
                                         p.label() +
                                             " · " +
                                             (if (f.recipe) ""
-                                            else n.kcal.roundToInt().toString() + " kcal · ") +
+                                            else kcalText(n.kcal) + " · ") +
                                             grams(n.protein) +
                                             " protein",
                                         fontSize = 13.sp,
@@ -187,7 +190,7 @@ fun Kitchen(
                                 if (f.recipe)
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(
-                                            n.kcal.roundToInt().toString(),
+                                            whole(n.kcal),
                                             fontWeight = FontWeight.Bold,
                                         )
                                         Hint("kcal")
@@ -201,6 +204,30 @@ fun Kitchen(
                 }
             }
             if (results.size > limit) TextButton({ limit += 40 }) { Text("Show more") }
+        }
+    }
+}
+
+/** Recipes that were changed and left without saving, so they are not lost from sight. */
+@Composable
+private fun UnsavedRecipes(d: Diary, open: (UnsavedRecipe) -> Unit) {
+    val c = LocalContext.current
+    val drafts = remember(d) { unsavedRecipes(c, d) }
+    if (drafts.isEmpty()) return
+    Panel {
+        Text("Not saved yet", fontWeight = FontWeight.Bold)
+        drafts.forEach { item ->
+            val count = item.draft.parts.size
+            Liner {
+                Column(Modifier.weight(1f)) {
+                    Text(item.draft.name.ifBlank { "New recipe" })
+                    Hint(
+                        (if (item.replace) "Changes to a saved recipe" else "New recipe") + " · " +
+                            if (count == 1) "1 ingredient" else "$count ingredients"
+                    )
+                }
+                TextButton({ open(item) }) { Text("Continue") }
+            }
         }
     }
 }
@@ -229,7 +256,7 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
                                 "% of calories"
                         )
                     }
-                    Text("${e.kcal.roundToInt()} kcal", fontSize = 13.sp)
+                    Text(kcalText(e.kcal), fontSize = 13.sp)
                     if (child.recipe)
                         Icon(
                             if (expanded) Icons.Default.KeyboardArrowUp
@@ -278,12 +305,12 @@ fun Detail(d: Diary, f: Food, log: (Portion) -> Unit, edit: (Boolean) -> Unit, r
             FoodName(f, size = 22)
             Hint(
                 if (f.recipe)
-                    f.units.getValue(unit).f() +
+                    f.units.getValue(unit).shown() +
                         " " +
                         unit +
                         (if (f.units[unit] == 1.0) "" else "s") +
                         " per recipe" +
-                        (f.units["g"]?.let { " · " + it.f() + " g" } ?: "")
+                        (f.units["g"]?.let { " · " + it.shown() + " g" } ?: "")
                 else p.label()
             )
         }
@@ -291,14 +318,14 @@ fun Detail(d: Diary, f: Food, log: (Portion) -> Unit, edit: (Boolean) -> Unit, r
     if (f.recipe)
         Chips(listOf("Per $unit", "Whole recipe"), if (batch) 1 else 0) { batch = it == 1 }
     Panel {
-        Heading("${n.kcal.roundToInt()} kcal")
+        Heading(kcalText(n.kcal))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 NameAndValue("Protein", grams(n.protein))
                 NameAndValue("Fat", grams(n.fat))
             }
             Column(Modifier.weight(1.2f)) {
-                NameAndValue("Carbohydrates", grams(n.carbs))
+                NameAndValue("Carbs", grams(n.carbs))
                 NameAndValue("Fiber", grams(n.fiber))
             }
         }
@@ -311,7 +338,7 @@ fun Detail(d: Diary, f: Food, log: (Portion) -> Unit, edit: (Boolean) -> Unit, r
         }
         Panel { Breakdown(d, f, 1.0 / f.units.getValue(p.unit)) }
         Liner {
-            TextButton({ edit(true) }) { Text("Duplicate") }
+            TextButton({ edit(true) }) { Text("Copy") }
             Spacer(Modifier.weight(1f))
             TextButton({ pending = true }) {
                 Text("Delete recipe", color = MaterialTheme.colorScheme.error)
@@ -319,6 +346,6 @@ fun Detail(d: Diary, f: Food, log: (Portion) -> Unit, edit: (Boolean) -> Unit, r
         }
     } else {
         Hint(f.note)
-        TextButton({ edit(true) }) { Text("Copy and edit food") }
+        TextButton({ edit(true) }) { Text("Copy") }
     }
 }

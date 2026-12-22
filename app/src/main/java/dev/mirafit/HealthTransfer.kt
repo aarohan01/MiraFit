@@ -93,6 +93,7 @@ fun HealthTransfer(d: Diary, pass: String, save: (Diary) -> Unit) {
         OutlinedButton(
             { out.launch("Health-" + LocalDate.now() + ".mfh") },
             enabled = pass.length >= 10 && d.health.isNotEmpty(),
+            shape = ControlShape,
         ) {
             Text("Export health only")
         }
@@ -147,7 +148,7 @@ fun InboxLink(set: (String) -> Unit) {
                 )
             }
             .onFailure { error = "Open the inbox link in your browser." }
-    }) {
+    }, shape = ControlShape) {
         Text("Open Mira inbox")
     }
     TextButton({ pick.launch(arrayOf("*/*")) }) { Text("Open request file") }

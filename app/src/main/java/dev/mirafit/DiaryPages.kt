@@ -19,7 +19,6 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -318,7 +317,7 @@ private fun Week(
             val dayColor = if (selected) c.onPrimaryContainer else c.onBackground
             Column(
                 Modifier.fillParentMaxWidth(1f / 7)
-                    .clip(RoundedCornerShape(15.dp))
+                    .clip(ControlShape)
                     .background(if (selected) c.primaryContainer else Color.Transparent)
                     .selectable(selected, role = Role.Tab) { select(day, true) }
                     .semantics { contentDescription = day.toString() }

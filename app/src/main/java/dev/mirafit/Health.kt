@@ -11,8 +11,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import java.time.*
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import kotlin.coroutines.*
 import kotlinx.coroutines.*
 
@@ -236,16 +234,17 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
                 enabled = available && !loading,
                 shape = ControlShape,
             ) {
-                Text("Preview 7 days through $date")
+                Text("Preview 7 days through ${date.shown()}")
             }
             if (info.isNotBlank()) Text(info)
             if (pending.isNotEmpty()) {
                 pending.entries.toList().takeLast(7).reversed().forEach { (day, r) ->
                     Text(
-                        "$day · ${r.kg?.f()?:"—"} kg · ${r.steps?.f()?:"—"} steps · ${r.active?.f()?:"—"} active · ${r.burn?.f()?:"—"} total kcal" +
+                        LocalDate.parse(day).shown() + " · ${r.kg?.shown() ?: "—"} kg · ${r.steps?.let(::whole) ?: "—"} steps · " +
+                            "${r.active?.let(::whole) ?: "—"} kcal active · ${r.burn?.let(::whole) ?: "—"} kcal total burned" +
                             (r.sleepMinutes?.let { " · ${HealthMetric.SLEEP.display(it)} sleep" } ?: "")
                     )
-                    Hint(r.source)
+                    Hint(SourceNames.inText(r.source))
                 }
                 if (pending.size > 7) Hint("Showing the seven most recent changes. Saving includes all ${pending.size} days.")
                 Action("Save ${pending.size} days", !loading) {
@@ -272,10 +271,10 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
         }
         Panel {
             Heading("Review or enter manually")
-            Hint(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
-            Hint(input.source)
+            Hint(date.shown())
+            Hint(SourceNames.inText(input.source))
             input.sleepMinutes?.let { Hint("Sleep · " + HealthMetric.SLEEP.display(it)) }
-            listOf("Weight (kg)", "Steps", "Active kcal", "Total kcal including active")
+            listOf("Weight (kg)", "Steps", "Active calories (kcal)", "Total burned, including active (kcal)")
                 .forEachIndexed { i, label -> Input(label, values[i], true) { values[i] = it } }
             val parsed = values.map { it.toDoubleOrNull() }
             val ok =
@@ -312,7 +311,7 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
                 )
                 info = ""
             }
-            if (old != null) Hint("Saved · " + old.source)
+            if (old != null) Hint("Saved · " + SourceNames.inText(old.source))
         }
     }
 }

@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 
 data class FoodSearchGroups(
     val saved: List<Food>,
@@ -132,7 +131,7 @@ fun CatalogSearchRow(f: Food, choose: (() -> Unit)?, action: @Composable () -> U
                 )
             ) {
                 FoodName(f)
-                Hint(p.shortLabel() + " · " + n.kcal.roundToInt() + " kcal")
+                Hint(p.shortLabel() + " · " + kcalText(n.kcal))
             }
         }
         if (compact)

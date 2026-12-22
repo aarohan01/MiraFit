@@ -209,8 +209,8 @@ fun LabelScanner(autoOpen: Boolean = false, apply: (LabelDraft, Boolean) -> Unit
                 "Fit the whole nutrition panel in the frame, from the serving size to the protein. Drag the corners to crop it. Partial rescans keep known values; conflicts need your review."
         )
         Liner {
-            Button({ photograph() }, enabled = !busy && !opening) { Text("Camera") }
-            OutlinedButton({ choose.launch(arrayOf("image/*")) }, enabled = !busy) {
+            Button({ photograph() }, enabled = !busy && !opening, shape = ControlShape) { Text("Camera") }
+            OutlinedButton({ choose.launch(arrayOf("image/*")) }, enabled = !busy, shape = ControlShape) {
                 Text("Choose photo")
             }
         }
@@ -226,6 +226,7 @@ fun LabelScanner(autoOpen: Boolean = false, apply: (LabelDraft, Boolean) -> Unit
                         apply(picked, false)
                     },
                     Modifier.fillMaxWidth(),
+                    shape = ControlShape,
                 ) {
                     Text(describe(column))
                 }

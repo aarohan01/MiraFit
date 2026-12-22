@@ -95,7 +95,7 @@ class FlowTest {
         ui.onNodeWithContentDescription("Add to Breakfast").reveal().performClick()
         plus("Protein oats")
         ui.waitForIdle()
-        for (n in listOf("Protein", "Carbohydrates", "Fat", "Fiber")) {
+        for (n in listOf("Protein", "Carbs", "Fat", "Fiber")) {
             ui.onNode(hasText(n) and hasAnyAncestor(hasTestTag("Selected nutrition")))
                 .performScrollTo()
                 .assertIsDisplayed()
@@ -155,7 +155,7 @@ class FlowTest {
         text("Manage permissions").assertExists()
         // Once for the selected day and once for the latest reading.
         ui.onAllNodesWithText("Active calories").assertCountEquals(2)
-        text("Total calories").assertExists()
+        ui.onAllNodesWithText("Total burned").assertCountEquals(2)
         text("Read Health Connect").assertExists()
         text("Settings").performClick()
         text("Backup & recovery").performScrollTo().assertIsDisplayed()
@@ -415,7 +415,7 @@ class FlowTest {
         tap("Week")
         tap("Exclude from averages")
         waitFor("Include in averages")
-        text(yesterday.toString() + " · excluded").assertExists()
+        text(yesterday.shown() + " · excluded").assertExists()
     }
 
     @Test
@@ -429,7 +429,7 @@ class FlowTest {
         }
         ui.activityRule.scenario.recreate()
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Total burn and day remaining").assertExists()
+        ui.onNodeWithContentDescription("Total burned and day remaining").assertExists()
         // Readings belong to the card, so a tap on any of them opens Reports.
         val sleep = ui.onNodeWithText("Sleep", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
         val pages = ui.onNodeWithTag("Diary day navigation")
@@ -440,7 +440,7 @@ class FlowTest {
         text("Diary").performClick()
         // The heart leads to the day's sources and to sleep.
         ui.onNodeWithContentDescription("Open Health").reveal().performClick()
-        text("Total burned").assertExists()
+        ui.onAllNodesWithText("Total burned").onFirst().assertExists()
         captureSearch("Health-day-readings")
         tap("Log or refresh sleep")
         ui.onNode(hasSetTextAction() and hasText("Hours")).performScrollTo().performTextInput("7")
@@ -760,7 +760,7 @@ class FlowTest {
         waitFor("Breakfast")
         text("Kitchen").performClick()
         tap("Chicken gravy • example")
-        tap("Duplicate")
+        tap("Copy")
         text("Save recipe").performClick()
         waitFor("Undo")
         waitFor("Search your kitchen")
@@ -771,7 +771,7 @@ class FlowTest {
     @Test
     fun multiMeal() {
         waitFor("Breakfast")
-        text("1800").assertExists()
+        text("1,800").assertExists()
         ui.onNodeWithContentDescription("Add to Breakfast").reveal().performClick()
         plus("Usual coffee • estimate")
         ui.onNodeWithContentDescription("Change Usual coffee • estimate")
@@ -805,13 +805,13 @@ class FlowTest {
         tap("Lunch")
         tap("Move food")
         waitFor("Food moved")
-        text("1476").assertExists()
+        text("1,476").assertExists()
     }
 
     @Test
     fun quickAndThemes() {
         waitFor("Breakfast")
-        text("1800").assertExists()
+        text("1,800").assertExists()
         ui.onNodeWithContentDescription("Change theme").performClick()
         tap("OLED Black")
         text("Done").performClick()
@@ -887,11 +887,11 @@ class FlowTest {
         tap("Repeat all of yesterday’s meals")
         text("Repeat").performClick()
         waitFor("Egg.")
-        text("1722").assertExists()
+        text("1,722").assertExists()
         ui.onNodeWithContentDescription("Actions for Egg.", substring = true).reveal().performClick()
         text("Delete").performClick()
         ui.waitUntil(10000) { ui.onAllNodesWithText("Egg.").fetchSemanticsNodes().isEmpty() }
-        text("1800").assertExists()
+        text("1,800").assertExists()
         text("Undo").performClick()
         waitFor("Egg.")
     }
@@ -921,7 +921,7 @@ class FlowTest {
                 "Nutrition Facts\nServing size 240 ml\nCalories 80\nProtein 11g"
             )
         tap("Fill fields")
-        text("Carbohydrate (g)").assertTextContains("7")
+        text("Carbs (g)").assertTextContains("7")
         text("Dietary Fiber").assertDoesNotExist()
         text("Fat (g)").assertTextContains("0")
         tap("Paste label text")
@@ -961,9 +961,9 @@ class FlowTest {
         text("Per serving · 48 g · 130 kcal").assertDoesNotExist()
         text("Calories (kcal)").performScrollTo().assertTextContains("670")
         text("Protein (g)").assertTextContains("12")
-        text("Carbohydrate (g)").assertTextContains("118")
+        text("Carbs (g)").assertTextContains("118")
         text("Fat (g)").assertTextContains("18")
-        text("Unit, e.g. g, ml, slice").assertTextContains("g")
+        text("240 g").assertExists()
     }
 
     @Test

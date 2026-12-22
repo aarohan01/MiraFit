@@ -66,7 +66,7 @@ internal fun decodeHealthMonths(text: String): Map<HealthMonthKey, HealthMonth> 
             months[key] = HealthMonth(samples, LocalDateTime.parse(parts[3]), history = parts[4].toBoolean())
         } else {
             checkNotNull(key)
-            samples += HealthSample(parts[2].toDouble(), LocalDate.parse(parts[1]), parts[3])
+            samples += HealthSample(parts[2].toDouble(), LocalDate.parse(parts[1]), SourceNames.inText(parts[3]))
         }
     }
     months
@@ -223,6 +223,7 @@ internal class HealthPages(
 
         fun of(context: Context): HealthPages {
             val app = context.applicationContext
+            SourceNames.connect(app)
             shared?.let { (owner, pages) -> if (owner === app) return pages }
             return HealthPages(
                 File(app.noBackupFilesDir, "health-readings.txt"),

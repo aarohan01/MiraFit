@@ -28,8 +28,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Period
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.*
@@ -38,7 +36,7 @@ internal enum class HealthMetric(val title: String, val unit: String, permission
     STEPS("Steps", "", "STEPS"),
     WEIGHT("Weight", " kg", "WEIGHT"),
     ACTIVE("Active calories", " kcal", "ACTIVE_CALORIES_BURNED"),
-    TOTAL("Total calories", " kcal", "TOTAL_CALORIES_BURNED"),
+    TOTAL("Total burned", " kcal", "TOTAL_CALORIES_BURNED"),
     SLEEP("Sleep", "", "SLEEP"),
     WORKOUT("Workout calories", " kcal", "EXERCISE");
 
@@ -89,29 +87,6 @@ internal fun healthAccess(context: Context) =
             context.checkSelfPermission(it.permission) == PackageManager.PERMISSION_GRANTED
         },
     )
-
-internal fun healthSource(context: Context, packages: Set<String>): String =
-    packages
-        .map { name ->
-            when (name) {
-                "com.huami.watch.hmwatchmanager" -> "Zepp"
-                "com.etekcity.vesyncplatform" -> "VeSync"
-                "com.sec.android.app.shealth" -> "Samsung Health"
-                "com.google.android.apps.fitness" -> "Google Fit"
-                else ->
-                    runCatching {
-                            val manager = context.packageManager
-                            manager
-                                .getApplicationLabel(manager.getApplicationInfo(name, 0))
-                                .toString()
-                        }
-                        .getOrDefault(name)
-            }
-        }
-        .distinct()
-        .sorted()
-        .joinToString()
-        .ifEmpty { "Health Connect" }
 
 /**
  * Splits a total-burn read into finished days and today so far. Health Connect fills hours without
@@ -305,7 +280,7 @@ internal fun savedHealthSample(
         when {
             savedSource.endsWith("earlier values") -> "MiraFit"
             savedSource.startsWith("Health Connect") -> "Health Connect"
-            else -> savedSource.replace("com.etekcity.vesyncplatform", "VeSync")
+            else -> SourceNames.inText(savedSource)
         }
     return HealthSample(value, day, source)
 }
@@ -389,7 +364,7 @@ internal fun HealthMetric.display(value: Double): String =
         if (minutes < 60) minutes.toString() + "m"
         else (minutes / 60).toString() + "h " + (minutes % 60) + "m"
     } else if (this == HealthMetric.WEIGHT) value.f() + unit
-    else java.text.NumberFormat.getIntegerInstance().format(value) + unit
+    else whole(value) + unit
 
 @Composable
 internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup) {
@@ -407,8 +382,7 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup)
         Text(connection.label, fontWeight = FontWeight.Bold)
         Hint(
             current.checkedAt
-                ?.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
-                ?.let { "Last checked " + it } ?: "Checking access and readings…"
+                ?.let { "Last checked " + it.shown() } ?: "Checking access and readings…"
         )
         if (connection.available) {
             if (need == HealthNeed.NONE)
@@ -436,9 +410,7 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup)
                 if (sample == null) NameAndValue(metric.title, "—")
                 else {
                     NameAndValue(metric.title, metric.display(sample.value))
-                    val date =
-                        sample.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-                    Hint(date + " · " + sample.source + if (sample == live) "" else " · Saved")
+                    Hint(sample.day.shown() + " · " + sample.source + if (sample == live) "" else " · Saved")
                 }
                 if (live == null && connection.available) Hint(current.missing(metric))
             }

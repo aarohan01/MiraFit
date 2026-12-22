@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.ui.unit.dp
@@ -38,7 +37,6 @@ import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
 
 private const val DAY_MS = 86400000L
-private val reportDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
 internal enum class ReportPeriod(val label: String) {
     DAY("Day"), WEEK("Week"), MONTH("Month"), THREE_MONTHS("3 mo"), YEAR("Year"), CUSTOM("Custom");
@@ -109,7 +107,7 @@ internal fun reportDateLabel(period: ReportPeriod, style: ReportDates, start: Lo
     return when {
         period == ReportPeriod.YEAR && style == ReportDates.CALENDAR -> start.year.toString()
         period == ReportPeriod.YEAR -> span("MMM", "MMM yyyy")
-        start == end -> start.format(reportDate)
+        start == end -> start.shown()
         else -> span("MMM d", "MMM d, yyyy")
     }
 }
@@ -307,7 +305,7 @@ private fun ReportDateDialog(
         BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
             Surface(
                 modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(max = minOf(maxHeight, 640.dp)),
-                shape = RoundedCornerShape(16.dp),
+                shape = CardShape,
                 color = MaterialTheme.colorScheme.surface,
             ) {
                 Column {
@@ -323,11 +321,11 @@ private fun ReportDateDialog(
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Column(Modifier.weight(1f)) {
                                 Hint("From")
-                                Text(first?.format(reportDate) ?: "Select start")
+                                Text(first?.shown() ?: "Select start")
                             }
                             Column(Modifier.weight(1f)) {
                                 Hint("To")
-                                Text(last?.format(reportDate) ?: "Select end")
+                                Text(last?.shown() ?: "Select end")
                             }
                         }
                         if (tooLong) Text("Choose up to 366 days", color = MaterialTheme.colorScheme.error)
@@ -479,38 +477,36 @@ private fun NutritionReports(
     val monthly = period == ReportPeriod.YEAR
     val monthLabels = monthly || period == ReportPeriod.THREE_MONTHS
     val wide = remember(report) { Report(d, start.minusDays(6), end, today) }
-    fun included(metric: (Nutrition) -> Double?): List<ChartValue> =
-        wide.includedDays.mapNotNull { date ->
-            metric(wide.days.getValue(date))?.let { ChartValue(LocalDate.parse(date), it) }
-        }
-    fun foodPoints(metric: (Nutrition) -> Double?): List<ChartValue> =
-        if (monthly) monthlyHealthAverage(included(metric).filter { it.day >= start })
+    // Calories are always known. Another nutrient averages only the days that state all of it.
+    fun included(from: Report, nutrient: Nutrient?): List<ChartValue> =
+        (nutrient?.let(from::completeDays) ?: from.includedDays.associateWith { from.days.getValue(it).kcal })
+            .map { (date, amount) -> ChartValue(LocalDate.parse(date), amount) }
+    fun foodPoints(nutrient: Nutrient?): List<ChartValue> =
+        if (monthly) monthlyHealthAverage(included(wide, nutrient).filter { it.day >= start })
         else report.days.mapNotNull { (date, amounts) ->
-            metric(amounts)?.let {
-                ChartValue(
-                    LocalDate.parse(date),
-                    it,
-                    when {
-                        date in includedDays -> "Included in averages"
-                        date < todayKey -> "Excluded from averages"
-                        else -> "Day in progress"
-                    },
-                )
-            }
+            val known = nutrient?.let { report.known(date, it) }
+            val value = (if (nutrient == null) amounts.kcal else known?.value) ?: return@mapNotNull null
+            val unknown = known?.unknown ?: 0
+            ChartValue(
+                LocalDate.parse(date),
+                value,
+                when {
+                    date >= todayKey -> "Day in progress"
+                    date !in includedDays -> "Excluded from averages"
+                    unknown > 0 -> "Not in the average, " + itemCount(unknown) + " unknown"
+                    else -> "Included in averages"
+                },
+            )
         }
     val previous = remember(report, period, style) {
         earlierDates(period, style, start, minOf(end, today.minusDays(1)))
             ?.let { (from, until) -> Report(d, from, until, today) }
     }
-    fun summary(metric: (Nutrition) -> Double?): ChartSummary? =
+    fun summary(nutrient: Nutrient?): ChartSummary? =
         if (kind == AverageKind.NONE) null
         else chartSummary(
-            included(metric).filter { it.day >= start },
-            previous?.let { earlier ->
-                earlier.includedDays.mapNotNull { date ->
-                    metric(earlier.days.getValue(date))?.let { ChartValue(LocalDate.parse(date), it) }
-                }
-            },
+            included(wide, nutrient).filter { it.day >= start },
+            previous?.let { included(it, nutrient) },
         )
     @Composable
     fun FoodChart(
@@ -520,11 +516,11 @@ private fun NutritionReports(
         label: (Double) -> String,
         target: Double? = null,
         targetName: String = "",
-        metric: (Nutrition) -> Double?,
+        nutrient: Nutrient? = null,
     ) = ReportChart(
         title, start, end,
-        listOf(ChartTrack(name, foodPoints(metric), c.primary, bars = true,
-            average = chartAverage(kind, included(metric), start, end), summary = summary(metric))),
+        listOf(ChartTrack(name, foodPoints(nutrient), c.primary, bars = true,
+            average = chartAverage(kind, included(wide, nutrient), start, end), summary = summary(nutrient))),
         label,
         if (monthly && report.days.isNotEmpty()) "Monthly averages use completed, included days." else empty,
         target = target,
@@ -535,20 +531,14 @@ private fun NutritionReports(
         switches = switches,
     )
 
-    val kcal: (Double) -> String = { chartInteger(it) + " kcal" }
-    val grams: (Double) -> String = { it.f() + " g" }
-    FoodChart("Calorie intake", "Intake", "Log a meal to see daily calories.", kcal,
-        d.goal, "Current calorie goal") { it.kcal }
-    FoodChart("Protein", "Protein", "No protein data for these dates.", grams,
-        d.protein, "Current protein goal") { it.knownProtein }
-    val macros = listOf("Carbs", "Fat", "Fiber")
-    Chips(macros, macro, action = chooseMacro)
-    FoodChart(macros[macro] + " trend", macros[macro], "No values for these dates.", grams) {
-        when (macro) {
-            0 -> it.knownCarbs
-            1 -> it.knownFat
-            else -> it.fiber
-        }
+    FoodChart("Calorie intake", "Intake", "Log a meal to see daily calories.", ::kcalText,
+        d.goal, "Current calorie goal")
+    FoodChart("Protein", "Protein", "No protein data for these dates.", ::grams,
+        d.protein, "Current protein goal", Nutrient.PROTEIN)
+    val macros = listOf(Nutrient.CARBS, Nutrient.FAT, Nutrient.FIBER)
+    Chips(macros.map { it.title }, macro, action = chooseMacro)
+    macros[macro].let {
+        FoodChart(it.title + " trend", it.title, "No values for these dates.", ::grams, nutrient = it)
     }
 
     val from = start.minusDays(6)
@@ -561,17 +551,17 @@ private fun NutritionReports(
     fun shown(points: List<ChartValue>): List<ChartValue> =
         points.filter { it.day >= start }.let { if (monthly) monthlyHealthAverage(it) else it }
     ReportChart(
-        "Intake & total burn",
+        "Intake & total burned",
         start,
         end,
         listOf(
             ChartTrack("Intake", shown(compared), c.primary, bars = true,
                 average = chartAverage(kind, compared, start, end)),
-            ChartTrack("Total burn", shown(burned), c.tertiary, bars = true,
+            ChartTrack("Total burned", shown(burned), c.tertiary, bars = true,
                 average = chartAverage(kind, burned, start, end)),
         ),
-        kcal,
-        "Shows included past days with a total burn reading.",
+        ::kcalText,
+        "Shows included past days with a total burned reading.",
         monthLabels = monthLabels,
         monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
@@ -580,15 +570,15 @@ private fun NutritionReports(
     )
 
     Panel {
-        Nutrients(report.totals, "Period total")
+        Nutrients(report.entries.map { it.n }.text(), "Period total")
         Hint(
             report.days.size.toString() + " logged days · " + includedDays.size + " in averages"
         )
-        report.average?.let {
+        report.averageText()?.let {
             Nutrients(it, "Average per included day")
             Hint(
                 "Protein goal reached on " +
-                    includedDays.count { (report.days[it]?.knownProtein ?: 0.0) >= d.protein } +
+                    includedDays.count { (report.known(it, Nutrient.PROTEIN)?.amount ?: 0.0) >= d.protein } +
                     " included days"
             )
         } ?: Hint("Past days with food logged are included automatically unless you exclude them.")
@@ -597,15 +587,15 @@ private fun NutritionReports(
         Panel {
             Heading("Daily averages")
             Hint("Included past days · matched elapsed dates")
-            Text("Selected · " + (report.average?.summary() ?: "No included days"))
-            Text("Previous · " + (previous?.average?.summary() ?: "No included days"))
+            Text("Selected · " + (report.averageText()?.summary() ?: "No included days"))
+            Text("Previous · " + (previous?.averageText()?.summary() ?: "No included days"))
         }
     }
     Panel {
         Heading("By meal")
         d.categories.forEachIndexed { i, name ->
-            val n = report.byCategory(i)
-            NameAndValue(name, chartInteger(n.kcal) + " kcal")
+            val n = report.inCategory(i).text()
+            NameAndValue(name, kcalText(n.kcal))
             if (n.kcal > 0.0) Hint(n.summary())
         }
     }
@@ -618,7 +608,7 @@ private fun NutritionReports(
         (if (all) dates else dates.take(DAYS_SHOWN)).forEach { date ->
             val n = report.days[date]
             Text(
-                date +
+                LocalDate.parse(date).shown() +
                     when {
                         date in includedDays -> " · included"
                         n != null && date < todayKey -> " · excluded"
@@ -626,7 +616,7 @@ private fun NutritionReports(
                         else -> ""
                     }
             )
-            Hint(n?.summary() ?: "No meals")
+            Hint(if (n == null) "No meals" else report.entries.filter { it.date == date }.map { it.n }.text().summary())
             if (n != null && date < todayKey) {
                 val included = date in includedDays
                 TextButton({ save(d.includeDayInReports(date, !included)) }) {
@@ -636,16 +626,16 @@ private fun NutritionReports(
             d.health[date]?.let { reading ->
                 val values =
                     listOfNotNull(
-                        reading.kg?.let { "Weight " + it.f() + " kg" },
-                        reading.steps?.let { "Steps " + it.f() },
-                        reading.burn?.let { "Total burn " + it.f() + " kcal" },
+                        reading.kg?.let { "Weight " + it.shown() + " kg" },
+                        reading.steps?.let { "Steps " + whole(it) },
+                        reading.burn?.let { "Total burned " + kcalText(it) },
                     )
                 if (values.isNotEmpty()) Hint(values.joinToString(" · "))
                 if (n != null && date in includedDays)
                     reading.deficit(n)?.let { difference ->
                         Hint(
-                            if (difference >= 0) "Estimated deficit " + difference.f() + " kcal"
-                            else "Estimated surplus " + (-difference).f() + " kcal"
+                            if (difference >= 0) "Estimated deficit " + kcalText(difference)
+                            else "Estimated surplus " + kcalText(-difference)
                         )
                     }
             }
@@ -658,7 +648,7 @@ private fun NutritionReports(
             Heading("Foods & recipes")
             report.entries
                 .groupBy { it.portion.food }
-                .mapValues { it.value.map { entry -> entry.n }.total() }
+                .mapValues { it.value.map { entry -> entry.n }.text() }
                 .entries
                 .sortedByDescending { it.value.kcal }
                 .forEach { (k, n) ->
@@ -723,7 +713,7 @@ private fun WeightReports(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
-                latest?.let { Hint(it.day.format(reportDate) + " · " + it.detail.orEmpty()) }
+                latest?.let { Hint(it.day.shown() + " · " + it.detail.orEmpty()) }
             }
             TextButton({ edit = minOf(anchor.coerceIn(start, end), LocalDate.now()) }) {
                 Text("Log weight")
@@ -736,7 +726,7 @@ private fun WeightReports(
                 readings.asReversed().forEach { point ->
                     Liner {
                         Column(Modifier.weight(1f)) {
-                            NameAndValue(point.day.format(reportDate), point.value.f() + " kg")
+                            NameAndValue(point.day.shown(), point.value.f() + " kg")
                             point.detail?.let { Hint(it) }
                         }
                         TextButton({ edit = point.day }) { Text("Edit") }
@@ -764,7 +754,7 @@ private fun WeightEntry(
     BackHandler(!calendar, close)
     Panel {
         Heading("Log weight")
-        TextButton({ calendar = true }) { Text(day.format(reportDate)) }
+        TextButton({ calendar = true }) { Text(day.shown()) }
         Input("Weight (kg)", text, true) { text = it }
         Action("Save weight", weight != null) { save(day, weight!!) }
         TextButton(close) { Text("Cancel") }

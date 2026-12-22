@@ -13,7 +13,12 @@ import androidx.compose.ui.semantics.testTag
 import kotlinx.coroutines.*
 
 @Composable
-fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
+fun Settings(
+    d: Diary,
+    save: (Diary) -> Unit,
+    replaceDiary: (Diary) -> Unit = save,
+    openHealth: () -> Unit,
+) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var kcal by remember(d.goal) { mutableStateOf(d.goal.f()) }
@@ -64,7 +69,7 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
             Input("Calories", kcal, true, Modifier.weight(1f)) { kcal = it }
             Input("Protein (g)", pro, true, Modifier.weight(1f)) { pro = it }
         }
-        Input("Carbohydrates (g)", carbs, true) { carbs = it }
+        Input("Carbs (g)", carbs, true) { carbs = it }
         Liner {
             Input("Fat (g)", fat, true, Modifier.weight(1f)) { fat = it }
             Input("Fiber (g)", fiber, true, Modifier.weight(1f)) { fiber = it }
@@ -84,7 +89,7 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
             )
         }
         Hint(
-            "These are editable tracking targets. Calories, carbohydrates and fat turn orange at 85% and red above 100%. Protein and fiber turn green when you reach your goal."
+            "These are editable tracking targets. Calories, carbs, and fat turn orange at 85% and red above 100%. Protein and fiber turn green when you reach your goal."
         )
     }
     Panel {
@@ -193,7 +198,11 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
             kind = "backup"
             export.launch("MiraFit-" + System.currentTimeMillis() + ".mfit")
         }
-        OutlinedButton({ load.launch(arrayOf("*/*")) }, enabled = pass.length >= 10) {
+        OutlinedButton(
+            { load.launch(arrayOf("*/*")) },
+            enabled = pass.length >= 10,
+            shape = ControlShape,
+        ) {
             Text("Check & restore backup")
         }
         if (status.isNotBlank()) Text(status)
@@ -218,8 +227,21 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
         Panel {
             Heading("Previous recovery copy")
             Hint(
-                "MiraFit kept your earlier snapshot before a restore. Export it to an encrypted file for safekeeping."
+                "This is your diary from just before the last restore. Go back to it here, or export it as an encrypted file."
             )
+            TextButton({
+                scope.launch {
+                    val copy =
+                        withContext(Dispatchers.IO) {
+                            runCatching { decode(previousSnapshot.openRead().bufferedReader().use { it.readText() }) }
+                                .getOrNull()
+                        }
+                    if (copy == null) status = "This copy can’t be opened here. Export it instead."
+                    else preview = copy
+                }
+            }) {
+                Text("Go back to this copy")
+            }
             RecoveryExportButton(pass, "Export previous recovery copy") {
                 previousSnapshot.openRead().bufferedReader().use { it.readText() }
             }
@@ -233,12 +255,12 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
             title = { Text("Replace diary?") },
             text = {
                 Text(
-                    "Restore ${v.log.size} entries and ${v.foods.size} foods and recipes. Your current diary will be replaced."
+                    "Restore ${v.log.size} entries and ${v.foods.size} foods and recipes. MiraFit first keeps a copy of your current diary on this phone, under Previous recovery copy."
                 )
             },
             confirmButton = {
                 TextButton({
-                    save(v)
+                    replaceDiary(v)
                     preview = null
                     status = ""
                 }) {

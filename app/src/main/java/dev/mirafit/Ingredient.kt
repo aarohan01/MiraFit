@@ -129,6 +129,8 @@ fun Diary.catalogUpdate(): Diary {
     val adjusted =
         foods.map { f ->
             if (f.recipe || f.deleted) f
+            // Kept only for the coffee recipe and meals that already use it.
+            else if (f.key == "skim" && f.note == "Estimate • check package") f.copy(deleted = true)
             else if (f.note == "Estimate • check package")
                 f.copy(name = starterNames[f.key] ?: parseTitle(f.name).stored())
             else if (f.key.startsWith("fdc_") && " • " !in f.name && !f.name.endsWith("."))
@@ -139,7 +141,8 @@ fun Diary.catalogUpdate(): Diary {
         foods =
             (adjusted + namedMilk.filter { v -> foods.none { it.key == v.key } }).map {
                 it.withPortions()
-            }
+            },
+        favorites = favorites - adjusted.filter { it.deleted }.map { it.key }.toSet(),
     )
 }
 
@@ -278,6 +281,8 @@ data class SearchRow(val f: Food) {
                         }
                 )
                     " dairy doodh"
+                else "") +
+                (if ("milk" in main && "dry" in title) " powder" + if ("nonfat" in title) " skim" else ""
                 else "") +
                 (if ("cashew" in main) " nut kaju" else "") +
                 (if ("chicken" in main) " poultry" else "") +

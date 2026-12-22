@@ -227,8 +227,10 @@ fun MiraPanel(d: Diary, save: (Diary) -> Unit) {
         OutlinedTextField(
             raw,
             { raw = it.take(24000) },
+            Modifier.fillMaxWidth(),
             label = { Text("Request JSON") },
             maxLines = 5,
+            shape = ControlShape,
         )
         val value = runCatching { request(raw) }.getOrNull()
         val desc = value?.let { runCatching { d.describe(it) }.getOrNull() }
@@ -239,7 +241,7 @@ fun MiraPanel(d: Diary, save: (Diary) -> Unit) {
                 raw = ""
                 info = "Sync again to publish the updated diary."
             }
-        OutlinedButton({ confirm = true }, enabled = !busy) { Text("Sync private Sheet") }
+        OutlinedButton({ confirm = true }, enabled = !busy, shape = ControlShape) { Text("Sync private Sheet") }
         if (info.isNotBlank()) Hint(info)
         queue
             .filter { request(it).id !in d.applied }

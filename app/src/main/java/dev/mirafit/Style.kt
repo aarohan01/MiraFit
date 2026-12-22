@@ -16,14 +16,18 @@ import kotlin.math.*
 
 val preferences = listOf("Light", "Dark", "System")
 
+/** Buttons, fields, chips, and pictures use 8 dp corners. Cards and dialogs use 12 dp. */
 val ControlShape = RoundedCornerShape(8.dp)
+val CardShape = RoundedCornerShape(12.dp)
 
+/** The value sits at the right, or moves to its own line when both don't fit. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NameAndValue(name: String, value: String, highlight: Boolean = false) {
-    Liner {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
             name,
-            Modifier.weight(1f),
+            Modifier.padding(end = 8.dp),
             fontSize = 15.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -38,24 +42,63 @@ fun NameAndValue(name: String, value: String, highlight: Boolean = false) {
     }
 }
 
-fun grams(x: Double?) = x?.let { (it * 10).roundToLong().div(10.0).f() + " g" } ?: "Unknown"
+fun grams(x: Double?) = x?.let { (it * 10).roundToLong().div(10.0).shown() + " g" } ?: "Unknown"
+
+fun itemCount(count: Int) = if (count == 1) "1 item" else "$count items"
+
+/** The part that is known, and how many foods leave it out. */
+fun KnownAmount.text(): String =
+    if (value == null || complete) grams(value) else grams(amount) + " + " + itemCount(unknown) + " unknown"
+
+/** "26 g protein", "26 g protein + 1 item unknown", or "Protein unknown". */
+fun KnownAmount.proteinText(): String =
+    when {
+        value == null -> "Protein unknown"
+        complete -> grams(amount) + " protein"
+        else -> grams(amount) + " protein + " + itemCount(unknown) + " unknown"
+    }
+
+/** Nutrition as it is shown, one text for each nutrient. */
+data class NutritionText(val kcal: Double, val amounts: Map<Nutrient, String>) {
+    fun summary(): String {
+        fun part(x: Nutrient) = x.title + " " + amounts.getValue(x)
+        return kcalText(kcal) + "  ·  " + part(Nutrient.PROTEIN) + "\n" +
+            part(Nutrient.CARBS) + "  ·  " + part(Nutrient.FAT) + "\n" + part(Nutrient.FIBER)
+    }
+}
+
+fun Iterable<Nutrition>.text() =
+    NutritionText(sumOf { it.kcal }, Nutrient.entries.associateWith { known(it).text() })
+
+fun Nutrition.text() = listOf(this).text()
+
+/** Averages use only the days that state the whole amount, and say so when that is not every day. */
+fun Report.averageText(): NutritionText? =
+    average?.let { n ->
+        NutritionText(
+            n.kcal,
+            Nutrient.entries.associateWith { x ->
+                val days = completeDays(x).values
+                if (days.isEmpty()) "Unknown"
+                else grams(days.average()) +
+                    if (days.size < includedDays.size) " (${days.size} of ${includedDays.size} days)" else ""
+            },
+        )
+    }
 
 @Composable
-fun Nutrients(n: Nutrition, title: String = "Nutrition") {
+fun Nutrients(n: NutritionText, title: String = "Nutrition") {
     Column(
         Modifier.fillMaxWidth()
             .semantics { testTag = title }
-            .clip(RoundedCornerShape(16.dp))
+            .clip(ControlShape)
             .background(MaterialTheme.colorScheme.background)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        NameAndValue("Calories", n.kcal.roundToInt().toString() + " kcal", true)
-        NameAndValue("Protein", grams(n.knownProtein))
-        NameAndValue("Carbohydrates", grams(n.knownCarbs))
-        NameAndValue("Fat", grams(n.knownFat))
-        NameAndValue("Fiber", grams(n.fiber))
+        NameAndValue("Calories", kcalText(n.kcal), true)
+        n.amounts.forEach { (nutrient, amount) -> NameAndValue(nutrient.title, amount) }
     }
 }
 
@@ -115,7 +158,7 @@ fun IntakeLine(
         else MaterialTheme.colorScheme.onSurface.copy(alpha = .105f)
     val description =
         when {
-            value == null -> "Missing data"
+            value == null -> "Unknown"
             value > goal && !minimum -> "Over target"
             minimum && value >= goal -> "Goal reached"
             !minimum && value >= goal * .85 -> "Near target"
@@ -138,12 +181,19 @@ fun IntakeLine(
 }
 
 @Composable
-fun Measure(name: String, amount: Double?, target: Double, minimum: Boolean, modifier: Modifier) {
+fun Measure(
+    name: String,
+    known: KnownAmount,
+    target: Double,
+    minimum: Boolean,
+    modifier: Modifier,
+) {
+    val amount = known.value
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(name, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp)
         IntakeLine(amount, target, name, minimum)
         Text(
-            if (amount == null) "Missing data"
+            if (amount == null) "Unknown"
             else
                 grams(amount) +
                     " · " +
@@ -156,11 +206,19 @@ fun Measure(name: String, amount: Double?, target: Double, minimum: Boolean, mod
             lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (amount != null && !known.complete)
+            Text(
+                "+ " + itemCount(known.unknown) + " unknown",
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
     }
 }
 
 @Composable
-fun Overview(d: Diary, n: Nutrition) {
+fun Overview(d: Diary, foods: List<Nutrition>) {
+    val n = foods.total()
     val left = d.goal - n.kcal
     val state = level(n.kcal, d.goal)
     val tint = intakeColor(state)
@@ -170,7 +228,7 @@ fun Overview(d: Diary, n: Nutrition) {
                 Hint(if (left < 0) "Calories over goal" else "Calories remaining")
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        abs(left).roundToInt().toString(),
+                        whole(abs(left)),
                         fontSize = 36.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-1.2).sp,
@@ -187,7 +245,7 @@ fun Overview(d: Diary, n: Nutrition) {
             Column(horizontalAlignment = Alignment.End) {
                 Hint("Daily goal")
                 Text(
-                    d.goal.f() + " kcal",
+                    kcalText(d.goal),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = 30.sp,
@@ -197,11 +255,7 @@ fun Overview(d: Diary, n: Nutrition) {
         IntakeLine(n.kcal, d.goal, "Calories", large = true)
         Liner {
             Text(
-                when {
-                    abs(left) < 0.000001 -> "Goal reached"
-                    left < 0 -> n.kcal.roundToInt().toString() + " kcal eaten"
-                    else -> n.kcal.roundToInt().toString() + " kcal eaten"
-                },
+                if (abs(left) < 0.000001) "Goal reached" else kcalText(n.kcal) + " eaten",
                 Modifier.weight(1f),
                 color = if (n.kcal > 0) tint else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,
@@ -214,12 +268,12 @@ fun Overview(d: Diary, n: Nutrition) {
             color = MaterialTheme.colorScheme.outlineVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            Measure("Protein", n.knownProtein, d.protein, true, Modifier.weight(1f))
-            Measure("Carbohydrates", n.knownCarbs, d.carbTarget, false, Modifier.weight(1f))
+            Measure("Protein", foods.known(Nutrient.PROTEIN), d.protein, true, Modifier.weight(1f))
+            Measure("Carbs", foods.known(Nutrient.CARBS), d.carbTarget, false, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            Measure("Fat", n.knownFat, d.fatTarget, false, Modifier.weight(1f))
-            Measure("Fiber", n.fiber, d.fiberTarget, true, Modifier.weight(1f))
+            Measure("Fat", foods.known(Nutrient.FAT), d.fatTarget, false, Modifier.weight(1f))
+            Measure("Fiber", foods.known(Nutrient.FIBER), d.fiberTarget, true, Modifier.weight(1f))
         }
     }
 }
