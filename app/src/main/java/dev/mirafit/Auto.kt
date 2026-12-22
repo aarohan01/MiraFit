@@ -419,6 +419,7 @@ fun AutoPanel(pass: String) {
                         }
                 },
                 enabled = pass.length >= 10 && !working,
+                shape = ControlShape,
             ) {
                 Text("Enable Google Drive backups")
             }

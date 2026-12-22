@@ -1,6 +1,7 @@
 package dev.mirafit
 
 import com.google.gson.Gson
+import java.time.LocalDate
 
 data class Request(
     val id: String = "",
@@ -121,7 +122,7 @@ fun Diary.describe(r: Request): String {
             else "") +
                 r.op +
                 " · " +
-                (runCatching { LocalDate.parse(r.date).shown() }.getOrDefault(r.date)) +
+                runCatching { LocalDate.parse(r.date).shown() }.getOrDefault(r.date) +
                 " · " +
                 r.category +
                 "\n" +
