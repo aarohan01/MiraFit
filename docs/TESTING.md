@@ -10,7 +10,7 @@
 6. Start a recipe, leave it, and find it under **Not saved yet** in Kitchen.
 7. Check the source under each reading in Reports and Health. No package names should show.
 8. Search for **skim milk powder**. Only USDA entries should appear. The coffee recipe should keep its calories.
-9. Open the amount of a chicken food and of rice. Only the chicken should ask about bones or peel.
+9. Open the amount of a chicken drumstick, boneless chicken thighs, and rice. Only the drumstick should ask about bones or peel.
 10. In a food with spoons and cups, change the unit. The wheel should show the converted amount.
 11. Set Android's font size to large and check Add food, a recipe page, and the themes.
 

@@ -89,7 +89,7 @@ abstract class ReviewBase {
         File("build/previews/$name.png").apply { parentFile!!.mkdirs() }.outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    fun step(name: String, body: () -> Unit) = runCatching(body).onFailure { note("STEP FAILED $name: ${it.message?.take(300)}") }
+    fun step(name: String, body: () -> Unit) = runCatching(body).onFailure { runCatching { snap("failed-$name") }; note("STEP FAILED $name: ${it.message?.take(300)}") }
 
     /** Tap targets smaller than Android's 48 dp minimum. */
     fun targets(screen: String) {
@@ -157,7 +157,7 @@ class ReviewProbe : ReviewBase() {
         fun search(q: String, wait: String) { ui.onNode(hasSetTextAction()).performTextReplacement(q); waitFor(wait, true) }
         step("portion") { icon("Add to Lunch"); search("skim milk powder", "Nonfat"); snap("$prefix-d-search-milk") }
         step("portion2") { search("chicken thigh", "Chicken Thighs"); tap("Chicken Thighs."); snap("$prefix-d-portion")
-            tap("Weighed with bones or peel?"); snap("$prefix-d-portion-bones"); icon("Back to foods"); icon("Close") }
+            back(); back(); runCatching { tap("Discard") } }
         step("byday") { tab("Reports"); tap("Week"); tap("Nutrition"); ui.reveal(ui.onAllNodesWithText("Period total").onFirst()); snap("$prefix-d-report-total")
             ui.reveal(ui.onAllNodesWithText("By day").onFirst()); snap("$prefix-d-report-day") }
         step("trends") { tap("Trends"); ui.reveal(ui.onAllNodesWithText("Calories burned").onFirst()); snap("$prefix-d-burned") }
@@ -165,6 +165,8 @@ class ReviewProbe : ReviewBase() {
             ui.onNodeWithText("Open Mira inbox").performScrollTo(); snap("$prefix-d-mira") }
         step("health") { tab("Diary"); icon("Open Health"); snap("$prefix-d-health")
             ui.onNodeWithText("Review or enter manually").performScrollTo(); snap("$prefix-d-health-2") }
+        step("bones") { back(); tab("Diary"); icon("Add to Lunch"); search("chicken drumstick", "Drumstick"); ui.onAllNodesWithText("Drumstick", substring = true).onFirst().performClick()
+            ui.waitForIdle(); snap("$prefix-d-bones-1"); tap("Weighed with bones or peel?"); snap("$prefix-d-bones-2") }
     }
 
     @Test fun laterDark() { load(quick()); later("dark") }
