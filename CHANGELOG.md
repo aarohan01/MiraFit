@@ -1,6 +1,6 @@
 # MiraFit changelog
 
-## Unreleased
+## 0.6.14
 
 - Log recipes in grams, ounces, or as a part of the recipe, the way ingredients are logged. The choice between a serving and the whole recipe is gone. A recipe's page shows its nutrition for 100 g and what the whole recipe makes. Earlier entries in servings keep their numbers.
 - Give a recipe without a weight one that is added up from its ingredients, counting 1 mL as 1 g and marked as "about". Total weight in the recipe builder takes the weight of the finished food instead.

@@ -1,6 +1,6 @@
 # MiraFit verification
 
-## Unreleased: review fixes
+## 0.6.14 Review fixes
 
 1. Leave the Diary open over midnight, or open the app the next morning without closing it. It should show the new day. An earlier day that was chosen on purpose should stay.
 2. In Settings, restore a backup. **Previous recovery copy** should appear, and **Go back to this copy** should return the earlier diary.
@@ -14,7 +14,7 @@
 10. In a food with spoons and cups, change the unit. The wheel should show the converted amount.
 11. Set Android's font size to large and check Add food, a recipe page, and the themes.
 
-## Unreleased: recipes in grams, photos, and Health
+## 0.6.14 Recipes in grams, photos, and Health
 
 1. Open a recipe that was logged before. Its page should show nutrition for 100 g and what the whole recipe makes. Log 250 g and compare the calories by hand. Earlier entries should keep their numbers.
 2. Edit the same recipe, open **Total weight**, and type the weight of the finished food. The calories per 100 g should follow. Empty it again and check that "About" returns.
