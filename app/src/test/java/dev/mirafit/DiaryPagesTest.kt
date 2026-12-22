@@ -154,7 +154,14 @@ class DiaryPagesTest {
         ui.onNodeWithText("Meal 1").assertExists()
         Assert.assertTrue(ticked())
         dragTo(3)
-        ui.onNodeWithText("Meal 3").assertExists()
+        val steps = (1..5).map {
+            val shown = (0L..6L).filter { ui.onAllNodesWithText("Meal $it").fetchSemanticsNodes().isNotEmpty() }
+            val selected = ui.onAllNodes(hasAnyAncestor(hasTestTag("Diary week strip")) and isSelected())
+                .fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription] }
+            ui.mainClock.advanceTimeBy(100)
+            "$shown $selected"
+        }
+        Assert.assertEquals("$steps", 1, ui.onAllNodesWithText("Meal 3").fetchSemanticsNodes().size)
         ui.onNodeWithText("Meal 1").assertDoesNotExist()
         day(3).assertIsSelected()
         day(0).assertIsNotSelected()
