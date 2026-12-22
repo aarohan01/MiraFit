@@ -201,7 +201,8 @@ class ReviewProbe : ReviewBase() {
         step("n-kitchen") { tab("Kitchen"); snap("$prefix-n-kitchen"); tap("Chicken gravy • example"); snap("$prefix-n-recipe")
             tap("Log portion"); snap("$prefix-n-recipe-log"); back() }
         step("n-builder") { tab("Kitchen"); icon("Actions for Chicken gravy • example"); tap("Edit"); snap("$prefix-n-builder")
-            tap("Total weight"); snap("$prefix-n-builder-weight"); tap("Done"); tap("All nutrients"); snap("$prefix-n-builder-nutrients"); tap("Done"); icon("Back") }
+            if (prefix != "large") { tap("Total weight"); snap("$prefix-n-builder-weight"); tap("Done") }
+            tap("All nutrients"); snap("$prefix-n-builder-nutrients"); tap("Done"); icon("Back") }
         step("n-new-recipe") { icon("Add to Kitchen"); tap("New recipe"); snap("$prefix-n-new-1")
             val name = ui.onNode(hasSetTextAction() and hasText("Name")); name.performTextInput("Lemon rice"); name.performImeAction(); snap("$prefix-n-new-2")
             ui.onNode(hasSetTextAction() and hasText("Add ingredient")).performTextInput("rice"); waitFor("Your kitchen")
@@ -225,4 +226,38 @@ class ReviewProbe : ReviewBase() {
         load(quick()); nine("large")
         RuntimeEnvironment.setFontScale(1f)
     }
+}
+
+/** Which dialogs never settle. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w412dp-h850dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DialogProbe {
+    @get:Rule val ui = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    private val long = "The ingredients weigh about 1,346 g together, counting 1 mL as 1 g. Leave this empty to use that. " +
+        "Cooking changes the weight, so weigh the finished food for exact calories."
+
+    private fun check(name: String, scale: Float, body: @androidx.compose.runtime.Composable () -> Unit) {
+        RuntimeEnvironment.setFontScale(scale)
+        ui.activityRule.scenario.recreate()
+        ui.setContent {
+            MiraTheme {
+                androidx.compose.material3.AlertDialog({}, { androidx.compose.material3.TextButton({}) { androidx.compose.material3.Text("Done") } },
+                    title = { androidx.compose.material3.Text("Total weight") }, text = body)
+            }
+        }
+        val start = System.currentTimeMillis()
+        val error = runCatching { ui.waitForIdle() }.exceptionOrNull()?.message?.take(60)
+        println("PROBE| dialog $name $scale: ${error ?: "settled"} ${System.currentTimeMillis() - start} ms")
+        RuntimeEnvironment.setFontScale(1f)
+    }
+
+    @Test fun inputNormal() = check("input", 1f) { Input("Finished food (g)", "600", true) {} }
+    @Test fun inputLarge() = check("input", 1.5f) { Input("Finished food (g)", "600", true) {} }
+    @Test fun emptyInputLarge() = check("empty input", 1.5f) { Input("Finished food (g)", "", true) {} }
+    @Test fun textLarge() = check("text", 1.5f) { Hint(long) }
+    @Test fun bothNormal() = check("both", 1f) { androidx.compose.foundation.layout.Column { Input("Finished food (g)", "600", true) {}; Hint(long) } }
+    @Test fun bothLarge() = check("both", 1.5f) { androidx.compose.foundation.layout.Column { Input("Finished food (g)", "600", true) {}; Hint(long) } }
+    @Test fun plainFieldLarge() = check("plain field", 1.5f) { androidx.compose.material3.OutlinedTextField("600", {}) }
 }
