@@ -66,6 +66,5 @@ jobs:
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/test-results/testDebugUnitTest/*.xml
-            app/build/previews/Reports*.png
-            app/build/previews/Settings*.png
+            app/build/previews/*.png
             app/build/reports/lint-results-debug.txt
