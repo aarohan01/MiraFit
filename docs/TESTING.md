@@ -6,6 +6,9 @@
 2. Revoke one Health Connect permission and reopen Reports. That chart should lose its synced readings. Grant it again and confirm they return.
 3. Tap Daily, Average, and Both in each period and in Nutrition. Day has no choice. Week and Month show a flat average, and 3 mo and Year a 7-day line. In Year, Daily shows only the monthly bars.
 4. Compare one Week average with the daily values by hand, leaving out today. Exclude a food day and confirm the calorie average changes.
+5. Compare the change shown under an average with the same days one period earlier. A chart with few earlier readings shows no change.
+6. Scroll down in Trends and Nutrition. The period and dates should stay at the top, and the arrows and swipes should still work there.
+7. In Nutrition → Month, By day should list 7 days, with a button for the rest.
 
 ## 0.6.12 Reports
 

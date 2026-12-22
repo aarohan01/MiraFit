@@ -37,6 +37,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.semantics.Role
@@ -66,7 +67,38 @@ internal data class ChartTrack(
     val color: Color,
     val bars: Boolean = false,
     val average: ChartAverage? = null,
+    val summary: ChartSummary? = null,
 )
+
+/** The average of a whole period and how it differs from the period before. */
+internal data class ChartSummary(val average: Double, val change: String?)
+
+/**
+ * Compares the finished days of two periods. There is no comparison until [before] is read, or when
+ * it has fewer than half as many days. [amount] names a difference; without it, a percentage does.
+ */
+internal fun chartSummary(
+    days: List<ChartValue>,
+    before: List<ChartValue>?,
+    amount: ((Double) -> String)? = null,
+): ChartSummary? {
+    if (days.size < 2) return null
+    val average = days.sumOf { it.value } / days.size
+    if (before == null || before.size < 2 || before.size * 2 < days.size) return ChartSummary(average, null)
+    val earlier = before.sumOf { it.value } / before.size
+    val difference = average - earlier
+    val size = kotlin.math.abs(difference)
+    val text = when {
+        amount != null -> amount(size).takeIf { it != amount(0.0) }.orEmpty()
+        earlier <= 0 -> return ChartSummary(average, null)
+        else -> (size / earlier * 100).roundToInt().let { if (it == 0) "" else "$it%" }
+    }
+    return ChartSummary(
+        average,
+        if (text.isEmpty()) "same as the period before"
+        else text + (if (difference > 0) " more" else " less") + " than the period before",
+    )
+}
 
 /** Days each month takes up between two dates, so month names sit under their own bars. */
 internal fun monthSpans(start: LocalDate, end: LocalDate): List<Pair<LocalDate, Int>> =
@@ -201,12 +233,22 @@ internal fun ReportChart(
             Hint(empty)
             return@Panel
         }
+        // A chart that compares two readings keeps its averages in the legend.
+        val summary = shown.singleOrNull { it.summary != null }?.summary
+        summary?.let {
+            Text(
+                label(it.average) + averageUnit,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Hint(listOfNotNull("Average", it.change).joinToString(" · "))
+        }
         if (loading) Hint("Loading earlier readings…")
         if (onFocus != null) ChartChoice(tracks, focus, onFocus)
         val names = if (onlyAverage || onFocus != null || tracks.size == 1 && averaged.isEmpty()) emptyList()
             else shown.map { it.name to it.color }
         val averages = averaged.map { track ->
-            val number = track.average!!.flat?.let { " " + label(it) + averageUnit }.orEmpty()
+            val number = track.average!!.flat?.takeIf { summary == null }?.let { " " + label(it) + averageUnit }.orEmpty()
             averageName(track) + number to averageColor(track)
         }
         if (names.size + averages.size > 0) {

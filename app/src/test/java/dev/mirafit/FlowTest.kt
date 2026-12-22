@@ -480,10 +480,11 @@ class FlowTest {
         ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days").assertExists()
         captureSearch("Reports-nutrition")
         // Today is unfinished, so five of the six logged days count.
-        ui.onAllNodesWithText("Average 1,270 kcal a day", substring = true).onFirst().assertExists()
+        text("1,270 kcal a day").assertExists()
+        text("Intake   ·   Average").assertExists()
         tap("Daily")
-        ui.onAllNodesWithText("Average 1,270 kcal a day", substring = true).assertCountEquals(0)
-        tap("Average")
+        text("Intake   ·   Average").assertDoesNotExist()
+        averageChoice().performScrollTo().performClick()
         captureSearch("Reports-nutrition-average")
         tap("Both")
         tap("Trends")
@@ -492,8 +493,12 @@ class FlowTest {
         tap("Year")
         text(reportLabel(ReportPeriod.YEAR)).assertIsDisplayed()
         chart.reveal().assertIsDisplayed()
+        // The period and dates stay in view above the charts.
+        text(reportLabel(ReportPeriod.YEAR)).assertIsDisplayed()
+        text("Trends").assertIsNotDisplayed()
         captureSearch("Reports-weight-year")
-        tap("Average")
+        text("Trends").performScrollTo()
+        averageChoice().performScrollTo().performClick()
         ui.onNodeWithContentDescription("Weight trend graph, 5 recorded days").reveal().assertIsDisplayed()
         captureSearch("Reports-weight-year-average")
         // Day has no average, so the choice goes away and the reading stays.
@@ -501,6 +506,7 @@ class FlowTest {
         ui.onNodeWithTag("Report averages").assertDoesNotExist()
         ui.onNodeWithContentDescription("Weight trend graph, 1 recorded days").assertExists()
         tap("Year")
+        text("Trends").performScrollTo()
         tap("Both")
         ui.onNodeWithContentDescription("Report options").performScrollTo().performClick()
         text("Custom range").performClick()
@@ -509,6 +515,44 @@ class FlowTest {
         text("To").assertIsDisplayed()
         text("Apply dates").performClick()
         text("Report dates").assertDoesNotExist()
+    }
+
+    private fun averageChoice() = ui.onNode(hasText("Average") and isSelectable())
+
+    @Test
+    fun reportsCompareWithTheEarlierPeriodAndShortenTheDayList() {
+        waitFor("Breakfast")
+        val today = java.time.LocalDate.now()
+        // Six finished days this week at 8,000 steps, and the same six days a week earlier at 6,400.
+        val health = (0L..13L).associate { daysAgo ->
+            today.minusDays(daysAgo).toString() to Reading(steps = if (daysAgo < 7) 8000.0 else 6400.0)
+        }
+        val diary = (0L..9L).fold(seed().copy(health = health)) { diary, daysAgo ->
+            diary.quick(today.minusDays(daysAgo), 0, "Example breakfast", 1200.0, 80.0)
+        }
+        val context = ui.activity.applicationContext
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            LocalDb.open(context).snapshots().save(Snapshot(json = encode(diary)))
+        }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        text("Reports").performClick()
+        tap("Week")
+        text("8,000 a day").assertIsDisplayed()
+        text("Average · 25% more than the period before").assertIsDisplayed()
+        captureSearch("Reports-week-summary")
+
+        tap("Month")
+        tap("Nutrition")
+        val oldest = hasText(today.minusDays(9).toString(), substring = true)
+        ui.onNode(oldest).assertDoesNotExist()
+        text("By day").reveal().assertIsDisplayed()
+        text(reportLabel(ReportPeriod.MONTH)).assertIsDisplayed()
+        captureSearch("Reports-by-day")
+        tap("Show all 14 days")
+        ui.onNode(oldest).assertExists()
+        tap("Show fewer days")
+        ui.onNode(oldest).assertDoesNotExist()
     }
 
     private fun reportLabel(

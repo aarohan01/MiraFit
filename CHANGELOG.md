@@ -4,6 +4,9 @@
 
 - Show each Reports chart as soon as its own readings arrive. Finished days are kept on the phone, so Year opens straight away and refreshes in the background.
 - Add Daily, Average, and Both above the Reports charts. Week and Month show one average, and 3 mo and Year show a 7-day line. Today's unfinished day and excluded food days don't count.
+- Open each chart with the period's average in large text and how it compares with the same days of the period before.
+- Keep the period and dates in view while scrolling Reports.
+- Show the latest 7 days under By day in Nutrition, with a button for the rest.
 - Call the app MiraFit instead of MiraFit 4. Updates still install over the current app.
 
 ## 0.6.12

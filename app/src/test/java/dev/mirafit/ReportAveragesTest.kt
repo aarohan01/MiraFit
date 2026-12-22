@@ -55,6 +55,35 @@ class ReportAveragesTest {
     }
 
     @Test
+    fun summaryComparesTheSameDaysOnePeriodEarlier() {
+        val rolling = ReportDates.ROLLING
+        fun date(text: String) = LocalDate.parse(text)
+        // Today, December 21, is unfinished, so six days are compared with six days.
+        assertEquals(date("2026-12-08") to date("2026-12-13"),
+            earlierDates(ReportPeriod.WEEK, rolling, date("2026-12-15"), date("2026-12-20")))
+        assertEquals(date("2026-02-01") to date("2026-02-28"),
+            earlierDates(ReportPeriod.MONTH, ReportDates.CALENDAR, date("2026-03-01"), date("2026-03-30")))
+        assertEquals(date("2026-12-01") to date("2026-12-10"),
+            earlierDates(ReportPeriod.CUSTOM, rolling, date("2026-12-11"), date("2026-12-20")))
+        assertNull(earlierDates(ReportPeriod.DAY, rolling, date("2026-12-20"), date("2026-12-20")))
+        // The first day of a calendar week has no finished day yet.
+        assertNull(earlierDates(ReportPeriod.WEEK, ReportDates.CALENDAR, date("2026-12-21"), date("2026-12-20")))
+
+        fun days(vararg values: Double) = values.mapIndexed { index, value ->
+            ChartValue(date("2026-12-01").plusDays(index.toLong()), value)
+        }
+        assertEquals(ChartSummary(110.0, "10% more than the period before"), chartSummary(days(100.0, 120.0), days(90.0, 110.0)))
+        assertEquals(ChartSummary(90.0, "10% less than the period before"), chartSummary(days(90.0, 90.0), days(100.0, 100.0)))
+        assertEquals(ChartSummary(100.0, "same as the period before"), chartSummary(days(100.0, 100.0), days(100.0, 100.0)))
+        assertEquals(ChartSummary(86.0, "0.5 kg less than the period before"),
+            chartSummary(days(86.0, 86.0), days(86.5, 86.5)) { it.f() + " kg" })
+        // Too few earlier days, or none read yet, give no comparison.
+        assertNull(chartSummary(days(1.0, 2.0, 3.0, 4.0, 5.0), days(1.0, 2.0))!!.change)
+        assertNull(chartSummary(days(1.0, 2.0), null)!!.change)
+        assertNull(chartSummary(days(1.0), days(1.0, 2.0)))
+    }
+
+    @Test
     fun savedMonthsKeepFinishedDaysOnly() {
         val key = HealthMonthKey(HealthMetric.STEPS, YearMonth.from(today))
         val finished = HealthSample(5000.0, today.minusDays(1), "Watch\tapp")

@@ -5,6 +5,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -15,6 +17,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
@@ -23,6 +26,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +87,22 @@ internal enum class ReportDates(val label: String, val explanation: String) {
 internal val Diary.reportDateStyle: ReportDates
     get() = ReportDates.entries.firstOrNull { it.name == reportDates } ?: ReportDates.ROLLING
 
+/**
+ * The same days one period earlier, so a period that is still running is compared with the part
+ * that has passed. [last] is the final day that counts.
+ */
+internal fun earlierDates(
+    period: ReportPeriod,
+    style: ReportDates,
+    start: LocalDate,
+    last: LocalDate,
+): Pair<LocalDate, LocalDate>? {
+    val span = ChronoUnit.DAYS.between(start, last)
+    if (period == ReportPeriod.DAY || span < 0) return null
+    val from = if (period == ReportPeriod.CUSTOM) start.minusDays(span + 1) else period.advance(start, -1, style)
+    return from to minOf(from.plusDays(span), start.minusDays(1))
+}
+
 internal fun reportDateLabel(period: ReportPeriod, style: ReportDates, start: LocalDate, end: LocalDate): String {
     fun span(from: String, to: String) =
         start.format(DateTimeFormatter.ofPattern(if (start.year == end.year) from else to)) + " – " +
@@ -93,6 +116,7 @@ internal fun reportDateLabel(period: ReportPeriod, style: ReportDates, start: Lo
 }
 
 private const val EARLIER_PAGES = 5000
+private const val DAYS_SHOWN = 7
 
 /** Report periods as pages, oldest first. The last page ends today. */
 internal data class ReportPages(
@@ -129,6 +153,7 @@ fun Reports(
     today: LocalDate,
     save: (Diary) -> Unit,
     openHealth: () -> Unit,
+    scroll: ScrollState,
     fromActivity: Boolean = false,
 ) {
     val style = d.reportDateStyle
@@ -166,9 +191,17 @@ fun Reports(
             val (from, until) = pages.dates(page)
             health.load(from.minusDays(6), until, if (section == 0) trendMetrics else nutritionMetrics)
         }
+        // Custom dates have no neighbouring page, so read the days they are compared with.
+        if (period == ReportPeriod.CUSTOM && section == 0)
+            earlierDates(period, style, custom.first, custom.second)?.let { (from, until) ->
+                health.load(from, until, trendMetrics)
+            }
     }
+    val density = LocalDensity.current
+    // Where the period and dates sit in the scrolling page, below its own 8 dp of padding.
+    var headerTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     Column(
-        Modifier.fillMaxWidth()
+        Modifier.fillMaxWidth().zIndex(1f)
             // Same finger directions as the Diary: right goes back in time.
             .horizontalSwipe(Unit) { right -> swiped(right) },
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -191,31 +224,41 @@ fun Reports(
             }
         }
         val presets = ReportPeriod.entries.dropLast(1)
-        Chips(presets.map { it.label }, presets.indexOf(period), flat = true) {
-            weightEdit.value = null
-            base = pages.day(pager.currentPage)
-            period = presets[it]
-        }
-        Liner {
-            if (period != ReportPeriod.CUSTOM)
-                IconButton({ turn(true) }) { Icon(Icons.Default.KeyboardArrowLeft, "Earlier") }
-            TextButton(
-                {
-                    if (period == ReportPeriod.CUSTOM) picking = true
-                    else {
-                        weightEdit.value = null
-                        base = today
-                        returns++
-                    }
-                },
-                Modifier.weight(1f),
-            ) {
-                Text(reportDateLabel(period, style, start, end))
+        // The period and dates stay at the top while the charts scroll beneath them.
+        Column(
+            Modifier.fillMaxWidth().zIndex(1f)
+                .onPlaced { headerTop = it.positionInParent().y + with(density) { 8.dp.toPx() } }
+                .graphicsLayer { translationY = (scroll.value - headerTop).coerceAtLeast(0f) }
+                .background(MaterialTheme.colorScheme.background)
+                .semantics { testTag = "Report dates bar" },
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Chips(presets.map { it.label }, presets.indexOf(period), flat = true) {
+                weightEdit.value = null
+                base = pages.day(pager.currentPage)
+                period = presets[it]
             }
-            if (period != ReportPeriod.CUSTOM)
-                IconButton({ turn(false) }, enabled = end < today) {
-                    Icon(Icons.Default.KeyboardArrowRight, "Later")
+            Liner {
+                if (period != ReportPeriod.CUSTOM)
+                    IconButton({ turn(true) }) { Icon(Icons.Default.KeyboardArrowLeft, "Earlier") }
+                TextButton(
+                    {
+                        if (period == ReportPeriod.CUSTOM) picking = true
+                        else {
+                            weightEdit.value = null
+                            base = today
+                            returns++
+                        }
+                    },
+                    Modifier.weight(1f),
+                ) {
+                    Text(reportDateLabel(period, style, start, end))
                 }
+                if (period != ReportPeriod.CUSTOM)
+                    IconButton({ turn(false) }, enabled = end < today) {
+                        Icon(Icons.Default.KeyboardArrowRight, "Later")
+                    }
+            }
         }
         if (picking) {
             ReportDateDialog(custom, today, { picking = false }) { first, last ->
@@ -246,7 +289,7 @@ fun Reports(
             val shownView = if (averageKind(period, from, until) == AverageKind.NONE) ChartView.DAILY else view
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (section == 0) {
-                    TrendReports(d, from, until, today, pages.day(page), period, health, shownView, weightEdit,
+                    TrendReports(d, from, until, today, pages.day(page), period, style, health, shownView, weightEdit,
                         burnFocus, { burnFocus = it }, save, openHealth)
                 } else {
                     val report = remember(d, from, until, today) { Report(d, from, until, today) }
@@ -474,6 +517,20 @@ private fun NutritionReports(
                 )
             }
         }
+    val previous = remember(report, period, style) {
+        earlierDates(period, style, start, minOf(end, today.minusDays(1)))
+            ?.let { (from, until) -> Report(d, from, until, today) }
+    }
+    fun summary(metric: (Nutrition) -> Double?): ChartSummary? =
+        if (kind == AverageKind.NONE) null
+        else chartSummary(
+            included(metric).filter { it.day >= start },
+            previous?.let { earlier ->
+                earlier.includedDays.mapNotNull { date ->
+                    metric(earlier.days.getValue(date))?.let { ChartValue(LocalDate.parse(date), it) }
+                }
+            },
+        )
     @Composable
     fun FoodChart(
         title: String,
@@ -486,7 +543,7 @@ private fun NutritionReports(
     ) = ReportChart(
         title, start, end,
         listOf(ChartTrack(name, foodPoints(metric), c.primary, bars = true,
-            average = chartAverage(kind, included(metric), start, end))),
+            average = chartAverage(kind, included(metric), start, end), summary = summary(metric))),
         label,
         if (monthly && report.days.isNotEmpty()) "Monthly averages use completed, included days." else empty,
         target = target,
@@ -556,12 +613,6 @@ private fun NutritionReports(
         } ?: Hint("Past days with food logged are included automatically unless you exclude them.")
     }
     if (period in setOf(ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.THREE_MONTHS, ReportPeriod.YEAR)) {
-        val last = period.advance(start, -1, style)
-        val stop = minOf(end, today.minusDays(1))
-        val span = ChronoUnit.DAYS.between(start, stop)
-        val previous = if (span >= 0) {
-            Report(d, last, minOf(last.plusDays(span), start.minusDays(1)), today)
-        } else null
         Panel {
             Heading("Daily averages")
             Hint("Included past days · matched elapsed dates")
@@ -582,7 +633,8 @@ private fun NutritionReports(
         val savedDays = d.health.keys.filter { it in start.toString()..end.toString() }
         val dates = (report.days.keys + savedDays).sortedDescending()
         if (dates.isEmpty()) Hint("No days with readings or meals in this period.")
-        dates.forEach { date ->
+        var all by remember(start, end) { mutableStateOf(false) }
+        (if (all) dates else dates.take(DAYS_SHOWN)).forEach { date ->
             val n = report.days[date]
             Text(
                 date +
@@ -617,6 +669,8 @@ private fun NutritionReports(
                     }
             }
         }
+        if (dates.size > DAYS_SHOWN)
+            TextButton({ all = !all }) { Text(if (all) "Show fewer days" else "Show all ${dates.size} days") }
     }
     if (report.entries.isNotEmpty())
         Panel {
@@ -643,6 +697,7 @@ private fun WeightReports(
     monthLabels: Boolean,
     period: ReportPeriod,
     view: ChartView,
+    summary: ChartSummary?,
     editing: MutableState<LocalDate?>,
     save: (Diary) -> Unit,
 ) {
@@ -669,7 +724,7 @@ private fun WeightReports(
         start,
         end,
         listOf(
-            ChartTrack("Weight", readings, c.primary, average = average),
+            ChartTrack("Weight", readings, c.primary, average = average, summary = summary),
         ),
         { it.f() + " kg" },
         "Log a weight or connect a scale through Health Connect.",
@@ -772,6 +827,7 @@ private fun TrendReports(
     today: LocalDate,
     anchor: LocalDate,
     period: ReportPeriod,
+    style: ReportDates,
     health: HealthPages,
     view: ChartView,
     weightEdit: MutableState<LocalDate?>,
@@ -794,6 +850,26 @@ private fun TrendReports(
     fun finished(metric: HealthMetric): List<ChartValue> =
         series.getValue(metric).filter { it.day < today || metric == HealthMetric.SLEEP }
     fun average(metric: HealthMetric): ChartAverage? = chartAverage(kind, finished(metric), start, end)
+    // Sleep counts today, so its earlier dates run one day longer.
+    val earlier = earlierDates(period, style, start, end)
+    val before = earlier?.let { (first, last) -> health.timeline(first, last, trendMetrics) }
+    val earlierSeries = trendMetrics.associateWith { metric ->
+        remember(d, before?.samples?.get(metric), earlier) {
+            if (before == null || earlier == null) emptyList()
+            else reportHealthSeries(d, before, metric, earlier.first, earlier.second)
+        }
+    }
+    fun summary(metric: HealthMetric, amount: ((Double) -> String)? = null): ChartSummary? {
+        if (kind == AverageKind.NONE) return null
+        val stop = if (metric == HealthMetric.SLEEP) end else minOf(end, today.minusDays(1))
+        val until = earlierDates(period, style, start, stop)?.second
+        return chartSummary(
+            finished(metric).filter { it.day >= start },
+            if (until == null || before == null || metric in before.pending) null
+            else earlierSeries.getValue(metric).filter { it.day <= until },
+            amount,
+        )
+    }
     val total = values(HealthMetric.TOTAL)
     val active = values(HealthMetric.ACTIVE)
     val completedTotal = total.filter { it.day < today }
@@ -812,7 +888,8 @@ private fun TrendReports(
     ReportChart(
         "Steps", start, end,
         listOf(ChartTrack("Steps", if (monthly) monthlyHealthAverage(steps.filter { it.day < today }) else steps,
-            MaterialTheme.colorScheme.primary, bars = true, average = average(HealthMetric.STEPS))),
+            MaterialTheme.colorScheme.primary, bars = true, average = average(HealthMetric.STEPS),
+            summary = summary(HealthMetric.STEPS))),
         HealthMetric.STEPS::display, timeline.missing(HealthMetric.STEPS),
         monthLabels = monthLabels, monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
@@ -822,10 +899,12 @@ private fun TrendReports(
     ReportChart(
         "Calories burned", start, end,
         listOf(
-            ChartTrack("Total", displayedTotal, BurnPassiveColor, bars = true, average = average(HealthMetric.TOTAL)),
-            // Beside the total, only the total's average is drawn.
+            ChartTrack("Total", displayedTotal, BurnPassiveColor, bars = true, average = average(HealthMetric.TOTAL),
+                summary = summary(HealthMetric.TOTAL)),
+            // Beside the total, only the total's average is shown.
             ChartTrack("Active", displayedActive, BurnActiveColor, bars = true,
-                average = if (burnFocus == null) null else average(HealthMetric.ACTIVE)),
+                average = if (burnFocus == null) null else average(HealthMetric.ACTIVE),
+                summary = if (burnFocus == null) null else summary(HealthMetric.ACTIVE)),
         ),
         HealthMetric.TOTAL::display,
         timeline.missing(HealthMetric.TOTAL),
@@ -838,12 +917,14 @@ private fun TrendReports(
         view = view,
         loading = HealthMetric.TOTAL in timeline.pending || HealthMetric.ACTIVE in timeline.pending,
     )
-    WeightReports(d, start, end, anchor, timeline, monthLabels, period, view, weightEdit, save)
+    WeightReports(d, start, end, anchor, timeline, monthLabels, period, view,
+        summary(HealthMetric.WEIGHT) { it.f() + " kg" }, weightEdit, save)
     val sleep = values(HealthMetric.SLEEP)
     ReportChart(
         "Sleep", start, end,
         listOf(ChartTrack("Sleep", if (monthly) monthlyHealthAverage(sleep) else sleep,
-            MaterialTheme.colorScheme.tertiary, bars = true, average = average(HealthMetric.SLEEP))),
+            MaterialTheme.colorScheme.tertiary, bars = true, average = average(HealthMetric.SLEEP),
+            summary = summary(HealthMetric.SLEEP, HealthMetric.SLEEP::display))),
         HealthMetric.SLEEP::display, timeline.missing(HealthMetric.SLEEP),
         monthLabels = monthLabels, monthlyValues = monthly,
         subtitle = if (monthly) "Average sleep by month" else "By wake date",

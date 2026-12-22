@@ -661,6 +661,7 @@ fun Tracker() {
                     )
                 } else
                     key(page, tab) {
+                        val scroll = rememberScrollState()
                         Column(
                             Modifier.fillMaxSize()
                                 .then(
@@ -670,7 +671,7 @@ fun Tracker() {
                                         .diaryDayMotion(date, diarySwipeDirection)
                                     else Modifier
                                 )
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(scroll)
                                 .padding(vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -760,7 +761,7 @@ fun Tracker() {
                                                 }
                                             }
                                         }
-                                        2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, reportsFromActivity)
+                                        2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, scroll, reportsFromActivity)
                                         3 -> {
                                             HealthConnection(d.health)
                                             DateStrip(date) { selectDate(it) }
