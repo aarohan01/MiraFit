@@ -252,8 +252,11 @@ fun Tracker() {
     LaunchedEffect(loadAttempt) {
         var raw: String? = null
         try {
-            raw = withContext(Dispatchers.IO) { LocalDb.open(c).snapshots().get()?.json }
-            data = withContext(Dispatchers.IO) { (raw?.let(::decode) ?: seed()).catalogUpdate() }
+            // The diary replaces the whole screen, so it is set on the main thread. Tests can resume elsewhere.
+            withContext(Dispatchers.Main.immediate) {
+                raw = withContext(Dispatchers.IO) { LocalDb.open(c).snapshots().get()?.json }
+                data = withContext(Dispatchers.IO) { (raw?.let(::decode) ?: seed()).catalogUpdate() }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

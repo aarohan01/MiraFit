@@ -105,6 +105,7 @@ dependencies {
 }
 tasks.withType(Test).configureEach {
     maxHeapSize = '2200m'
+    testLogging { exceptionFormat 'full' }
     systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
     if (System.getenv('ROBO_JARS')) systemProperty 'robolectric.dependency.dir', System.getenv('ROBO_JARS')
 }
