@@ -335,7 +335,7 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
         if (recent.failed.isNotEmpty())
             Hint(
                 "Could not read " + recent.failed.joinToString { it.title.lowercase() } +
-                    ". Open Zepp so it syncs, then try again."
+                    ". Check the permissions, then sync again."
             )
         if (access.available) {
             val syncText = if (syncing) "Syncing…" else "Sync now"
