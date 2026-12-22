@@ -1,5 +1,19 @@
 # MiraFit verification
 
+## Unreleased: review fixes
+
+1. Leave the Diary open over midnight, or open the app the next morning without closing it. It should show the new day. An earlier day that was chosen on purpose should stay.
+2. In Settings, restore a backup. **Previous recovery copy** should appear, and **Go back to this copy** should return the earlier diary.
+3. Quick add calories only. Protein, carbs, fat, and fiber should keep their amounts and say "+ 1 item unknown". In Reports → Nutrition, the average should say how many days it uses.
+4. Select a food in Add food and press Back. The app should ask first. Repeat with a quick entry and a half-filled new ingredient. With nothing filled in, it should not ask.
+5. In Kitchen, tap **+ → New ingredient**. Add 100 g, then 1 cup. Each joins the list and the wheels move below it. Save, then log the food by cup, tablespoon, and ounce, and compare the calories.
+6. Start a recipe, leave it, and find it under **Not saved yet** in Kitchen.
+7. Check the source under each reading in Reports and Health. No package names should show.
+8. Search for **skim milk powder**. Only USDA entries should appear. The coffee recipe should keep its calories.
+9. Open the amount of a chicken food and of rice. Only the chicken should ask about bones or peel.
+10. In a food with spoons and cups, change the unit. The wheel should show the converted amount.
+11. Set Android's font size to large and check Add food, a recipe page, and the themes.
+
 ## 0.6.13 Reports and averages
 
 1. Open Reports → Year twice, closing the app in between. The first time, charts should fill one after another. The second time, they should appear at once. Note how long each takes.
@@ -138,7 +152,7 @@
 ## New 0.6.1 acceptance checks
 
 - In Diary, Kitchen and a new recipe search **egg**. The saved egg should be under Your kitchen; fresh raw and common cooked USDA eggs under USDA foods. Eggplant and eggnog should not appear for egg. Egg-containing dishes and less common preparations are available under Other USDA matches.
-- Search **e**, **eg**, **eggp**, then **eggplant**. Confirm prefix matches, correct image/icon and no egg photo on eggplant, egg rolls, egg noodles or eggnog.
+- Search **e**, **eg**, **eggp**, then **eggplant**. Confirm prefix matches, correct icon and no egg icon on eggplant, egg rolls, egg noodles or eggnog.
 - Switch browse chips before searching, clear the search and confirm browsing returns to the previous chip. Check the same quantity and Add behavior remains in Diary and recipe search. Kitchen keeps favorite and delete actions. Catalog results can be used directly or added with Save to kitchen.
 - Check Show more and expand/collapse Other USDA matches. No catalog entries are deleted or silently merged. Search a known exact USDA FDC ID to access a particular entry.
 - Confirm that Daylight and the chosen dark theme still display the approved bottom tab highlight and intake bars. Previous saved data should remain unchanged.

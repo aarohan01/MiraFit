@@ -219,7 +219,7 @@ fun DateStrip(day: LocalDate, move: (LocalDate) -> Unit) {
 }
 
 fun Portion.label() =
-    amount.shown() + " " + unit + if (edible < 100) " • " + edible.f() + "% edible" else ""
+    amount.shown() + " " + displayUnit(unit) + if (edible < 100) " • " + edible.f() + "% edible" else ""
 
 fun <T> Set<T>.toggle(x: T) = if (x in this) this - x else this + x
 
@@ -670,7 +670,8 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                         Icon(Icons.Default.ArrowBack, "Back")
                                     }
                                 val title =
-                                    if (page != "") page
+                                    if (page == "Food label") "New ingredient"
+                                    else if (page != "") page
                                     else if (diary)
                                         when (date) {
                                             now.toLocalDate() -> "Today"

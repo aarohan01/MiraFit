@@ -1,5 +1,23 @@
 # MiraFit changelog
 
+## Unreleased
+
+- Move an open Diary to the new day at midnight, so food is not logged on the day before.
+- Keep a copy of the current diary on the phone before a backup replaces it. Settings can go back to that copy.
+- Count what is known in daily totals, meals, and reports, and mark the rest, such as "32.4 g + 1 item unknown". One quick entry no longer hides the day's nutrients. Averages use the days that state the whole amount and say how many.
+- Ask before Back or Close drops selected foods, a quick entry, or a new ingredient. Kitchen lists recipes that were changed but not saved.
+- Add a new ingredient with the amount and unit wheels from recipes: g, oz, ml, fl oz, count, tsp, tbsp, and cup. Each added unit joins a list, and the wheels move below it for the next one. Custom portions stay separate.
+- Offer ounces and fluid ounces wherever a food has a weight or volume.
+- Show the names of apps and devices as sources of health readings instead of package names such as com.android.healthconnect.
+- Replace the generated food pictures with line icons.
+- Remove Skim milk powder from Kitchen. The coffee recipe and earlier meals keep it, and searching for it finds the USDA entries.
+- Ask about bones and peel only for foods that have them.
+- Say what is still missing when an ingredient or a recipe cannot be saved.
+- Offer Undo after repeating yesterday's meals, and name what was saved or deleted in Kitchen in one message.
+- Use thousands separators, one date style, one typeface, the same corners, and the same words on every screen.
+- Make the names on chart buttons easier to read in light themes, and fix overlapping or broken text at large sizes.
+- Turn the amount wheel to the converted number when the unit changes. It could show the old number while the new one was logged.
+
 ## 0.6.13
 
 - Show each Reports chart as soon as its own readings arrive. Finished days are kept on the phone, so Year opens straight away and refreshes in the background.

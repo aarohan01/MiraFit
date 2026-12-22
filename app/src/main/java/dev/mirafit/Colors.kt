@@ -215,7 +215,8 @@ fun ThemeGrid() {
             fontSize = 15.sp,
         )
         (start..start + 5).chunked(3).forEach { row ->
-            Liner {
+            // Previews stay in line when a long name takes two lines.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { i ->
                     val p = palettes[i]
                     val cs = p.colors

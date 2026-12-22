@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -319,14 +320,12 @@ fun Detail(d: Diary, f: Food, log: (Portion) -> Unit, edit: (Boolean) -> Unit, r
         Chips(listOf("Per $unit", "Whole recipe"), if (batch) 1 else 0) { batch = it == 1 }
     Panel {
         Heading(kcalText(n.kcal))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                NameAndValue("Protein", grams(n.protein))
-                NameAndValue("Fat", grams(n.fat))
-            }
-            Column(Modifier.weight(1.2f)) {
-                NameAndValue("Carbs", grams(n.carbs))
-                NameAndValue("Fiber", grams(n.fiber))
+        val amounts = n.text().amounts.map { (nutrient, amount) -> nutrient.title to amount }
+        // Two columns, or one when large text would break them.
+        val columns = if (LocalDensity.current.fontScale > 1.2f) 1 else 2
+        amounts.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                row.forEach { (name, amount) -> Box(Modifier.weight(1f)) { NameAndValue(name, amount) } }
             }
         }
     }

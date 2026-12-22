@@ -114,7 +114,7 @@ fun ServingUnitsEditor(serving: ServingUnits) {
     Hint(
         if (reference == null)
             "Set the amount the nutrition values are for, such as 100 g or 1 cup, and add it."
-        else "The nutrition values are for " + reference.label + ". Add the same amount in other units if you want to log with them."
+        else "The nutrition values are for " + reference.label + ". Add the same amount in other units to log with those too."
     )
     serving.added.forEachIndexed { i, row ->
         key(row.unit) {

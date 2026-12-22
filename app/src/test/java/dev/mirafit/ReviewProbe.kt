@@ -151,17 +151,31 @@ class ReviewProbe : ReviewBase() {
             tap("Discard") }
         step("draft") { tab("Kitchen"); icon("Add to Kitchen"); tap("New recipe"); ui.onNodeWithText("Name").performTextInput("Lemon rice")
             snap("$prefix-c-draft-builder"); icon("Back"); snap("$prefix-c-draft-kitchen") }
-        step("portion") { tab("Diary"); icon("Add to Lunch"); ui.onNode(hasSetTextAction()).performTextInput("milk powder"); ui.waitForIdle()
-            Thread.sleep(3000); ui.waitForIdle(); snap("$prefix-c-search-milk")
-            ui.onNode(hasSetTextAction()).performTextReplacement("chicken thigh"); Thread.sleep(3000); ui.waitForIdle()
-            tap("Chicken Thigh."); snap("$prefix-c-portion"); icon("Back to foods"); icon("Close") }
-        step("byday") { tab("Reports"); tap("Week"); tap("Nutrition"); ui.reveal(ui.onAllNodesWithText("Period total").onFirst()); snap("$prefix-c-report-total")
-            ui.reveal(ui.onAllNodesWithText("By day").onFirst()); snap("$prefix-c-report-day") }
-        step("trends") { tap("Trends"); ui.reveal(ui.onAllNodesWithText("Calories burned").onFirst()); snap("$prefix-c-burned") }
-        step("settings") { tab("Settings"); ui.onNodeWithText("Backup & recovery").performScrollTo(); snap("$prefix-c-backup")
-            ui.onNodeWithText("Open Mira inbox").performScrollTo(); snap("$prefix-c-mira") }
-        step("health") { tab("Diary"); icon("Open Health"); snap("$prefix-c-health")
-            ui.onNodeWithText("Review or enter manually").performScrollTo(); snap("$prefix-c-health-2") }
+    }
+
+    private fun later(prefix: String) {
+        fun search(q: String, wait: String) { ui.onNode(hasSetTextAction()).performTextReplacement(q); waitFor(wait, true) }
+        step("portion") { icon("Add to Lunch"); search("skim milk powder", "Nonfat"); snap("$prefix-d-search-milk") }
+        step("portion2") { search("chicken thigh", "Chicken Thighs"); tap("Chicken Thighs."); snap("$prefix-d-portion")
+            tap("Weighed with bones or peel?"); snap("$prefix-d-portion-bones"); icon("Back to foods"); icon("Close") }
+        step("byday") { tab("Reports"); tap("Week"); tap("Nutrition"); ui.reveal(ui.onAllNodesWithText("Period total").onFirst()); snap("$prefix-d-report-total")
+            ui.reveal(ui.onAllNodesWithText("By day").onFirst()); snap("$prefix-d-report-day") }
+        step("trends") { tap("Trends"); ui.reveal(ui.onAllNodesWithText("Calories burned").onFirst()); snap("$prefix-d-burned") }
+        step("settings") { tab("Settings"); ui.onNodeWithText("Backup & recovery").performScrollTo(); snap("$prefix-d-backup")
+            ui.onNodeWithText("Open Mira inbox").performScrollTo(); snap("$prefix-d-mira") }
+        step("health") { tab("Diary"); icon("Open Health"); snap("$prefix-d-health")
+            ui.onNodeWithText("Review or enter manually").performScrollTo(); snap("$prefix-d-health-2") }
+    }
+
+    @Test fun laterDark() { load(quick()); later("dark") }
+    @Test fun laterLight() { load(quick(), 6); later("light") }
+
+    @Test
+    fun laterLarge() {
+        waitFor("Breakfast")
+        RuntimeEnvironment.setFontScale(1.5f)
+        load(quick()); later("large")
+        RuntimeEnvironment.setFontScale(1f)
     }
 
     private fun quick() = sample().let { d ->
