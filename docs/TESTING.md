@@ -49,6 +49,16 @@
 5. Press **Undo** on the result and confirm only the imported readings disappear.
 6. Remove all access in Health Connect and reopen MiraFit. The offer should appear once more. Refuse access twice, press again, and confirm the Health Connect settings open.
 
+## Unreleased: label scanning
+
+1. In Kitchen, tap **+** and **Scan nutrition label**. Google's scanner should open. The first use needs internet to download it. Photograph a flat label and compare all five values and the serving amount.
+2. Repeat with a curved can or bottle, a tilted photo, and a small label. Note which values are missing or wrong.
+3. Scan a label with two columns. Two buttons should appear, and the chosen one should fill the fields.
+4. Scan a label with "less than 1g". The field should show 0.5 and the message should say so.
+5. Close the scanner without a photo. **Use the phone's camera app** should appear and work.
+6. Use **Choose photo** with a label picture from the gallery.
+7. Edit a value, scan again, and check that **Keep edits** keeps it.
+
 ## 0.6.12 Reports
 
 1. In Reports → Trends, open Day, Week, Month, 3 mo, and Year. Each should end today with Later turned off. Go back two periods and return with Later, then with a tap on the dates.

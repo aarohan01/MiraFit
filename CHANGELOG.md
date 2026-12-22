@@ -22,6 +22,11 @@
 - Show the Diary's Health Connect readings from the phone at once, read the days nearby early, and update each reading as it arrives.
 - Connect Health Connect with one press. It asks for every metric, sleep included, and for older history, then imports and saves all missing days up to yesterday. Saved and manual readings stay as they are, and Undo removes only what the import added.
 - Offer to connect and import when access or imported data is missing. After Not now, a short line in the Diary Activity panel replaces the offer.
+- Photograph labels with Google's document scanner, which crops and straightens the label on the phone. The phone's camera app remains as a fallback.
+- Read calories on standard US labels, "less than 1 g" (entered as 0.5 g), plain Fat, units printed beside the name, and values whose g was misread as another digit.
+- Keep names and values on the same row in tilted photos.
+- Offer a choice when a label has several columns, such as per serving and per container.
+- Name the values a scan could not find, and point out when the calories do not fit the other values.
 
 ## 0.6.12
 
