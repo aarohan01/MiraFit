@@ -121,9 +121,94 @@ class DiaryPagesTest {
         }
         ui.onNodeWithText("Meal 0").assertExists()
         day(0).assertIsDisplayed().assertIsSelected()
-        strip.performTouchInput { swipe(Offset(right - 24f, centerY), Offset(left + 24f, centerY)) }
+        strip.performTouchInput { swipe(center, Offset(left + 24f, centerY)) }
         day(0).assertIsDisplayed()
         ui.onNodeWithContentDescription(today.plusDays(1).toString()).assertDoesNotExist()
+    }
+
+    private fun ticked(): Boolean {
+        fun views(view: android.view.View): List<android.view.View> = listOf(view) +
+            ((view as? android.view.ViewGroup)?.let { group -> (0 until group.childCount).flatMap { views(group.getChildAt(it)) } }
+                ?: emptyList())
+        return ui.runOnIdle {
+            views(ui.activity.window.decorView).any {
+                org.robolectric.Shadows.shadowOf(it).lastHapticFeedbackPerformed() ==
+                    android.view.HapticFeedbackConstants.SEGMENT_TICK
+            }
+        }
+    }
+
+    private fun TouchInjectionScope.dayCenter(ago: Int) = Offset(width * (6.5f - ago) / 7, centerY)
+
+    @Test
+    fun draggingFromTheSelectedDayOpensEachDayUnderTheFinger() {
+        Assert.assertFalse(ticked())
+        strip.performTouchInput {
+            down(dayCenter(0))
+            moveTo(dayCenter(1))
+        }
+        ui.onNodeWithText("Meal 1").assertExists()
+        Assert.assertTrue(ticked())
+        strip.performTouchInput { moveTo(dayCenter(3)) }
+        ui.onNodeWithText("Meal 3").assertExists()
+        ui.onNodeWithText("Meal 1").assertDoesNotExist()
+        day(3).assertIsSelected()
+        day(0).assertIsNotSelected()
+        capture("Diary-calendar-drag")
+        // The row itself stays where it was.
+        day(6).assertExists()
+        day(7).assertDoesNotExist()
+        strip.performTouchInput {
+            moveTo(dayCenter(2))
+            up()
+        }
+        ui.onNodeWithText("Meal 2").assertExists()
+        day(2).assertIsSelected()
+    }
+
+    @Test
+    fun aShortHoldOnAnotherDayAlsoStartsTheDrag() {
+        strip.performTouchInput { down(dayCenter(4)) }
+        ui.onNodeWithText("Meal 0").assertExists()
+        ui.mainClock.advanceTimeBy(400)
+        ui.onNodeWithText("Meal 4").assertExists()
+        strip.performTouchInput { moveTo(dayCenter(5)) }
+        ui.onNodeWithText("Meal 5").assertExists()
+        strip.performTouchInput { up() }
+        day(5).assertIsSelected()
+        ui.onNodeWithText("Meal 5").assertExists()
+        // A tap still opens a day.
+        day(1).performClick()
+        ui.onNodeWithText("Meal 1").assertExists()
+        day(1).assertIsSelected()
+    }
+
+    @Test
+    fun aFingerAtTheRowsEndKeepsGoingToEarlierDays() {
+        ui.mainClock.autoAdvance = false
+        strip.performTouchInput {
+            down(dayCenter(0))
+            moveTo(dayCenter(3))
+            moveTo(Offset(left + 4f, centerY))
+        }
+        fun open() = (0L..40L).filter { ui.onAllNodesWithText("Meal $it").fetchSemanticsNodes().isNotEmpty() }
+        val seen = (1..120).flatMap {
+            ui.mainClock.advanceTimeByFrame()
+            ui.waitForIdle()
+            open()
+        }.distinct()
+        Assert.assertTrue("$seen", seen.max() >= 10)
+        Assert.assertEquals("Every day on the way opens: $seen", (6L..seen.max()).toList(), seen.filter { it >= 6 })
+        strip.performTouchInput { up() }
+        ui.mainClock.autoAdvance = true
+        ui.waitForIdle()
+        val ended = open().single()
+        Assert.assertTrue("$ended after $seen", ended in seen.max()..seen.max() + 1)
+        day(ended).assertIsDisplayed().assertIsSelected()
+        val row = strip.fetchSemanticsNode().boundsInRoot
+        val left = day(ended).fetchSemanticsNode().positionInRoot.x - row.left
+        val width = day(ended).fetchSemanticsNode().size.width
+        Assert.assertTrue("The row rests on whole days: $left of $width", left % width <= 1f || left % width >= width - 1f)
     }
 
     @Test
