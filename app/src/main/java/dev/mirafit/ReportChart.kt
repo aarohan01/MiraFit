@@ -25,12 +25,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -409,43 +413,54 @@ internal fun ReportChart(
                         }
                         val barCount = if (overlayBars) 1 else shown.count { it.bars }.coerceAtLeast(1)
                         val barWidth = (step * .72f / barCount).coerceAtMost(28.dp.toPx())
-                        val dashes = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                            floatArrayOf(5.dp.toPx(), 3.dp.toPx())
-                        )
-                        fun flatLine(value: Double, color: Color) = drawLine(
-                            color, Offset(0f, y(value)), Offset(size.width, y(value)), 1.25.dp.toPx(), pathEffect = dashes,
-                        )
-                        averaged.forEach { track ->
-                            track.average!!.flat?.let { flatLine(it, averageColors.getValue(track.name)) }
+                        val corner = CornerRadius(2.dp.toPx())
+                        fun barAt(point: ChartValue, offset: Float): RoundRect {
+                            val left = x(point.day) + offset - barWidth * .45f
+                            val top = y(point.value)
+                            val height = (y(lower) - top).coerceAtLeast(1.dp.toPx())
+                            return RoundRect(left, top, left + barWidth * .9f, top + height, corner)
+                        }
+                        fun barOffset(index: Int) =
+                            if (overlayBars) 0f else (index - (barCount - 1) / 2f) * barWidth
+                        // The bars are translucent, so a flat average is left out where they stand.
+                        val covered = Path().apply {
+                            if (!onlyAverage) shown.filter { it.bars }.forEachIndexed { index, track ->
+                                track.values.filterNot { it.markerOnly && shown.size > 1 }
+                                    .forEach { addRoundRect(barAt(it, barOffset(index))) }
+                            }
+                        }
+                        val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.dp.toPx()))
+                        clipPath(covered, ClipOp.Difference) {
+                            averaged.forEach { track ->
+                                track.average!!.flat?.let {
+                                    drawLine(averageColors.getValue(track.name), Offset(0f, y(it)), Offset(size.width, y(it)),
+                                        1.25.dp.toPx(), pathEffect = dashes)
+                                }
+                            }
                         }
                         var barIndex = 0
                         if (!onlyAverage) shown.forEach { track ->
                             val values = track.values.sortedBy { it.day }
                             if (track.bars) {
-                                val offset = if (overlayBars) 0f else (barIndex - (barCount - 1) / 2f) * barWidth
+                                val offset = barOffset(barIndex)
                                 val flat = track.average?.flat?.takeIf { track in averaged }
                                 values.forEach { point ->
-                                    val base = y(lower)
-                                    val top = y(point.value)
                                     // Beside a flat average, brightness tells which days reached it.
                                     val alpha = when {
-                                        flat != null -> if (point.value >= flat) 1f else .42f
-                                        shown.any { it in averaged && it.average!!.flat != null } -> 1f
+                                        flat != null -> if (point.value >= flat) .78f else .4f
                                         point.day == selected -> 1f
-                                        else -> .62f
+                                        else -> .78f
                                     }
-                                    val color = track.color.copy(alpha = alpha).compositeOver(card)
+                                    val color = track.color.copy(alpha = alpha)
                                     if (point.markerOnly && shown.size > 1) {
-                                        drawCircle(color, 3.dp.toPx(), Offset(x(point.day), top))
+                                        drawCircle(color, 3.dp.toPx(), Offset(x(point.day), y(point.value)))
                                     } else {
-                                        val left = x(point.day) + offset - barWidth * .45f
-                                        val bar = Size(barWidth * .9f, (base - top).coerceAtLeast(1.dp.toPx()))
-                                        drawRect(color, Offset(left, top), bar)
-                                        // The dashes go on over the bar in the card's color.
-                                        if (flat != null && point.value >= flat)
-                                            clipRect(left, top, left + bar.width, base) { flatLine(flat, card) }
-                                        if (point.day == selected)
-                                            drawRect(ink, Offset(left, top), bar, style = Stroke(1.5.dp.toPx()))
+                                        val bar = barAt(point, offset)
+                                        val topLeft = Offset(bar.left, bar.top)
+                                        val area = Size(bar.width, bar.height)
+                                        drawRoundRect(color, topLeft, area, corner)
+                                        if (flat != null && point.day == selected)
+                                            drawRoundRect(ink, topLeft, area, corner, style = Stroke(1.5.dp.toPx()))
                                     }
                                 }
                                 barIndex++

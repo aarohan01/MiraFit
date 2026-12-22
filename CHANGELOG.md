@@ -4,7 +4,7 @@
 
 - Show each Reports chart as soon as its own readings arrive. Finished days are kept on the phone, so Year opens straight away and refreshes in the background.
 - Add Actual and Average buttons above the Reports charts. Both start on, and either can be switched off. Week and Month show one average, and 3 mo and Year show a 7-day line. Today's unfinished day and excluded food days don't count.
-- Show the touched day and the average side by side above each chart, with the change from the same days of the period before. Days that reach the average are brighter, a thin dashed line marks it, and bars have square corners.
+- Show the touched day and the average side by side above each chart, with the change from the same days of the period before. Days that reach the average are brighter, and a thin dashed line behind the bars marks it.
 - Label every month in Year with its first letter.
 - Keep the period and dates in view while scrolling Reports.
 - Show the latest 7 days under By day in Nutrition, with a button for the rest.
