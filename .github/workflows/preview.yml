@@ -59,6 +59,9 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee "$RUNNER_TEMP/certs"
           grep -q "certificate SHA-256 digest: $expected" "$RUNNER_TEMP/certs" ||
             { echo "::error::The preview was not signed with the permanent preview key."; exit 1; }
+      - name: Show why tests failed
+        if: ${{ failure() && matrix.name == 'tests' }}
+        run: grep -h "<failure" app/build/test-results/testDebugUnitTest/*.xml | cut -c1-1500
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (success() || matrix.name != 'apk') }}
         with:
