@@ -4,9 +4,8 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
@@ -123,7 +122,6 @@ internal fun DiaryHealth(
     now: ZonedDateTime,
     health: HealthPages,
     settled: Boolean,
-    openSleep: () -> Unit,
     openHealth: () -> Unit,
     openReports: () -> Unit,
     setup: HealthSetup? = null,
@@ -142,7 +140,6 @@ internal fun DiaryHealth(
             health.load(day, day, metrics)
         }
     }
-    var details by remember(date) { mutableStateOf<HealthMetric?>(null) }
     val active = timeline.forDay(diary, date, HealthMetric.ACTIVE)
     val total = timeline.forDay(diary, date, HealthMetric.TOTAL)
     val share = burnShare(active?.value, total?.value, date, now)
@@ -151,21 +148,24 @@ internal fun DiaryHealth(
         if (mixedSources) "Estimated split" else null,
         if (today && share != null) remainingDayLabel(share.minutesLeft) else null,
     ).joinToString(" · ")
-    Panel {
+    // The whole card opens Reports. Only the heart and the connect line have their own taps.
+    Panel(
+        Modifier.clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClickLabel = "Open activity reports", onClick = openReports)
+    ) {
         Column {
             Liner {
-                Row(
-                    Modifier.weight(1f).heightIn(min = 48.dp)
-                        .clickable(role = Role.Button, onClickLabel = "Open activity reports", onClick = openReports),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(Modifier.weight(1f).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Heading("Activity")
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(openHealth) { Glyph(R.drawable.ic_health, "Open Health") }
+                // Moves the drawn heart, not its larger touch area, to the edge of the card's text.
+                IconButton(openHealth, Modifier.offset(x = 16.dp, y = (-1).dp)) {
+                    Glyph(R.drawable.ic_health, "Open Health")
+                }
             }
             if (timeline.samples.values.any { it.isNotEmpty() }) {
                 val checked = timeline.checkedAt?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
@@ -187,50 +187,43 @@ internal fun DiaryHealth(
                     Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 12.dp)) {
                         row.forEach { metric ->
                             val reading = timeline.forDay(diary, date, metric)
-                            Surface(
-                                onClick = { if (metric == HealthMetric.SLEEP) openSleep() else details = metric },
-                                modifier = Modifier.weight(1f),
-                                shape = ControlShape,
-                                color = Color.Transparent,
+                            Column(
+                                Modifier.weight(1f).padding(if (compact) 4.dp else 8.dp),
+                                horizontalAlignment =
+                                    if (compact) Alignment.CenterHorizontally else Alignment.Start,
                             ) {
-                                Column(
-                                    Modifier.padding(if (compact) 4.dp else 8.dp),
-                                    horizontalAlignment =
-                                        if (compact) Alignment.CenterHorizontally else Alignment.Start,
-                                ) {
-                                    val textAlign = if (compact) TextAlign.Center else TextAlign.Start
-                                    Text(
-                                        if (metric == HealthMetric.TOTAL && today && !compact)
-                                            "Burned so far" else metric.diaryLabel(compact),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = textAlign,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    val value = reading?.let {
-                                        if (compact && metric in setOf(HealthMetric.ACTIVE, HealthMetric.TOTAL))
-                                            NumberFormat.getIntegerInstance().format(it.value)
-                                        else metric.display(it.value)
-                                    } ?: "—"
-                                    Text(
-                                        value,
-                                        style =
-                                            if (compact) MaterialTheme.typography.titleSmall
-                                            else MaterialTheme.typography.titleLarge,
-                                        textAlign = textAlign,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = if (compact) 1 else Int.MAX_VALUE,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (metric == HealthMetric.TOTAL && !compact) {
-                                        Column(
-                                            Modifier.padding(top = 6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            BurnBar(share, Modifier.widthIn(max = 104.dp).fillMaxWidth())
-                                            if (burnCaption.isNotEmpty()) BurnCaption(burnCaption)
-                                        }
+                                val textAlign = if (compact) TextAlign.Center else TextAlign.Start
+                                Text(
+                                    if (metric == HealthMetric.TOTAL && today && !compact)
+                                        "Burned so far" else metric.diaryLabel(compact),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = textAlign,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val value = reading?.let {
+                                    if (compact && metric in setOf(HealthMetric.ACTIVE, HealthMetric.TOTAL))
+                                        NumberFormat.getIntegerInstance().format(it.value)
+                                    else metric.display(it.value)
+                                } ?: "—"
+                                Text(
+                                    value,
+                                    style =
+                                        if (compact) MaterialTheme.typography.titleSmall
+                                        else MaterialTheme.typography.titleLarge,
+                                    textAlign = textAlign,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = if (compact) 1 else Int.MAX_VALUE,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (metric == HealthMetric.TOTAL && !compact) {
+                                    Column(
+                                        Modifier.padding(top = 6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        BurnBar(share, Modifier.widthIn(max = 104.dp).fillMaxWidth())
+                                        if (burnCaption.isNotEmpty()) BurnCaption(burnCaption)
                                     }
                                 }
                             }
@@ -257,49 +250,54 @@ internal fun DiaryHealth(
                 if (action != null) TextButton(it::connect) { Text(action) }
             }
     }
-    details?.let { metric ->
-        val reading = timeline.forDay(diary, date, metric)
-        AlertDialog(
-            onDismissRequest = { details = null },
-            title = { Text(metric.diaryLabel()) },
-            text = {
-                Column(
-                    Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(reading?.let { metric.display(it.value) } ?: timeline.missing(metric))
-                    Hint(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
-                    reading?.let { Hint("Source · " + it.source) }
-                    if (metric == HealthMetric.TOTAL && share?.splitKnown == true && active != null && total != null)
-                        Hint(
-                            "Orange · " + HealthMetric.ACTIVE.display(active.value) +
-                                " active\nBlue · " + HealthMetric.ACTIVE.display(total.value - active.value) +
-                                " passive (total minus active)" +
-                                (if (today) "\nGray · rest of the day" else "") +
-                                (if (mixedSources) "\nEstimated split · the readings come from different sources." else "")
-                        )
-                    if (metric == HealthMetric.TOTAL && share?.splitKnown != true) {
-                        if (share?.totalKnown == true) Hint("Blue shows total burn. An active reading within the total is needed to show the split.")
-                        else Hint("A total-burn reading is needed to color the burn bar.")
-                    }
-                    timeline.checkedAt?.let {
-                        Hint(
-                            "Last checked " +
-                                it.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
-                        )
-                    }
+}
+
+/** One day's readings with their sources, and the way to enter or refresh its sleep. */
+@Composable
+internal fun DayReadings(
+    diary: Diary,
+    date: LocalDate,
+    now: ZonedDateTime,
+    health: HealthPages,
+    openSleep: () -> Unit,
+) {
+    val metrics = remember { diaryHealthMetrics.toSet() }
+    val timeline = health.timeline(date, date, metrics)
+    val active = timeline.forDay(diary, date, HealthMetric.ACTIVE)
+    val total = timeline.forDay(diary, date, HealthMetric.TOTAL)
+    val share = burnShare(active?.value, total?.value, date, now)
+    Panel {
+        Heading("Readings")
+        diaryHealthMetrics.forEach { metric ->
+            val reading = timeline.forDay(diary, date, metric)
+            HorizontalDivider()
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                NameAndValue(metric.diaryLabel(), reading?.let { metric.display(it.value) } ?: "—")
+                Hint(reading?.let { "Source · " + it.source } ?: timeline.missing(metric))
+                if (metric == HealthMetric.TOTAL && total != null) {
+                    BurnBar(share, Modifier.widthIn(max = 160.dp).fillMaxWidth())
+                    Hint(
+                        if (share?.splitKnown == true && active != null)
+                            listOfNotNull(
+                                "Orange · " + HealthMetric.ACTIVE.display(active.value) + " active",
+                                "Blue · " + HealthMetric.ACTIVE.display(total.value - active.value) +
+                                    " passive (total minus active)",
+                                if (date == now.toLocalDate()) "Gray · rest of the day" else null,
+                                if (active.source != total.source)
+                                    "Estimated split · the readings come from different sources." else null,
+                            ).joinToString("\n")
+                        else "Blue shows total burn. An active reading within the total is needed to show the split."
+                    )
                 }
-            },
-            confirmButton = { TextButton({ details = null }) { Text("Done") } },
-            dismissButton = {
-                TextButton({
-                    details = null
-                    openHealth()
-                }) {
-                    Text("Open Health")
-                }
-            },
-        )
+            }
+        }
+        if (date <= now.toLocalDate())
+            OutlinedButton(openSleep, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = ControlShape) {
+                Text("Log or refresh sleep")
+            }
+        timeline.checkedAt?.let {
+            Hint("Last checked " + it.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)))
+        }
     }
 }
 
