@@ -24,12 +24,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -57,6 +58,10 @@ internal data class ChartValue(
 internal data class ChartAverage(val mean: Double, val line: List<ChartValue> = emptyList()) {
     val flat: Double?
         get() = mean.takeIf { line.isEmpty() }
+
+    /** The newest moving average on [day] or up to six days before, since today has none yet. */
+    fun near(day: LocalDate?): ChartValue? =
+        if (day == null) null else line.lastOrNull { it.day <= day && it.day >= day.minusDays(6) }
 }
 
 internal data class ChartTrack(
@@ -302,7 +307,7 @@ internal fun ReportChart(
                     ChartFigure(averageName(track, "Average"), label(average.mean), color, line = true)
                 else ChartFigure(
                     averageName(track, "7-day average"),
-                    average.line.firstOrNull { it.day == day }?.let { label(it.value) } ?: "—",
+                    average.near(day)?.let { label(it.value) } ?: "—",
                     color,
                     line = true,
                 )
@@ -326,6 +331,7 @@ internal fun ReportChart(
         val guide = MaterialTheme.colorScheme.onSurfaceVariant
         val targetColor = MaterialTheme.colorScheme.tertiary
         val card = MaterialTheme.colorScheme.surface
+        val ink = MaterialTheme.colorScheme.onSurface
         val averageColors = averaged.associate { it.name to averageTint(it.color) }
         val haptics = LocalHapticFeedback.current
         val pick by rememberUpdatedState { fraction: Float ->
@@ -403,31 +409,43 @@ internal fun ReportChart(
                         }
                         val barCount = if (overlayBars) 1 else shown.count { it.bars }.coerceAtLeast(1)
                         val barWidth = (step * .72f / barCount).coerceAtMost(28.dp.toPx())
-                        // A flat average runs behind the bars, so it never cuts them apart.
+                        val dashes = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                            floatArrayOf(5.dp.toPx(), 3.dp.toPx())
+                        )
+                        fun flatLine(value: Double, color: Color) = drawLine(
+                            color, Offset(0f, y(value)), Offset(size.width, y(value)), 1.25.dp.toPx(), pathEffect = dashes,
+                        )
                         averaged.forEach { track ->
-                            track.average!!.flat?.let {
-                                drawLine(averageColors.getValue(track.name), Offset(0f, y(it)), Offset(size.width, y(it)),
-                                    1.5.dp.toPx(), StrokeCap.Round)
-                            }
+                            track.average!!.flat?.let { flatLine(it, averageColors.getValue(track.name)) }
                         }
                         var barIndex = 0
                         if (!onlyAverage) shown.forEach { track ->
                             val values = track.values.sortedBy { it.day }
                             if (track.bars) {
                                 val offset = if (overlayBars) 0f else (barIndex - (barCount - 1) / 2f) * barWidth
+                                val flat = track.average?.flat?.takeIf { track in averaged }
                                 values.forEach { point ->
                                     val base = y(lower)
                                     val top = y(point.value)
-                                    val color = track.color.copy(alpha = if (point.day == selected) 1f else .62f).compositeOver(card)
+                                    // Beside a flat average, brightness tells which days reached it.
+                                    val alpha = when {
+                                        flat != null -> if (point.value >= flat) 1f else .42f
+                                        shown.any { it in averaged && it.average!!.flat != null } -> 1f
+                                        point.day == selected -> 1f
+                                        else -> .62f
+                                    }
+                                    val color = track.color.copy(alpha = alpha).compositeOver(card)
                                     if (point.markerOnly && shown.size > 1) {
                                         drawCircle(color, 3.dp.toPx(), Offset(x(point.day), top))
                                     } else {
-                                        drawRoundRect(
-                                            color,
-                                            Offset(x(point.day) + offset - barWidth * .45f, top),
-                                            Size(barWidth * .9f, (base - top).coerceAtLeast(1.dp.toPx())),
-                                            CornerRadius(2.dp.toPx()),
-                                        )
+                                        val left = x(point.day) + offset - barWidth * .45f
+                                        val bar = Size(barWidth * .9f, (base - top).coerceAtLeast(1.dp.toPx()))
+                                        drawRect(color, Offset(left, top), bar)
+                                        // The dashes go on over the bar in the card's color.
+                                        if (flat != null && point.value >= flat)
+                                            clipRect(left, top, left + bar.width, base) { flatLine(flat, card) }
+                                        if (point.day == selected)
+                                            drawRect(ink, Offset(left, top), bar, style = Stroke(1.5.dp.toPx()))
                                     }
                                 }
                                 barIndex++
@@ -516,7 +534,7 @@ internal fun ReportChart(
         if (target != null) Hint(targetName + " · " + label(target))
         val details = points.mapNotNull { (track, point) -> point.detail?.let { track.name to it } } +
             averaged.mapNotNull { track ->
-                track.average!!.line.takeIf { !byMonth }?.firstOrNull { it.day == day }?.detail
+                track.average!!.takeIf { !byMonth }?.near(day)?.detail
                     ?.let { averageName(track, "7-day average") to it }
             }
         if (details.map { it.second }.distinct().size == 1) Hint(details.first().second)
