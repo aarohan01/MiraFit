@@ -90,6 +90,8 @@ internal class DiaryDays(initial: LocalDate, today: LocalDate) {
         snapshotFlow { if (move == null) day(pager.currentPage) else null }
             .filterNotNull()
             .collect {
+                // A day that open() just reached is already selected, or a newer one is.
+                if (it == swiped) return@collect
                 swiped = it
                 select(it)
             }
@@ -111,6 +113,7 @@ internal class DiaryDays(initial: LocalDate, today: LocalDate) {
                 if (standIn != null) pager.scrollToPage(standIn)
                 pager.animateScrollToPage(to, animationSpec = tween(320, easing = FastOutSlowInEasing))
             } else pager.scrollToPage(to)
+            if (move === current) swiped = day
         } finally {
             // A newer choice may already have taken over.
             if (move === current) move = null
