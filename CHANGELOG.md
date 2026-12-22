@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Swipe left on a food to delete it in the Diary, on an ingredient in the recipe builder, on a selected food in Add food, and on a recipe in Kitchen. Every swipe deletes at once and offers a brief Undo. Swiping a Kitchen recipe no longer asks first, and the menus work as before. Other swipes in the Diary still change the day.
+- Keep Save recipe and the other full pages above the phone's navigation bar.
+- Even out the space around the heart in Kitchen recipes, and line up the hearts when recipes and foods are listed together.
 - Slide between Diary days like Reports periods. The page follows the finger with the next day beside it, and a day tapped in the week strip slides in too.
 - Scroll the week strip sideways to earlier days. It stops at today, the highlight moves with the page, and the first of each month shows the month's name. Swiping on the strip scrolls it and no longer changes the day.
 - Keep the Diary's Health Connect readings while the app is open, read the days nearby early, and show each reading as it arrives.

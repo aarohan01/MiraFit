@@ -1,5 +1,13 @@
 # MiraFit verification
 
+## Swipe to delete and page edges
+
+1. In the Diary, swipe a food left and let go once the phone vibrates. It should disappear with an Undo, and the day should stay. Undo it. A short swipe should spring back.
+2. On an earlier day, swipe right on a food for the previous day, and left on the calories card for the next day. Neither should delete anything.
+3. In the recipe builder, swipe an ingredient left and undo. It should return to the same place. Repeat with a selected food in Add food and a recipe in Kitchen.
+4. Open Build recipe with gesture and three-button navigation. Save recipe should sit fully above the bar, with and without the keyboard having been open.
+5. In Kitchen, compare the gaps on each side of the heart in Recipes, and check that the hearts line up in Favorites.
+
 ## Diary day pages and week strip
 
 1. Swipe right for the previous day and left for the next. The page should follow your finger with the other day beside it, and a short drag should spring back. Swipe left on Today and confirm it stays. Scroll down first and check that vertical scrolling still works and the position is kept.

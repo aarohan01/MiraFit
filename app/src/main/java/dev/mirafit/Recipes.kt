@@ -37,7 +37,7 @@ fun DeleteDialog(target: Food, close: () -> Unit, yes: () -> Unit) {
 private fun RecipeActions(recipe: Food, edit: (Food, Boolean) -> Unit, delete: () -> Unit) {
     var expanded by remember(recipe.key) { mutableStateOf(false) }
     Box {
-        IconButton({ expanded = true }, Modifier.size(44.dp)) {
+        IconButton({ expanded = true }, Modifier.size(36.dp, 44.dp)) {
             Icon(Icons.Default.MoreVert, "Actions for " + recipe.name, Modifier.size(20.dp))
         }
         DropdownMenu(expanded, { expanded = false }) {
@@ -45,6 +45,32 @@ private fun RecipeActions(recipe: Food, edit: (Food, Boolean) -> Unit, delete: (
             DropdownMenuItem({ Text("Copy") }, { expanded = false; edit(recipe, true) })
             DropdownMenuItem({ Text("Delete", color = MaterialTheme.colorScheme.error) }, { expanded = false; delete() })
         }
+    }
+}
+
+/** The heart and the recipe menu. [align] keeps hearts in one column when recipes and foods mix. */
+@Composable
+private fun KitchenActions(
+    d: Diary,
+    f: Food,
+    save: (Diary) -> Unit,
+    align: Boolean,
+    edit: (Food, Boolean) -> Unit,
+    delete: () -> Unit,
+) {
+    val favorite = f.key in d.favorites
+    val c = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton({ save(d.copy(favorites = d.favorites.toggle(f.key))) }, Modifier.size(40.dp)) {
+            Icon(
+                if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                "Favorite " + f.name,
+                Modifier.size(19.dp),
+                if (favorite) c.primary else c.onSurfaceVariant,
+            )
+        }
+        if (f.recipe) RecipeActions(f, edit, delete)
+        else if (align) Spacer(Modifier.width(36.dp))
     }
 }
 
@@ -100,22 +126,9 @@ fun Kitchen(
                 val groups = sharedFoodSearch(d.foods, search)
                 GroupedFoodResults(groups, search) { f, saved ->
                     if (saved) {
-                        SwipeRow(f.recipe, remove = { pending = f }) {
+                        SwipeRow(f.recipe, remove = { save(d.deleteRecipe(f.key)) }) {
                             CatalogSearchRow(f, { view(f) }) {
-                                IconButton(
-                                    { save(d.copy(favorites = d.favorites.toggle(f.key))) },
-                                    Modifier.size(40.dp),
-                                ) {
-                                    Icon(
-                                        if (f.key in d.favorites) Icons.Default.Favorite
-                                        else Icons.Default.FavoriteBorder,
-                                        "Favorite " + f.name,
-                                        Modifier.size(19.dp),
-                                        if (f.key in d.favorites) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                if (f.recipe) RecipeActions(f, editRecipe) { pending = f }
+                                KitchenActions(d, f, save, true, editRecipe) { pending = f }
                             }
                         }
                     } else {
@@ -144,7 +157,7 @@ fun Kitchen(
             var limit by remember(section, search) { mutableIntStateOf(40) }
             results.take(limit).forEach { f ->
                 key(f.key) {
-                    SwipeRow(f.recipe, remove = { pending = f }) {
+                    SwipeRow(f.recipe, remove = { save(d.deleteRecipe(f.key)) }) {
                         Row(
                             Modifier.padding(start = 10.dp, end = 2.dp, top = 9.dp, bottom = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -180,20 +193,9 @@ fun Kitchen(
                                         Hint("kcal")
                                     }
                             }
-                            IconButton(
-                                { save(d.copy(favorites = d.favorites.toggle(f.key))) },
-                                Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    if (f.key in d.favorites) Icons.Default.Favorite
-                                    else Icons.Default.FavoriteBorder,
-                                    "Favorite " + f.name,
-                                    Modifier.size(19.dp),
-                                    if (f.key in d.favorites) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (f.recipe) RecipeActions(f, editRecipe) { pending = f }
+                            // The same gap on both sides of the heart.
+                            if (f.recipe) Spacer(Modifier.width(14.dp))
+                            KitchenActions(d, f, save, section == 2, editRecipe) { pending = f }
                         }
                     }
                 }

@@ -149,6 +149,16 @@ fun RecipeEditor(
         if (original.foods.none { it.key == f.key }) staged[f.key] = f
         if (parts.none { it.food == f.key } && f.key != base?.key) parts = parts + p
     }
+    val notice = remember(k) { RemovalNotice() }
+    notice.Watch()
+    fun remove(i: Int) {
+        val p = parts.getOrNull(i) ?: return
+        parts = parts.filterIndexed { j, _ -> j != i }
+        notice.show("Ingredient removed") {
+            if (parts.none { it.food == p.food })
+                parts = parts.toMutableList().apply { add(i.coerceAtMost(size), p) }
+        }
+    }
     val draft = RecipeDraft(name, count, weight, parts, staged.values.toList())
     LaunchedEffect(draft) { writeDraft(c, k, draft) }
     BackHandler(nested != 0 || editing != null || search) {
@@ -237,7 +247,7 @@ fun RecipeEditor(
                 }
                 if (editIndex >= 0)
                     TextButton({
-                        parts = parts.filterIndexed { i, _ -> i != editIndex }
+                        remove(editIndex)
                         editing = null
                     }) {
                         Text("Remove ingredient", color = MaterialTheme.colorScheme.error)
@@ -274,7 +284,10 @@ fun RecipeEditor(
         )
     val excluded = parts.map { it.food }.toSet() + listOfNotNull(base?.key)
     val groups = sharedFoodSearch(d.foods, if (search) query else "", excluded)
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        Modifier.fillMaxSize().padding(bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         if (search)
             Liner {
                 InlineSearch(
@@ -355,32 +368,36 @@ fun RecipeEditor(
                     parts.forEachIndexed { i, p ->
                         val f = d.food(p.food)
                         if (i > 0) HorizontalDivider()
-                        Liner {
-                            Artwork(f, 42)
-                            Column(
-                                Modifier.weight(1f).clickable {
-                                    if (f.recipe) expanded[f.key] = expanded[f.key] != true
-                                    else {
+                        key(i, p.food) {
+                            SwipeRow(remove = { remove(i) }) {
+                                Liner {
+                                    Artwork(f, 42)
+                                    Column(
+                                        Modifier.weight(1f).clickable {
+                                            if (f.recipe) expanded[f.key] = expanded[f.key] != true
+                                            else {
+                                                editIndex = i
+                                                editing = f to p
+                                            }
+                                        }
+                                    ) {
+                                        FoodName(f)
+                                        Hint(
+                                            (if (f.recipe) "Recipe · " else "") +
+                                                d.calc(p).kcal.roundToInt() +
+                                                " kcal"
+                                        )
+                                        if (f.recipe)
+                                            Hint(
+                                                if (expanded[f.key] == true) "Hide ingredients"
+                                                else "View ingredients"
+                                            )
+                                    }
+                                    PortionChip(p, f) {
                                         editIndex = i
                                         editing = f to p
                                     }
                                 }
-                            ) {
-                                FoodName(f)
-                                Hint(
-                                    (if (f.recipe) "Recipe · " else "") +
-                                        d.calc(p).kcal.roundToInt() +
-                                        " kcal"
-                                )
-                                if (f.recipe)
-                                    Hint(
-                                        if (expanded[f.key] == true) "Hide ingredients"
-                                        else "View ingredients"
-                                    )
-                            }
-                            PortionChip(p, f) {
-                                editIndex = i
-                                editing = f to p
                             }
                         }
                         if (f.recipe && expanded[f.key] == true)
@@ -407,6 +424,7 @@ fun RecipeEditor(
                 }
             }
         }
+        notice.Host()
         if (!search) {
             Surface(
                 modifier =
