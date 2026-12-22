@@ -138,18 +138,22 @@ class DiaryPagesTest {
         }
     }
 
+    /** The page opens a moment after the finger reaches a day, which waiting for idle does not cover. */
+    private fun dragTo(ago: Int) {
+        strip.performTouchInput { moveTo(dayCenter(ago)) }
+        ui.mainClock.advanceTimeBy(100)
+    }
+
     private fun TouchInjectionScope.dayCenter(ago: Int) = Offset(width * (6.5f - ago) / 7, centerY)
 
     @Test
     fun draggingFromTheSelectedDayOpensEachDayUnderTheFinger() {
         Assert.assertFalse(ticked())
-        strip.performTouchInput {
-            down(dayCenter(0))
-            moveTo(dayCenter(1))
-        }
+        strip.performTouchInput { down(dayCenter(0)) }
+        dragTo(1)
         ui.onNodeWithText("Meal 1").assertExists()
         Assert.assertTrue(ticked())
-        strip.performTouchInput { moveTo(dayCenter(3)) }
+        dragTo(3)
         ui.onNodeWithText("Meal 3").assertExists()
         ui.onNodeWithText("Meal 1").assertDoesNotExist()
         day(3).assertIsSelected()
@@ -172,7 +176,7 @@ class DiaryPagesTest {
         ui.onNodeWithText("Meal 0").assertExists()
         ui.mainClock.advanceTimeBy(400)
         ui.onNodeWithText("Meal 4").assertExists()
-        strip.performTouchInput { moveTo(dayCenter(5)) }
+        dragTo(5)
         ui.onNodeWithText("Meal 5").assertExists()
         strip.performTouchInput { up() }
         day(5).assertIsSelected()
