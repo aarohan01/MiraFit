@@ -43,6 +43,19 @@ jobs:
         with:
           path: ~/.m2/repository
           key: robolectric-android-14
+      - name: Fetch Android for the tests
+        if: matrix.name == 'tests'
+        run: |
+          path=org/robolectric/android-all-instrumented/14-robolectric-10818077-i7
+          jar=android-all-instrumented-14-robolectric-10818077-i7.jar
+          mkdir -p ~/.m2/repository/$path && cd ~/.m2/repository/$path
+          [ -f "$jar" ] && exit 0
+          for repo in https://maven-central.storage-download.googleapis.com/maven2 https://repo.maven.apache.org/maven2; do
+            curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o new.sha512 "$repo/$path/$jar.sha512" &&
+              curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o new.jar "$repo/$path/$jar" &&
+              echo "$(cut -c1-128 new.sha512)  new.jar" | sha512sum -c && mv new.jar "$jar" && exit 0
+          done
+          exit 1
       # Every preview uses the one key in this secret, so it can update the last preview.
       - name: Load the permanent preview key
         if: matrix.name == 'apk'
