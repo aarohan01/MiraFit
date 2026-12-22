@@ -6,8 +6,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -43,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -157,34 +156,53 @@ private fun ChartMark(color: Color, line: Boolean) {
     Box((if (line) Modifier.size(14.dp, 3.dp) else Modifier.size(10.dp)).background(color, CircleShape))
 }
 
-/** The first name shows the whole chart. Each other name shows only its own track. */
-@Composable
-private fun ChartChoice(tracks: List<ChartTrack>, focus: String?, choose: (String?) -> Unit) {
-    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        tracks.forEachIndexed { index, track ->
-            val name = if (index == 0) null else track.name
-            val chosen = focus == name
-            ChartButton(track.name, track.color, chosen,
-                Modifier.selectable(chosen, role = Role.RadioButton) { choose(name) })
-        }
+/** The switch that shows or hides a chart's average, beside one switch for each of its readings. */
+private const val AVERAGE = "Average"
+
+/** What each chart has switched off, by the chart's title. It stays while periods and pages change. */
+@Stable
+internal class ChartSwitches {
+    private val off = mutableStateMapOf<String, Set<String>>()
+
+    fun off(chart: String): Set<String> = off[chart].orEmpty()
+
+    /** Turns one name on or off. The last one that is on stays on. */
+    fun flip(chart: String, name: String, names: List<String>, on: List<String>) {
+        val next = if (name in on) on - name else on + name
+        if (next.isNotEmpty()) off[chart] = off(chart) - names.toSet() + (names - next.toSet())
     }
 }
 
-/** Turns the readings and their average on or off in every chart. One of them always stays on. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ChartViewButtons(view: ChartView, choose: (ChartView) -> Unit) {
-    val color = MaterialTheme.colorScheme.primary
-    val readings = view != ChartView.AVERAGE
-    val average = view != ChartView.ACTUAL
-    val off = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f)
-    val tint = averageTint(color)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChartButton("Actual", color, readings, Modifier.toggleable(readings, role = Role.Checkbox) {
-            if (average) choose(if (it) ChartView.BOTH else ChartView.AVERAGE)
-        }, mark = if (readings) color else off)
-        ChartButton("Average", tint, average, Modifier.toggleable(average, role = Role.Checkbox) {
-            if (readings) choose(if (it) ChartView.BOTH else ChartView.ACTUAL)
-        }, line = true, mark = if (average) tint else off)
+private fun ChartSwitchRow(
+    chart: String,
+    tracks: List<ChartTrack>,
+    averageColor: Color?,
+    on: List<String>,
+    switches: ChartSwitches,
+) {
+    val names = tracks.map { it.name } + listOfNotNull(AVERAGE.takeIf { averageColor != null })
+    if (names.size < 2) return
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f)
+    FlowRow(
+        Modifier.semantics { testTag = "$chart switches" },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        names.forEachIndexed { index, name ->
+            val track = tracks.getOrNull(index)
+            val color = track?.color ?: averageTint(averageColor!!)
+            val chosen = name in on
+            ChartButton(
+                if (track != null && tracks.size == 1) "Actual" else name,
+                color,
+                chosen,
+                Modifier.toggleable(chosen, role = Role.Checkbox) { switches.flip(chart, name, names, on) },
+                line = track == null,
+                mark = if (chosen) color else muted,
+            )
+        }
     }
 }
 
@@ -237,14 +255,19 @@ internal fun ReportChart(
     monthlyValues: Boolean = false,
     overlayBars: Boolean = false,
     subtitle: String? = null,
-    focus: String? = null,
-    onFocus: ((String?) -> Unit)? = null,
-    view: ChartView = ChartView.ACTUAL,
+    switches: ChartSwitches,
     loading: Boolean = false,
 ) {
-    val shown = if (focus == null) tracks else tracks.filter { it.name == focus }
-    val averaged = if (view == ChartView.ACTUAL) emptyList() else shown.filter { it.average != null }
-    val onlyAverage = view == ChartView.AVERAGE
+    val off = switches.off(title)
+    val chosen = tracks.filter { it.name !in off }
+    val averageOn = AVERAGE !in off && tracks.any { it.average != null }
+    val onlyAverage = averageOn && chosen.isEmpty()
+    // Without an average, as in Day, the readings always show.
+    val visible = chosen.ifEmpty { tracks }
+    // Bars that overlap have room for one average, the first one's.
+    val averages = visible.filter { it.average != null }.let { if (overlayBars) it.take(1) else it }
+    val averaged = if (averageOn) averages else emptyList()
+    val shown = if (onlyAverage) averages else visible
     // Without the daily readings, a finger can still follow a line of moving averages.
     val onLine = onlyAverage && averaged.any { it.average!!.line.isNotEmpty() }
     val days = shown.flatMap { if (onLine) it.average?.line.orEmpty() else it.values }
@@ -285,11 +308,9 @@ internal fun ReportChart(
             return@Panel
         }
         if (loading) Hint("Loading earlier readings…")
-        if (onFocus != null) ChartChoice(tracks, focus, onFocus)
-        if (onlyAverage && averaged.isEmpty()) {
-            Hint("An average needs at least two finished days.")
-            return@Panel
-        }
+        ChartSwitchRow(title, tracks, averages.firstOrNull()?.color,
+            (if (onlyAverage) emptyList<String>() else visible.map { it.name }) + listOfNotNull(AVERAGE.takeIf { averageOn }),
+            switches)
         if (days.isEmpty()) {
             Hint("No " + shown.joinToString(" or ") { it.name.lowercase() } + " readings for these dates.")
             return@Panel

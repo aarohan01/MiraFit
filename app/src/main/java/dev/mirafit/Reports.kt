@@ -169,8 +169,7 @@ fun Reports(
     var custom by remember { mutableStateOf(base.minusDays(29) to base) }
     var picking by remember { mutableStateOf(false) }
     var macro by remember { mutableIntStateOf(0) }
-    var burnFocus by remember { mutableStateOf<String?>(null) }
-    var view by remember { mutableStateOf(ChartView.BOTH) }
+    val switches = remember { ChartSwitches() }
     val weightEdit = remember(section) { mutableStateOf<LocalDate?>(null) }
     val pages = remember(period, style, base, today, custom) { ReportPages(period, style, base, today, custom) }
     val pager = remember(pages, returns) { PagerState(pages.first) { pages.count } }
@@ -257,9 +256,6 @@ fun Reports(
                 picking = false
             }
         }
-        if (averageKind(period, start, end) != AverageKind.NONE) {
-            Box(Modifier.semantics { testTag = "Report averages" }) { ChartViewButtons(view) { view = it } }
-        }
     }
     key(pager) {
         HorizontalPager(
@@ -273,15 +269,13 @@ fun Reports(
                 else PagerDefaults.flingBehavior(pager, snapAnimationSpec = snap(), snapPositionalThreshold = .3f),
         ) { page ->
             val (from, until) = pages.dates(page)
-            // One day has no average, so it always shows its reading.
-            val shownView = if (averageKind(period, from, until) == AverageKind.NONE) ChartView.ACTUAL else view
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (section == 0) {
-                    TrendReports(d, from, until, today, pages.day(page), period, style, health, shownView, weightEdit,
-                        burnFocus, { burnFocus = it }, save, openHealth)
+                    TrendReports(d, from, until, today, pages.day(page), period, style, health, switches, weightEdit,
+                        save, openHealth)
                 } else {
                     val report = remember(d, from, until, today) { Report(d, from, until, today) }
-                    NutritionReports(report, period, style, health, shownView, macro, { macro = it }, save)
+                    NutritionReports(report, period, style, health, switches, macro, { macro = it }, save)
                 }
             }
         }
@@ -399,9 +393,6 @@ internal fun reportHealthSeries(
         }
 }
 
-/** What the charts show: the readings themselves, their average, or both. */
-internal enum class ChartView { ACTUAL, AVERAGE, BOTH }
-
 internal enum class AverageKind { NONE, FLAT, MOVING }
 
 /** One number suits a short period. A 7-day line shows the direction of a long one. */
@@ -472,7 +463,7 @@ private fun NutritionReports(
     period: ReportPeriod,
     style: ReportDates,
     health: HealthPages,
-    view: ChartView,
+    switches: ChartSwitches,
     macro: Int,
     chooseMacro: (Int) -> Unit,
     save: (Diary) -> Unit,
@@ -541,7 +532,7 @@ private fun NutritionReports(
         monthLabels = monthLabels,
         monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
-        view = view,
+        switches = switches,
     )
 
     val kcal: (Double) -> String = { chartInteger(it) + " kcal" }
@@ -584,7 +575,7 @@ private fun NutritionReports(
         monthLabels = monthLabels,
         monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
-        view = view,
+        switches = switches,
         loading = HealthMetric.TOTAL in timeline.pending,
     )
 
@@ -686,7 +677,7 @@ private fun WeightReports(
     timeline: HealthTimeline,
     monthLabels: Boolean,
     period: ReportPeriod,
-    view: ChartView,
+    switches: ChartSwitches,
     summary: ChartSummary?,
     editing: MutableState<LocalDate?>,
     save: (Diary) -> Unit,
@@ -719,7 +710,7 @@ private fun WeightReports(
         "Log a weight or connect a scale through Health Connect.",
         scaleFromZero = false,
         monthLabels = monthLabels,
-        view = view,
+        switches = switches,
         loading = HealthMetric.WEIGHT in timeline.pending,
     )
     val latest = readings.lastOrNull()
@@ -817,10 +808,8 @@ private fun TrendReports(
     period: ReportPeriod,
     style: ReportDates,
     health: HealthPages,
-    view: ChartView,
+    switches: ChartSwitches,
     weightEdit: MutableState<LocalDate?>,
-    burnFocus: String?,
-    focusBurn: (String?) -> Unit,
     save: (Diary) -> Unit,
     openHealth: () -> Unit,
 ) {
@@ -881,7 +870,7 @@ private fun TrendReports(
         HealthMetric.STEPS::display, timeline.missing(HealthMetric.STEPS),
         monthLabels = monthLabels, monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
-        view = view,
+        switches = switches,
         loading = HealthMetric.STEPS in timeline.pending,
     )
     ReportChart(
@@ -889,23 +878,20 @@ private fun TrendReports(
         listOf(
             ChartTrack("Total", displayedTotal, BurnPassiveColor, bars = true, average = average(HealthMetric.TOTAL),
                 summary = summary(HealthMetric.TOTAL)),
-            // Beside the total, only the total's average is shown.
             ChartTrack("Active", displayedActive, BurnActiveColor, bars = true,
-                average = if (burnFocus == null) null else average(HealthMetric.ACTIVE),
-                summary = if (burnFocus == null) null else summary(HealthMetric.ACTIVE)),
+                average = average(HealthMetric.ACTIVE),
+                summary = summary(HealthMetric.ACTIVE)),
         ),
         HealthMetric.TOTAL::display,
         timeline.missing(HealthMetric.TOTAL),
         monthLabels = monthLabels,
         monthlyValues = monthly,
         overlayBars = true,
-        focus = burnFocus,
-        onFocus = focusBurn,
         subtitle = if (monthly) "Daily average by month" else null,
-        view = view,
+        switches = switches,
         loading = HealthMetric.TOTAL in timeline.pending || HealthMetric.ACTIVE in timeline.pending,
     )
-    WeightReports(d, start, end, anchor, timeline, monthLabels, period, view,
+    WeightReports(d, start, end, anchor, timeline, monthLabels, period, switches,
         summary(HealthMetric.WEIGHT) { it.f() + " kg" }, weightEdit, save)
     val sleep = values(HealthMetric.SLEEP)
     ReportChart(
@@ -916,7 +902,7 @@ private fun TrendReports(
         HealthMetric.SLEEP::display, timeline.missing(HealthMetric.SLEEP),
         monthLabels = monthLabels, monthlyValues = monthly,
         subtitle = if (monthly) "Average sleep by month" else "By wake date",
-        view = view,
+        switches = switches,
         loading = HealthMetric.SLEEP in timeline.pending,
     )
     TextButton(openHealth) { Text("Open Health") }
