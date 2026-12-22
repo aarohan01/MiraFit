@@ -153,15 +153,16 @@ class DiaryPagesTest {
         dragTo(1)
         ui.onNodeWithText("Meal 1").assertExists()
         Assert.assertTrue(ticked())
-        dragTo(3)
-        val steps = (1..5).map {
-            val shown = (0L..6L).filter { ui.onAllNodesWithText("Meal $it").fetchSemanticsNodes().isNotEmpty() }
-            val selected = ui.onAllNodes(hasAnyAncestor(hasTestTag("Diary week strip")) and isSelected())
-                .fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription] }
-            ui.mainClock.advanceTimeBy(100)
-            "$shown $selected"
+        // The page keeps up with the finger.
+        ui.mainClock.autoAdvance = false
+        strip.performTouchInput { moveTo(dayCenter(3)) }
+        val opening = (1..30).map {
+            ui.mainClock.advanceTimeByFrame()
+            ui.waitForIdle()
+            (0L..6L).filter { ago -> ui.onAllNodesWithText("Meal $ago").fetchSemanticsNodes().isNotEmpty() }
         }
-        Assert.assertEquals("$steps", 1, ui.onAllNodesWithText("Meal 3").fetchSemanticsNodes().size)
+        ui.mainClock.autoAdvance = true
+        Assert.assertTrue("Meal 3 opens within six frames: $opening", opening.indexOf(listOf(3L)) in 0..5)
         ui.onNodeWithText("Meal 1").assertDoesNotExist()
         day(3).assertIsSelected()
         day(0).assertIsNotSelected()
