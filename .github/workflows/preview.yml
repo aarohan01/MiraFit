@@ -37,6 +37,12 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+      # Robolectric downloads Android itself from Maven, which sometimes refuses a busy runner.
+      - uses: actions/cache@v4
+        if: matrix.name == 'tests'
+        with:
+          path: ~/.m2/repository
+          key: robolectric-android-14
       # Every preview uses the one key in this secret, so it can update the last preview.
       - name: Load the permanent preview key
         if: matrix.name == 'apk'

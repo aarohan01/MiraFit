@@ -2,6 +2,7 @@ package dev.mirafit
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -50,20 +51,16 @@ internal fun ManualReadings(d: Diary, shown: LocalDate, today: LocalDate, save: 
                     listOf(sleep?.div(60), sleep?.rem(60)).map { it?.toString().orEmpty() }
             }
             val typed = remember { mutableStateListOf<String>().apply { addAll(before) } }
-            @Composable
-            fun Amount(i: Int, label: String, modifier: Modifier) =
-                Input(label, typed[i], true, modifier) { typed[i] = it }
-            Liner {
-                Amount(0, "Weight (kg)", Modifier.weight(1f))
-                Amount(1, "Steps", Modifier.weight(1f))
-            }
-            Liner {
-                Amount(2, "Active (kcal)", Modifier.weight(1f))
-                Amount(3, "Total burned (kcal)", Modifier.weight(1f))
-            }
-            Liner {
-                Amount(4, "Sleep (hours)", Modifier.weight(1f))
-                Amount(5, "Sleep (minutes)", Modifier.weight(1f))
+            val labels = listOf(
+                "Weight (kg)", "Steps", "Active (kcal)", "Total burned (kcal)", "Sleep (hours)", "Sleep (minutes)",
+            )
+            // Two columns, or one when large text would break the labels.
+            labels.indices.chunked(if (LocalDensity.current.fontScale > 1.2f) 1 else 2).forEach { row ->
+                Liner {
+                    row.forEach { i ->
+                        Input(labels[i], typed[i], true, Modifier.weight(1f)) { typed[i] = it }
+                    }
+                }
             }
             val next = saved.fromText(before, typed.toList())
             if (next == null) Hint("Check the numbers. Steps are whole, and minutes go up to 59.")
