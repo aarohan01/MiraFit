@@ -98,7 +98,8 @@ class SwipeToDeleteTest {
     }
 
     private fun editGravy() {
-        text("Kitchen").performClick()
+        // On the Kitchen tab its name is also the page title.
+        ui.onNode(hasText("Kitchen") and hasClickAction()).performClick()
         ui.onNodeWithContentDescription("Actions for Chicken gravy • example").performScrollTo().performClick()
         text("Edit").performClick()
         waitFor("Save recipe")
