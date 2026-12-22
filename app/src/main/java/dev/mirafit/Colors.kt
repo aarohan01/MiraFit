@@ -13,6 +13,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.core.view.WindowCompat
 
@@ -124,11 +125,23 @@ data class Look(
 
 val LocalLook = staticCompositionLocalOf { Look(1, 0, {}, {}) }
 val dm = FontFamily(Font(R.font.dm_regular), Font(R.font.dm_bold, FontWeight.Bold))
+
+/** One step heavier than body text, for a few words that should stand out a little. */
+val dmMedium = FontFamily(Font(R.font.dm_medium))
 private val type =
     Typography().let { t ->
         t.copy(
+            displayLarge = t.displayLarge.copy(fontFamily = dm),
+            displayMedium = t.displayMedium.copy(fontFamily = dm),
+            displaySmall = t.displaySmall.copy(fontFamily = dm),
+            headlineLarge = t.headlineLarge.copy(fontFamily = dm),
+            headlineMedium = t.headlineMedium.copy(fontFamily = dm),
+            headlineSmall = t.headlineSmall.copy(fontFamily = dm),
             bodyLarge = t.bodyLarge.copy(fontFamily = dm),
             bodyMedium = t.bodyMedium.copy(fontFamily = dm),
+            bodySmall = t.bodySmall.copy(fontFamily = dm),
+            titleMedium = t.titleMedium.copy(fontFamily = dm),
+            titleSmall = t.titleSmall.copy(fontFamily = dm),
             titleLarge = t.titleLarge.copy(fontFamily = dm),
             labelLarge = t.labelLarge.copy(fontFamily = dm),
             labelMedium = t.labelMedium.copy(fontFamily = dm),
@@ -183,9 +196,10 @@ fun MiraTheme(content: @Composable () -> Unit) {
             typography = type,
             shapes =
                 Shapes(
-                    small = RoundedCornerShape(12.dp),
-                    medium = RoundedCornerShape(16.dp),
-                    large = RoundedCornerShape(20.dp),
+                    small = ControlShape,
+                    medium = CardShape,
+                    large = CardShape,
+                    extraLarge = CardShape,
                 ),
         ) {
             Surface(Modifier.fillMaxSize(), color = colors.background) { content() }
@@ -204,7 +218,8 @@ fun ThemeGrid() {
             fontSize = 15.sp,
         )
         (start..start + 5).chunked(3).forEach { row ->
-            Liner {
+            // Previews stay in line when a long name takes two lines.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { i ->
                     val p = palettes[i]
                     val cs = p.colors
@@ -217,8 +232,8 @@ fun ThemeGrid() {
                         Box(
                             Modifier.fillMaxWidth()
                                 .height(54.dp)
-                                .background(cs.background, RoundedCornerShape(12.dp))
-                                .border(if (on) 2.dp else 1.dp, outline, RoundedCornerShape(12.dp))
+                                .background(cs.background, CardShape)
+                                .border(if (on) 2.dp else 1.dp, outline, CardShape)
                                 .padding(8.dp)
                         ) {
                             Column(
@@ -264,7 +279,10 @@ fun ThemeGrid() {
                         }
                         Text(
                             p.name,
+                            Modifier.padding(top = 4.dp),
+                            textAlign = TextAlign.Center,
                             fontSize = 13.sp,
+                            lineHeight = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color =
                                 if (on) MaterialTheme.colorScheme.primary

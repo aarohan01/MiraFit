@@ -49,7 +49,7 @@ class Search61Test {
             assertEquals(f, listOf(f).matched(many).single())
         }
         val oats = item("oats", "Oats.")
-        assertEquals(R.drawable.dish_bowl, foodArtwork(oats).resource)
+        assertEquals(R.drawable.ic_soup, foodIcon(oats))
         assertTrue(listOf(item("peanut", "Peanut.")).matched("pea").isEmpty())
     }
 
@@ -107,15 +107,15 @@ class Search61Test {
 
     @Test
     fun artworkIdentity() {
-        assertEquals(R.drawable.dish_egg, foodArtwork(raw).resource)
-        assertNotEquals(foodArtwork(raw), foodArtwork(plant))
-        assertNotEquals(foodArtwork(raw), foodArtwork(nog))
-        assertNotEquals(foodArtwork(raw), foodArtwork(roll))
-        assertNotEquals(foodArtwork(raw), foodArtwork(item("noodle", "Noodles. • Egg, Cooked.")))
-        assertNotEquals(R.drawable.ic_apple, foodArtwork(item("pine", "Pineapple.")).resource)
+        assertEquals(R.drawable.ic_egg, foodIcon(raw))
+        assertNotEquals(foodIcon(raw), foodIcon(plant))
+        assertNotEquals(foodIcon(raw), foodIcon(nog))
+        assertNotEquals(foodIcon(raw), foodIcon(roll))
+        assertNotEquals(foodIcon(raw), foodIcon(item("noodle", "Noodles. • Egg, Cooked.")))
+        assertNotEquals(R.drawable.ic_apple, foodIcon(item("pine", "Pineapple.")))
         assertEquals(
             R.drawable.ic_salad,
-            foodArtwork(item("unknown", "Unrecognized food.")).resource,
+            foodIcon(item("unknown", "Unrecognized food.")),
         )
     }
 }

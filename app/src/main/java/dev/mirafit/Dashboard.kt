@@ -34,33 +34,29 @@ fun Glyph(
     Icon(painterResource(icon), label, Modifier.size(size.dp), tint)
 }
 
-data class FoodArtwork(val resource: Int, val photo: Boolean = false)
-
 // Match ingredient identity rather than arbitrary substrings in preparation details.
-fun foodArtwork(f: Food): FoodArtwork {
-    val main = tokens(if (f.recipe) f.name else parseTitle(f.name).main)
-    fun photo(res: Int) = FoodArtwork(res, true)
-    fun icon(res: Int) = FoodArtwork(res)
-    if (f.recipe) {
+fun foodIcon(f: Food): Int = foodIcon(f.name, f.recipe)
+
+internal fun foodIcon(name: String, recipe: Boolean): Int {
+    val main = tokens(if (recipe) name else parseTitle(name).main)
+    if (recipe) {
         return when {
-            "tikka" in main -> photo(R.drawable.dish_tikka)
-            "gravy" in main && "rice" in main -> photo(R.drawable.dish_plate)
-            "gravy" in main || "curry" in main -> photo(R.drawable.dish_gravy)
-            "coffee" in main -> photo(R.drawable.dish_cup)
-            "oat" in main -> photo(R.drawable.dish_bowl)
-            else -> icon(R.drawable.ic_cookingpot)
+            "tikka" in main -> R.drawable.ic_drumstick
+            "coffee" in main -> R.drawable.ic_coffee
+            listOf("gravy", "curry", "dal", "soup", "rice", "oat").any { it in main } -> R.drawable.ic_soup
+            else -> R.drawable.ic_cookingpot
         }
     }
     return when {
-        main in listOf(listOf("egg"), listOf("chicken", "egg")) -> photo(R.drawable.dish_egg)
+        main in listOf(listOf("egg"), listOf("chicken", "egg")) -> R.drawable.ic_egg
         main == listOf("rice") ||
             main == listOf("white", "rice") ||
-            main == listOf("brown", "rice") -> photo(R.drawable.dish_rice)
-        main == listOf("coffee") -> photo(R.drawable.dish_cup)
-        main == listOf("oat") || main == listOf("oatmeal") -> photo(R.drawable.dish_bowl)
+            main == listOf("brown", "rice") -> R.drawable.ic_soup
+        main == listOf("coffee") -> R.drawable.ic_coffee
+        main == listOf("oat") || main == listOf("oatmeal") -> R.drawable.ic_soup
         main in
             listOf(listOf("chicken"), listOf("chicken", "thigh"), listOf("chicken", "breast")) ->
-            icon(R.drawable.ic_drumstick)
+            R.drawable.ic_drumstick
         main in
             listOf(
                 listOf("milk"),
@@ -68,28 +64,20 @@ fun foodArtwork(f: Food): FoodArtwork {
                 listOf("whole", "milk"),
                 listOf("skim", "milk"),
                 listOf("milk", "powder"),
-            ) -> icon(R.drawable.ic_milk)
-        main == listOf("apple") -> icon(R.drawable.ic_apple)
-        main == listOf("oil") || main.lastOrNull() == "oil" -> icon(R.drawable.ic_droplet)
-        main == listOf("mint") || main == listOf("coriander") -> icon(R.drawable.ic_leaf)
-        main == listOf("cashew") || main == listOf("cashew", "nut") -> icon(R.drawable.ic_nut)
-        main == listOf("wheat") || main == listOf("wheat", "flour") -> icon(R.drawable.ic_wheat)
-        main == listOf("chili") -> icon(R.drawable.ic_flame)
-        else -> icon(R.drawable.ic_salad)
+            ) -> R.drawable.ic_milk
+        main == listOf("apple") -> R.drawable.ic_apple
+        main == listOf("oil") || main.lastOrNull() == "oil" -> R.drawable.ic_droplet
+        main == listOf("mint") || main == listOf("coriander") -> R.drawable.ic_leaf
+        main == listOf("cashew") || main == listOf("cashew", "nut") -> R.drawable.ic_nut
+        main == listOf("wheat") || main == listOf("wheat", "flour") -> R.drawable.ic_wheat
+        main == listOf("chili") -> R.drawable.ic_flame
+        else -> R.drawable.ic_salad
     }
 }
 
 @Composable
 fun Artwork(f: Food, size: Int = 44) {
-    val art = remember(f.name, f.recipe) { foodArtwork(f) }
-    val c = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(size.dp).background(c.surfaceVariant, RoundedCornerShape(14.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (art.photo) Image(painterResource(art.resource), null, Modifier.fillMaxSize())
-        else Glyph(art.resource, size = size / 2, tint = c.secondary)
-    }
+    Picture(f.icon, remember(f.name, f.recipe) { foodIcon(f) }, size)
 }
 
 internal fun Modifier.horizontalSwipe(key: Any, swiped: (right: Boolean) -> Unit): Modifier =
@@ -118,7 +106,7 @@ fun MealBadge(i: Int) {
             else -> intakeColor(Intake.OPEN)
         }
     Box(
-        Modifier.size(36.dp).background(tint.copy(alpha = .11f), RoundedCornerShape(12.dp)),
+        Modifier.size(36.dp).background(tint.copy(alpha = .11f), ControlShape),
         contentAlignment = Alignment.Center,
     ) {
         Glyph(
@@ -190,7 +178,7 @@ internal fun Daily(
     repeat?.let { category ->
         RepeatMealsDialog(d, date, category, { repeat = null }, save)
     }
-    Overview(d, entries.map { it.n }.total())
+    Overview(d, entries.map { it.n })
     DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
@@ -208,7 +196,7 @@ internal fun Daily(
                 val name = d.categories[i]
                 var expanded by remember(items.size) { mutableStateOf(items.isNotEmpty()) }
                 val c = MaterialTheme.colorScheme
-                Surface(shape = RoundedCornerShape(18.dp)) {
+                Surface(shape = CardShape) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
                         Liner {
                             Row(
@@ -224,9 +212,10 @@ internal fun Daily(
                                 Column(Modifier.weight(1f)) {
                                     Text(name, fontWeight = FontWeight.Bold)
                                     if (items.isNotEmpty()) {
-                                        val n = items.map { it.n }.total()
+                                        val n = items.map { it.n }
                                         Text(
-                                            "${n.kcal.roundToInt()} kcal · ${grams(n.knownProtein)} protein",
+                                            kcalText(n.sumOf { it.kcal }) + " · " +
+                                                n.known(Nutrient.PROTEIN).proteinText(),
                                             color = c.onSurfaceVariant,
                                             fontSize = 13.sp,
                                             lineHeight = 17.sp,
@@ -243,7 +232,7 @@ internal fun Daily(
                             }
                             FilledTonalIconButton(
                                 { open(i, null) },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = ControlShape,
                             ) {
                                 Icon(Icons.Default.Add, "Add to $name")
                             }
@@ -267,7 +256,7 @@ internal fun Daily(
                                                     FoodName(f)
                                                     Hint(
                                                         e.portion.label() +
-                                                            " · ${e.n.kcal.roundToInt()} kcal"
+                                                            " · " + kcalText(e.n.kcal)
                                                     )
                                                 }
                                             }
@@ -343,7 +332,7 @@ fun BottomTabs(tab: Int, go: (Int) -> Unit, add: () -> Unit) {
             FilledIconButton(
                 add,
                 Modifier.size(48.dp).pressMotion(plusInteraction),
-                shape = RoundedCornerShape(16.dp),
+                shape = CardShape,
                 interactionSource = plusInteraction,
             ) {
                 Icon(Icons.Default.Add, if (tab == 1) "Add to Kitchen" else "Add food")

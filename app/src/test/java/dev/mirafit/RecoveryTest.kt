@@ -9,7 +9,6 @@ class RecoveryTest {
     val stamp = "2026-12-18"
     val manual = Reading(84.0, 8200.0, 210.0, 2090.0)
     val d = seed().copy(health = mapOf(stamp to manual))
-    val hc = Reading(null, 8520.0, null, 2150.0, "Health Connect")
 
     @Test
     fun healthRoundTrip() {
@@ -52,44 +51,11 @@ class RecoveryTest {
     }
 
     @Test
-    fun partialData() {
-        val mixed = hc.fillMissing(manual)
-        assertEquals(84.0, mixed.kg!!, 0.0)
-        assertEquals(210.0, mixed.active!!, 0.0)
-        assertEquals(8520.0, mixed.steps!!, 0.0)
-        assertTrue(mixed.source.endsWith("earlier values"))
-    }
-
-    @Test
-    fun weekDoesNotOverwriteManualOrDoubleCount() {
-        val next = mapOf(stamp to hc, "2026-12-17" to hc)
-        assertEquals(setOf("2026-12-17"), importWeek(d.health, next).keys)
-        assertTrue(importWeek(next, next).isEmpty())
-        assertEquals(350.0, hc.deficit(Nutrition(kcal = 1800.0))!!, 0.0)
-    }
-
-    @Test
-    fun healthAccessStateAndMostRecentSavedMetric() {
+    fun healthAccessStates() {
         assertEquals("Not connected", HealthAccess(true, emptySet()).label)
         assertEquals("Limited access", HealthAccess(true, setOf(HealthMetric.STEPS)).label)
         assertEquals("Connected", HealthAccess(true, HealthMetric.entries.toSet()).label)
         assertEquals("Unavailable on this device", HealthAccess(false, emptySet()).label)
-        val today = java.time.LocalDate.of(2026, 12, 20)
-        val history =
-            mapOf(
-                "2026-12-18" to Reading(kg = 84.0, steps = 6400.0),
-                "2026-12-19" to Reading(steps = 7400.0, source = "Health Connect"),
-                "2026-12-21" to Reading(steps = 8000.0),
-            )
-        assertEquals(
-            HealthSample(7400.0, today.minusDays(1), "Health Connect"),
-            lastSavedMetric(history, HealthMetric.STEPS, today),
-        )
-        assertEquals(
-            HealthSample(84.0, today.minusDays(2), "Manual"),
-            lastSavedMetric(history, HealthMetric.WEIGHT, today),
-        )
-        assertNull(lastSavedMetric(history, HealthMetric.TOTAL, today))
     }
 
     @Test

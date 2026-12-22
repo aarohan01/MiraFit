@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -22,17 +21,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.window.Dialog
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+
+/** The units offered for every new ingredient, in the order of the wheel. */
+val standardUnits = listOf("g", "oz", "ml", "fl oz", "unit", "tsp", "tbsp", "cup")
+
+private val gramsPerUnit = mapOf("g" to 1.0, "oz" to 28.35)
+
+// Nutrition labels count a cup as 240 ml.
+private val mlPerUnit =
+    mapOf("ml" to 1.0, "fl oz" to 30.0, "cup" to 240.0, "tbsp" to 15.0, "tsp" to 5.0)
+
+private fun sizesOf(unit: String): Map<String, Double>? =
+    listOf(gramsPerUnit, mlPerUnit).firstOrNull { unit in it }
+
+/** Whether both units measure weight, or both measure volume. */
+internal fun sameKind(a: String, b: String): Boolean = a == b || sizesOf(a)?.containsKey(b) == true
+
+/** How much of [unit] equals one of the [known] amounts, when both measure weight or both volume. */
+fun equalAmount(known: Map<String, Double>, unit: String): Double? {
+    val sizes = sizesOf(unit) ?: return null
+    val (other, amount) = known.entries.firstOrNull { it.key in sizes } ?: return null
+    return amount * sizes.getValue(other) / sizes.getValue(unit)
+}
 
 // Every value means quantity of that unit for the existing nutrition reference.
 fun Food.withPortions(): Food {
     val g = units["g"]
-    val ml = units["ml"] ?: if (key == "oil") units["tbsp"]?.times(15) else null
     val extra = linkedMapOf<String, Double>()
     fun grams(unit: String, weight: Double) {
         if (g != null) extra[unit] = g / weight
@@ -52,17 +70,10 @@ fun Food.withPortions(): Food {
             grams("large banana", 136.0)
         }
         "nut" -> grams("nut", 28.0 / 18.0)
-        "oil" ->
-            if (units["tbsp"] != null) {
-                extra["tsp"] = units.getValue("tbsp") * 3
-                extra["ml"] = units.getValue("tbsp") * 15
-            }
     }
-    if (!recipe && ml != null) {
-        extra["cup"] = ml / 240
-        extra["tbsp"] = ml / 15
-        extra["tsp"] = ml / 5
-    }
+    // A recipe's cup is whatever cup it was made in, so only its weight converts.
+    for (unit in if (recipe) gramsPerUnit.keys else gramsPerUnit.keys + mlPerUnit.keys)
+        equalAmount(units, unit)?.let { extra[unit] = it }
     return copy(
         units = LinkedHashMap(units).apply { extra.forEach { (k, v) -> putIfAbsent(k, v) } }
     )
@@ -73,14 +84,63 @@ fun Portion.convert(f: Food, to: String): Portion {
     return copy(amount = n * f.units.getValue(to), unit = to, edible = 100.0)
 }
 
-fun Portion.gramsOf(f: Food): Double? =
-    f.units["g"]?.let { amount / f.units.getValue(unit) * edible / 100.0 * it }
+private fun Portion.amountIn(f: Food, to: String): Double? =
+    f.units[to]?.let { amount / f.units.getValue(unit) * edible / 100.0 * it }
 
-fun Diary.estimatedWeight(parts: List<Portion>): Double? {
-    val weights = parts.map { it.gramsOf(food(it.food)) }
+fun Portion.gramsOf(f: Food): Double? = amountIn(f, "g")
+
+/** Marks recipes whose weight was added up from their ingredients instead of typed. */
+private const val ESTIMATED_WEIGHT = "estimated ingredient weight"
+
+val Food.weightIsEstimated
+    get() = ESTIMATED_WEIGHT in note
+
+fun Food.withEstimatedNote() = if (weightIsEstimated) this else copy(note = "$note · $ESTIMATED_WEIGHT")
+
+/**
+ * What the ingredients weigh together. Water, milk, and other foods measured by volume count as 1 g
+ * per mL. Null when an ingredient has neither a weight nor a volume.
+ */
+internal fun estimatedWeight(parts: List<Portion>, food: (String) -> Food): Double? {
+    val weights = parts.map { p -> food(p.food).let { p.gramsOf(it) ?: p.amountIn(it, "ml") } }
     return if (weights.isEmpty() || weights.any { it == null }) null
     else weights.filterNotNull().sum()
 }
+
+fun Diary.estimatedWeight(parts: List<Portion>): Double? = estimatedWeight(parts, ::food)
+
+/** Recipes saved without a weight get an estimated one, so they can be logged in grams too. */
+internal fun List<Food>.withRecipeWeights(): List<Food> {
+    val done = linkedMapOf<String, Food>()
+    // Ingredients always precede the recipes that use them.
+    for (f in this) {
+        val weight =
+            if (f.recipe && !f.deleted && "g" !in f.units) estimatedWeight(f.parts, done::getValue) else null
+        done[f.key] =
+            if (weight?.positive() != true) f
+            else f.copy(units = LinkedHashMap(f.units).apply { put("g", weight) }).withEstimatedNote().withPortions()
+    }
+    return done.values.toList()
+}
+
+/** Recipes were once logged in servings. Older entries keep that unit, and new ones don't offer it. */
+private fun isServing(unit: String) = unit.lowercase() in setOf("serving", "servings")
+
+/** The units to choose from: units of one kind stand together, and the whole recipe comes last. */
+internal fun Food.unitChoices(current: String? = null): List<String> {
+    val offered = units.keys.filter { it == current || !recipe || !isServing(it) }
+    val order = offered.flatMap { unit -> listOf(unit) + standardUnits.filter { it in offered && sameKind(it, unit) } }
+        .distinct()
+    return if (recipe) order.sortedBy { it == "batch" } else order
+}
+
+/** The same amount in a unit that is still offered. Servings become grams, or a part of the recipe. */
+internal fun Food.offered(p: Portion): Portion =
+    when {
+        !recipe || !isServing(p.unit) -> p
+        "g" in units -> p.convert(this, "g").let { it.copy(amount = maxOf(1.0, kotlin.math.round(it.amount))) }
+        else -> p.convert(this, "batch")
+    }
 
 fun Diary.suggestedPortion(f: Food, category: Int? = null): Portion =
     log.asReversed()
@@ -89,20 +149,47 @@ fun Diary.suggestedPortion(f: Food, category: Int? = null): Portion =
                 (category == null || it.category == category) &&
                 it.portion.unit in f.units
         }
-        ?.portion ?: f.standard()
+        ?.let { f.offered(it.portion) } ?: f.standard()
 
 fun precise(v: Double) = String.format(Locale.US, "%.8f", v).trimEnd('0').trimEnd('.')
 
-fun displayUnit(u: String) = if (u == "batch") "whole recipe" else u
+fun displayUnit(u: String) =
+    when (u) {
+        "batch" -> "recipe"
+        "ml" -> "mL"
+        else -> u
+    }
+
+/** Whether people weigh this food with bones, peel, or a stone that they don't eat. */
+internal fun Food.hasWaste(): Boolean {
+    val words = tokens(name)
+    return words.any { it in foodsWithWaste } && words.none { it in foodsWithoutWaste }
+}
+
+private val foodsWithWaste =
+    tokens(
+            "chicken turkey duck goose beef pork lamb mutton goat veal ham rib fish salmon tuna cod " +
+                "trout tilapia mackerel sardine shrimp prawn crab lobster banana orange mango melon " +
+                "watermelon pineapple avocado peach plum cherry apricot papaya pomegranate lychee"
+        )
+        .toSet()
+
+private val foodsWithoutWaste =
+    tokens(
+            "powder oil juice broth stock soup sauce gravy dry dried canned ground minced boneless " +
+                "nugget sausage salami bologna frankfurter egg milk yogurt bread cake pie candy cereal " +
+                "beverage drink peeled"
+        )
+        .toSet()
 
 fun Portion.shortLabel() =
-    amount.f() + " " + displayUnit(unit) + if (edible < 100) " edible" else ""
+    amount.shown() + " " + displayUnit(unit) + if (edible < 100) " edible" else ""
 
 @Composable
 fun PortionChip(p: Portion, f: Food, muted: Boolean = false, click: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Surface(
-        Modifier.clip(if (muted) ControlShape else RoundedCornerShape(14.dp))
+        Modifier.clip(ControlShape)
             .pressMotion(interaction)
             .clickable(
                 interactionSource = interaction,
@@ -112,7 +199,7 @@ fun PortionChip(p: Portion, f: Food, muted: Boolean = false, click: () -> Unit) 
             .semantics { contentDescription = "Change " + f.name }
             .heightIn(min = 44.dp),
         color = if (muted) Color.Transparent else MaterialTheme.colorScheme.primaryContainer,
-        shape = if (muted) ControlShape else RoundedCornerShape(14.dp),
+        shape = ControlShape,
     ) {
         val ink = if (muted) MaterialTheme.colorScheme.onSurfaceVariant
             else MaterialTheme.colorScheme.onPrimaryContainer
@@ -136,7 +223,7 @@ fun PortionChip(p: Portion, f: Food, muted: Boolean = false, click: () -> Unit) 
     }
 }
 
-private fun wheelAmounts(unit: String, exact: Double): List<Double> {
+internal fun wheelAmounts(unit: String, exact: Double): List<Double> {
     val common =
         if (unit == "g" || unit == "ml")
             ((1..10).toList() +
@@ -151,7 +238,7 @@ private fun wheelAmounts(unit: String, exact: Double): List<Double> {
     return (common + exact).distinct().sorted()
 }
 
-private fun wheelAmountLabel(amount: Double): String =
+internal fun wheelNumber(amount: Double): String =
     when (amount) {
         0.125 -> "⅛"
         0.25 -> "¼"
@@ -161,20 +248,22 @@ private fun wheelAmountLabel(amount: Double): String =
         0.75 -> "¾"
         else ->
             if (amount < 0.001) precise(amount)
-            else String.format(Locale.US, "%.3f", amount).trimEnd('0').trimEnd('.')
+            else String.format(Locale.US, "%,.3f", amount).trimEnd('0').trimEnd('.')
     }
 
 @Composable
-private fun <T> PortionWheel(
+internal fun <T> PortionWheel(
     choices: List<T>,
     current: T,
     label: String,
     modifier: Modifier = Modifier,
+    // A new value turns the wheel back to [current], also when the choices stay the same.
+    reset: Any? = null,
     format: (T) -> String,
     onCenterTap: (() -> Unit)? = null,
     onChoose: (T) -> Unit,
 ) {
-    key(choices) {
+    key(choices, reset) {
         val state = rememberLazyListState(choices.indexOf(current).coerceAtLeast(0))
         val snap = rememberSnapFlingBehavior(state)
         val scope = rememberCoroutineScope()
@@ -273,6 +362,7 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
                 else p.amount,
             edible = if (p.unit == "g" && waste) edible.toDoubleOrNull() ?: 0.0 else p.edible,
         )
+    val units = remember(f, original) { f.unitChoices(original?.unit) }
     val request = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     fun finishAmount() {
@@ -291,7 +381,7 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
         if (editAmount) {
             Column(Modifier.weight(1f)) {
                 Input(
-                    "Amount (" + p.unit + ")",
+                    "Amount (" + displayUnit(p.unit) + ")",
                     qty,
                     true,
                     Modifier.fillMaxWidth().focusRequester(request),
@@ -310,7 +400,8 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
                 p.amount,
                 "Amount",
                 Modifier.weight(1f),
-                format = ::wheelAmountLabel,
+                reset = p.unit,
+                format = ::wheelNumber,
                 onCenterTap = {
                     qty = precise(p.amount)
                     editAmount = true
@@ -319,11 +410,11 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
             )
         }
         PortionWheel(
-            f.units.keys.toList(),
+            units,
             p.unit,
             "Unit",
             Modifier.weight(1f),
-            format = { if (it == "ml") "mL" else displayUnit(it) },
+            format = ::displayUnit,
         ) { unit ->
             if (unit != p.unit) {
                 val validAmount = cur.amount.positive()
@@ -338,14 +429,17 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
             }
         }
     }
-    if (p.unit == "g") {
+    if (p.unit == "g" && (waste || remember(f.name) { !f.recipe && f.hasWaste() })) {
         TextButton({
             waste = !waste
             if (!waste) p = p.copy(edible = 100.0)
         }) {
-            Text("Bones & waste")
+            Text(if (waste) "Weighed without bones or peel" else "Weighed with bones or peel?")
         }
-        if (waste) Input("Edible %", edible, true) { edible = it }
+        if (waste) {
+            Input("Edible %", edible, true) { edible = it }
+            Hint("How much of the weight you eat. Only that part is counted.")
+        }
     }
     if (
         p.unit in
@@ -359,12 +453,12 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
                 "nut",
             )
     )
-        Hint("Estimated edible weight · " + (cur.gramsOf(f)?.f() ?: "—") + " g")
+        Hint("Estimated edible weight · " + (cur.gramsOf(f)?.shown() ?: "—") + " g")
     val n = runCatching { cur.of(f) }.getOrNull()
     if (n != null) {
         Liner {
             Text(
-                n.kcal.roundToInt().toString() + " kcal · " + grams(n.knownProtein) + " protein",
+                kcalText(n.kcal) + " · " + grams(n.knownProtein) + " protein",
                 Modifier.weight(1f),
                 fontWeight = FontWeight.SemiBold,
             )
@@ -372,40 +466,12 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
                 Text(if (showNutrients) "Hide nutrients" else "All nutrients")
             }
         }
-        if (showNutrients) Nutrients(n, "This portion")
+        if (showNutrients) Nutrients(n.text(), "This portion")
     } else Hint("Check amount and edible %")
     Hint(f.note)
     Action(action, n != null) {
         keyboard?.hide()
         submit(cur)
-    }
-}
-
-@Composable
-fun PortionDialog(
-    f: Food,
-    p: Portion,
-    action: String,
-    onClose: () -> Unit,
-    remove: (() -> Unit)? = null,
-    submit: (Portion) -> Unit,
-) {
-    Dialog(onDismissRequest = onClose) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(
-                Modifier.heightIn(max = 620.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                PortionEditor(f, p, action, submit)
-                if (remove != null)
-                    TextButton(remove) {
-                        Text("Remove ingredient", color = MaterialTheme.colorScheme.error)
-                    }
-                TextButton(onClose) { Text("Cancel") }
-            }
-        }
     }
 }
 
@@ -429,8 +495,7 @@ fun FoodSearchRow(
                 FoodName(f)
                 val n = p.of(f)
                 Hint(
-                    n.kcal.roundToInt().toString() +
-                        " kcal" +
+                    kcalText(n.kcal) +
                         if (related) " · Related match" else ""
                 )
             }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -57,7 +59,7 @@ fun Hint(t: String) =
 fun Panel(modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = CardShape,
         color = MaterialTheme.colorScheme.surface,
     ) {
         Column(
@@ -92,6 +94,19 @@ fun Action(text: String, enabled: Boolean = true, click: () -> Unit) {
     }
 }
 
+/** An outlined button as large as [Action], for the choices beside it. */
+@Composable
+fun SecondAction(text: String, enabled: Boolean = true, click: () -> Unit) {
+    OutlinedButton(
+        click,
+        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        enabled = enabled,
+        shape = ControlShape,
+    ) {
+        Text(text)
+    }
+}
+
 @Composable
 fun Input(
     label: String,
@@ -100,6 +115,7 @@ fun Input(
     m: Modifier = Modifier.fillMaxWidth(),
     secret: Boolean = false,
     textStyle: androidx.compose.ui.text.TextStyle = LocalTextStyle.current,
+    next: (() -> Unit)? = null,
     update: (String) -> Unit,
 ) {
     OutlinedTextField(
@@ -109,13 +125,15 @@ fun Input(
         label = { Text(label) },
         textStyle = textStyle,
         singleLine = true,
-        shape = RoundedCornerShape(10.dp),
+        shape = ControlShape,
         keyboardOptions =
             KeyboardOptions(
                 keyboardType =
                     if (num) KeyboardType.Decimal
-                    else if (secret) KeyboardType.Password else KeyboardType.Text
+                    else if (secret) KeyboardType.Password else KeyboardType.Text,
+                imeAction = if (next == null) ImeAction.Unspecified else ImeAction.Next,
             ),
+        keyboardActions = KeyboardActions(onNext = next?.let { go -> { go() } }),
         visualTransformation =
             if (secret) PasswordVisualTransformation() else VisualTransformation.None,
     )
@@ -200,8 +218,9 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
     }
 }
 
+/** Steps through days. [last] is the latest one that can be chosen. */
 @Composable
-fun DateStrip(day: LocalDate, move: (LocalDate) -> Unit) {
+fun DateStrip(day: LocalDate, last: LocalDate? = null, move: (LocalDate) -> Unit) {
     Liner {
         IconButton({ move(day.minusDays(1)) }) {
             Icon(Icons.Default.KeyboardArrowLeft, "Previous day")
@@ -213,15 +232,14 @@ fun DateStrip(day: LocalDate, move: (LocalDate) -> Unit) {
                 fontWeight = FontWeight.Bold,
             )
         }
-        IconButton({ move(day.plusDays(1)) }) { Icon(Icons.Default.KeyboardArrowRight, "Next day") }
+        IconButton({ move(day.plusDays(1)) }, enabled = last == null || day < last) {
+            Icon(Icons.Default.KeyboardArrowRight, "Next day")
+        }
     }
 }
 
-fun Nutrition.summary() =
-    "${kcal.roundToInt()} kcal  ·  Protein ${grams(knownProtein)}\nCarbohydrates ${grams(knownCarbs)}  ·  Fat ${grams(knownFat)}\nFiber ${grams(fiber)}"
-
 fun Portion.label() =
-    amount.f() + " " + unit + if (edible < 100) " • " + edible.f() + "% edible" else ""
+    amount.shown() + " " + displayUnit(unit) + if (edible < 100) " • " + edible.f() + "% edible" else ""
 
 fun <T> Set<T>.toggle(x: T) = if (x in this) this - x else this + x
 
@@ -232,11 +250,25 @@ private data class DiaryUndo(
     val message: String,
 )
 
+/** What changed in Kitchen, for the bar with Undo. */
+internal fun kitchenMessage(before: Diary, after: Diary): String {
+    fun count(d: Diary, recipe: Boolean) =
+        d.foods.count { it.recipe == recipe && !it.deleted && !it.catalogOnly }
+    val recipes = count(after, true) - count(before, true)
+    return when {
+        recipes < 0 -> "Recipe deleted"
+        recipes > 0 || after.foods.any { f -> f.recipe && before.foods.none { it.key == f.key } } ->
+            "Recipe saved"
+        count(after, false) > count(before, false) -> "Ingredient saved"
+        else -> "Kitchen updated"
+    }
+}
+
 private data class EntryTransfer(val entry: Entry, val duplicate: Boolean)
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-fun Tracker() {
+fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<Diary?>(null) }
@@ -262,6 +294,16 @@ fun Tracker() {
         } catch (_: Exception) {
             unreadableSnapshot = raw
             loadFailed = true
+        }
+    }
+    LaunchedEffect(data != null) {
+        val opened = data ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val copy = recoverySnapshotFile(c).takeIf { it.baseFile.isFile }?.readFully()?.decodeToString()
+                val drafts = draftPrefs(c).all.values.map { it.toString() }
+                FoodPhotos.clean(c, drafts + encode(opened) + listOfNotNull(copy))
+            }
         }
     }
     val d =
@@ -292,7 +334,7 @@ fun Tracker() {
     var kitchenSection by remember { mutableIntStateOf(0) }
     var reportSection by remember(tab) { mutableIntStateOf(0) }
     var page by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.now()) }
+    var date by remember { mutableStateOf(clock().toLocalDate()) }
     var diarySlides by remember { mutableStateOf(false) }
     fun selectDate(day: LocalDate, slide: Boolean = false) {
         if (day == date) return
@@ -301,9 +343,15 @@ fun Tracker() {
     }
     // Kept here so opening another page or tab does not drop the readings.
     val diaryHealth = rememberHealthPages()
-    val now by produceState(ZonedDateTime.now()) {
+    // The minute timer stands still while the phone sleeps, so coming back reads the clock again.
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        resumes++
+        onPauseOrDispose {}
+    }
+    val now by produceState(clock(), resumes) {
         while (isActive) {
-            value = ZonedDateTime.now()
+            value = clock()
             delay(60_000L - value.toInstant().toEpochMilli() % 60_000L)
         }
     }
@@ -312,10 +360,19 @@ fun Tracker() {
     var edit by remember { mutableStateOf<Entry?>(null) }
     var sheet by remember { mutableStateOf("") }
     var transfer by remember { mutableStateOf<EntryTransfer?>(null) }
+    // A Diary left open on today moves on at midnight, so new food is logged on the right day.
+    var openedDay by remember { mutableStateOf(date) }
+    val currentDay = now.toLocalDate()
+    LaunchedEffect(currentDay, sheet, page) {
+        if (currentDay == openedDay || sheet.isNotEmpty() || page.isNotEmpty()) return@LaunchedEffect
+        if (date == openedDay) selectDate(currentDay)
+        openedDay = currentDay
+    }
     fun save(
         next: Diary,
         undo: Boolean = false,
         undoMessage: String? = null,
+        keepCopy: Boolean = false,
         after: () -> Unit = {},
     ) {
         if (busy || data !== d) {
@@ -331,6 +388,7 @@ fun Tracker() {
         scope.launch(Dispatchers.Main.immediate) {
             try {
                 withContext(Dispatchers.IO) {
+                    if (keepCopy) keepRecoverySnapshot(recoverySnapshotFile(c), encode(d))
                     LocalDb.open(c).snapshots().save(Snapshot(json = encode(next.validate())))
                 }
                 runCatching { scheduleBackup(c) }
@@ -343,7 +401,7 @@ fun Tracker() {
                     undoMessage != null -> undoMessage
                     next.applied != d.applied -> "Request applied"
                     next.log.size < d.log.size -> "Food deleted"
-                    next.log == d.log && next.foods != d.foods -> "Kitchen updated"
+                    next.log == d.log && next.foods != d.foods -> kitchenMessage(d, next)
                     next.health != d.health -> "Readings saved"
                     else -> null
                 }
@@ -390,7 +448,10 @@ fun Tracker() {
         page = ""
         Unit
     }
-    BackHandler(page != "" || tab != 0) { if (page == "") tab = 0 else close() }
+    val guard = remember { LeaveGuard() }
+    guard.Question("The new ingredient has not been saved.")
+    val leavePage = { guard.leave(close) }
+    BackHandler(page != "" || tab != 0) { if (page == "") tab = 0 else leavePage() }
     val tabs = listOf("Diary", "Kitchen", "Reports", "Health", "Settings")
 
     fun firstMeal(): Int {
@@ -437,39 +498,10 @@ fun Tracker() {
                 ) {
                     Heading("Add to Kitchen")
                     Action("New recipe") { createFood(true) }
-                    OutlinedButton(
-                        { createFood(false) },
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = ControlShape,
-                    ) {
-                        Text("New ingredient")
-                    }
-                    OutlinedButton(
-                        { createFood(false, true) },
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = ControlShape,
-                    ) {
-                        Text("Scan nutrition label")
-                    }
+                    SecondAction("New ingredient") { createFood(false) }
+                    SecondAction("Scan nutrition label") { createFood(false, true) }
                 }
             }
-        "reading" -> {
-            Sheet("Manual readings", dismiss) {
-                HealthPanel(d, date, { next -> save(next) { dismiss() } }, true)
-            }
-            return
-        }
-        "sleep" -> {
-            val leave = {
-                // Refresh sleep may have found a newer reading than the Diary holds.
-                diaryHealth.resume()
-                dismiss()
-            }
-            Sheet("Sleep", leave) {
-                DiarySleepPage(d, date, { leave(); healthSetup.connect() }) { next -> save(next) { leave() } }
-            }
-            return
-        }
         "entry destination" -> {
             val action = checkNotNull(transfer)
             Sheet(if (action.duplicate) "Copy to" else "Move to", dismiss) {
@@ -488,11 +520,16 @@ fun Tracker() {
         }
         "quick",
         "add" -> {
-            AddSheet(d, date, cat, sheet == "quick", dismiss, ::persistIngredient) { next ->
-                save(next) {
+            fun record(next: Diary, message: String?) =
+                save(next, undoMessage = message) {
                     tab = 0
                     dismiss()
                 }
+            AddSheet(
+                d, date, cat, sheet == "quick", dismiss, ::persistIngredient,
+                repeated = { record(it, "Yesterday’s meals added") },
+            ) { next ->
+                record(next, null)
             }
             return
         }
@@ -545,8 +582,7 @@ fun Tracker() {
                             tab = it
                         },
                         {
-                            if (tab == 1) sheet = "kitchen"
-                            else if (tab == 3) sheet = "reading" else add()
+                            if (tab == 1) sheet = "kitchen" else add()
                         },
                     )
                 // The tabs clear the phone's navigation bar themselves. Without them the page must.
@@ -576,7 +612,6 @@ fun Tracker() {
                         tab = 1
                         kitchenSection = 0
                         after()
-                        say("Saved " + f.name)
                     }
                 }
             } else {
@@ -631,17 +666,19 @@ fun Tracker() {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 if (page != "")
-                                    IconButton(close, enabled = !busy) {
+                                    IconButton(leavePage, enabled = !busy) {
                                         Icon(Icons.Default.ArrowBack, "Back")
                                     }
                                 val title =
-                                    if (page != "") page
+                                    if (page == "Food label") "New ingredient"
+                                    else if (page != "") page
                                     else if (diary)
                                         when (date) {
                                             now.toLocalDate() -> "Today"
                                             now.toLocalDate().minusDays(1) -> "Yesterday"
                                             else -> "Diary"
                                         }
+                                    else if (tab == 3) "Health Connect"
                                     else tabs[tab]
                                 Text(
                                     title,
@@ -682,7 +719,11 @@ fun Tracker() {
                         },
                         kitchenSection,
                         keyboardVisible,
-                    )
+                    ) { draft ->
+                        chosen = draft.base
+                        replacing = draft.replace
+                        page = "Build recipe"
+                    }
                 } else
                     key(page, tab) {
                         val scroll = rememberScrollState()
@@ -728,17 +769,21 @@ fun Tracker() {
                                         },
                                     )
                                 "Food label" ->
-                                    FoodEditor(chosen, scanning && chosen == null, d.foods) { f ->
+                                    FoodEditor(
+                                        chosen, scanning && chosen == null, d.foods, guard, d.skipPhotoOffer != true,
+                                    ) { f ->
+                                        if (d.foods.any { it.key == f.key }) say("Already in your Kitchen")
                                         persistIngredient(f) {
                                             tab = 1
                                             kitchenSection = 1
                                             close()
-                                            say("Saved " + f.name)
                                         }
                                     }
                                 "Recipe",
                                 "Food" -> {
-                                    val f = chosen!!
+                                    // Changing the icon updates the saved food behind this page.
+                                    val saved = d.foods.firstOrNull { it.key == chosen!!.key }
+                                    val f = saved ?: chosen!!
                                     Detail(
                                         d,
                                         f,
@@ -749,10 +794,12 @@ fun Tracker() {
                                             page = "Add to diary"
                                         },
                                         { copy ->
+                                            chosen = f
                                             replacing = !copy
                                             page = if (f.recipe) "Build recipe" else "Food label"
                                         },
                                         { save(d.deleteRecipe(f.key)) { close() } },
+                                        if (saved == null) null else ({ icon -> save(d.withIcon(f.key, icon)) }),
                                     )
                                 }
                                 else ->
@@ -764,7 +811,7 @@ fun Tracker() {
                                                 now,
                                                 diaryHealth,
                                                 settled,
-                                                commit,
+                                                { save(it, undoMessage = "Yesterday’s meals added") },
                                                 { add(quick = true) },
                                                 { tab = 3 },
                                                 {
@@ -791,12 +838,16 @@ fun Tracker() {
                                         2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, scroll,
                                             reportSection, reportsFromActivity)
                                         3 -> {
-                                            DateStrip(date) { selectDate(it) }
-                                            DayReadings(d, date, now, diaryHealth) { sheet = "sleep" }
-                                            HealthConnection(d.health, healthSetup)
-                                            key(date) { HealthPanel(d, date, commit) }
+                                            HealthConnection(d.health, healthSetup, diaryHealth)
+                                            ManualReadings(d, date, now.toLocalDate(), commit)
                                         }
-                                        4 -> Settings(d, commit) { tab = 3 }
+                                        4 -> Settings(
+                                            d,
+                                            commit,
+                                            replaceDiary = {
+                                                save(it.catalogUpdate(), undoMessage = "Backup restored", keepCopy = true)
+                                            },
+                                        ) { tab = 3 }
                                     }
                             }
                             Spacer(Modifier.height(24.dp))

@@ -48,7 +48,7 @@ class NarrowLayout62Test {
                 fromUSDA(lines.first { it.startsWith("169228\t") })
             }
         Assert.assertEquals("Eggplant.", parseTitle(raw.name).first)
-        Assert.assertNotEquals(R.drawable.dish_egg, foodArtwork(raw).resource)
+        Assert.assertNotEquals(R.drawable.ic_egg, foodIcon(raw))
         query.performTextReplacement("eggp")
         ui.waitUntil(20000) {
             ui.onAllNodesWithText("Eggplant.").fetchSemanticsNodes().isNotEmpty()

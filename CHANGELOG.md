@@ -1,5 +1,36 @@
 # MiraFit changelog
 
+## 0.6.14
+
+- Log recipes in grams, ounces, or as a part of the recipe, the way ingredients are logged. The choice between a serving and the whole recipe is gone. A recipe's page shows its nutrition for 100 g and what the whole recipe makes. Earlier entries in servings keep their numbers.
+- Give a recipe without a weight one that is added up from its ingredients, counting 1 mL as 1 g and marked as "about". Total weight in the recipe builder takes the weight of the finished food instead.
+- Fill in every other weight when one is added to an ingredient, and every other volume when one volume is added. The converted amounts are listed under the one that was added.
+- Choose an icon for any recipe or ingredient by tapping its picture, while creating it or later. Pick one of the built-in icons, take a photo, or choose one from the phone.
+- Offer to add a photo when a new recipe or ingredient is saved, typed or scanned. After a scan, the photo of the front of the package can be used. Settings → Food photos turns the question off.
+- Keep food photos on the phone and in encrypted meal backups.
+- Start a new recipe in its name field. Enter moves on to the ingredients.
+- Keep the Health screen to the connection, syncing, import, permissions, and manual entries, with buttons and fields of one size. Daily readings are in the Diary and Reports.
+- Put weight, steps, calories, and sleep for a day in one form under Manual entries, with its own date.
+- Clean up the text below the Reports charts. Notes such as "so far" stand beside the date they belong to, and one line names the sources.
+- Use one size for the numbers above every chart, so the three in Calories burned match the others. Make the period average slightly bolder.
+- Put Sleep above Weight in Reports, and line up the calendar button with the dates.
+- Give MiraFit Debug an orange icon, so it is easy to tell from MiraFit.
+- Move an open Diary to the new day at midnight, so food is not logged on the day before.
+- Keep a copy of the current diary on the phone before a backup replaces it. Settings can go back to that copy.
+- Count what is known in daily totals, meals, and reports, and mark the rest, such as "32.4 g + 1 item unknown". One quick entry no longer hides the day's nutrients. Averages use the days that state the whole amount and say how many.
+- Ask before Back or Close drops selected foods, a quick entry, or a new ingredient. Kitchen lists recipes that were changed but not saved.
+- Add a new ingredient with the amount and unit wheels from recipes: g, oz, ml, fl oz, count, tsp, tbsp, and cup. Each added unit joins a list, and the wheels move below it for the next one. Custom portions stay separate.
+- Offer ounces and fluid ounces wherever a food has a weight or volume.
+- Show the names of apps and devices as sources of health readings instead of package names such as com.android.healthconnect.
+- Replace the generated food pictures with line icons.
+- Remove Skim milk powder from Kitchen. The coffee recipe and earlier meals keep it, and searching for it finds the USDA entries.
+- Ask about bones and peel only for foods that have them.
+- Say what is still missing when an ingredient or a recipe cannot be saved.
+- Offer Undo after repeating yesterday's meals, and name what was saved or deleted in Kitchen in one message.
+- Use thousands separators, one date style, one typeface, the same corners, and the same words on every screen.
+- Make the names on chart buttons easier to read in light themes, and fix overlapping or broken text at large sizes.
+- Turn the amount wheel to the converted number when the unit changes. It could show the old number while the new one was logged.
+
 ## 0.6.13
 
 - Show each Reports chart as soon as its own readings arrive. Finished days are kept on the phone, so Year opens straight away and refreshes in the background.

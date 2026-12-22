@@ -1,5 +1,32 @@
 # MiraFit verification
 
+## 0.6.14 Review fixes
+
+1. Leave the Diary open over midnight, or open the app the next morning without closing it. It should show the new day. An earlier day that was chosen on purpose should stay.
+2. In Settings, restore a backup. **Previous recovery copy** should appear, and **Go back to this copy** should return the earlier diary.
+3. Quick add calories only. Protein, carbs, fat, and fiber should keep their amounts and say "+ 1 item unknown". In Reports → Nutrition, the average should say how many days it uses.
+4. Select a food in Add food and press Back. The app should ask first. Repeat with a quick entry and a half-filled new ingredient. With nothing filled in, it should not ask.
+5. In Kitchen, tap **+ → New ingredient**. Add 100 g, then 1 cup. Each joins the list and the wheels move below it. Save, then log the food by cup, tablespoon, and ounce, and compare the calories.
+6. Start a recipe, leave it, and find it under **Not saved yet** in Kitchen.
+7. Check the source under each reading in Reports and Health. No package names should show.
+8. Search for **skim milk powder**. Only USDA entries should appear. The coffee recipe should keep its calories.
+9. Open the amount of a chicken drumstick, boneless chicken thighs, and rice. Only the drumstick should ask about bones or peel.
+10. In a food with spoons and cups, change the unit. The wheel should show the converted amount.
+11. Set Android's font size to large and check Add food, a recipe page, and the themes.
+
+## 0.6.14 Recipes in grams, photos, and Health
+
+1. Open a recipe that was logged before. Its page should show nutrition for 100 g and what the whole recipe makes. Log 250 g and compare the calories by hand. Earlier entries should keep their numbers.
+2. Edit the same recipe, open **Total weight**, and type the weight of the finished food. The calories per 100 g should follow. Empty it again and check that "About" returns.
+3. Start a new recipe. The keyboard should be open on the name. Press Enter and check that the ingredient search opens.
+4. Add a new ingredient with 100 g, then 1 cup. Ounces should show under the first, and mL, fl oz, tbsp, and tsp under the second. Log it in one of those units.
+5. Tap the picture of a recipe and of an ingredient. Choose an icon, take a photo, and choose a photo from the phone. The picture should change in Kitchen, the Diary, and Add food.
+6. Save a new ingredient and a new recipe. MiraFit should offer a photo once for each. Scan the front of a package and check that its photo is offered. Turn off **Settings → Food photos → Offer a photo when saving** and check that the question is gone.
+7. Make an encrypted backup with a photo in use, remove the app's data on a spare device, and restore. The photo should return.
+8. Open Health from the heart. Press Sync now, Import, and Manage permissions. Type a weight and a night for an earlier day, save, and check both in Reports. Undo it.
+9. Look at every Reports chart in Week, Month, 3 mo, and Year. The text below should say only what belongs to that chart.
+10. Compare the icons of MiraFit and MiraFit Debug on the home screen.
+
 ## 0.6.13 Reports and averages
 
 1. Open Reports → Year twice, closing the app in between. The first time, charts should fill one after another. The second time, they should appear at once. Note how long each takes.
@@ -28,8 +55,8 @@
 ## 0.6.13 Diary Activity card
 
 1. Tap the title, each reading, the burn bar, and an empty part of the card. Each tap should open Reports on the week ending that day.
-2. Tap the heart. Health should open with that day's readings, sources, and burn colors at the top. The heart's right edge should line up with the text of the calories card.
-3. Choose Log or refresh sleep, save a duration, and check it in the Diary and in Reports.
+2. Tap the heart. Health should open. The heart's right edge should line up with the text of the calories card.
+3. Type a night under Manual entries, save it, and check it in the Diary and in Reports.
 
 ## 0.6.13 Diary day pages and week strip
 
@@ -37,7 +64,7 @@
 2. Drag and flick the week strip. It should glide, rest on whole days, and stop at Today without changing the open day. Tap a day several weeks back and confirm it slides in once.
 3. Scroll the strip away, then swipe the page. The strip should return to the selected day.
 4. Drag from the selected day along the strip. Each day should open with one light vibration, and the color should change at once. Repeat from another day after pressing it for a moment. Rest your finger at the left end and confirm it keeps going, slowly at first, and stops when you lift. A quick swipe should only scroll.
-5. With Health Connect allowed, swipe back three days at a normal pace. Activity should already be filled for days nearby, and returning to a day should not show dashes again. Tap the heart, then Log or refresh sleep and Refresh sleep, go back, and check that the Diary agrees.
+5. With Health Connect allowed, swipe back three days at a normal pace. Activity should already be filled for days nearby, and returning to a day should not show dashes again. Tap the heart, then Sync now, go back, and check that the Diary agrees.
 6. Set App motion to Reduced and Off. Days should snap into place without sliding.
 
 ## 0.6.13 Health Connect setup
@@ -138,7 +165,7 @@
 ## New 0.6.1 acceptance checks
 
 - In Diary, Kitchen and a new recipe search **egg**. The saved egg should be under Your kitchen; fresh raw and common cooked USDA eggs under USDA foods. Eggplant and eggnog should not appear for egg. Egg-containing dishes and less common preparations are available under Other USDA matches.
-- Search **e**, **eg**, **eggp**, then **eggplant**. Confirm prefix matches, correct image/icon and no egg photo on eggplant, egg rolls, egg noodles or eggnog.
+- Search **e**, **eg**, **eggp**, then **eggplant**. Confirm prefix matches, correct icon and no egg icon on eggplant, egg rolls, egg noodles or eggnog.
 - Switch browse chips before searching, clear the search and confirm browsing returns to the previous chip. Check the same quantity and Add behavior remains in Diary and recipe search. Kitchen keeps favorite and delete actions. Catalog results can be used directly or added with Save to kitchen.
 - Check Show more and expand/collapse Other USDA matches. No catalog entries are deleted or silently merged. Search a known exact USDA FDC ID to access a particular entry.
 - Confirm that Daylight and the chosen dark theme still display the approved bottom tab highlight and intake bars. Previous saved data should remain unchanged.

@@ -251,7 +251,7 @@ class DiaryWorker(val c: Context, params: WorkerParameters) : CoroutineWorker(c,
                     )
                         return@withLock Result.success()
                     val pass = unlock(prefs.getString("pass", "")!!)
-                    val bytes = backup(diary, pass)
+                    val bytes = backup(diary, pass, FoodPhotos.read(c, encode(diary)))
                     val store = if (dest == "drive") Drive(c) else Folder(c, Uri.parse(dest))
                     val time = LocalDateTime.now().withNano(0)
                     val ref = safeWrite(store, "MiraFit-${time.toLocalDate()}-${id()}.mfit", bytes)
@@ -419,6 +419,7 @@ fun AutoPanel(pass: String) {
                         }
                 },
                 enabled = pass.length >= 10 && !working,
+                shape = ControlShape,
             ) {
                 Text("Enable Google Drive backups")
             }

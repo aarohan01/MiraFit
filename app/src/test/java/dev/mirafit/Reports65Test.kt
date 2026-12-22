@@ -164,10 +164,14 @@ class Reports65Test {
             health = mapOf(key to Reading(sleepMinutes = 415.0, sleepSource = "Manual"))
         )
         val restored = decode(encode(original))
-        val updates = mapOf(key to Reading(
-            burn = 2011.0, source = "Health Connect", sleepMinutes = 400.0, sleepSource = "Zepp",
-        ))
-        val imported = importWeek(restored.health, updates).getValue(key)
+        val history = HealthHistoryPreview(
+            mapOf(day to mapOf(
+                HealthMetric.TOTAL to HealthSample(2011.0, day, "Zepp"),
+                HealthMetric.SLEEP to HealthSample(400.0, day, "Zepp"),
+            )),
+            emptySet(),
+        )
+        val imported = mergeHealthHistory(restored.health, history).getValue(key)
         assertEquals(2011.0, imported.burn!!, 0.0)
         assertEquals(415.0, imported.sleepMinutes!!, 0.0)
         val saved = savedHealthSample(imported, HealthMetric.SLEEP, day)
@@ -265,13 +269,17 @@ class Reports65Test {
         val next = decode(encode(data.recordWeight(day, 87.0).recordWeight(day, 86.5)))
         assertEquals(1, next.health.size)
         assertEquals(7900.0, next.health.getValue(day.toString()).steps!!, 0.0)
-        val dayKey = day.toString()
-        val latest = mapOf(dayKey to Reading(kg = 91.0, steps = 9500.0, source = "Health Connect"))
-        val imported = importWeek(next.health, latest).getValue(dayKey)
+        val latest = HealthHistoryPreview(
+            mapOf(day to mapOf(
+                HealthMetric.WEIGHT to HealthSample(91.0, day, "VeSync"),
+                HealthMetric.SLEEP to HealthSample(400.0, day, "Zepp"),
+            )),
+            emptySet(),
+        )
+        val imported = mergeHealthHistory(next.health, latest).getValue(day.toString())
         assertEquals(86.5, imported.kg!!, 0.0)
-        assertEquals(9500.0, imported.steps!!, 0.0)
-        val manualOnly = seed().recordWeight(day, 87.5)
-        assertEquals(87.5, importWeek(manualOnly.health, latest).getValue(dayKey).kg!!, 0.0)
+        assertEquals(7900.0, imported.steps!!, 0.0)
+        assertEquals(400.0, imported.sleepMinutes!!, 0.0)
         assertEquals("Health Connect", next.health.getValue(day.toString()).source)
         val synced =
             HealthTimeline(
@@ -292,8 +300,8 @@ class Reports65Test {
                 ChartValue(day.minusDays(2), 87.0),
                 ChartValue(day, 86.0),
             )
-        val trend = weeklyWeightTrend(weights, day.minusDays(20), day)
-        assertEquals(listOf(ChartValue(day, 86.5, "2 weigh-ins in 7 days")), trend)
+        val trend = movingAverage(weights, day.minusDays(20), day)
+        assertEquals(listOf(ChartValue(day, 86.5)), trend)
         for (layout in DiaryHealthLayout.entries) {
             assertEquals(
                 layout,

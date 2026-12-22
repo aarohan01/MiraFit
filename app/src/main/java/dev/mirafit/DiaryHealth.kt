@@ -1,11 +1,9 @@
 package dev.mirafit
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
@@ -24,7 +22,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.text.NumberFormat
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -100,7 +97,7 @@ internal fun burnShare(
 
 private fun HealthMetric.diaryLabel(compact: Boolean = false): String =
     when (this) {
-        HealthMetric.TOTAL -> if (compact) "Total kcal" else "Total burned"
+        HealthMetric.TOTAL -> if (compact) "Burned kcal" else "Total burned"
         HealthMetric.ACTIVE -> if (compact) "Active kcal" else title
         else -> title
     }
@@ -150,7 +147,7 @@ internal fun DiaryHealth(
     ).joinToString(" · ")
     // The whole card opens Reports. Only the heart and the connect line have their own taps.
     Panel(
-        Modifier.clip(RoundedCornerShape(12.dp))
+        Modifier.clip(CardShape)
             .clickable(role = Role.Button, onClickLabel = "Open activity reports", onClick = openReports)
     ) {
         Column {
@@ -204,7 +201,7 @@ internal fun DiaryHealth(
                                 )
                                 val value = reading?.let {
                                     if (compact && metric in setOf(HealthMetric.ACTIVE, HealthMetric.TOTAL))
-                                        NumberFormat.getIntegerInstance().format(it.value)
+                                        whole(it.value)
                                     else metric.display(it.value)
                                 } ?: "—"
                                 Text(
@@ -252,134 +249,6 @@ internal fun DiaryHealth(
     }
 }
 
-/** One day's readings with their sources, and the way to enter or refresh its sleep. */
-@Composable
-internal fun DayReadings(
-    diary: Diary,
-    date: LocalDate,
-    now: ZonedDateTime,
-    health: HealthPages,
-    openSleep: () -> Unit,
-) {
-    val metrics = remember { diaryHealthMetrics.toSet() }
-    val timeline = health.timeline(date, date, metrics)
-    val active = timeline.forDay(diary, date, HealthMetric.ACTIVE)
-    val total = timeline.forDay(diary, date, HealthMetric.TOTAL)
-    val share = burnShare(active?.value, total?.value, date, now)
-    Panel {
-        Heading("Readings")
-        diaryHealthMetrics.forEach { metric ->
-            val reading = timeline.forDay(diary, date, metric)
-            HorizontalDivider()
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                NameAndValue(metric.diaryLabel(), reading?.let { metric.display(it.value) } ?: "—")
-                Hint(reading?.let { "Source · " + it.source } ?: timeline.missing(metric))
-                if (metric == HealthMetric.TOTAL && total != null) {
-                    BurnBar(share, Modifier.widthIn(max = 160.dp).fillMaxWidth())
-                    Hint(
-                        if (share?.splitKnown == true && active != null)
-                            listOfNotNull(
-                                "Orange · " + HealthMetric.ACTIVE.display(active.value) + " active",
-                                "Blue · " + HealthMetric.ACTIVE.display(total.value - active.value) +
-                                    " passive (total minus active)",
-                                if (date == now.toLocalDate()) "Gray · rest of the day" else null,
-                                if (active.source != total.source)
-                                    "Estimated split · the readings come from different sources." else null,
-                            ).joinToString("\n")
-                        else "Blue shows total burn. An active reading within the total is needed to show the split."
-                    )
-                }
-            }
-        }
-        if (date <= now.toLocalDate())
-            OutlinedButton(openSleep, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = ControlShape) {
-                Text("Log or refresh sleep")
-            }
-        timeline.checkedAt?.takeIf { it > java.time.LocalDateTime.MIN }?.let {
-            Hint("Last checked " + it.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)))
-        }
-    }
-}
-
-@Composable
-internal fun DiarySleepPage(diary: Diary, date: LocalDate, connect: () -> Unit, save: (Diary) -> Unit) {
-    val metric = HealthMetric.SLEEP
-    val context = LocalContext.current
-    var settingsError by remember { mutableStateOf(false) }
-    var refresh by remember { mutableIntStateOf(0) }
-    val timeline = rememberHealthTimeline(date, date, setOf(metric), refresh)
-    val reading = timeline.forDay(diary, date, metric)
-    val canRequestSleep = timeline.access.available && !timeline.access.canRead(metric)
-    val pastOrToday = date <= LocalDate.now()
-    val dayKey = date.toString()
-
-    Panel {
-        Hint(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
-        if (reading == null) {
-            Text(timeline.missing(metric))
-        } else {
-            NameAndValue("Sleep duration", metric.display(reading.value))
-            Hint("Source · " + reading.source)
-        }
-        if (pastOrToday && canRequestSleep) {
-            TextButton(connect) { Text(HealthNeed.ACCESS.action) }
-        }
-        if (pastOrToday && timeline.access.available) {
-            if (timeline.access.canRead(metric)) {
-                val live = timeline.samples[metric]?.firstOrNull { it.day == date }
-                if (live == null) {
-                    if (reading != null) Hint(timeline.missing(metric))
-                    if (timeline.checkedAt != null && metric !in timeline.failed)
-                        Hint("Open Zepp to sync your watch, then check that Zepp can write Sleep in Health Connect.")
-                } else if (live != reading) {
-                    Hint("Health Connect · " + metric.display(live.value) + " · " + live.source)
-                }
-                TextButton({ refresh++ }, enabled = timeline.checkedAt != null) { Text("Refresh sleep") }
-            }
-            TextButton({
-                settingsError = runCatching {
-                    context.startActivity(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS"))
-                }.isFailure
-            }) { Text("Open Health Connect settings") }
-            if (settingsError) Hint("Open Health Connect in Android Settings and check app permissions for Sleep.")
-        }
-    }
-
-    if (pastOrToday) {
-        val saved = diary.health[dayKey]
-        val manual = saved?.takeIf { it.sleepSource == "Manual" }?.sleepMinutes?.toInt()
-        var sleepHours by remember(dayKey, manual) { mutableStateOf(manual?.div(60)?.toString().orEmpty()) }
-        var sleepMinutes by remember(dayKey, manual) { mutableStateOf(manual?.rem(60)?.toString().orEmpty()) }
-        val hours = sleepHours.ifBlank { "0" }.toIntOrNull()
-        val minutes = sleepMinutes.ifBlank { "0" }.toIntOrNull()
-        val duration =
-            if (hours != null && minutes != null && hours in 0..24 && minutes in 0..59)
-                hours * 60 + minutes else 0
-        Panel {
-            Heading("Log sleep manually")
-            Liner {
-                Input("Hours", sleepHours, true, Modifier.weight(1f)) { sleepHours = it }
-                Input("Minutes", sleepMinutes, true, Modifier.weight(1f)) { sleepMinutes = it }
-            }
-            Action("Save sleep", enabled = duration in 1..1440) {
-                val readingToSave = (saved ?: Reading()).copy(
-                    sleepMinutes = duration.toDouble(), sleepSource = "Manual",
-                )
-                save(diary.copy(health = diary.health + (dayKey to readingToSave)))
-            }
-            if (manual != null) {
-                TextButton({
-                    checkNotNull(saved)
-                    val updated = saved.copy(sleepMinutes = null, sleepSource = null)
-                    val health = if (updated == Reading()) diary.health - dayKey
-                        else diary.health + (dayKey to updated)
-                    save(diary.copy(health = health))
-                }) { Text("Remove manual sleep") }
-            }
-        }
-    }
-}
-
 @Composable
 private fun BurnBar(share: BurnShare?, modifier: Modifier) {
     val track = MaterialTheme.colorScheme.outlineVariant
@@ -391,7 +260,7 @@ private fun BurnBar(share: BurnShare?, modifier: Modifier) {
             .semantics {
                 contentDescription = when {
                     share?.splitKnown == true -> "Active burn, passive burn, and day remaining"
-                    share?.totalKnown == true -> "Total burn and day remaining"
+                    share?.totalKnown == true -> "Total burned and day remaining"
                     else -> "Burn breakdown unavailable"
                 }
             },

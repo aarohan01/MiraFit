@@ -18,8 +18,8 @@ android {
         applicationId 'dev.mirafit'
         minSdk 34
         targetSdk 35
-        versionCode 21
-        versionName '0.6.13'
+        versionCode 22
+        versionName '0.6.14'
         resValue 'string', 'mirafit_app_name', 'MiraFit'
     }
     buildFeatures { compose true }

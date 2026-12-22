@@ -18,8 +18,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
@@ -74,11 +72,10 @@ internal data class HealthImportUndo(val before: Map<String, Reading?>, val adde
     }
 }
 
-private fun missingNames(missing: Set<String>): String =
+internal fun missingNames(missing: Set<String>): String =
     (HealthMetric.entries.filter { it.permission in missing }.map { it.title.lowercase() } +
         listOfNotNull("older history".takeIf { HISTORY_PERMISSION in missing })).joinToString()
 
-private fun LocalDate.medium(): String = format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 
 internal fun healthImportSummary(
     read: HealthHistoryPreview,
@@ -93,7 +90,7 @@ internal fun healthImportSummary(
         else -> {
             val days = added.keys.map(LocalDate::parse)
             "Added new readings for ${added.size} ${if (added.size == 1) "day" else "days"}, " +
-                "${days.min().medium()} to ${days.max().medium()}."
+                "${days.min().shown()} to ${days.max().shown()}."
         }
     },
     if (read.unread.isEmpty()) null
@@ -390,7 +387,7 @@ internal fun HealthProgress(range: Pair<LocalDate, LocalDate>?, hide: () -> Unit
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(range?.let { (start, end) -> start.medium() + " to " + end.medium() } ?: "Checking your readings…")
+                Text(range?.let { (start, end) -> start.shown() + " to " + end.shown() } ?: "Checking your readings…")
                 Hint("Keep MiraFit open. If you switch apps, the import continues when you return.")
             }
         },

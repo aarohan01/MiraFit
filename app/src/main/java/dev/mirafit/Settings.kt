@@ -13,7 +13,12 @@ import androidx.compose.ui.semantics.testTag
 import kotlinx.coroutines.*
 
 @Composable
-fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
+fun Settings(
+    d: Diary,
+    save: (Diary) -> Unit,
+    replaceDiary: (Diary) -> Unit = save,
+    openHealth: () -> Unit,
+) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var kcal by remember(d.goal) { mutableStateOf(d.goal.f()) }
@@ -57,6 +62,21 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
         }
         Hint(d.reportDateStyle.explanation)
     }
+    Panel {
+        Heading("Food photos")
+        Liner {
+            Text("Offer a photo when saving", Modifier.weight(1f))
+            Switch(
+                checked = d.skipPhotoOffer != true,
+                onCheckedChange = { save(d.copy(skipPhotoOffer = !it)) },
+                modifier = Modifier.semantics {
+                    testTag = "Photo offer setting"
+                    contentDescription = "Offer a photo when saving"
+                },
+            )
+        }
+        Hint("Asks for a photo when you save a new recipe or ingredient, typed or scanned. You can always add one later by tapping its icon.")
+    }
     TextButton(openHealth) { Text("Health Connect") }
     Panel {
         Heading("Daily targets")
@@ -64,7 +84,7 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
             Input("Calories", kcal, true, Modifier.weight(1f)) { kcal = it }
             Input("Protein (g)", pro, true, Modifier.weight(1f)) { pro = it }
         }
-        Input("Carbohydrates (g)", carbs, true) { carbs = it }
+        Input("Carbs (g)", carbs, true) { carbs = it }
         Liner {
             Input("Fat (g)", fat, true, Modifier.weight(1f)) { fat = it }
             Input("Fiber (g)", fiber, true, Modifier.weight(1f)) { fiber = it }
@@ -84,7 +104,7 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
             )
         }
         Hint(
-            "These are editable tracking targets. Calories, carbohydrates and fat turn orange at 85% and red above 100%. Protein and fiber turn green when you reach your goal."
+            "These are editable tracking targets. Calories, carbs, and fat turn orange at 85% and red above 100%. Protein and fiber turn green when you reach your goal."
         )
     }
     Panel {
@@ -151,7 +171,7 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
                                                     complete = d.reportableDays(java.time.LocalDate.now()),
                                                 )
                                             ).toByteArray()
-                                        else -> backup(d, pass)
+                                        else -> backup(d, pass, FoodPhotos.read(c, encode(d)))
                                     }
                                 checkNotNull(c.contentResolver.openOutputStream(uri, "wt")).use {
                                     it.write(bytes)
@@ -174,7 +194,7 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
                             preview =
                                 withContext(Dispatchers.IO) {
                                     checkNotNull(c.contentResolver.openInputStream(uri)).use {
-                                        restore(it.readBytes(), pass, d)
+                                        restore(it.readBytes(), pass, d) { photos -> FoodPhotos.restore(c, photos) }
                                     }
                                 }
                             "Backup verified"
@@ -186,14 +206,18 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
     Panel {
         Heading("Backup & recovery")
         Hint(
-            "Choose Drive or local storage in the file picker. Keep your passphrase separately. Health readings remain on this phone. Back up before changing phones or uninstalling."
+            "Choose Drive or local storage in the file picker. Keep your passphrase separately. Photos of your foods are included. Health readings remain on this phone. Back up before changing phones or uninstalling."
         )
         Input("Passphrase · 10+ characters", pass, secret = true) { pass = it }
         Action("Save encrypted backup", pass.length >= 10) {
             kind = "backup"
             export.launch("MiraFit-" + System.currentTimeMillis() + ".mfit")
         }
-        OutlinedButton({ load.launch(arrayOf("*/*")) }, enabled = pass.length >= 10) {
+        OutlinedButton(
+            { load.launch(arrayOf("*/*")) },
+            enabled = pass.length >= 10,
+            shape = ControlShape,
+        ) {
             Text("Check & restore backup")
         }
         if (status.isNotBlank()) Text(status)
@@ -218,8 +242,21 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
         Panel {
             Heading("Previous recovery copy")
             Hint(
-                "MiraFit kept your earlier snapshot before a restore. Export it to an encrypted file for safekeeping."
+                "This is your diary from just before the last restore. Go back to it here, or export it as an encrypted file."
             )
+            TextButton({
+                scope.launch {
+                    val copy =
+                        withContext(Dispatchers.IO) {
+                            runCatching { decode(previousSnapshot.openRead().bufferedReader().use { it.readText() }) }
+                                .getOrNull()
+                        }
+                    if (copy == null) status = "This copy can’t be opened here. Export it instead."
+                    else preview = copy
+                }
+            }) {
+                Text("Go back to this copy")
+            }
             RecoveryExportButton(pass, "Export previous recovery copy") {
                 previousSnapshot.openRead().bufferedReader().use { it.readText() }
             }
@@ -233,12 +270,12 @@ fun Settings(d: Diary, save: (Diary) -> Unit, openHealth: () -> Unit) {
             title = { Text("Replace diary?") },
             text = {
                 Text(
-                    "Restore ${v.log.size} entries and ${v.foods.size} foods and recipes. Your current diary will be replaced."
+                    "Restore ${v.log.size} entries and ${v.foods.size} foods and recipes. MiraFit first keeps a copy of your current diary on this phone, under Previous recovery copy."
                 )
             },
             confirmButton = {
                 TextButton({
-                    save(v)
+                    replaceDiary(v)
                     preview = null
                     status = ""
                 }) {

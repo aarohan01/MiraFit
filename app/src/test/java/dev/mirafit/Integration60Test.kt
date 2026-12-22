@@ -36,7 +36,7 @@ class Integration60Test {
         )
         val raw = d.food("thigh")
         assertEquals(50.0, Portion(raw.key, 100.0, "g", 50.0).convert(raw, "g").amount, 1e-8)
-        assertNull(d.estimatedWeight(listOf(Portion("milk", 100.0, "ml"))))
+        assertEquals(100.0, d.estimatedWeight(listOf(Portion("milk", 100.0, "ml")))!!, 1e-8)
         assertEquals(150.0, d.estimatedWeight(listOf(Portion("egg", 3.0, "egg")))!!, 1e-8)
     }
 

@@ -2,12 +2,32 @@ package dev.mirafit
 
 import com.google.gson.Gson
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.roundToLong
 
 fun id() = UUID.randomUUID().toString()
 
+/** For text fields, which cannot hold thousands separators. */
 fun Double.f() = String.format(Locale.US, "%.2f", this).trimEnd('0').trimEnd('.')
+
+/** For reading: the same number with thousands separators. */
+fun Double.shown() = String.format(Locale.US, "%,.2f", this).trimEnd('0').trimEnd('.')
+
+private val fullDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
+
+/** One date style everywhere: Dec 22, 2026. */
+fun LocalDate.shown(): String = format(fullDate)
+
+fun LocalDateTime.shown(): String =
+    toLocalDate().shown() + ", " + format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+
+fun whole(x: Double) = String.format(Locale.US, "%,d", x.roundToLong())
+
+fun kcalText(x: Double) = whole(x) + " kcal"
 
 fun Double.positive() = isFinite() && this > 0 && this <= 1e8
 
@@ -72,6 +92,28 @@ data class Nutrition(
 
 fun Iterable<Nutrition>.total() = fold(Nutrition(fiber = 0.0)) { n, y -> n + y }
 
+enum class Nutrient(val title: String, val of: (Nutrition) -> Double?) {
+    PROTEIN("Protein", { it.knownProtein }),
+    CARBS("Carbs", { it.knownCarbs }),
+    FAT("Fat", { it.knownFat }),
+    FIBER("Fiber", { it.fiber }),
+}
+
+/** What several foods add up to when some of them don't state a nutrient. */
+data class KnownAmount(val amount: Double, val unknown: Int, val items: Int) {
+    val complete
+        get() = unknown == 0
+
+    /** Null when no food states it. */
+    val value
+        get() = amount.takeIf { complete || unknown < items }
+}
+
+fun Iterable<Nutrition>.known(nutrient: Nutrient): KnownAmount {
+    val amounts = map(nutrient.of)
+    return KnownAmount(amounts.sumOf { it ?: 0.0 }, amounts.count { it == null }, amounts.size)
+}
+
 data class Portion(
     val food: String = "",
     val amount: Double = 0.0,
@@ -98,6 +140,8 @@ data class Food(
     val deleted: Boolean = false,
     // A USDA reference used in the diary or a recipe can exist without a Kitchen listing.
     val catalogOnly: Boolean = false,
+    // A built-in icon's name or a photo's id. Without one, the name decides.
+    val icon: String? = null,
 ) {
     val recipe
         get() = parts.isNotEmpty()
@@ -161,6 +205,7 @@ data class Diary(
     val hideDiaryWeek: Boolean? = null,
     val excludedReportDays: Set<String>? = null,
     val reportDates: String? = null,
+    val skipPhotoOffer: Boolean? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget
@@ -204,7 +249,7 @@ data class Diary(
         require(
             parts.isNotEmpty() &&
                 count.positive() &&
-                unit !in listOf("batch", "g") &&
+                unit !in listOf("batch", "g", "oz") &&
                 foods.none { it.key == key }
         ) {
             "Add ingredients and a valid yield"
@@ -212,6 +257,7 @@ data class Diary(
         val units = linkedMapOf(unit to count, "batch" to 1.0)
         if (grams != null) units["g"] = grams
         return Food(key, name.trim(), parts.map { calc(it) }.total(), units, parts, "Saved recipe")
+            .withPortions()
             .also { it.check() }
     }
 
@@ -322,5 +368,19 @@ class Report(
         if (includedDays.isEmpty()) null
         else includedDays.map(days::getValue).total() * (1.0 / includedDays.size)
 
-    fun byCategory(c: Int) = entries.filter { it.category == c }.map { it.n }.total()
+    private val foods = entries.groupBy({ it.date }, { it.n })
+    private val known = Nutrient.entries.associateWith { x -> foods.mapValues { it.value.known(x) } }
+
+    /** The amount the day's foods state. One food without it does not hide the others. */
+    fun known(date: String, nutrient: Nutrient): KnownAmount? = known.getValue(nutrient)[date]
+
+    /** Included days whose foods all state this nutrient. Only these can give a true average. */
+    fun completeDays(nutrient: Nutrient): Map<String, Double> =
+        includedDays.mapNotNull { date ->
+            known(date, nutrient)?.takeIf { it.complete }?.let { date to it.amount }
+        }.toMap()
+
+    fun inCategory(c: Int) = entries.filter { it.category == c }.map { it.n }
+
+    fun byCategory(c: Int) = inCategory(c).total()
 }

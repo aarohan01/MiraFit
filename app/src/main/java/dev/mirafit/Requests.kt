@@ -1,6 +1,7 @@
 package dev.mirafit
 
 import com.google.gson.Gson
+import java.time.LocalDate
 
 data class Request(
     val id: String = "",
@@ -55,7 +56,8 @@ fun Diary.applyRequest(r: Request): Diary {
             }
             "recipe" ->
                 copy(
-                    foods = foods + recipe(r.name, r.parts, r.count, r.unit, r.grams, "req_" + r.id)
+                    foods = (foods + recipe(r.name, r.parts, r.count, r.unit, r.grams, "req_" + r.id))
+                        .withRecipeWeights()
                 )
             "food" -> {
                 require(r.source.isNotBlank() && r.nutrition != null)
@@ -88,23 +90,23 @@ fun Diary.describe(r: Request): String {
                 " · " +
                 r.name +
                 " · " +
-                new.foods.last().n.kcal.f() +
-                " kcal in total" +
+                kcalText(new.foods.last().n.kcal) +
+                " in total" +
                 "\n" +
-                r.count.f() +
+                r.count.shown() +
                 " " +
                 r.unit +
-                (r.grams?.let { " · " + it.f() + " g" } ?: "") +
+                (r.grams?.let { " · " + it.shown() + " g" } ?: "") +
                 (if (r.op == "recipe")
                     "\n" + r.parts.joinToString("\n") { food(it.food).name + " · " + it.label() }
-                else "\n" + r.source + "\n" + new.foods.last().n.summary())
+                else "\n" + r.source + "\n" + new.foods.last().n.text().summary())
         r.op == "remove" ->
             "Remove " +
                 food(old!!.portion.food).name +
                 " · " +
                 old.portion.label() +
                 " on " +
-                old.date +
+                LocalDate.parse(old.date).shown() +
                 " from " +
                 categories[old.category]
         else ->
@@ -114,19 +116,19 @@ fun Diary.describe(r: Request): String {
                     " · " +
                     old.portion.label() +
                     " · " +
-                    old.date +
+                    LocalDate.parse(old.date).shown() +
                     " · " +
                     categories[old.category] +
                     "\n"
             else "") +
                 r.op +
                 " · " +
-                r.date +
+                runCatching { LocalDate.parse(r.date).shown() }.getOrDefault(r.date) +
                 " · " +
                 r.category +
                 "\n" +
                 r.parts.joinToString("\n") {
-                    food(it.food).name + " · " + it.label() + " · " + calc(it).kcal.f() + " kcal"
+                    food(it.food).name + " · " + it.label() + " · " + kcalText(calc(it).kcal)
                 }
     }
 }

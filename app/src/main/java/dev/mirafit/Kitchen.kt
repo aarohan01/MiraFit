@@ -10,7 +10,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
-import kotlin.math.roundToInt
 
 @Composable
 fun Catalog(d: Diary, choose: (Food) -> Unit, create: ((Boolean) -> Unit)? = null) {
@@ -54,14 +53,13 @@ fun Catalog(d: Diary, choose: (Food) -> Unit, create: ((Boolean) -> Unit)? = nul
             Liner {
                 Column(Modifier.weight(1f).clickable { choose(f) }.padding(vertical = 5.dp)) {
                     FoodName(f)
-                    val u = f.units.entries.first()
-                    val per = if (f.recipe) f.n * (1.0 / u.value) else f.n
-                    val basis = if (f.recipe) "1 " + u.key else u.value.f() + " " + u.key
+                    val p = f.standard()
+                    val per = p.of(f)
                     Hint(
-                        basis +
+                        p.label() +
                             "  ·  " +
-                            per.kcal.roundToInt() +
-                            " kcal  ·  " +
+                            kcalText(per.kcal) +
+                            "  ·  " +
                             grams(per.protein) +
                             " protein"
                     )
@@ -95,7 +93,7 @@ fun LogForm(
         DateStrip(day) { day = it }
         Chips(d.categories, category) { category = it }
     } else {
-        Hint(d.categories[edit.category] + " · " + edit.date)
+        Hint(d.categories[edit.category] + " · " + LocalDate.parse(edit.date).shown())
     }
     val f = food
     if (f == null) Catalog(d, { food = it })
@@ -117,6 +115,8 @@ fun FoodEditor(
     base: Food?,
     scan: Boolean = false,
     existing: List<Food> = emptyList(),
+    guard: LeaveGuard? = null,
+    offerPhoto: Boolean = false,
     submit: (Food) -> Unit,
 ) {
     val initial = base?.let { parseTitle(it.name) }
@@ -125,34 +125,41 @@ fun FoodEditor(
     var details by remember { mutableStateOf(initial?.traits ?: "") }
     var scanned by remember { mutableStateOf(false) }
     var checked by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf(initial?.main?.let { it + " copy" } ?: "") }
-    var unit by remember { mutableStateOf(base?.units?.keys?.first() ?: "g") }
-    var count by remember { mutableStateOf(base?.units?.values?.first()?.f() ?: "100") }
-    var weight by remember {
-        mutableStateOf(if (unit == "g") "" else base?.units?.get("g")?.f() ?: "")
-    }
+    val initialName = initial?.main?.let { it + " copy" }.orEmpty()
+    var name by remember { mutableStateOf(initialName) }
+    var icon by remember { mutableStateOf(base?.icon) }
+    var packagePhoto by remember { mutableStateOf<String?>(null) }
+    var offered by remember { mutableStateOf<Food?>(null) }
+    val initialUnits = remember { base?.servingUnits().orEmpty() }
+    val serving = remember { ServingUnits(initialUnits) }
     var extraUnit by remember { mutableStateOf("") }
     var extraAmount by remember { mutableStateOf("") }
     var label by remember { mutableStateOf(base?.note ?: "Package label") }
-    val fields = remember {
-        mutableStateListOf(
-            base?.n?.kcal?.f() ?: "",
-            base?.n?.protein?.f() ?: "",
-            base?.n?.carbs?.f() ?: "",
-            base?.n?.fat?.f() ?: "",
-            base?.n?.fiber?.f() ?: "",
-        )
+    val initialFields = remember {
+        listOf(base?.n?.kcal, base?.n?.protein, base?.n?.carbs, base?.n?.fat, base?.n?.fiber)
+            .map { it?.f().orEmpty() }
     }
+    val fields = remember { mutableStateListOf<String>().apply { addAll(initialFields) } }
+    guard?.Watch(
+        name != initialName ||
+            brand != initial?.brand.orEmpty() ||
+            details != initial?.traits.orEmpty() ||
+            icon != base?.icon ||
+            fields.toList() != initialFields ||
+            serving.added.toList() != initialUnits
+    )
     var conflict by remember { mutableStateOf<LabelDraft?>(null) }
+    fun scannedAmount(draft: LabelDraft): UnitAmount? {
+        val unit = draft.unit.trim()
+        val amount = draft.amount.toDoubleOrNull()?.takeIf { it.positive() } ?: return null
+        if (unit.isEmpty()) return null
+        return UnitAmount(unit.lowercase().takeIf { it in standardUnits } ?: unit, amount)
+    }
     fun merge(draft: LabelDraft, replace: Boolean) {
-        val changed =
-            draft.amount.isNotBlank() &&
-                draft.unit.isNotBlank() &&
-                (unit != draft.unit || count.toDoubleOrNull() != draft.amount.toDoubleOrNull())
+        val amount = scannedAmount(draft)
+        val changed = amount != null && amount != serving.reference
         if (changed && replace) {
-            count = draft.amount
-            unit = draft.unit
-            weight = ""
+            serving.replace(amount!!)
             draft.nutrients.forEachIndexed { i, v -> fields[i] = v }
         } else if (!changed)
             draft.nutrients.forEachIndexed { i, v ->
@@ -189,7 +196,7 @@ fun FoodEditor(
     }
     if (!showScan) TextButton({ showScan = true }) { Text("Scan nutrition label") }
     if (showScan)
-        LabelScanner(autoOpen = scan) { draft, front ->
+        LabelScanner(autoOpen = scan, packagePhoto = { packagePhoto = it }) { draft, front ->
             if (draft.title.main.isNotBlank() && (front || name.isBlank())) name = draft.title.main
             if (draft.title.brand.isNotBlank() && (front || brand.isBlank()))
                 brand = draft.title.brand
@@ -197,21 +204,15 @@ fun FoodEditor(
                 details = draft.title.traits
             if (!front) {
                 val hadValues = fields.any { it.isNotBlank() }
-                val changed =
-                    draft.amount.isNotBlank() &&
-                        draft.unit.isNotBlank() &&
-                        (unit != draft.unit ||
-                            count.toDoubleOrNull() != draft.amount.toDoubleOrNull())
+                val amount = scannedAmount(draft)
+                val changed = amount != null && amount != serving.reference
                 val differs =
                     draft.nutrients.indices.any { i ->
                         draft.nutrients[i].isNotBlank() &&
                             fields[i].isNotBlank() &&
                             draft.nutrients[i].toDoubleOrNull() != fields[i].toDoubleOrNull()
                     }
-                if (!hadValues && draft.amount.isBlank()) {
-                    count = ""
-                    unit = ""
-                }
+                if (!hadValues && amount == null) serving.clear()
                 if (hadValues && (changed || differs)) conflict = draft else merge(draft, true)
                 scanned = true
                 checked = false
@@ -219,7 +220,10 @@ fun FoodEditor(
             }
         }
     Panel {
-        Input("Ingredient name", name) { name = it }
+        Liner {
+            EditablePicture(icon, remember(name) { foodIcon(name, false) }, 52) { icon = it }
+            Input("Ingredient name", name, m = Modifier.weight(1f)) { name = it }
+        }
         Input("Brand (optional)", brand) { brand = it }
         Input("Details, e.g. raw, skinless", details) { details = it }
         if (name.isNotBlank()) {
@@ -227,12 +231,10 @@ fun FoodEditor(
             Text(t.first, fontWeight = FontWeight.Bold)
             if (t.second.isNotBlank()) Hint(t.second)
         }
-        Heading("Reference amount")
-        Liner {
-            Input("Reference amount", count, true, Modifier.weight(1f)) { count = it }
-            Input("Unit, e.g. g, ml, slice", unit, m = Modifier.weight(1f)) { unit = it }
-        }
-        if (unit.trim() != "g") Input("Equivalent grams (optional)", weight, true) { weight = it }
+    }
+    val reference = serving.reference
+    Panel {
+        ServingUnitsEditor(serving)
         TextButton({
             if (extraUnit.isBlank()) extraUnit = "portion"
             else {
@@ -245,17 +247,17 @@ fun FoodEditor(
         if (extraUnit.isNotBlank())
             Liner {
                 Input("Custom unit", extraUnit, m = Modifier.weight(1f)) { extraUnit = it }
-                Input("Units per reference", extraAmount, true, Modifier.weight(1f)) {
-                    extraAmount = it
-                }
+                Input("How many", extraAmount, true, Modifier.weight(1f)) { extraAmount = it }
             }
+        if (extraUnit.isNotBlank())
+            Hint("How many of the custom unit make " + (reference?.label ?: "the amount above") + ".")
     }
     Panel {
-        Heading("Nutrition per reference")
+        Heading(if (reference == null) "Nutrition" else "Nutrition for " + reference.label)
         listOf(
                 "Calories (kcal)",
                 "Protein (g)",
-                "Carbohydrate (g)",
+                "Carbs (g)",
                 "Fat (g)",
                 "Fiber (g, optional)",
             )
@@ -264,9 +266,7 @@ fun FoodEditor(
     }
     val ready =
         runCatching {
-                val u = unit.trim()
-                val units = linkedMapOf(u to count.toDouble())
-                if (u != "g" && weight.isNotBlank()) units["g"] = weight.toDouble()
+                val units = serving.units()
                 if (extraUnit.isNotBlank()) {
                     require(extraUnit.trim() !in units)
                     units[extraUnit.trim()] = extraAmount.toDouble()
@@ -284,6 +284,7 @@ fun FoodEditor(
                             ),
                         units = units,
                         note = label,
+                        icon = icon,
                     )
                     .withPortions()
                     .also { it.check() }
@@ -294,6 +295,30 @@ fun FoodEditor(
             Checkbox(checked, { checked = it })
             Text("I checked the amount and nutrients against the package.")
         }
+    val missing = buildList {
+        if (name.trim().trim('.').isBlank()) add("a name")
+        if (reference == null) add("an amount")
+        listOf("calories", "protein", "carbs", "fat").forEachIndexed { i, nutrient ->
+            if (fields[i].toDoubleOrNull() == null) add(nutrient)
+        }
+        if (extraUnit.isNotBlank() && extraAmount.toDoubleOrNull()?.positive() != true)
+            add("the custom portion’s number")
+    }
+    when {
+        missing.isNotEmpty() -> Hint("Still needed: " + missing.joinToString() + ".")
+        ready == null -> Hint("Check the numbers and units. A unit can be listed only once.")
+        scanned && !checked -> Hint("Tick the box once you have checked the label.")
+    }
+    fun save(f: Food) {
+        if (offerPhoto && f.icon == null) offered = f else submit(f)
+    }
+    offered?.let { f ->
+        PhotoOffer(packagePhoto, { offered = null }) { photo ->
+            offered = null
+            icon = photo
+            submit(f.copy(icon = photo))
+        }
+    }
     var duplicate by remember { mutableStateOf<Food?>(null) }
     duplicate?.let { old ->
         AlertDialog(
@@ -315,7 +340,7 @@ fun FoodEditor(
             dismissButton = {
                 TextButton({
                     duplicate = null
-                    ready?.let(submit)
+                    ready?.let(::save)
                 }) {
                     Text("Save a copy")
                 }
@@ -326,6 +351,6 @@ fun FoodEditor(
         val f = ready!!
         val old =
             existing.firstOrNull { !it.deleted && !it.recipe && tokens(it.name) == tokens(f.name) }
-        if (old != null) duplicate = old else submit(f)
+        if (old != null) duplicate = old else save(f)
     }
 }

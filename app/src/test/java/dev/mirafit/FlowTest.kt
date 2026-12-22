@@ -19,7 +19,7 @@ class FlowTest {
     fun newControls() {
         waitFor("Breakfast")
         ui.onNodeWithContentDescription("Open Health").reveal().performClick()
-        ui.onNodeWithText("Preview 7 days", substring = true).performScrollTo().assertIsDisplayed()
+        text("Unavailable on this device").assertIsDisplayed()
         text("Settings").performClick()
         text("Open request file").performScrollTo().assertIsDisplayed()
         text("Choose backup folder").performScrollTo().assertIsNotEnabled()
@@ -47,6 +47,13 @@ class FlowTest {
     fun tap(s: String) = text(s).reveal().performClick()
 
     fun SemanticsNodeInteraction.reveal(): SemanticsNodeInteraction = ui.reveal(this)
+
+    /** Saves something new without the photo that MiraFit offers to add. */
+    fun saveNew(button: String) {
+        tap(button)
+        waitFor("Add a photo?")
+        text("Save without a photo").performClick()
+    }
 
     private fun lastHaptics(): Set<Int> {
         fun views(view: android.view.View): List<android.view.View> = listOf(view) +
@@ -95,7 +102,7 @@ class FlowTest {
         ui.onNodeWithContentDescription("Add to Breakfast").reveal().performClick()
         plus("Protein oats")
         ui.waitForIdle()
-        for (n in listOf("Protein", "Carbohydrates", "Fat", "Fiber")) {
+        for (n in listOf("Protein", "Carbs", "Fat", "Fiber")) {
             ui.onNode(hasText(n) and hasAnyAncestor(hasTestTag("Selected nutrition")))
                 .performScrollTo()
                 .assertIsDisplayed()
@@ -152,11 +159,8 @@ class FlowTest {
         text("Diary").performClick()
         ui.onNodeWithContentDescription("Open Health").reveal().performClick()
         text("Health Connect").assertExists()
-        text("Manage permissions").assertExists()
-        // Once for the selected day and once for the latest reading.
-        ui.onAllNodesWithText("Active calories").assertCountEquals(2)
-        text("Total calories").assertExists()
-        text("Read Health Connect").assertExists()
+        text("Unavailable on this device").assertExists()
+        text("Manual entries").assertExists()
         text("Settings").performClick()
         text("Backup & recovery").performScrollTo().assertIsDisplayed()
         text("Diary").performClick()
@@ -174,7 +178,7 @@ class FlowTest {
         searchRecipe("white rice cooked")
         plus("White Rice. • Cooked.")
         text("Done").performClick()
-        text("Save recipe").performClick()
+        saveNew("Save recipe")
         waitFor("Undo")
         waitFor("Rice combo")
         text("Rice combo").assertExists()
@@ -190,7 +194,7 @@ class FlowTest {
         text("Egg.").assertDoesNotExist()
         val trigger = text("Add ingredient").assertIsDisplayed()
         val idle = trigger.getUnclippedBoundsInRoot().top
-        Assert.assertTrue(idle > text("Servings & weight").getUnclippedBoundsInRoot().bottom)
+        Assert.assertTrue(idle > text("Total weight").getUnclippedBoundsInRoot().bottom)
         Assert.assertTrue(idle < text("Save recipe").getUnclippedBoundsInRoot().top)
         captureSearch("Recipe-add-ingredient-docked")
         trigger.performClick()
@@ -212,7 +216,7 @@ class FlowTest {
         text("New recipe").performClick()
         text("Test draft").assertExists()
         text("Egg.").assertExists()
-        text("Save recipe").performClick()
+        saveNew("Save recipe")
         waitFor("Test draft")
     }
 
@@ -272,7 +276,7 @@ class FlowTest {
         plus("Egg. • Boiled.")
         text("Done").performClick()
         text("1 ingredient").assertExists()
-        text("Save recipe").performClick()
+        saveNew("Save recipe")
         waitFor("Search test")
     }
 
@@ -415,7 +419,7 @@ class FlowTest {
         tap("Week")
         tap("Exclude from averages")
         waitFor("Include in averages")
-        text(yesterday.toString() + " · excluded").assertExists()
+        text(yesterday.shown() + " · excluded").assertExists()
     }
 
     @Test
@@ -429,7 +433,7 @@ class FlowTest {
         }
         ui.activityRule.scenario.recreate()
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Total burn and day remaining").assertExists()
+        ui.onNodeWithContentDescription("Total burned and day remaining").assertExists()
         // Readings belong to the card, so a tap on any of them opens Reports.
         val sleep = ui.onNodeWithText("Sleep", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
         val pages = ui.onNodeWithTag("Diary day navigation")
@@ -438,18 +442,23 @@ class FlowTest {
         text("Trends").assertIsSelected()
         text("Week").assertIsSelected()
         text("Diary").performClick()
-        // The heart leads to the day's sources and to sleep.
+        // The heart leads to Health, where a night can be typed for that day.
         ui.onNodeWithContentDescription("Open Health").reveal().performClick()
-        text("Total burned").assertExists()
-        captureSearch("Health-day-readings")
-        tap("Log or refresh sleep")
-        ui.onNode(hasSetTextAction() and hasText("Hours")).performScrollTo().performTextInput("7")
-        ui.onNode(hasSetTextAction() and hasText("Minutes")).performScrollTo().performTextInput("15")
-        tap("Save sleep")
-        waitFor("7h 15m")
-        ui.activityRule.scenario.recreate()
-        waitFor("7h 15m")
-        text("2,011 kcal").assertExists()
+        ui.onNode(hasSetTextAction() and hasText("Sleep (h)")).performScrollTo().performTextInput("7")
+        ui.onNode(hasSetTextAction() and hasText("Sleep (min)")).performScrollTo().performTextInput("15")
+        captureSearch("Health-manual-entries")
+        tap("Save readings")
+        waitFor("Undo")
+        val saved = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+            decode(LocalDb.open(context).snapshots().get()!!.json).health.getValue(date)
+        }
+        Assert.assertEquals(435.0, saved.sleepMinutes!!, 0.0)
+        Assert.assertEquals("Manual", saved.sleepSource)
+        Assert.assertEquals(2011.0, saved.burn!!, 0.0)
+        text("Diary").performClick()
+        ui.waitUntil(20000) {
+            ui.onAllNodesWithText("7h 15m", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test
@@ -476,7 +485,8 @@ class FlowTest {
         ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days").assertExists()
         captureSearch("Reports-nutrition")
         // Today is unfinished, so five of the six logged days count.
-        fun averages() = ui.onAllNodesWithText("1,270 kcal")
+        fun averages() =
+            ui.onAllNodes(hasText("1,270 kcal") and !hasAnyAncestor(hasTestTag("Average per included day")))
         averages().onFirst().assertExists()
         // Both are on at first. Either can go off, but never both.
         chartButton("Calorie intake", "Actual").assertIsOn()
@@ -547,7 +557,7 @@ class FlowTest {
 
         tap("Month")
         tap("Nutrition")
-        val oldest = hasText(today.minusDays(9).toString(), substring = true)
+        val oldest = hasText(today.minusDays(9).shown(), substring = true)
         ui.onNode(oldest).assertDoesNotExist()
         text("By day").reveal().assertIsDisplayed()
         text(reportLabel(ReportPeriod.MONTH)).assertIsDisplayed()
@@ -742,13 +752,15 @@ class FlowTest {
         waitFor("Breakfast")
         text("Kitchen").performClick()
         tap("Chicken gravy • example")
-        text("439 kcal").assertExists()
+        // Nutrition is for 100 g. The ingredients below make the whole recipe.
+        text("Nutrition for 100 g").assertExists()
+        text("146 kcal").assertExists()
+        text("Makes 600 g · 878 kcal").assertExists()
+        text("622 kcal").assertExists()
         tap("Tikka • example")
         text("Chicken Thighs.").assertExists()
-        tap("Whole recipe")
-        text("878 kcal").assertExists()
-        text("622 kcal").assertExists()
-        tap("Log whole recipe")
+        ui.onNodeWithText("serving", substring = true, ignoreCase = true).assertDoesNotExist()
+        tap("Log portion")
         ui.onNodeWithTag("Amount wheel").assertIsDisplayed()
         ui.onNodeWithTag("Unit wheel").assertExists()
         tap("Log portion")
@@ -760,8 +772,8 @@ class FlowTest {
         waitFor("Breakfast")
         text("Kitchen").performClick()
         tap("Chicken gravy • example")
-        tap("Duplicate")
-        text("Save recipe").performClick()
+        tap("Copy")
+        saveNew("Save recipe")
         waitFor("Undo")
         waitFor("Search your kitchen")
         waitFor("Chicken gravy • example copy")
@@ -771,7 +783,7 @@ class FlowTest {
     @Test
     fun multiMeal() {
         waitFor("Breakfast")
-        text("1800").assertExists()
+        text("1,800").assertExists()
         ui.onNodeWithContentDescription("Add to Breakfast").reveal().performClick()
         plus("Usual coffee • estimate")
         ui.onNodeWithContentDescription("Change Usual coffee • estimate")
@@ -784,7 +796,7 @@ class FlowTest {
         plus("Egg. • Boiled.")
         plus("Apple. • With skin.")
         text("Log 3 items · 324 kcal").performClick()
-        waitFor("1476")
+        waitFor("1,476")
         text("Undo").assertDoesNotExist()
         tap("Breakfast")
         text("Egg.").assertDoesNotExist()
@@ -805,13 +817,13 @@ class FlowTest {
         tap("Lunch")
         tap("Move food")
         waitFor("Food moved")
-        text("1476").assertExists()
+        text("1,476").assertExists()
     }
 
     @Test
     fun quickAndThemes() {
         waitFor("Breakfast")
-        text("1800").assertExists()
+        text("1,800").assertExists()
         ui.onNodeWithContentDescription("Change theme").performClick()
         tap("OLED Black")
         text("Done").performClick()
@@ -823,7 +835,7 @@ class FlowTest {
         text("Description").performTextInput("Snack bar")
         text("Calories").performTextInput("202")
         text("Add to diary").performClick()
-        waitFor("1598")
+        waitFor("1,598")
         text("Snack bar").assertExists()
     }
 
@@ -846,7 +858,7 @@ class FlowTest {
         ui.onNodeWithContentDescription("Actions for Chicken gravy • example").performScrollTo().performClick()
         text("Copy").performClick()
         ui.onNode(hasSetTextAction() and hasText("Chicken gravy • example copy")).assertExists()
-        text("Save recipe").performClick()
+        saveNew("Save recipe")
         ui.waitUntil(10000) {
             ui.onAllNodesWithContentDescription("Actions for Chicken gravy • example copy").fetchSemanticsNodes().isNotEmpty()
         }
@@ -887,11 +899,11 @@ class FlowTest {
         tap("Repeat all of yesterday’s meals")
         text("Repeat").performClick()
         waitFor("Egg.")
-        text("1722").assertExists()
+        text("1,722").assertExists()
         ui.onNodeWithContentDescription("Actions for Egg.", substring = true).reveal().performClick()
         text("Delete").performClick()
         ui.waitUntil(10000) { ui.onAllNodesWithText("Egg.").fetchSemanticsNodes().isEmpty() }
-        text("1800").assertExists()
+        text("1,800").assertExists()
         text("Undo").performClick()
         waitFor("Egg.")
     }
@@ -921,7 +933,7 @@ class FlowTest {
                 "Nutrition Facts\nServing size 240 ml\nCalories 80\nProtein 11g"
             )
         tap("Fill fields")
-        text("Carbohydrate (g)").assertTextContains("7")
+        text("Carbs (g)").assertTextContains("7")
         text("Dietary Fiber").assertDoesNotExist()
         text("Fat (g)").assertTextContains("0")
         tap("Paste label text")
@@ -934,7 +946,7 @@ class FlowTest {
         text("Protein (g)").assertTextContains("11")
         text("My Cocoa. Kroger CARBmaster.").assertExists()
         ui.onNode(isToggleable()).performScrollTo().performClick()
-        tap("Save ingredient")
+        saveNew("Save ingredient")
         waitFor("Undo")
         text("Foods").performClick()
         waitFor("My Cocoa. Kroger CARBmaster.")
@@ -961,9 +973,9 @@ class FlowTest {
         text("Per serving · 48 g · 130 kcal").assertDoesNotExist()
         text("Calories (kcal)").performScrollTo().assertTextContains("670")
         text("Protein (g)").assertTextContains("12")
-        text("Carbohydrate (g)").assertTextContains("118")
+        text("Carbs (g)").assertTextContains("118")
         text("Fat (g)").assertTextContains("18")
-        text("Unit, e.g. g, ml, slice").assertTextContains("g")
+        text("240 g").assertExists()
     }
 
     @Test
@@ -978,7 +990,7 @@ class FlowTest {
         tap("Chicken Thighs.")
         tap("Add ingredient")
         text("Done").performClick()
-        text("Save recipe").performClick()
+        saveNew("Save recipe")
         waitFor("Undo")
         waitFor("Test chicken")
         tap("Test chicken")
@@ -1093,7 +1105,7 @@ class FlowTest {
         tap("Fill fields")
         text("Ingredient name").performScrollTo().performTextReplacement("My Greek yogurt")
         ui.onNode(isToggleable()).performScrollTo().performClick()
-        tap("Save ingredient")
+        saveNew("Save ingredient")
         waitFor("My Greek Yogurt.")
         val c = ui.activity.applicationContext
         // UI idling does not await Room IO; explicitly await the committed ingredient.
@@ -1110,10 +1122,12 @@ class FlowTest {
         // The search stays open with the new ingredient ticked.
         ui.onNodeWithContentDescription("Deselect My Greek Yogurt.", substring = true).assertExists()
         text("Done").performClick()
-        text("Save recipe").performClick()
+        saveNew("Save recipe")
         waitFor("Undo")
         tap("My shake")
-        ui.onAllNodesWithText("100 kcal").assertCountEquals(2)
+        text("Nutrition for 100 g").assertExists()
+        text("59 kcal").assertExists()
+        text("Makes about 170 g · 100 kcal").assertExists()
         text("My Greek Yogurt.").assertExists()
     }
 }

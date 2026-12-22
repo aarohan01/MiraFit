@@ -250,7 +250,7 @@ class DiaryPagesTest {
     fun theActivityHeartLinesUpWithTheTextOfTheCards() {
         val heart = ui.onNodeWithContentDescription("Open Health", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val title = ui.onNodeWithText("Activity", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val edge = ui.onNodeWithText("1800 kcal", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.right
+        val edge = ui.onNodeWithText("1,800 kcal", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.right
         val screen = ui.runOnUiThread {
             val view = ui.activity.window.decorView
             android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
