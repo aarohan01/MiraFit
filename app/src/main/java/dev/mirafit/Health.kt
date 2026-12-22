@@ -11,6 +11,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import java.time.*
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlin.coroutines.*
 import kotlinx.coroutines.*
 
@@ -154,7 +156,7 @@ fun importWeek(previous: Map<String, Reading>, readings: Map<String, Reading>) =
         }
         .toMap()
 
-private enum class HealthImport { DAY, WEEK, HISTORY }
+private enum class HealthImport { DAY, WEEK }
 
 @Composable
 fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Boolean = false) {
@@ -172,21 +174,7 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
             loading = true
             try {
                 pending = emptyMap()
-                if (importMode == HealthImport.HISTORY) {
-                    val preview = readHealthHistory(c, LocalDate.now()) { start, end ->
-                        info = "Reading $start – $end"
-                    }
-                    pending = mergeHealthHistory(d.health, preview)
-                    val first = preview.samples.keys.minOrNull()
-                    val last = preview.samples.keys.maxOrNull()
-                    val coverage = if (first == null) "No readable history was found."
-                        else "${preview.samples.size} days found · $first – $last"
-                    val partial = if (preview.unread.isEmpty()) ""
-                        else " Some history could not be read for " +
-                            preview.unread.joinToString { it.title.lowercase() } + "."
-                    val access = if (preview.fullAccess) "" else " Using the history Android currently allows."
-                    info = "$coverage ${pending.size} days have new readings.$access$partial"
-                } else if (importMode == HealthImport.WEEK) {
+                if (importMode == HealthImport.WEEK) {
                     val readings = mutableMapOf<String, Reading>()
                     for (i in 0L..6L) {
                         val day = date.minusDays(i)
@@ -229,37 +217,27 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             load()
         }
+    fun read(mode: HealthImport) {
+        importMode = mode
+        if (healthAccess(c).granted.isEmpty()) ask.launch(healthSetupPermissions(c).toTypedArray()) else load()
+    }
     if (!manualOnly) {
         val available = c.getSystemService(HealthConnectManager::class.java) != null
         Panel {
-            Heading("Import readings")
+            Heading("Check one day or week")
             Hint(
-                "Read daily averages for weight and totals for steps and energy. Saved readings stay on this device. Sync your watch in Zepp first and allow sharing to Health Connect if available. Missing values keep earlier readings."
+                "Review daily averages for weight and totals for steps and energy before saving them. Saved readings stay on this device. Sync your watch in Zepp first and allow sharing to Health Connect if available. Missing values keep earlier readings."
             )
             Action(if (loading) "Reading…" else "Read Health Connect", available && !loading) {
-                importMode = HealthImport.DAY
-                ask.launch(permissions.toTypedArray())
+                read(HealthImport.DAY)
             }
             OutlinedButton(
-                {
-                    importMode = HealthImport.WEEK
-                    ask.launch(permissions.toTypedArray())
-                },
+                { read(HealthImport.WEEK) },
                 enabled = available && !loading,
                 shape = ControlShape,
             ) {
                 Text("Preview 7 days through $date")
             }
-            OutlinedButton(
-                {
-                    importMode = HealthImport.HISTORY
-                    val requested = HealthMetric.entries.map { it.permission }.toMutableList()
-                    if (healthHistoryAvailable(c)) requested += HISTORY_PERMISSION
-                    ask.launch(requested.toTypedArray())
-                },
-                enabled = available && !loading,
-                shape = ControlShape,
-            ) { Text("Import all history") }
             if (info.isNotBlank()) Text(info)
             if (pending.isNotEmpty()) {
                 pending.entries.toList().takeLast(7).reversed().forEach { (day, r) ->
@@ -294,6 +272,7 @@ fun HealthPanel(d: Diary, date: LocalDate, save: (Diary) -> Unit, manualOnly: Bo
         }
         Panel {
             Heading("Review or enter manually")
+            Hint(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
             Hint(input.source)
             input.sleepMinutes?.let { Hint("Sleep · " + HealthMetric.SLEEP.display(it)) }
             listOf("Weight (kg)", "Steps", "Active kcal", "Total kcal including active")

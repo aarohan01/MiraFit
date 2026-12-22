@@ -112,6 +112,12 @@ fun AddSheet(
     val selected = remember { mutableStateMapOf<String, Portion>() }
     val extras = remember { mutableStateMapOf<String, Food>() }
     var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
+    val notice = remember { RemovalNotice() }
+    notice.Watch()
+    fun remove(f: Food) {
+        val p = selected.remove(f.key) ?: return
+        notice.show("Food removed") { if (f.key !in selected) selected[f.key] = p }
+    }
     val parts = selected.values.toList()
     val d = original.include(extras.values, parts)
     val total = runCatching { parts.map { d.calc(it) }.total() }.getOrNull()
@@ -140,6 +146,7 @@ fun AddSheet(
         scrollKey = find,
         innerPage = editing != null || nested != 0,
         footer = {
+            if (nested == 0 && editing == null) notice.Host()
             if (nested == 0 && editing == null && (!keyboardVisible || quick || parts.isNotEmpty()))
                 Column(
                     Modifier.padding(top = 6.dp, bottom = 9.dp),
@@ -231,7 +238,7 @@ fun AddSheet(
             }
             if (f.key in selected)
                 TextButton({
-                    selected.remove(f.key)
+                    remove(f)
                     editing = null
                 }) {
                     Text("Remove food")
@@ -280,7 +287,11 @@ fun AddSheet(
                     parts.forEachIndexed { i, p ->
                         if (i > 0) HorizontalDivider()
                         val f = d.food(p.food)
-                        FoodSearchRow(f, p, { editing = f to p }, { selected.remove(f.key) }, true)
+                        key(f.key) {
+                            SwipeRow(remove = { remove(f) }) {
+                                FoodSearchRow(f, p, { editing = f to p }, { selected.remove(f.key) }, true)
+                            }
+                        }
                     }
                 }
             }

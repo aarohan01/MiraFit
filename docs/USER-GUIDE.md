@@ -2,7 +2,7 @@
 
 ## Install on your Galaxy
 
-Extract [MiraFit-0.6.10.zip](https://chatgpt.com/library?file_id=libfile_15991bc1d1d0819187031299be31a201&account_id=personal), open the signed APK, and tap **Update** over the standard 0.6.9 installation or an earlier standard installation with the same signing certificate. The app icon still says MiraFit 4. If you installed the separate `dev.mirafit` build with your own key, follow the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing). If Android asks you to uninstall, cancel.
+Extract [MiraFit-0.6.10.zip](https://chatgpt.com/library?file_id=libfile_15991bc1d1d0819187031299be31a201&account_id=personal), open the signed APK, and tap **Update** over the standard 0.6.9 installation or an earlier standard installation with the same signing certificate. The app icon still says MiraFit. If you installed the separate `dev.mirafit` build with your own key, follow the [Windows signing steps](BUILD-AND-RELEASE.md#build-variants-and-signing). If Android asks you to uninstall, cancel.
 
 ## Recover a diary
 
@@ -17,14 +17,16 @@ The active tab has a solid icon and a short line under its label. Both use your 
 ## Diary activity and dates
 
 - Open **Settings → Diary display** for **Off**, **2×2**, or **Compact row**, and to toggle **Show week strip**. Compact row centers all four readings at standard text sizes. At narrow widths or larger text sizes it uses two rows for readability.
-- Tap an Activity reading for its source and date. The burn bar sits under Total burned in the two-row layout. In Compact row, it aligns with the left edge of the readings. The orange portion is active burn, the blue portion is total burn minus active burn, and gray shows the remaining part of today. The orange and blue portions together fill the elapsed part of the day. If active falls within total, the bar shows the split and labels it estimated when the sources differ. With total alone the blue section is the total. The bar uses recorded energy without predicting the rest of the day.
-- Swipe right to go back a day and left to go forward. Forward swipes stop at Today. The calendar button opens the date picker with the week strip shown or hidden. Open the three-dot menu next to a Diary food to edit, delete, move, or copy it. Move and copy let you pick a date and meal. A brief Undo appears after delete, move, and copy. Leaving the screen dismisses it.
-- If Sleep is blank, tap it to check permissions, retry after a sync, or enter the duration for the selected wake date. A manually saved duration takes priority on that date until you choose **Remove manual sleep**.
+- Tap anywhere on Activity to open Reports on the week ending that day. Tap the heart for the day's readings with their sources. The burn bar sits under Total burned in the two-row layout. In Compact row, it aligns with the left edge of the readings. The orange portion is active burn, the blue portion is total burn minus active burn, and gray shows the remaining part of today. The orange and blue portions together fill the elapsed part of the day. If active falls within total, the bar shows the split and labels it estimated when the sources differ. With total alone the blue section is the total. The bar uses recorded energy without predicting the rest of the day.
+- Swipe right to go back a day and left to go forward. The page follows your finger, and forward swipes stop at Today. Swipe the week strip itself to look through earlier days, and tap one to open it. To move from day to day, drag along the strip from the selected day, or press another day for a moment and then drag. Hold at the left end to keep going back. The first of each month shows the month's name. The calendar button opens the date picker with the week strip shown or hidden. Swipe a food left to delete it, or open its three-dot menu to edit, delete, move, or copy it. The same swipe removes ingredients in the recipe builder, selected foods in Add food, and recipes in Kitchen. Move and copy let you pick a date and meal. A brief Undo appears after delete, move, and copy. Leaving the screen dismisses it.
+- If Sleep is blank, tap the heart and choose **Log or refresh sleep** to check permissions, retry after a sync, or enter the duration for the selected wake date. A manually saved duration takes priority on that date until you choose **Remove manual sleep**.
 - Reports automatically include past days with logged meals in averages. To leave out a partial day, open **Reports → Nutrition → By day** and choose **Exclude from averages**. This keeps the day visible in the totals and charts. Use **Include in averages** to reverse it.
 
 ## Import Health Connect history
 
-Open the heart in the Diary Activity panel or choose **Settings → Health Connect**. In **Import readings**, choose **Import all history**. Allow the metrics you want, approve Android’s older-history permission when offered, and review the dates and count before saving. The import adds missing days and fields while keeping already saved values. It reads supported metrics shared to Health Connect, including workout calories when a matching energy reading is available.
+When MiraFit opens without full access or without imported data, it offers **Connect and import**. One press asks for steps, weight, active and total calories, sleep, workouts, and older history, then imports and saves everything it can read up to yesterday. Keep MiraFit open while it works. The import adds missing days and fields while keeping already saved values, and **Undo** on the last screen removes only what it added. Today's readings stay live in the Diary.
+
+**Not now** keeps the offer away. A short line in the Diary Activity panel starts the same steps later, and so does the button on the Health screen, which you reach from the heart or **Settings → Health Connect**. If Android stops asking after two refusals, that button opens the Health Connect settings for MiraFit instead. It reads supported metrics shared to Health Connect, including workout calories when a matching energy reading is available.
 
 ## 0.6.5 — Diary health and Reports
 
@@ -34,7 +36,7 @@ Open the heart in the Diary Activity panel or choose **Settings → Health Conne
 ## 0.6.4 — portions, ingredient search and Health
 
 - Settings, Reports and the Add to Kitchen menu use the same lightly rounded button style.
-- Add ingredient stays above the recipe total. It moves to the top during search. Done or Back restores the draft with your changes.
+- Add ingredient stays above the recipe total. It moves to the top during search. Tap plus to add a food and the tick to take it out, as in the Diary. Before you type, it lists foods you use often. Done or Back restores the draft with your changes.
 - The portion editor places the amount and unit on side-by-side wheels. Swipe either wheel or tap the selected amount to type an exact quantity.
 - Use USDA foods directly in the Diary and recipes. Choose Save to kitchen when you want one listed under Foods.
 - The Health screen checks connection and access, shows the date and source of available readings, and links to Manage permissions.
@@ -77,8 +79,8 @@ Apple sizes (edible weights) follow the [USDA SR apple report](https://resources
 
 ## Scan a package
 
-1. In Kitchen, tap **+** and **Scan nutrition label**. The camera opens directly when available; use **Camera** or **Choose photo** to try again. Choose **Nutrition facts** for the back panel. Frame the serving size, calories, fat, carbohydrate, fiber and protein straight on. Use one column of amounts with good light.
-2. Review the detected values and their serving basis. The scanner looks for English labels with grams or milliliters. If a serving size is missing, select the unit and enter the amount yourself. Values like “less than 1 g” may need manual entry. Check that the quantities use the same serving as the nutrition numbers. Use **Review detected text** for a closer check.
+1. In Kitchen, tap **+** and **Scan nutrition label**. Google's scanner opens directly. It finds the label, and you can drag the corners to crop it. The first use needs internet to download the scanner. Use **Camera** or **Choose photo** to try again. If the scanner is unavailable or you close it, you can use the phone's camera app instead. Choose **Nutrition facts** for the back panel. Frame the serving size, calories, fat, carbohydrate, fiber and protein straight on. Use good light. If the label has several columns, choose the one you want.
+2. Review the detected values and their serving basis. The scanner looks for English labels with grams or milliliters. If a serving size is missing, select the unit and enter the amount yourself. “Less than 1 g” is entered as 0.5 g. The message names the values it could not find and says when the calories do not fit the other values. Check that the quantities use the same serving as the nutrition numbers. Use **Review detected text** for a closer check.
 3. If the panel lacks a product name, choose **Product name** and photograph the front. This updates name suggestions while retaining the nutrition numbers. Edit **Ingredient name**, **Brand** and **Details**. You can also type them directly.
 4. Compare the values to the label, fill required blanks, tick the confirmation box and save. When scanning inside a recipe, the ingredient is saved immediately and added separately to the draft. Adjust its quantity if needed. A partial rescan keeps known fields; conflicting readings prompt a choice.
 5. Search for your new name. Try half the reference quantity and check that the calories and macros halve. If a photo fails, use **Paste label text** or type the data.

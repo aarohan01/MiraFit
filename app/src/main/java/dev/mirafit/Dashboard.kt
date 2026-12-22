@@ -15,7 +15,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -93,51 +92,6 @@ fun Artwork(f: Food, size: Int = 44) {
     }
 }
 
-@Composable
-fun SwipeRow(enabled: Boolean = true, remove: () -> Unit, content: @Composable () -> Unit) {
-    val threshold = with(LocalDensity.current) { 80.dp.toPx() }
-    var x by remember { mutableFloatStateOf(0f) }
-    val action by rememberUpdatedState(remove)
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))) {
-        if (x < 0)
-            Box(
-                Modifier.matchParentSize()
-                    .background(MaterialTheme.colorScheme.errorContainer)
-                    .padding(end = 12.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.onErrorContainer)
-            }
-        Box(
-            Modifier.fillMaxWidth()
-                .offset { IntOffset(x.roundToInt(), 0) }
-                .then(
-                    if (enabled)
-                        Modifier.pointerInput(threshold) {
-                            detectHorizontalDragGestures(
-                                onDragEnd = {
-                                    val erase = x <= -threshold
-                                    x = 0f
-                                    if (erase) action()
-                                },
-                                onDragCancel = { x = 0f },
-                            ) { change, delta ->
-                                change.consume()
-                                x = (x + delta).coerceIn(-threshold * 1.5f, 0f)
-                            }
-                        }
-                    else Modifier
-                )
-                .background(MaterialTheme.colorScheme.surface)
-        ) {
-            content()
-        }
-    }
-}
-
-internal fun Modifier.swipeDiaryDay(date: LocalDate, move: (LocalDate) -> Unit): Modifier =
-    horizontalSwipe(date) { right -> move(date.plusDays(if (right) -1 else 1)) }
-
 internal fun Modifier.horizontalSwipe(key: Any, swiped: (right: Boolean) -> Unit): Modifier =
     pointerInput(key) {
         var drag = 0f
@@ -152,55 +106,6 @@ internal fun Modifier.horizontalSwipe(key: Any, swiped: (right: Boolean) -> Unit
             drag += delta
         }
     }
-
-@Composable
-fun Week(d: Diary, date: LocalDate, today: LocalDate, move: (LocalDate) -> Unit) {
-    val start = if (date >= today.minusDays(6)) today.minusDays(6) else date.minusDays(6)
-    val sums = remember(d.log, start) { Report(d, start, start.plusDays(6)).days }
-    val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().semantics { testTag = "Diary week strip" }) {
-        repeat(7) { i ->
-            val day = start.plusDays(i.toLong())
-            val selected = date == day
-            val dayColor = if (selected) c.onPrimaryContainer else c.onBackground
-            Column(
-                Modifier.weight(1f)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(if (selected) c.primaryContainer else Color.Transparent)
-                    .selectable(selected, role = Role.Tab) { move(day) }
-                    .semantics { contentDescription = day.toString() }
-                    .padding(vertical = 7.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    day.format(DateTimeFormatter.ofPattern("EEE")),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = if (selected) dayColor else c.onSurfaceVariant,
-                )
-                Text(day.dayOfMonth.toString(), fontWeight = FontWeight.Bold, color = dayColor)
-                val v = sums[day.toString()]?.kcal ?: 0.0
-                val progress = intakeColor(level(v, d.goal), bar = true)
-                Box(
-                    Modifier.padding(top = 4.dp)
-                        .width(22.dp)
-                        .height(3.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (progress == Color(0xFFEB6000)) Color.White else c.outlineVariant
-                        )
-                ) {
-                    if (v > 0)
-                        Box(
-                            Modifier.fillMaxHeight()
-                                .fillMaxWidth((v / d.goal).coerceIn(.04, 1.0).toFloat())
-                                .background(progress)
-                        )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun MealBadge(i: Int) {
@@ -263,17 +168,19 @@ internal fun RepeatMealsDialog(
 }
 
 @Composable
-fun Daily(
+internal fun Daily(
     d: Diary,
     date: LocalDate,
     now: ZonedDateTime,
+    health: HealthPages,
+    settled: Boolean,
     save: (Diary) -> Unit,
     quick: () -> Unit,
     openHealth: () -> Unit,
-    openSleep: () -> Unit,
     openReports: () -> Unit,
     removeEntry: (Entry) -> Unit,
     transferEntry: (Entry, Boolean) -> Unit,
+    healthSetup: HealthSetup? = null,
     open: (Int, Entry?) -> Unit,
 ) {
     val today = date.toString()
@@ -284,7 +191,7 @@ fun Daily(
         RepeatMealsDialog(d, date, category, { repeat = null }, save)
     }
     Overview(d, entries.map { it.n }.total())
-    DiaryHealth(d, date, now, openSleep, openHealth, openReports)
+    DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
         TextButton(quick) {
@@ -345,41 +252,43 @@ fun Daily(
                             HorizontalDivider(color = c.outlineVariant)
                             items.forEach { e ->
                                 key(e.key) {
-                                    Liner {
-                                        Row(
-                                            Modifier.weight(1f)
-                                                .clickable { open(i, e) }
-                                                .padding(vertical = 9.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            val f = d.food(e.portion.food)
-                                            Artwork(f, 36)
-                                            Column {
-                                                FoodName(f)
-                                                Hint(
-                                                    e.portion.label() +
-                                                        " · ${e.n.kcal.roundToInt()} kcal"
-                                                )
+                                    SwipeRow(remove = { removeEntry(e) }) {
+                                        Liner {
+                                            Row(
+                                                Modifier.weight(1f)
+                                                    .clickable { open(i, e) }
+                                                    .padding(vertical = 9.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            ) {
+                                                val f = d.food(e.portion.food)
+                                                Artwork(f, 36)
+                                                Column {
+                                                    FoodName(f)
+                                                    Hint(
+                                                        e.portion.label() +
+                                                            " · ${e.n.kcal.roundToInt()} kcal"
+                                                    )
+                                                }
                                             }
-                                        }
-                                        Box {
-                                            var menu by remember { mutableStateOf(false) }
-                                            IconButton({ menu = true }) {
-                                                Icon(
-                                                    Icons.Default.MoreVert,
-                                                    "Actions for " + d.food(e.portion.food).name,
-                                                    tint = c.onSurfaceVariant,
-                                                )
-                                            }
-                                            DropdownMenu(menu, { menu = false }) {
-                                                DropdownMenuItem({ Text("Edit") }, { menu = false; open(i, e) })
-                                                DropdownMenuItem(
-                                                    { Text("Delete", color = c.error) },
-                                                    { menu = false; removeEntry(e) },
-                                                )
-                                                DropdownMenuItem({ Text("Move to") }, { menu = false; transferEntry(e, false) })
-                                                DropdownMenuItem({ Text("Copy to") }, { menu = false; transferEntry(e, true) })
+                                            Box {
+                                                var menu by remember { mutableStateOf(false) }
+                                                IconButton({ menu = true }) {
+                                                    Icon(
+                                                        Icons.Default.MoreVert,
+                                                        "Actions for " + d.food(e.portion.food).name,
+                                                        tint = c.onSurfaceVariant,
+                                                    )
+                                                }
+                                                DropdownMenu(menu, { menu = false }) {
+                                                    DropdownMenuItem({ Text("Edit") }, { menu = false; open(i, e) })
+                                                    DropdownMenuItem(
+                                                        { Text("Delete", color = c.error) },
+                                                        { menu = false; removeEntry(e) },
+                                                    )
+                                                    DropdownMenuItem({ Text("Move to") }, { menu = false; transferEntry(e, false) })
+                                                    DropdownMenuItem({ Text("Copy to") }, { menu = false; transferEntry(e, true) })
+                                                }
                                             }
                                         }
                                     }

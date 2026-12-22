@@ -18,9 +18,9 @@ android {
         applicationId 'dev.mirafit'
         minSdk 34
         targetSdk 35
-        versionCode 20
-        versionName '0.6.12'
-        resValue 'string', 'mirafit_app_name', 'MiraFit 4'
+        versionCode 21
+        versionName '0.6.13'
+        resValue 'string', 'mirafit_app_name', 'MiraFit'
     }
     buildFeatures { compose true }
     compileOptions {
@@ -93,6 +93,7 @@ dependencies {
     implementation 'androidx.work:work-runtime-ktx:2.10.1'
     implementation 'com.google.android.gms:play-services-auth:21.3.0'
     implementation 'com.google.mlkit:text-recognition:16.0.1'
+    implementation 'com.google.android.gms:play-services-mlkit-document-scanner:16.0.0'
     implementation 'com.google.code.gson:gson:2.11.0'
     testImplementation 'junit:junit:4.13.2'
 }
@@ -104,6 +105,7 @@ dependencies {
 }
 tasks.withType(Test).configureEach {
     maxHeapSize = '2200m'
+    testLogging { exceptionFormat 'full' }
     systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
     if (System.getenv('ROBO_JARS')) systemProperty 'robolectric.dependency.dir', System.getenv('ROBO_JARS')
 }

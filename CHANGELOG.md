@@ -1,5 +1,33 @@
 # MiraFit changelog
 
+## 0.6.13
+
+- Show each Reports chart as soon as its own readings arrive. Finished days are kept on the phone, so Year opens straight away and refreshes in the background.
+- Add Actual and Average buttons to every Reports chart, under its title. Both start on, either can be switched off, and each chart keeps its own choice. Calories burned has Total, Active, and Average. Week and Month show a flat average, and 3 mo and Year a 7-day line.
+- Show the touched day and the average side by side above each chart, with the change from the same days of the period before. Days that reach the average are brighter, and a thin dashed line behind the bars marks it.
+- Label every month in Year with its first letter.
+- Draw the 7-day average in 3 mo and Year as a thinner line, and show notes such as Daily average by month below every chart.
+- Keep the period and dates in view while scrolling Reports. Trends and Nutrition now sit beside the title, and a calendar button by the dates picks a custom range.
+- Show the latest 7 days under By day in Nutrition, with a button for the rest.
+- Call the app MiraFit instead of MiraFit 4. Updates still install over the current app.
+- Add ingredients to a recipe the way foods are added in the Diary. An added ingredient stays in the results with a tick, and a second tap takes it out. Calories and protein for the recipe stay in view, and Frequent, Recent, Recipes, and Favorites are listed before you type. After a label scan or a new ingredient, the search stays open.
+- Leave out recipes that already use the recipe being edited, so a recipe cannot end up inside itself.
+- Swipe left on a food to delete it in the Diary, on an ingredient in the recipe builder, on a selected food in Add food, and on a recipe in Kitchen. Every swipe deletes at once and offers a brief Undo. Swiping a Kitchen recipe no longer asks first, and the menus work as before. Other swipes in the Diary still change the day.
+- Keep Save recipe and the other full pages above the phone's navigation bar.
+- Even out the space around the heart in Kitchen recipes, and line up the hearts when recipes and foods are listed together.
+- Slide between Diary days like Reports periods. The page follows the finger with the next day beside it, and a day tapped in the week strip slides in too.
+- Scroll the week strip sideways to earlier days. It stops at today, and the first of each month shows the month's name. Swiping on the strip scrolls it and no longer changes the day.
+- Open Reports from a tap anywhere on the Diary's Activity card, and line up its heart with the text of the cards. The heart opens Health, which now starts with the selected day's readings, their sources, the burn colors, and the sleep entry.
+- Drag along the week strip to move from day to day, with a light vibration at each one. Start on the selected day, or press another day for a moment first. The Diary follows the finger, and holding at the end of the strip keeps going to earlier days.
+- Show the Diary's Health Connect readings from the phone at once, read the days nearby early, and update each reading as it arrives.
+- Connect Health Connect with one press. It asks for every metric, sleep included, and for older history, then imports and saves all missing days up to yesterday. Saved and manual readings stay as they are, and Undo removes only what the import added.
+- Offer to connect and import when access or imported data is missing. After Not now, a short line in the Diary Activity panel replaces the offer.
+- Photograph labels with Google's document scanner, which crops and straightens the label on the phone. The phone's camera app remains as a fallback.
+- Read calories on standard US labels, "less than 1 g" (entered as 0.5 g), plain Fat, units printed beside the name, and values whose g was misread as another digit.
+- Keep names and values on the same row in tilted photos.
+- Offer a choice when a label has several columns, such as per serving and per container.
+- Name the values a scan could not find, and point out when the calories do not fit the other values.
+
 ## 0.6.12
 
 - End every report at today. Week, Month, and 3 mo show the last 7, 30, and 90 days, and Year shows the last 12 months. Later stops at today, and Custom range no longer accepts future dates.

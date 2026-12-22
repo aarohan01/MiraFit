@@ -29,7 +29,7 @@ class NarrowLayout62Test {
         ui.waitUntil(20000) {
             ui.onAllNodesWithText("Breakfast").fetchSemanticsNodes().isNotEmpty()
         }
-        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
+        ui.reveal(ui.onNodeWithContentDescription("Add to Breakfast")).performClick()
         val group = ui.onNodeWithTag("chip group")
         val bounds = group.getUnclippedBoundsInRoot()
         val favorites = ui.onNodeWithText("Favorites").assertIsDisplayed()

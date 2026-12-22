@@ -35,12 +35,16 @@ private val HealthMetric.recordType: Class<out Record>
 internal data class HealthHistoryPreview(
     val samples: Map<LocalDate, Map<HealthMetric, HealthSample>>,
     val unread: Set<HealthMetric>,
-    val fullAccess: Boolean,
 )
 
+/**
+ * Reads the finished days before [today], because an import keeps the first value it saves and today's
+ * readings are still growing. [ready] runs before each read and can wait until reading is allowed.
+ */
 internal suspend fun readHealthHistory(
     context: Context,
     today: LocalDate,
+    ready: suspend () -> Unit = {},
     progress: (LocalDate, LocalDate) -> Unit,
 ): HealthHistoryPreview = coroutineScope {
     val manager = checkNotNull(context.getSystemService(HealthConnectManager::class.java))
@@ -50,6 +54,8 @@ internal suspend fun readHealthHistory(
     val historyGranted = hasHealthHistoryAccess(context)
     val zone = ZoneId.systemDefault()
     val unread = mutableSetOf<HealthMetric>()
+    val lastFinished = today.minusDays(1)
+    ready()
     // An unbounded, ascending one-record query lets the provider apply the
     // actual permission boundary, including grants made before this update.
     val firstDays = metrics.map { metric ->
@@ -80,18 +86,20 @@ internal suspend fun readHealthHistory(
         result.getOrElse { unread += metric; fallback }
     }.minOrNull()
     val samples = sortedMapOf<LocalDate, MutableMap<HealthMetric, HealthSample>>()
-    if (earliest == null || earliest > today)
-        return@coroutineScope HealthHistoryPreview(samples, unread, historyGranted)
+    if (earliest == null || earliest > lastFinished)
+        return@coroutineScope HealthHistoryPreview(samples, unread)
 
     // Begin with recent dates so a denied older-range read never loses recent data.
-    var end = today
+    var end = lastFinished
     while (end >= earliest) {
         val start = maxOf(earliest, end.minusDays(29))
         progress(start, end)
+        ready()
         val timeline = loadHealthTimeline(context, start, end, metrics)
         val retry = if (timeline.failed.isNotEmpty()) {
             val retryStart = if (!historyGranted && start == earliest)
                 minOf(end, start.plusDays(2)) else start
+            ready()
             loadHealthTimeline(context, retryStart, end, timeline.failed)
         } else null
         unread += retry?.failed.orEmpty()
@@ -102,7 +110,7 @@ internal suspend fun readHealthHistory(
         }
         end = start.minusDays(1)
     }
-    HealthHistoryPreview(samples, unread, historyGranted)
+    HealthHistoryPreview(samples, unread)
 }
 
 internal fun mergeHealthHistory(

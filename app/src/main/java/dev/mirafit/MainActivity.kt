@@ -54,9 +54,9 @@ fun Hint(t: String) =
     )
 
 @Composable
-fun Panel(body: @Composable ColumnScope.() -> Unit) {
+fun Panel(modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
     Surface(
-        Modifier.fillMaxWidth(),
+        modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {
@@ -252,8 +252,11 @@ fun Tracker() {
     LaunchedEffect(loadAttempt) {
         var raw: String? = null
         try {
-            raw = withContext(Dispatchers.IO) { LocalDb.open(c).snapshots().get()?.json }
-            data = withContext(Dispatchers.IO) { (raw?.let(::decode) ?: seed()).catalogUpdate() }
+            // The diary replaces the whole screen, so it is set on the main thread. Tests can resume elsewhere.
+            withContext(Dispatchers.Main.immediate) {
+                raw = withContext(Dispatchers.IO) { LocalDb.open(c).snapshots().get()?.json }
+                data = withContext(Dispatchers.IO) { (raw?.let(::decode) ?: seed()).catalogUpdate() }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -287,17 +290,17 @@ fun Tracker() {
     var tab by remember { mutableIntStateOf(0) }
     var reportsFromActivity by remember { mutableStateOf(false) }
     var kitchenSection by remember { mutableIntStateOf(0) }
+    var reportSection by remember(tab) { mutableIntStateOf(0) }
     var page by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(LocalDate.now()) }
-    var diarySwipeDirection by remember { mutableIntStateOf(0) }
-    fun selectDate(day: LocalDate, swipe: Boolean = false) {
-        val today = LocalDate.now()
-        if (swipe && day > date && date >= today) return
-        val destination = if (swipe) minOf(day, today) else day
-        if (destination == date) return
-        diarySwipeDirection = if (swipe) destination.compareTo(date).coerceIn(-1, 1) else 0
-        date = destination
+    var diarySlides by remember { mutableStateOf(false) }
+    fun selectDate(day: LocalDate, slide: Boolean = false) {
+        if (day == date) return
+        diarySlides = slide
+        date = day
     }
+    // Kept here so opening another page or tab does not drop the readings.
+    val diaryHealth = rememberHealthPages()
     val now by produceState(ZonedDateTime.now()) {
         while (isActive) {
             value = ZonedDateTime.now()
@@ -372,6 +375,11 @@ fun Tracker() {
         }
     }
     val commit: (Diary) -> Unit = { save(it.catalogUpdate()) }
+    val healthSetup = rememberHealthSetup(d, busy) { next, after -> save(next, undo = true, after = after) }
+    if (page == "" && sheet == "")
+        HealthSetupDialogs(healthSetup, d.health, offer = tab == 0) { change ->
+            save(d.copy(health = change.apply(d.health)), undo = true) { healthSetup.undone() }
+        }
     fun persistIngredient(f: Food, after: () -> Unit) {
         if (d.foods.any { it.key == f.key }) after()
         else save(d.copy(foods = d.foods + f)) { after() }
@@ -452,8 +460,13 @@ fun Tracker() {
             return
         }
         "sleep" -> {
-            Sheet("Sleep", dismiss) {
-                DiarySleepPage(d, date) { next -> save(next) { dismiss() } }
+            val leave = {
+                // Refresh sleep may have found a newer reading than the Diary holds.
+                diaryHealth.resume()
+                dismiss()
+            }
+            Sheet("Sleep", leave) {
+                DiarySleepPage(d, date, { leave(); healthSetup.connect() }) { next -> save(next) { leave() } }
             }
             return
         }
@@ -536,6 +549,11 @@ fun Tracker() {
                             else if (tab == 3) sheet = "reading" else add()
                         },
                     )
+                // The tabs clear the phone's navigation bar themselves. Without them the page must.
+                else
+                    Spacer(
+                        Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars.exclude(WindowInsets.ime))
+                    )
             }
         }
     ) { pad ->
@@ -563,6 +581,7 @@ fun Tracker() {
                 }
             } else {
                 val diary = page == "" && tab == 0
+                val reports = page == "" && tab == 2
                 @Composable
                 fun DiaryControls() {
                     if (diary) {
@@ -603,7 +622,7 @@ fun Tracker() {
                 if (!(page == "" && tab == 1 && keyboardVisible))
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val compact =
-                            diary &&
+                            (diary || reports) &&
                                 (maxWidth < 300.dp ||
                                     LocalDensity.current.fontScale > 1.2f)
                         Column {
@@ -634,8 +653,13 @@ fun Tracker() {
                                 )
                                 if (busy) CircularProgressIndicator(Modifier.size(20.dp))
                                 if (!compact) DiaryControls()
+                                if (reports && !compact)
+                                    Box(Modifier.widthIn(max = 180.dp)) {
+                                        ReportSections(reportSection) { reportSection = it }
+                                    }
                             }
-                            if (compact)
+                            if (compact && reports) ReportSections(reportSection) { reportSection = it }
+                            else if (compact)
                                 Liner {
                                     DiaryControls()
                                     Spacer(Modifier.weight(1f))
@@ -661,16 +685,19 @@ fun Tracker() {
                     )
                 } else
                     key(page, tab) {
+                        val scroll = rememberScrollState()
                         Column(
                             Modifier.fillMaxSize()
                                 .then(
-                                    if (diary) Modifier
-                                        .semantics { testTag = "Diary day navigation" }
-                                        .swipeDiaryDay(date) { selectDate(it, swipe = true) }
-                                        .diaryDayMotion(date, diarySwipeDirection)
+                                    // The day pages take their own swipes. This covers the space below a short day.
+                                    if (diary) Modifier.horizontalSwipe(date) { right ->
+                                        val today = now.toLocalDate()
+                                        val day = date.plusDays(if (right) -1 else 1)
+                                        if (right || date < today) selectDate(minOf(day, today), slide = true)
+                                    }
                                     else Modifier
                                 )
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(scroll)
                                 .padding(vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -730,16 +757,16 @@ fun Tracker() {
                                 }
                                 else ->
                                     when (tab) {
-                                        0 -> {
-                                            if (d.hideDiaryWeek != true) Week(d, date, now.toLocalDate()) { selectDate(it) }
+                                        0 -> DiaryPages(d, date, now.toLocalDate(), diarySlides, ::selectDate) { day, settled ->
                                             Daily(
                                                 d,
-                                                date,
+                                                day,
                                                 now,
+                                                diaryHealth,
+                                                settled,
                                                 commit,
                                                 { add(quick = true) },
                                                 { tab = 3 },
-                                                { sheet = "sleep" },
                                                 {
                                                     reportsFromActivity = true
                                                     tab = 2
@@ -749,6 +776,7 @@ fun Tracker() {
                                                     transfer = EntryTransfer(entry, duplicate)
                                                     sheet = "entry destination"
                                                 },
+                                                healthSetup,
                                             ) { k, e ->
                                                 if (e == null) add(k)
                                                 else {
@@ -760,10 +788,12 @@ fun Tracker() {
                                                 }
                                             }
                                         }
-                                        2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, reportsFromActivity)
+                                        2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, scroll,
+                                            reportSection, reportsFromActivity)
                                         3 -> {
-                                            HealthConnection(d.health)
                                             DateStrip(date) { selectDate(it) }
+                                            DayReadings(d, date, now, diaryHealth) { sheet = "sleep" }
+                                            HealthConnection(d.health, healthSetup)
                                             key(date) { HealthPanel(d, date, commit) }
                                         }
                                         4 -> Settings(d, commit) { tab = 3 }
