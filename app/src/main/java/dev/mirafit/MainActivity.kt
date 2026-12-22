@@ -545,6 +545,11 @@ fun Tracker() {
                             else if (tab == 3) sheet = "reading" else add()
                         },
                     )
+                // The tabs clear the phone's navigation bar themselves. Without them the page must.
+                else
+                    Spacer(
+                        Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars.exclude(WindowInsets.ime))
+                    )
             }
         }
     ) { pad ->

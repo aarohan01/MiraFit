@@ -15,7 +15,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -90,48 +89,6 @@ fun Artwork(f: Food, size: Int = 44) {
     ) {
         if (art.photo) Image(painterResource(art.resource), null, Modifier.fillMaxSize())
         else Glyph(art.resource, size = size / 2, tint = c.secondary)
-    }
-}
-
-@Composable
-fun SwipeRow(enabled: Boolean = true, remove: () -> Unit, content: @Composable () -> Unit) {
-    val threshold = with(LocalDensity.current) { 80.dp.toPx() }
-    var x by remember { mutableFloatStateOf(0f) }
-    val action by rememberUpdatedState(remove)
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))) {
-        if (x < 0)
-            Box(
-                Modifier.matchParentSize()
-                    .background(MaterialTheme.colorScheme.errorContainer)
-                    .padding(end = 12.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.onErrorContainer)
-            }
-        Box(
-            Modifier.fillMaxWidth()
-                .offset { IntOffset(x.roundToInt(), 0) }
-                .then(
-                    if (enabled)
-                        Modifier.pointerInput(threshold) {
-                            detectHorizontalDragGestures(
-                                onDragEnd = {
-                                    val erase = x <= -threshold
-                                    x = 0f
-                                    if (erase) action()
-                                },
-                                onDragCancel = { x = 0f },
-                            ) { change, delta ->
-                                change.consume()
-                                x = (x + delta).coerceIn(-threshold * 1.5f, 0f)
-                            }
-                        }
-                    else Modifier
-                )
-                .background(MaterialTheme.colorScheme.surface)
-        ) {
-            content()
-        }
     }
 }
 
@@ -296,41 +253,43 @@ internal fun Daily(
                             HorizontalDivider(color = c.outlineVariant)
                             items.forEach { e ->
                                 key(e.key) {
-                                    Liner {
-                                        Row(
-                                            Modifier.weight(1f)
-                                                .clickable { open(i, e) }
-                                                .padding(vertical = 9.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            val f = d.food(e.portion.food)
-                                            Artwork(f, 36)
-                                            Column {
-                                                FoodName(f)
-                                                Hint(
-                                                    e.portion.label() +
-                                                        " · ${e.n.kcal.roundToInt()} kcal"
-                                                )
+                                    SwipeRow(remove = { removeEntry(e) }) {
+                                        Liner {
+                                            Row(
+                                                Modifier.weight(1f)
+                                                    .clickable { open(i, e) }
+                                                    .padding(vertical = 9.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            ) {
+                                                val f = d.food(e.portion.food)
+                                                Artwork(f, 36)
+                                                Column {
+                                                    FoodName(f)
+                                                    Hint(
+                                                        e.portion.label() +
+                                                            " · ${e.n.kcal.roundToInt()} kcal"
+                                                    )
+                                                }
                                             }
-                                        }
-                                        Box {
-                                            var menu by remember { mutableStateOf(false) }
-                                            IconButton({ menu = true }) {
-                                                Icon(
-                                                    Icons.Default.MoreVert,
-                                                    "Actions for " + d.food(e.portion.food).name,
-                                                    tint = c.onSurfaceVariant,
-                                                )
-                                            }
-                                            DropdownMenu(menu, { menu = false }) {
-                                                DropdownMenuItem({ Text("Edit") }, { menu = false; open(i, e) })
-                                                DropdownMenuItem(
-                                                    { Text("Delete", color = c.error) },
-                                                    { menu = false; removeEntry(e) },
-                                                )
-                                                DropdownMenuItem({ Text("Move to") }, { menu = false; transferEntry(e, false) })
-                                                DropdownMenuItem({ Text("Copy to") }, { menu = false; transferEntry(e, true) })
+                                            Box {
+                                                var menu by remember { mutableStateOf(false) }
+                                                IconButton({ menu = true }) {
+                                                    Icon(
+                                                        Icons.Default.MoreVert,
+                                                        "Actions for " + d.food(e.portion.food).name,
+                                                        tint = c.onSurfaceVariant,
+                                                    )
+                                                }
+                                                DropdownMenu(menu, { menu = false }) {
+                                                    DropdownMenuItem({ Text("Edit") }, { menu = false; open(i, e) })
+                                                    DropdownMenuItem(
+                                                        { Text("Delete", color = c.error) },
+                                                        { menu = false; removeEntry(e) },
+                                                    )
+                                                    DropdownMenuItem({ Text("Move to") }, { menu = false; transferEntry(e, false) })
+                                                    DropdownMenuItem({ Text("Copy to") }, { menu = false; transferEntry(e, true) })
+                                                }
                                             }
                                         }
                                     }

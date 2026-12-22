@@ -810,8 +810,7 @@ class FlowTest {
         waitFor("Breakfast")
         text("Kitchen").performClick()
         text("Chicken gravy • example").performScrollTo().performTouchInput { swipeLeft() }
-        text("Delete recipe?").assertExists()
-        text("Delete recipe").performClick()
+        text("Delete recipe?").assertDoesNotExist()
         waitFor("Undo")
         text("Chicken gravy • example").assertDoesNotExist()
         text("Undo").performClick()
