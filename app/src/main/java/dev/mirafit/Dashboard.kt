@@ -35,9 +35,11 @@ fun Glyph(
 }
 
 // Match ingredient identity rather than arbitrary substrings in preparation details.
-fun foodIcon(f: Food): Int {
-    val main = tokens(if (f.recipe) f.name else parseTitle(f.name).main)
-    if (f.recipe) {
+fun foodIcon(f: Food): Int = foodIcon(f.name, f.recipe)
+
+internal fun foodIcon(name: String, recipe: Boolean): Int {
+    val main = tokens(if (recipe) name else parseTitle(name).main)
+    if (recipe) {
         return when {
             "tikka" in main -> R.drawable.ic_drumstick
             "coffee" in main -> R.drawable.ic_coffee
@@ -75,14 +77,7 @@ fun foodIcon(f: Food): Int {
 
 @Composable
 fun Artwork(f: Food, size: Int = 44) {
-    val icon = remember(f.name, f.recipe) { foodIcon(f) }
-    val c = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(size.dp).background(c.surfaceVariant, ControlShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Glyph(icon, size = size / 2, tint = c.secondary)
-    }
+    Picture(f.icon, remember(f.name, f.recipe) { foodIcon(f) }, size)
 }
 
 internal fun Modifier.horizontalSwipe(key: Any, swiped: (right: Boolean) -> Unit): Modifier =

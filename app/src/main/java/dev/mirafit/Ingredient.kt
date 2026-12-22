@@ -139,9 +139,9 @@ fun Diary.catalogUpdate(): Diary {
         }
     return copy(
         foods =
-            (adjusted + namedMilk.filter { v -> foods.none { it.key == v.key } }).map {
-                it.withPortions()
-            },
+            (adjusted + namedMilk.filter { v -> foods.none { it.key == v.key } })
+                .map { it.withPortions() }
+                .withRecipeWeights(),
         favorites = favorites - adjusted.filter { it.deleted }.map { it.key }.toSet(),
     )
 }

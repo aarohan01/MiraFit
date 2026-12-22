@@ -35,9 +35,15 @@ private val gramsPerUnit = mapOf("g" to 1.0, "oz" to 28.35)
 private val mlPerUnit =
     mapOf("ml" to 1.0, "fl oz" to 30.0, "cup" to 240.0, "tbsp" to 15.0, "tsp" to 5.0)
 
+private fun sizesOf(unit: String): Map<String, Double>? =
+    listOf(gramsPerUnit, mlPerUnit).firstOrNull { unit in it }
+
+/** Whether both units measure weight, or both measure volume. */
+internal fun sameKind(a: String, b: String): Boolean = a == b || sizesOf(a)?.containsKey(b) == true
+
 /** How much of [unit] equals one of the [known] amounts, when both measure weight or both volume. */
 fun equalAmount(known: Map<String, Double>, unit: String): Double? {
-    val sizes = listOf(gramsPerUnit, mlPerUnit).firstOrNull { unit in it } ?: return null
+    val sizes = sizesOf(unit) ?: return null
     val (other, amount) = known.entries.firstOrNull { it.key in sizes } ?: return null
     return amount * sizes.getValue(other) / sizes.getValue(unit)
 }
@@ -65,9 +71,9 @@ fun Food.withPortions(): Food {
         }
         "nut" -> grams("nut", 28.0 / 18.0)
     }
-    if (!recipe)
-        for (unit in gramsPerUnit.keys + mlPerUnit.keys)
-            equalAmount(units, unit)?.let { extra[unit] = it }
+    // A recipe's cup is whatever cup it was made in, so only its weight converts.
+    for (unit in if (recipe) gramsPerUnit.keys else gramsPerUnit.keys + mlPerUnit.keys)
+        equalAmount(units, unit)?.let { extra[unit] = it }
     return copy(
         units = LinkedHashMap(units).apply { extra.forEach { (k, v) -> putIfAbsent(k, v) } }
     )
@@ -78,14 +84,63 @@ fun Portion.convert(f: Food, to: String): Portion {
     return copy(amount = n * f.units.getValue(to), unit = to, edible = 100.0)
 }
 
-fun Portion.gramsOf(f: Food): Double? =
-    f.units["g"]?.let { amount / f.units.getValue(unit) * edible / 100.0 * it }
+private fun Portion.amountIn(f: Food, to: String): Double? =
+    f.units[to]?.let { amount / f.units.getValue(unit) * edible / 100.0 * it }
 
-fun Diary.estimatedWeight(parts: List<Portion>): Double? {
-    val weights = parts.map { it.gramsOf(food(it.food)) }
+fun Portion.gramsOf(f: Food): Double? = amountIn(f, "g")
+
+/** Marks recipes whose weight was added up from their ingredients instead of typed. */
+private const val ESTIMATED_WEIGHT = "estimated ingredient weight"
+
+val Food.weightIsEstimated
+    get() = ESTIMATED_WEIGHT in note
+
+fun Food.withEstimatedNote() = if (weightIsEstimated) this else copy(note = "$note · $ESTIMATED_WEIGHT")
+
+/**
+ * What the ingredients weigh together. Water, milk, and other foods measured by volume count as 1 g
+ * per mL. Null when an ingredient has neither a weight nor a volume.
+ */
+internal fun estimatedWeight(parts: List<Portion>, food: (String) -> Food): Double? {
+    val weights = parts.map { p -> food(p.food).let { p.gramsOf(it) ?: p.amountIn(it, "ml") } }
     return if (weights.isEmpty() || weights.any { it == null }) null
     else weights.filterNotNull().sum()
 }
+
+fun Diary.estimatedWeight(parts: List<Portion>): Double? = estimatedWeight(parts, ::food)
+
+/** Recipes saved without a weight get an estimated one, so they can be logged in grams too. */
+internal fun List<Food>.withRecipeWeights(): List<Food> {
+    val done = linkedMapOf<String, Food>()
+    // Ingredients always precede the recipes that use them.
+    for (f in this) {
+        val weight =
+            if (f.recipe && !f.deleted && "g" !in f.units) estimatedWeight(f.parts, done::getValue) else null
+        done[f.key] =
+            if (weight?.positive() != true) f
+            else f.copy(units = LinkedHashMap(f.units).apply { put("g", weight) }).withEstimatedNote().withPortions()
+    }
+    return done.values.toList()
+}
+
+/** Recipes were once logged in servings. Older entries keep that unit, and new ones don't offer it. */
+private fun isServing(unit: String) = unit.lowercase() in setOf("serving", "servings")
+
+/** The units to choose from: units of one kind stand together, and the whole recipe comes last. */
+internal fun Food.unitChoices(current: String? = null): List<String> {
+    val offered = units.keys.filter { it == current || !recipe || !isServing(it) }
+    val order = offered.flatMap { unit -> listOf(unit) + standardUnits.filter { it in offered && sameKind(it, unit) } }
+        .distinct()
+    return if (recipe) order.sortedBy { it == "batch" } else order
+}
+
+/** The same amount in a unit that is still offered. Servings become grams, or a part of the recipe. */
+internal fun Food.offered(p: Portion): Portion =
+    when {
+        !recipe || !isServing(p.unit) -> p
+        "g" in units -> p.convert(this, "g").let { it.copy(amount = maxOf(1.0, kotlin.math.round(it.amount))) }
+        else -> p.convert(this, "batch")
+    }
 
 fun Diary.suggestedPortion(f: Food, category: Int? = null): Portion =
     log.asReversed()
@@ -94,13 +149,13 @@ fun Diary.suggestedPortion(f: Food, category: Int? = null): Portion =
                 (category == null || it.category == category) &&
                 it.portion.unit in f.units
         }
-        ?.portion ?: f.standard()
+        ?.let { f.offered(it.portion) } ?: f.standard()
 
 fun precise(v: Double) = String.format(Locale.US, "%.8f", v).trimEnd('0').trimEnd('.')
 
 fun displayUnit(u: String) =
     when (u) {
-        "batch" -> "whole recipe"
+        "batch" -> "recipe"
         "ml" -> "mL"
         else -> u
     }
@@ -307,6 +362,7 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
                 else p.amount,
             edible = if (p.unit == "g" && waste) edible.toDoubleOrNull() ?: 0.0 else p.edible,
         )
+    val units = remember(f, original) { f.unitChoices(original?.unit) }
     val request = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     fun finishAmount() {
@@ -354,7 +410,7 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
             )
         }
         PortionWheel(
-            f.units.keys.toList(),
+            units,
             p.unit,
             "Unit",
             Modifier.weight(1f),
@@ -373,7 +429,7 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
             }
         }
     }
-    if (p.unit == "g" && (waste || remember(f.name) { f.hasWaste() })) {
+    if (p.unit == "g" && (waste || remember(f.name) { !f.recipe && f.hasWaste() })) {
         TextButton({
             waste = !waste
             if (!waste) p = p.copy(edible = 100.0)

@@ -53,11 +53,10 @@ fun Catalog(d: Diary, choose: (Food) -> Unit, create: ((Boolean) -> Unit)? = nul
             Liner {
                 Column(Modifier.weight(1f).clickable { choose(f) }.padding(vertical = 5.dp)) {
                     FoodName(f)
-                    val u = f.units.entries.first()
-                    val per = if (f.recipe) f.n * (1.0 / u.value) else f.n
-                    val basis = if (f.recipe) "1 " + u.key else u.value.shown() + " " + displayUnit(u.key)
+                    val p = f.standard()
+                    val per = p.of(f)
                     Hint(
-                        basis +
+                        p.label() +
                             "  ·  " +
                             kcalText(per.kcal) +
                             "  ·  " +
@@ -117,6 +116,7 @@ fun FoodEditor(
     scan: Boolean = false,
     existing: List<Food> = emptyList(),
     guard: LeaveGuard? = null,
+    offerPhoto: Boolean = false,
     submit: (Food) -> Unit,
 ) {
     val initial = base?.let { parseTitle(it.name) }
@@ -127,6 +127,9 @@ fun FoodEditor(
     var checked by remember { mutableStateOf(false) }
     val initialName = initial?.main?.let { it + " copy" }.orEmpty()
     var name by remember { mutableStateOf(initialName) }
+    var icon by remember { mutableStateOf(base?.icon) }
+    var packagePhoto by remember { mutableStateOf<String?>(null) }
+    var offered by remember { mutableStateOf<Food?>(null) }
     val initialUnits = remember { base?.servingUnits().orEmpty() }
     val serving = remember { ServingUnits(initialUnits) }
     var extraUnit by remember { mutableStateOf("") }
@@ -141,6 +144,7 @@ fun FoodEditor(
         name != initialName ||
             brand != initial?.brand.orEmpty() ||
             details != initial?.traits.orEmpty() ||
+            icon != base?.icon ||
             fields.toList() != initialFields ||
             serving.added.toList() != initialUnits
     )
@@ -192,7 +196,7 @@ fun FoodEditor(
     }
     if (!showScan) TextButton({ showScan = true }) { Text("Scan nutrition label") }
     if (showScan)
-        LabelScanner(autoOpen = scan) { draft, front ->
+        LabelScanner(autoOpen = scan, packagePhoto = { packagePhoto = it }) { draft, front ->
             if (draft.title.main.isNotBlank() && (front || name.isBlank())) name = draft.title.main
             if (draft.title.brand.isNotBlank() && (front || brand.isBlank()))
                 brand = draft.title.brand
@@ -216,7 +220,10 @@ fun FoodEditor(
             }
         }
     Panel {
-        Input("Ingredient name", name) { name = it }
+        Liner {
+            EditablePicture(icon, remember(name) { foodIcon(name, false) }, 52) { icon = it }
+            Input("Ingredient name", name, m = Modifier.weight(1f)) { name = it }
+        }
         Input("Brand (optional)", brand) { brand = it }
         Input("Details, e.g. raw, skinless", details) { details = it }
         if (name.isNotBlank()) {
@@ -277,6 +284,7 @@ fun FoodEditor(
                             ),
                         units = units,
                         note = label,
+                        icon = icon,
                     )
                     .withPortions()
                     .also { it.check() }
@@ -301,6 +309,16 @@ fun FoodEditor(
         ready == null -> Hint("Check the numbers and units. A unit can be listed only once.")
         scanned && !checked -> Hint("Tick the box once you have checked the label.")
     }
+    fun save(f: Food) {
+        if (offerPhoto && f.icon == null) offered = f else submit(f)
+    }
+    offered?.let { f ->
+        PhotoOffer(packagePhoto, { offered = null }) { photo ->
+            offered = null
+            icon = photo
+            submit(f.copy(icon = photo))
+        }
+    }
     var duplicate by remember { mutableStateOf<Food?>(null) }
     duplicate?.let { old ->
         AlertDialog(
@@ -322,7 +340,7 @@ fun FoodEditor(
             dismissButton = {
                 TextButton({
                     duplicate = null
-                    ready?.let(submit)
+                    ready?.let(::save)
                 }) {
                     Text("Save a copy")
                 }
@@ -333,6 +351,6 @@ fun FoodEditor(
         val f = ready!!
         val old =
             existing.firstOrNull { !it.deleted && !it.recipe && tokens(it.name) == tokens(f.name) }
-        if (old != null) duplicate = old else submit(f)
+        if (old != null) duplicate = old else save(f)
     }
 }

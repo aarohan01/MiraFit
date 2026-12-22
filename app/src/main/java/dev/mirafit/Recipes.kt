@@ -251,7 +251,7 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
                     Column(Modifier.weight(1f)) {
                         FoodName(child, size = 14)
                         Hint(
-                            e.portion.label() +
+                            child.offered(e.portion).label() +
                                 " · " +
                                 (e.share * 100).roundToInt() +
                                 "% of calories"
@@ -288,37 +288,34 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
     }
 }
 
+/** [icon] saves a new icon for this food. It is null for foods that are not in the Kitchen yet. */
 @Composable
-fun Detail(d: Diary, f: Food, log: (Portion) -> Unit, edit: (Boolean) -> Unit, remove: () -> Unit) {
-    var batch by remember { mutableStateOf(false) }
+fun Detail(
+    d: Diary,
+    f: Food,
+    log: (Portion) -> Unit,
+    edit: (Boolean) -> Unit,
+    remove: () -> Unit,
+    icon: ((String?) -> Unit)? = null,
+) {
     var pending by remember { mutableStateOf(false) }
     if (pending)
         DeleteDialog(f, { pending = false }) {
             pending = false
             remove()
         }
-    val p = if (batch) Portion(f.key, 1.0, "batch") else f.standard()
-    val unit = f.units.keys.first()
+    val p = f.standard()
     val n = p.of(f)
     Liner {
-        Artwork(f, 75)
-        Column(Modifier.weight(1f)) {
-            FoodName(f, size = 22)
-            Hint(
-                if (f.recipe)
-                    f.units.getValue(unit).shown() +
-                        " " +
-                        unit +
-                        (if (f.units[unit] == 1.0) "" else "s") +
-                        " per recipe" +
-                        (f.units["g"]?.let { " · " + it.shown() + " g" } ?: "")
-                else p.label()
-            )
-        }
+        if (icon == null) Artwork(f, 75)
+        else EditablePicture(f.icon, remember(f.name, f.recipe) { foodIcon(f) }, 75, icon)
+        Box(Modifier.weight(1f)) { FoodName(f, size = 22) }
     }
-    if (f.recipe)
-        Chips(listOf("Per $unit", "Whole recipe"), if (batch) 1 else 0) { batch = it == 1 }
     Panel {
+        Hint(
+            "Nutrition for " + p.label() +
+                (p.gramsOf(f)?.takeIf { p.unit != "g" }?.let { " · " + it.shown() + " g" } ?: "")
+        )
         Heading(kcalText(n.kcal))
         val amounts = n.text().amounts.map { (nutrient, amount) -> nutrient.title to amount }
         // Two columns, or one when large text would break them.
@@ -329,13 +326,22 @@ fun Detail(d: Diary, f: Food, log: (Portion) -> Unit, edit: (Boolean) -> Unit, r
             }
         }
     }
-    Action(if (batch) "Log whole recipe" else "Log portion") { log(p) }
+    Action("Log portion") { log(p) }
     if (f.recipe) {
         Liner {
-            Box(Modifier.weight(1f)) { Heading("Ingredients") }
+            Column(Modifier.weight(1f)) {
+                Heading("Ingredients")
+                Hint(
+                    f.units["g"].let { weight ->
+                        if (weight == null) "Together " + kcalText(f.n.kcal)
+                        else "Makes " + (if (f.weightIsEstimated) "about " + whole(weight) else weight.shown()) +
+                            " g · " + kcalText(f.n.kcal)
+                    }
+                )
+            }
             TextButton({ edit(false) }) { Text("Edit") }
         }
-        Panel { Breakdown(d, f, 1.0 / f.units.getValue(p.unit)) }
+        Panel { Breakdown(d, f, 1.0) }
         Liner {
             TextButton({ edit(true) }) { Text("Copy") }
             Spacer(Modifier.weight(1f))

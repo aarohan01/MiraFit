@@ -125,6 +125,9 @@ data class Look(
 
 val LocalLook = staticCompositionLocalOf { Look(1, 0, {}, {}) }
 val dm = FontFamily(Font(R.font.dm_regular), Font(R.font.dm_bold, FontWeight.Bold))
+
+/** One step heavier than body text, for a few words that should stand out a little. */
+val dmMedium = FontFamily(Font(R.font.dm_medium))
 private val type =
     Typography().let { t ->
         t.copy(

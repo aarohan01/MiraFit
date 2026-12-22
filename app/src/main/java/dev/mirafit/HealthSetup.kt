@@ -72,7 +72,7 @@ internal data class HealthImportUndo(val before: Map<String, Reading?>, val adde
     }
 }
 
-private fun missingNames(missing: Set<String>): String =
+internal fun missingNames(missing: Set<String>): String =
     (HealthMetric.entries.filter { it.permission in missing }.map { it.title.lowercase() } +
         listOfNotNull("older history".takeIf { HISTORY_PERMISSION in missing })).joinToString()
 

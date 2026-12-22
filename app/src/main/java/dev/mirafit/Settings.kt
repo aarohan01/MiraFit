@@ -62,6 +62,21 @@ fun Settings(
         }
         Hint(d.reportDateStyle.explanation)
     }
+    Panel {
+        Heading("Kitchen")
+        Liner {
+            Text("Offer a photo when saving", Modifier.weight(1f))
+            Switch(
+                checked = d.skipPhotoOffer != true,
+                onCheckedChange = { save(d.copy(skipPhotoOffer = !it)) },
+                modifier = Modifier.semantics {
+                    testTag = "Photo offer setting"
+                    contentDescription = "Offer a photo when saving"
+                },
+            )
+        }
+        Hint("Asks for a photo when you save a new recipe or ingredient, typed or scanned. You can always add one later by tapping its icon.")
+    }
     TextButton(openHealth) { Text("Health Connect") }
     Panel {
         Heading("Daily targets")
@@ -156,7 +171,7 @@ fun Settings(
                                                     complete = d.reportableDays(java.time.LocalDate.now()),
                                                 )
                                             ).toByteArray()
-                                        else -> backup(d, pass)
+                                        else -> backup(d, pass, FoodPhotos.read(c, encode(d)))
                                     }
                                 checkNotNull(c.contentResolver.openOutputStream(uri, "wt")).use {
                                     it.write(bytes)
@@ -179,7 +194,7 @@ fun Settings(
                             preview =
                                 withContext(Dispatchers.IO) {
                                     checkNotNull(c.contentResolver.openInputStream(uri)).use {
-                                        restore(it.readBytes(), pass, d)
+                                        restore(it.readBytes(), pass, d) { photos -> FoodPhotos.restore(c, photos) }
                                     }
                                 }
                             "Backup verified"
@@ -191,7 +206,7 @@ fun Settings(
     Panel {
         Heading("Backup & recovery")
         Hint(
-            "Choose Drive or local storage in the file picker. Keep your passphrase separately. Health readings remain on this phone. Back up before changing phones or uninstalling."
+            "Choose Drive or local storage in the file picker. Keep your passphrase separately. Photos of your foods are included. Health readings remain on this phone. Back up before changing phones or uninstalling."
         )
         Input("Passphrase · 10+ characters", pass, secret = true) { pass = it }
         Action("Save encrypted backup", pass.length >= 10) {

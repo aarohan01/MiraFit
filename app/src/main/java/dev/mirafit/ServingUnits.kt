@@ -21,7 +21,8 @@ data class UnitAmount(val unit: String, val amount: Double) {
 
 /**
  * One amount of a food in several units, such as 100 g and 1 cup. The nutrition values are for the
- * first. The wheels hold the next one to add.
+ * first. An added weight brings the other weights with it, and an added volume the other volumes.
+ * The wheels hold the next one to add.
  */
 @Stable
 class ServingUnits(start: List<UnitAmount> = emptyList()) {
@@ -42,10 +43,22 @@ class ServingUnits(start: List<UnitAmount> = emptyList()) {
         get() =
             added.firstOrNull() ?: UnitAmount(unit, amount).takeIf { assumed && amount.positive() }
 
+    /** Units that are neither added nor converted from an added one. */
     val free: List<String>
-        get() = standardUnits.filter { unit -> added.none { it.unit == unit } }
+        get() {
+            val known = added.associate { it.unit to it.amount }
+            return standardUnits.filter { it !in known && equalAmount(known, it) == null }
+        }
 
-    /** Turns the wheels to [next]. A unit of the same kind starts at the exact conversion. */
+    /** What [row] is in the other units of its kind. Only the first weight and the first volume convert. */
+    fun converted(row: UnitAmount): List<UnitAmount> {
+        val kind = added.filter { sameKind(it.unit, row.unit) }
+        if (kind.firstOrNull() != row) return emptyList()
+        return standardUnits.filter { unit -> kind.none { it.unit == unit } }
+            .mapNotNull { unit -> equalAmount(mapOf(row.unit to row.amount), unit)?.let { UnitAmount(unit, it) } }
+    }
+
+    /** Turns the wheels to [next]. */
     fun choose(next: String) {
         if (next == unit) return
         unit = next
@@ -62,7 +75,7 @@ class ServingUnits(start: List<UnitAmount> = emptyList()) {
     fun remove(row: UnitAmount) {
         added -= row
         assumed = true
-        if (unit !in free) next() else amount = startAmount()
+        if (unit !in free) next()
     }
 
     /** A scanned label states one amount. Other units no longer match it. */
@@ -84,17 +97,11 @@ class ServingUnits(start: List<UnitAmount> = emptyList()) {
     }
 
     private fun next() {
-        val known = units()
-        unit =
-            listOf("g", "unit", "cup").firstOrNull { it in free && equalAmount(known, it) == null }
-                ?: free.firstOrNull()
-                ?: return
+        unit = listOf("g", "unit", "cup").firstOrNull { it in free } ?: free.firstOrNull() ?: return
         amount = startAmount()
     }
 
-    private fun startAmount(): Double =
-        equalAmount(added.associate { it.unit to it.amount }, unit)
-            ?: if (unit == "g" || unit == "ml") 100.0 else 1.0
+    private fun startAmount(): Double = if (unit == "g" || unit == "ml") 100.0 else 1.0
 }
 
 /** The amounts to list for a saved food, without those that only convert another one. */
@@ -113,17 +120,22 @@ fun ServingUnitsEditor(serving: ServingUnits) {
     val reference = serving.added.firstOrNull()
     Hint(
         if (reference == null)
-            "Set the amount the nutrition values are for, such as 100 g or 1 cup, and add it."
-        else "The nutrition values are for " + reference.label + ". Add the same amount in other units to log with those too."
+            "Set the amount the nutrition values are for, such as 100 g or 1 cup, and add it. Other weights or volumes are added with it."
+        else "The nutrition values are for " + reference.label +
+            ". Units shown under an amount were worked out from it, and you can log with them too."
     )
     serving.added.forEachIndexed { i, row ->
         key(row.unit) {
             Liner {
-                Text(
-                    (if (i == 0) "" else "= ") + row.label,
-                    Modifier.weight(1f),
-                    fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Medium,
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        (if (i == 0) "" else "= ") + row.label,
+                        fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Medium,
+                    )
+                    val converted = serving.converted(row)
+                    if (converted.isNotEmpty())
+                        Hint("= " + converted.joinToString(" · ") { it.amount.shown() + " " + displayUnit(it.unit) })
+                }
                 IconButton({ serving.remove(row) }) {
                     Icon(Icons.Default.Close, "Remove " + row.label, Modifier.size(19.dp))
                 }

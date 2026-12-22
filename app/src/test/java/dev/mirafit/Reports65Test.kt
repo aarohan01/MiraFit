@@ -292,8 +292,8 @@ class Reports65Test {
                 ChartValue(day.minusDays(2), 87.0),
                 ChartValue(day, 86.0),
             )
-        val trend = weeklyWeightTrend(weights, day.minusDays(20), day)
-        assertEquals(listOf(ChartValue(day, 86.5, "2 weigh-ins in 7 days")), trend)
+        val trend = movingAverage(weights, day.minusDays(20), day)
+        assertEquals(listOf(ChartValue(day, 86.5)), trend)
         for (layout in DiaryHealthLayout.entries) {
             assertEquals(
                 layout,

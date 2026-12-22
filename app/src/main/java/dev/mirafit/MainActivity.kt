@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -93,6 +94,19 @@ fun Action(text: String, enabled: Boolean = true, click: () -> Unit) {
     }
 }
 
+/** An outlined button as large as [Action], for the choices beside it. */
+@Composable
+fun SecondAction(text: String, enabled: Boolean = true, click: () -> Unit) {
+    OutlinedButton(
+        click,
+        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        enabled = enabled,
+        shape = ControlShape,
+    ) {
+        Text(text)
+    }
+}
+
 @Composable
 fun Input(
     label: String,
@@ -101,6 +115,7 @@ fun Input(
     m: Modifier = Modifier.fillMaxWidth(),
     secret: Boolean = false,
     textStyle: androidx.compose.ui.text.TextStyle = LocalTextStyle.current,
+    next: (() -> Unit)? = null,
     update: (String) -> Unit,
 ) {
     OutlinedTextField(
@@ -115,8 +130,10 @@ fun Input(
             KeyboardOptions(
                 keyboardType =
                     if (num) KeyboardType.Decimal
-                    else if (secret) KeyboardType.Password else KeyboardType.Text
+                    else if (secret) KeyboardType.Password else KeyboardType.Text,
+                imeAction = if (next == null) ImeAction.Unspecified else ImeAction.Next,
             ),
+        keyboardActions = KeyboardActions(onNext = next?.let { go -> { go() } }),
         visualTransformation =
             if (secret) PasswordVisualTransformation() else VisualTransformation.None,
     )
@@ -201,8 +218,9 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
     }
 }
 
+/** Steps through days. [last] is the latest one that can be chosen. */
 @Composable
-fun DateStrip(day: LocalDate, move: (LocalDate) -> Unit) {
+fun DateStrip(day: LocalDate, last: LocalDate? = null, move: (LocalDate) -> Unit) {
     Liner {
         IconButton({ move(day.minusDays(1)) }) {
             Icon(Icons.Default.KeyboardArrowLeft, "Previous day")
@@ -214,7 +232,9 @@ fun DateStrip(day: LocalDate, move: (LocalDate) -> Unit) {
                 fontWeight = FontWeight.Bold,
             )
         }
-        IconButton({ move(day.plusDays(1)) }) { Icon(Icons.Default.KeyboardArrowRight, "Next day") }
+        IconButton({ move(day.plusDays(1)) }, enabled = last == null || day < last) {
+            Icon(Icons.Default.KeyboardArrowRight, "Next day")
+        }
     }
 }
 
@@ -274,6 +294,16 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
         } catch (_: Exception) {
             unreadableSnapshot = raw
             loadFailed = true
+        }
+    }
+    LaunchedEffect(data != null) {
+        val opened = data ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val copy = recoverySnapshotFile(c).takeIf { it.baseFile.isFile }?.readFully()?.decodeToString()
+                val drafts = draftPrefs(c).all.values.map { it.toString() }
+                FoodPhotos.clean(c, drafts + encode(opened) + listOfNotNull(copy))
+            }
         }
     }
     val d =
@@ -468,39 +498,10 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                 ) {
                     Heading("Add to Kitchen")
                     Action("New recipe") { createFood(true) }
-                    OutlinedButton(
-                        { createFood(false) },
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = ControlShape,
-                    ) {
-                        Text("New ingredient")
-                    }
-                    OutlinedButton(
-                        { createFood(false, true) },
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = ControlShape,
-                    ) {
-                        Text("Scan nutrition label")
-                    }
+                    SecondAction("New ingredient") { createFood(false) }
+                    SecondAction("Scan nutrition label") { createFood(false, true) }
                 }
             }
-        "reading" -> {
-            Sheet("Manual readings", dismiss) {
-                HealthPanel(d, date, { next -> save(next) { dismiss() } }, true)
-            }
-            return
-        }
-        "sleep" -> {
-            val leave = {
-                // Refresh sleep may have found a newer reading than the Diary holds.
-                diaryHealth.resume()
-                dismiss()
-            }
-            Sheet("Sleep", leave) {
-                DiarySleepPage(d, date, { leave(); healthSetup.connect() }) { next -> save(next) { leave() } }
-            }
-            return
-        }
         "entry destination" -> {
             val action = checkNotNull(transfer)
             Sheet(if (action.duplicate) "Copy to" else "Move to", dismiss) {
@@ -581,8 +582,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                             tab = it
                         },
                         {
-                            if (tab == 1) sheet = "kitchen"
-                            else if (tab == 3) sheet = "reading" else add()
+                            if (tab == 1) sheet = "kitchen" else add()
                         },
                     )
                 // The tabs clear the phone's navigation bar themselves. Without them the page must.
@@ -678,6 +678,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                             now.toLocalDate().minusDays(1) -> "Yesterday"
                                             else -> "Diary"
                                         }
+                                    else if (tab == 3) "Health Connect"
                                     else tabs[tab]
                                 Text(
                                     title,
@@ -768,7 +769,9 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                         },
                                     )
                                 "Food label" ->
-                                    FoodEditor(chosen, scanning && chosen == null, d.foods, guard) { f ->
+                                    FoodEditor(
+                                        chosen, scanning && chosen == null, d.foods, guard, d.skipPhotoOffer != true,
+                                    ) { f ->
                                         if (d.foods.any { it.key == f.key }) say("Already in your Kitchen")
                                         persistIngredient(f) {
                                             tab = 1
@@ -778,7 +781,9 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                     }
                                 "Recipe",
                                 "Food" -> {
-                                    val f = chosen!!
+                                    // Changing the icon updates the saved food behind this page.
+                                    val saved = d.foods.firstOrNull { it.key == chosen!!.key }
+                                    val f = saved ?: chosen!!
                                     Detail(
                                         d,
                                         f,
@@ -789,10 +794,12 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                             page = "Add to diary"
                                         },
                                         { copy ->
+                                            chosen = f
                                             replacing = !copy
                                             page = if (f.recipe) "Build recipe" else "Food label"
                                         },
                                         { save(d.deleteRecipe(f.key)) { close() } },
+                                        if (saved == null) null else ({ icon -> save(d.withIcon(f.key, icon)) }),
                                     )
                                 }
                                 else ->
@@ -831,10 +838,8 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                         2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, scroll,
                                             reportSection, reportsFromActivity)
                                         3 -> {
-                                            DateStrip(date) { selectDate(it) }
-                                            DayReadings(d, date, now, diaryHealth) { sheet = "sleep" }
-                                            HealthConnection(d.health, healthSetup)
-                                            key(date) { HealthPanel(d, date, commit) }
+                                            HealthConnection(d.health, healthSetup, diaryHealth)
+                                            ManualReadings(d, date, now.toLocalDate(), commit)
                                         }
                                         4 -> Settings(
                                             d,

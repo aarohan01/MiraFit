@@ -1,6 +1,9 @@
 package dev.mirafit
 
+import com.google.gson.Gson
+import com.google.gson.JsonParser
 import java.security.SecureRandom
+import java.util.Base64
 import javax.crypto.*
 import javax.crypto.spec.*
 
@@ -17,11 +20,30 @@ internal fun cipher(pass: String, salt: ByteArray, iv: ByteArray, mode: Int): Ci
 private const val MEAL_BACKUP_KIND = "MF01"
 private const val RECOVERY_COPY_KIND = "MFR1"
 
-fun backup(d: Diary, pass: String): ByteArray =
-    encryptDiarySnapshot(encode(d.copy(health = emptyMap())), pass, MEAL_BACKUP_KIND)
+private class BackupPhotos(val photos: Map<String, String>? = null)
 
-internal fun encryptedRecoveryCopy(raw: String, pass: String): ByteArray =
-    encryptDiarySnapshot(raw, pass, RECOVERY_COPY_KIND)
+/** Puts food photos beside the diary they belong to. Older versions of MiraFit ignore them. */
+private fun withPhotos(json: String, photos: Map<String, ByteArray>): String {
+    if (photos.isEmpty()) return json
+    // A diary that cannot be read is still exported as it is.
+    val tree = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull() ?: return json
+    val stored = photos.mapValues { Base64.getEncoder().encodeToString(it.value) }
+    tree.add("photos", Gson().toJsonTree(stored))
+    return tree.toString()
+}
+
+private fun photosIn(json: String): Map<String, ByteArray> =
+    Gson().fromJson(json, BackupPhotos::class.java).photos.orEmpty()
+        .mapValues { Base64.getDecoder().decode(it.value) }
+
+fun backup(d: Diary, pass: String, photos: Map<String, ByteArray> = emptyMap()): ByteArray =
+    encryptDiarySnapshot(withPhotos(encode(d.copy(health = emptyMap())), photos), pass, MEAL_BACKUP_KIND)
+
+internal fun encryptedRecoveryCopy(
+    raw: String,
+    pass: String,
+    photos: Map<String, ByteArray> = emptyMap(),
+): ByteArray = encryptDiarySnapshot(withPhotos(raw, photos), pass, RECOVERY_COPY_KIND)
 
 private fun encryptDiarySnapshot(json: String, pass: String, kind: String): ByteArray {
     val rng = SecureRandom()
@@ -42,24 +64,29 @@ private fun decryptDiarySnapshot(bytes: ByteArray, pass: String, kind: String): 
     return decrypt.doFinal(bytes, 32, bytes.size - 32).decodeToString()
 }
 
-fun restore(bytes: ByteArray, pass: String, d: Diary): Diary =
-    decode(decryptDiarySnapshot(bytes, pass, MEAL_BACKUP_KIND)).copy(health = d.health)
+/** [keepPhotos] receives the photos in the backup once its diary proves readable. */
+fun restore(
+    bytes: ByteArray,
+    pass: String,
+    d: Diary,
+    keepPhotos: (Map<String, ByteArray>) -> Unit = {},
+): Diary {
+    val json = decryptDiarySnapshot(bytes, pass, MEAL_BACKUP_KIND)
+    return decode(json).copy(health = d.health).also { keepPhotos(photosIn(json)) }
+}
 
 internal fun recoverDiaryBackup(
     bytes: ByteArray,
     pass: String,
     localHealth: Map<String, Reading>,
+    keepPhotos: (Map<String, ByteArray>) -> Unit = {},
 ): Diary {
     val kind = bytes.take(4).toByteArray().decodeToString()
-    return when (kind) {
-        MEAL_BACKUP_KIND ->
-            decode(decryptDiarySnapshot(bytes, pass, kind)).copy(health = localHealth)
-        RECOVERY_COPY_KIND ->
-            decode(decryptDiarySnapshot(bytes, pass, kind)).let {
-                it.copy(health = localHealth + it.health)
-            }
-        else -> error("Unsupported backup file")
-    }
+    require(kind == MEAL_BACKUP_KIND || kind == RECOVERY_COPY_KIND) { "Unsupported backup file" }
+    val json = decryptDiarySnapshot(bytes, pass, kind)
+    val diary = decode(json)
+    keepPhotos(photosIn(json))
+    return diary.copy(health = if (kind == MEAL_BACKUP_KIND) localHealth else localHealth + diary.health)
 }
 
 fun csv(d: Diary): String {

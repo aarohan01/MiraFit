@@ -2,9 +2,15 @@ package dev.mirafit
 
 import java.time.LocalDate
 
+/** The amount to start from: usually 100 g, or one of what people count, such as an egg or a cup. */
 fun Food.standard(): Portion {
     val u = units.keys.first()
-    return Portion(key, if (!recipe && u in listOf("g", "ml")) units.getValue(u) else 1.0, u)
+    return when {
+        !recipe -> Portion(key, if (u in listOf("g", "ml")) units.getValue(u) else 1.0, u)
+        u in unitChoices() -> Portion(key, 1.0, u)
+        "g" in units -> Portion(key, 100.0, "g")
+        else -> Portion(key, 1.0, "batch")
+    }
 }
 
 fun Diary.addMeal(day: LocalDate, category: Int, parts: List<Portion>): Diary {
@@ -149,7 +155,7 @@ fun Diary.reviseForFuture(original: Food?, version: Food): Diary {
             if (changed) {
                 val historical = parent.units["g"]
                 val g =
-                    if (parent.note.contains("estimated ingredient weight"))
+                    if (parent.weightIsEstimated)
                         next.estimatedWeight(parts)
                     else historical
                 val refreshed =
@@ -161,7 +167,7 @@ fun Diary.reviseForFuture(original: Food?, version: Food): Diary {
                             parent.units.keys.first(),
                             g,
                         )
-                        .copy(note = parent.note)
+                        .copy(note = parent.note, icon = parent.icon)
                 nextVersions[parent.key] = refreshed
                 next =
                     next.copy(
@@ -175,5 +181,5 @@ fun Diary.reviseForFuture(original: Food?, version: Food): Diary {
     nextVersions.keys.reversed().forEach { key ->
         if (next.foods.any { it.key == key && !it.deleted }) next = next.deleteRecipe(key)
     }
-    return next.validate()
+    return next.copy(foods = next.foods.withRecipeWeights()).validate()
 }

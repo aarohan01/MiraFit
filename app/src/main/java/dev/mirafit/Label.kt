@@ -99,7 +99,11 @@ private fun describe(column: LabelColumn) =
         .joinToString(" · ")
 
 @Composable
-fun LabelScanner(autoOpen: Boolean = false, apply: (LabelDraft, Boolean) -> Unit) {
+internal fun LabelScanner(
+    autoOpen: Boolean = false,
+    packagePhoto: (String) -> Unit = {},
+    apply: (LabelDraft, Boolean) -> Unit,
+) {
     val c = LocalContext.current
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
@@ -136,6 +140,8 @@ fun LabelScanner(autoOpen: Boolean = false, apply: (LabelDraft, Boolean) -> Unit
         message = "Reading on this phone…"
         scope.launch {
             try {
+                // The front of the package can also become the ingredient's icon.
+                if (front) withContext(Dispatchers.IO) { FoodPhotos.keep(c, uri) }?.let(packagePhoto)
                 use(withContext(Dispatchers.IO) { readLabel(c, uri) })
             } catch (e: Exception) {
                 message = "Could not read this image. Try another photo or enter values manually."

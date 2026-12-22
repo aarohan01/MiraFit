@@ -24,6 +24,7 @@ data class RecipeDraft(
     val weight: String,
     val parts: List<Portion>,
     val foods: List<Food>,
+    val icon: String? = null,
 )
 
 fun draftKey(base: Food?, replace: Boolean) =
@@ -50,18 +51,22 @@ fun clearDraft(c: Context, key: String) {
     draftPrefs(c).edit().remove(key).apply()
 }
 
-/** What the builder starts from: the saved recipe, a copy of it, or an empty one. */
+/**
+ * What the builder starts from: the saved recipe, a copy of it, or an empty one. An estimated weight
+ * stays blank, so it follows the ingredients.
+ */
 private fun startingDraft(base: Food?, replace: Boolean) =
     RecipeDraft(
         base?.let { if (replace) it.name else it.name + " copy" }.orEmpty(),
         base?.units?.values?.first()?.f() ?: "1",
-        base?.units?.get("g")?.f().orEmpty(),
+        base?.takeIf { !it.weightIsEstimated }?.units?.get("g")?.f().orEmpty(),
         base?.parts.orEmpty(),
         emptyList(),
+        base?.icon,
     )
 
 private fun RecipeDraft.differsFrom(start: RecipeDraft) =
-    name != start.name || count != start.count || weight != start.weight || parts != start.parts
+    name != start.name || weight != start.weight || parts != start.parts || icon != start.icon
 
 /** Recipe changes that were left without saving. [base] is null for a new recipe. */
 data class UnsavedRecipe(val base: Food?, val replace: Boolean, val draft: RecipeDraft)
@@ -138,7 +143,10 @@ fun RecipeEditor(
     val initial = remember(k) { readDraft(c, k, original) }
     val start = remember(k) { startingDraft(base, replace) }
     var name by remember(k) { mutableStateOf((initial ?: start).name) }
-    var count by remember(k) { mutableStateOf((initial ?: start).count) }
+    // Recipes used to be split into servings. A saved recipe keeps its own, for the meals logged with it.
+    val count = (initial ?: start).count
+    val unit = base?.units?.keys?.first() ?: "serving"
+    var icon by remember(k) { mutableStateOf((initial ?: start).icon) }
     var weight by remember(k) { mutableStateOf((initial ?: start).weight) }
     var parts by remember(k) { mutableStateOf((initial ?: start).parts) }
     val staged =
@@ -160,7 +168,8 @@ fun RecipeEditor(
     var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
     var editIndex by remember { mutableIntStateOf(-1) }
     var discard by remember { mutableStateOf(false) }
-    var showYield by remember { mutableStateOf(false) }
+    var showWeight by remember { mutableStateOf(false) }
+    var offering by remember { mutableStateOf(false) }
     var showMacros by remember { mutableStateOf(false) }
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
     val focus = LocalFocusManager.current
@@ -171,10 +180,22 @@ fun RecipeEditor(
         search = false
         query = ""
     }
+    fun openSearch() {
+        typing = true
+        search = true
+    }
+    // A new recipe starts with its name, and Enter moves on to the ingredients.
+    val nameField = remember { FocusRequester() }
+    LaunchedEffect(k) {
+        if (base == null && name.isBlank()) {
+            nameField.requestFocus()
+            keyboard?.show()
+        }
+    }
     fun openQuantity(index: Int, f: Food, p: Portion) {
         typing = false
         editIndex = index
-        editing = f to p
+        editing = f to f.offered(p)
     }
     fun openNew(page: Int) {
         typing = false
@@ -194,7 +215,7 @@ fun RecipeEditor(
                 parts = parts.toMutableList().apply { add(i.coerceAtMost(size), p) }
         }
     }
-    val draft = RecipeDraft(name, count, weight, parts, staged.values.toList())
+    val draft = RecipeDraft(name, count, weight, parts, staged.values.toList(), icon)
     val unsaved = draft.differsFrom(start)
     LaunchedEffect(draft) { if (unsaved) writeDraft(c, k, draft) else clearDraft(c, k) }
     val guard = remember { LeaveGuard() }
@@ -241,7 +262,7 @@ fun RecipeEditor(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                FoodEditor(null, nested == 2, original.foods, guard) { f ->
+                FoodEditor(null, nested == 2, original.foods, guard, original.skipPhotoOffer != true) { f ->
                     persist(f) {
                         add(f, f.standard())
                         nested = 0
@@ -256,20 +277,16 @@ fun RecipeEditor(
         return
     }
     val estimated = runCatching { d.estimatedWeight(parts) }.getOrNull()
-    val servings = count.toDoubleOrNull()
+    val mass = if (weight.isBlank()) estimated else weight.toDoubleOrNull()?.takeIf { it.positive() }
     val ready =
         runCatching {
-                require(parts.isNotEmpty() && name.isNotBlank() && servings != null)
-                val mass = if (weight.isBlank()) estimated else weight.toDouble()
-                d.recipe(name, parts, servings!!, "serving", mass).let {
-                    if (weight.isBlank() && mass != null)
-                        it.copy(note = "Saved recipe · estimated ingredient weight")
-                    else it
-                }
+                require(parts.isNotEmpty() && name.isNotBlank() && (weight.isBlank() || mass != null))
+                d.recipe(name, parts, count.toDoubleOrNull()?.takeIf { it.positive() } ?: 1.0, unit, mass)
+                    .copy(icon = icon)
+                    .let { if (weight.isBlank() && mass != null) it.withEstimatedNote() else it }
             }
             .getOrNull()
     val total = runCatching { parts.map { d.calc(it) }.total() }.getOrNull()
-    val per = total?.let { it * (1.0 / (servings?.takeIf { n -> n.positive() } ?: 1.0)) }
     editing?.let { (f, p) ->
         Column(
             Modifier.fillMaxSize().enterMotion("quantity"),
@@ -300,31 +317,51 @@ fun RecipeEditor(
         }
         return
     }
-    if (showYield)
+    if (showWeight)
         AlertDialog(
-            onDismissRequest = { showYield = false },
-            title = { Text("Servings & weight") },
+            onDismissRequest = { showWeight = false },
+            title = { Text("Total weight") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Input("Number of servings", count, true) { count = it }
-                    Input("Finished edible grams (optional)", weight, true) { weight = it }
-                    if (estimated != null)
-                        Hint(
-                            "Estimated ingredient weight: " +
-                                estimated.shown() +
-                                " g. Actual cooked weight can differ."
-                        )
+                    Input("Finished food (g)", weight, true) { weight = it }
+                    Hint(
+                        if (estimated != null)
+                            "The ingredients weigh about " + whole(estimated) +
+                                " g together, counting 1 mL as 1 g. Leave this empty to use that. " +
+                                "Cooking changes the weight, so weigh the finished food for exact calories."
+                        else if (parts.isEmpty()) "Add ingredients, and MiraFit adds up their weight."
+                        else
+                            "An ingredient has no weight, so MiraFit can’t add them up. Weigh the finished food to log it in grams. Without a weight you can log a part of the recipe, such as ½."
+                    )
                 }
             },
-            confirmButton = { TextButton({ showYield = false }) { Text("Done") } },
+            confirmButton = { TextButton({ showWeight = false }) { Text("Done") } },
         )
-    if (showMacros && per != null)
+    if (showMacros && total != null)
         AlertDialog(
             onDismissRequest = { showMacros = false },
             title = { Text("All nutrients") },
-            text = { Nutrients(perServing(d, parts, servings), "Per serving") },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Nutrients(parts.map { d.calc(it) }.text(), "Recipe total")
+                    if (mass != null) Nutrients(parts.map { d.calc(it) * (100.0 / mass) }.text(), "Per 100 g")
+                }
+            },
             confirmButton = { TextButton({ showMacros = false }) { Text("Done") } },
         )
+    fun save(photo: String?) =
+        submit(staged.values.toList(), ready!!.copy(icon = photo)) {
+            clearDraft(c, k)
+            close()
+        }
+    if (offering && ready != null)
+        PhotoOffer(null, { offering = false }) { photo ->
+            offering = false
+            save(photo)
+        }
     Column(
         Modifier.fillMaxSize().padding(bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -371,15 +408,20 @@ fun RecipeEditor(
                     )
                     return@Column
                 }
-                Input(
-                    "Name",
-                    name,
-                    textStyle =
-                        MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
-                ) {
-                    name = it
+                Liner {
+                    EditablePicture(icon, remember(name) { foodIcon(name, true) }, 56) { icon = it }
+                    Input(
+                        "Name",
+                        name,
+                        m = Modifier.weight(1f).focusRequester(nameField),
+                        textStyle =
+                            MaterialTheme.typography.headlineSmall.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                        next = ::openSearch,
+                    ) {
+                        name = it
+                    }
                 }
                 Liner {
                     Text(
@@ -416,7 +458,7 @@ fun RecipeEditor(
                                                 else "View ingredients"
                                             )
                                     }
-                                    PortionChip(p, f) { openQuantity(i, f, p) }
+                                    PortionChip(f.offered(p), f) { openQuantity(i, f, p) }
                                 }
                             }
                         }
@@ -426,19 +468,21 @@ fun RecipeEditor(
                 }
                 Panel {
                     Liner {
-                        Column(Modifier.weight(1f).clickable { showYield = true }) {
-                            Text("Servings & weight", fontWeight = FontWeight.Bold)
+                        Column(Modifier.weight(1f).clickable { showWeight = true }) {
+                            Text("Total weight", fontWeight = FontWeight.Bold)
                             Hint(
-                                count +
-                                    (if (servings == 1.0) " serving · " else " servings · ") +
-                                    if (weight.isNotBlank()) weight + " g finished"
-                                    else
-                                        estimated?.let { it.shown() + " g estimated" }
-                                            ?: "Weight optional"
+                                when {
+                                    weight.isNotBlank() -> weight + " g"
+                                    estimated != null -> "About " + whole(estimated) + " g, from the ingredients"
+                                    parts.isEmpty() -> "Added up from the ingredients"
+                                    else -> "Weigh the finished food to log it in grams"
+                                }
                             )
+                            if (weight.isNotBlank() && weight == start.weight && parts != start.parts)
+                                Hint("The ingredients changed. Check that this weight is still right.")
                         }
-                        IconButton({ showYield = true }) {
-                            Icon(Icons.Default.KeyboardArrowRight, "Change yield")
+                        IconButton({ showWeight = true }) {
+                            Icon(Icons.Default.KeyboardArrowRight, "Change total weight")
                         }
                     }
                 }
@@ -467,10 +511,7 @@ fun RecipeEditor(
                     Row(
                         Modifier.weight(1f)
                             .clip(ControlShape)
-                            .clickable {
-                                typing = true
-                                search = true
-                            }
+                            .clickable(onClick = ::openSearch)
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -481,19 +522,21 @@ fun RecipeEditor(
                     IconButton({ openNew(2) }) { Glyph(R.drawable.ic_scan, "Scan label", 22) }
                 }
             }
-            if (per != null)
+            if (total != null)
                 Liner {
                     Column(Modifier.weight(1f)) {
-                        Hint(if (servings == 1.0) "Recipe total" else "Per serving")
+                        Hint("Recipe total")
                         Text(
-                            kcalText(per.kcal),
+                            kcalText(total.kcal),
                             fontSize = 23.sp,
                             fontWeight = FontWeight.Bold,
                         )
+                        if (mass != null && parts.isNotEmpty())
+                            Hint(kcalText(total.kcal * 100 / mass) + " per 100 g")
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            grams(per.knownProtein) + " protein",
+                            grams(total.knownProtein) + " protein",
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold,
                         )
@@ -504,26 +547,17 @@ fun RecipeEditor(
                 val missing = buildList {
                     if (parts.isEmpty()) add("an ingredient")
                     if (name.isBlank()) add("a name")
-                    if (servings?.positive() != true) add("the number of servings")
                 }
                 Hint(
-                    if (missing.isEmpty()) "Check the servings and weight."
+                    if (missing.isEmpty()) "Check the total weight."
                     else "Still needed: " + missing.joinToString() + "."
                 )
             }
             Action("Save recipe", ready != null) {
-                submit(staged.values.toList(), ready!!) {
-                    clearDraft(c, k)
-                    close()
-                }
+                if (original.skipPhotoOffer != true && icon == null && !replace) offering = true else save(icon)
             }
         }
     }
-}
-
-private fun perServing(d: Diary, parts: List<Portion>, servings: Double?): NutritionText {
-    val share = 1.0 / (servings?.takeIf { it.positive() } ?: 1.0)
-    return parts.map { d.calc(it) * share }.text()
 }
 
 private fun ingredientCount(parts: List<Portion>) =
@@ -553,7 +587,7 @@ private fun IngredientPicker(
             }
         GroupedFoodResults(groups, query) { f, _ ->
             val i = parts.indexOfFirst { it.food == f.key }
-            val p = parts.getOrNull(i) ?: d.suggestedPortion(f)
+            val p = parts.getOrNull(i)?.let(f::offered) ?: d.suggestedPortion(f)
             FoodSearchRow(
                 f,
                 p,
@@ -574,7 +608,7 @@ private fun IngredientPicker(
                 val f = d.food(p.food)
                 key(i, p.food) {
                     SwipeRow(remove = { remove(i) }) {
-                        FoodSearchRow(f, p, { openQuantity(i, f, p) }, { remove(i) }, true)
+                        FoodSearchRow(f, f.offered(p), { openQuantity(i, f, p) }, { remove(i) }, true)
                     }
                 }
             }

@@ -22,9 +22,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Period
@@ -285,68 +282,6 @@ internal fun savedHealthSample(
     return HealthSample(value, day, source)
 }
 
-internal fun lastSavedMetric(
-    history: Map<String, Reading>,
-    metric: HealthMetric,
-    today: LocalDate,
-): HealthSample? =
-    history.entries
-        .asSequence()
-        .mapNotNull { (day, reading) ->
-            val date = LocalDate.parse(day)
-            if (date.isAfter(today)) null else savedHealthSample(reading, metric, date)
-        }
-        .maxByOrNull { it.day }
-
-/** Live readings for a screen. Reads recent days alone when Android denies the older ones. */
-private suspend fun readHealthTimeline(
-    context: Context,
-    start: LocalDate,
-    end: LocalDate,
-    metrics: Set<HealthMetric>,
-): HealthTimeline {
-    val timeline = loadHealthTimeline(context, start, end, metrics, burnSoFar = true)
-    val recent = LocalDate.now().minusDays(29)
-    if (timeline.failed.isEmpty() || start >= recent || end < recent || hasHealthHistoryAccess(context))
-        return timeline
-    val retry = loadHealthTimeline(context, recent, end, timeline.failed, burnSoFar = true)
-    return timeline.copy(samples = timeline.samples + retry.samples, failed = retry.failed)
-}
-
-@Composable
-internal fun rememberHealthTimeline(
-    start: LocalDate,
-    end: LocalDate,
-    metrics: Set<HealthMetric>,
-    refresh: Int = 0,
-): HealthTimeline {
-    val context = LocalContext.current
-    val owner = LocalLifecycleOwner.current
-    var resume by remember { mutableIntStateOf(0) }
-    DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) resume++
-        }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
-    }
-    val access = remember(context, refresh, resume) { healthAccess(context) }
-    val waiting =
-        remember(access, metrics, refresh, resume) {
-            HealthTimeline(
-                access,
-                checkedAt = if (metrics.none(access::canRead)) LocalDateTime.now() else null,
-            )
-        }
-    if (waiting.checkedAt != null) return waiting
-    return key(start, end, metrics, access) {
-        produceState(waiting, refresh, resume) {
-            value = waiting
-            value = readHealthTimeline(context, start, end, metrics)
-        }.value
-    }
-}
-
 internal fun HealthTimeline.missing(metric: HealthMetric): String =
     when {
         !access.available -> "Health Connect unavailable"
@@ -354,7 +289,6 @@ internal fun HealthTimeline.missing(metric: HealthMetric): String =
         checkedAt == null || metric in pending -> "Checking for readings…"
         metric in failed -> "Couldn’t read data"
         metric == HealthMetric.SLEEP -> "No sleep synced"
-        metric == HealthMetric.WORKOUT -> "No workout calorie data"
         else -> "No readings"
     }
 
@@ -366,54 +300,55 @@ internal fun HealthMetric.display(value: Double): String =
     } else if (this == HealthMetric.WEIGHT) value.f() + unit
     else whole(value) + unit
 
+private const val SYNCED_DAYS = 30L
+
+/** The link to Health Connect: its state, syncing, import, and permissions. */
 @Composable
-internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup) {
+internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup, pages: HealthPages) {
     val context = LocalContext.current
-    val now = LocalDate.now()
-    var refresh by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
     var settingsError by remember { mutableStateOf(false) }
-    val current =
-        rememberHealthTimeline(now.minusDays(29), now, HealthMetric.entries.toSet(), refresh)
-    val connection = current.access
+    var syncing by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
+    val from = today.minusDays(SYNCED_DAYS - 1)
+    val metrics = remember { HealthMetric.entries.toSet() - HealthMetric.WORKOUT }
+    val recent = pages.timeline(from, today, metrics)
+    val access = setup.access
     val need = setup.need(history)
     val ready = setup.step == null
+    fun sync() {
+        scope.launch {
+            syncing = true
+            try {
+                pages.load(from, today, metrics, force = true)
+            } finally {
+                syncing = false
+            }
+        }
+    }
     Panel {
-        Heading("Health Connect")
-        Text(connection.label, fontWeight = FontWeight.Bold)
-        Hint(
-            current.checkedAt
-                ?.let { "Last checked " + it.shown() } ?: "Checking access and readings…"
-        )
-        if (connection.available) {
-            if (need == HealthNeed.NONE)
-                OutlinedButton(setup::connect, enabled = ready, shape = ControlShape) { Text(need.action) }
-            else Action(need.action, ready, setup::connect)
-            Hint("Fills in missing days and keeps the readings you already saved or entered.")
+        Column {
+            Text(access.label, fontWeight = FontWeight.Bold)
+            recent.checkedAt?.takeIf { it > LocalDateTime.MIN }?.let { Hint("Last synced " + it.shown()) }
         }
-        Liner {
-            TextButton(
-                { settingsError = !openHealthPermissions(context) },
-                enabled = connection.available,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("Manage permissions")
+        if (need == HealthNeed.ACCESS) Hint("Access is off for " + missingNames(setup.missing) + ".")
+        if (recent.failed.isNotEmpty())
+            Hint(
+                "Could not read " + recent.failed.joinToString { it.title.lowercase() } +
+                    ". Open Zepp so it syncs, then try again."
+            )
+        if (access.available) {
+            val syncText = if (syncing) "Syncing…" else "Sync now"
+            if (need == HealthNeed.NONE) {
+                Action(syncText, !syncing, ::sync)
+                SecondAction(need.action, ready, setup::connect)
+            } else {
+                Action(need.action, ready, setup::connect)
+                if (access.granted.isNotEmpty()) SecondAction(syncText, !syncing, ::sync)
             }
-            TextButton({ refresh++ }, enabled = current.checkedAt != null) { Text("Refresh") }
-        }
-        if (settingsError) Hint("Open Health Connect in Android Settings to change access.")
-        HealthMetric.entries.forEach { metric ->
-            HorizontalDivider()
-            val live = current.samples[metric]?.maxByOrNull { it.day }
-            val saved = remember(history, metric, now) { lastSavedMetric(history, metric, now) }
-            val sample = listOfNotNull(live, saved).maxByOrNull { it.day }
-            Column {
-                if (sample == null) NameAndValue(metric.title, "—")
-                else {
-                    NameAndValue(metric.title, metric.display(sample.value))
-                    Hint(sample.day.shown() + " · " + sample.source + if (sample == live) "" else " · Saved")
-                }
-                if (live == null && connection.available) Hint(current.missing(metric))
-            }
+            SecondAction("Manage permissions") { settingsError = !openHealthPermissions(context) }
+            if (settingsError) Hint("Open Health Connect in Android Settings to change access.")
+            Hint("Import fills in missing days and keeps the readings you already saved or typed.")
         }
     }
 }

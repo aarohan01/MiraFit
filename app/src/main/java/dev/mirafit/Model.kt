@@ -140,6 +140,8 @@ data class Food(
     val deleted: Boolean = false,
     // A USDA reference used in the diary or a recipe can exist without a Kitchen listing.
     val catalogOnly: Boolean = false,
+    // A built-in icon's name or a photo's id. Without one, the name decides.
+    val icon: String? = null,
 ) {
     val recipe
         get() = parts.isNotEmpty()
@@ -203,6 +205,7 @@ data class Diary(
     val hideDiaryWeek: Boolean? = null,
     val excludedReportDays: Set<String>? = null,
     val reportDates: String? = null,
+    val skipPhotoOffer: Boolean? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget
@@ -246,7 +249,7 @@ data class Diary(
         require(
             parts.isNotEmpty() &&
                 count.positive() &&
-                unit !in listOf("batch", "g") &&
+                unit !in listOf("batch", "g", "oz") &&
                 foods.none { it.key == key }
         ) {
             "Add ingredients and a valid yield"
@@ -254,6 +257,7 @@ data class Diary(
         val units = linkedMapOf(unit to count, "batch" to 1.0)
         if (grams != null) units["g"] = grams
         return Food(key, name.trim(), parts.map { calc(it) }.total(), units, parts, "Saved recipe")
+            .withPortions()
             .also { it.check() }
     }
 

@@ -36,13 +36,18 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -50,12 +55,24 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
+/** One reading. [note] says what is special about its day, and [source] names the app it came from. */
 internal data class ChartValue(
     val day: LocalDate,
     val value: Double,
-    val detail: String? = null,
+    val source: String? = null,
     val markerOnly: Boolean = false,
+    val note: String? = null,
 )
+
+/** Where the shown readings came from. One name is enough when they all share it. */
+internal fun chartSources(points: List<Pair<String, String?>>): String? {
+    val known = points.mapNotNull { (name, source) -> source?.let { name to it } }
+    return when (known.map { it.second }.distinct().size) {
+        0 -> null
+        1 -> "Source: " + known.first().second
+        else -> "Sources: " + known.joinToString { (name, source) -> "$source (${name.lowercase()})" }
+    }
+}
 
 /** A line of moving averages, or without one, the [mean] of the whole period drawn as a flat line. */
 internal data class ChartAverage(val mean: Double, val line: List<ChartValue> = emptyList()) {
@@ -212,11 +229,25 @@ private fun averageTint(color: Color): Color = lerp(color, MaterialTheme.colorSc
 
 private data class ChartFigure(val name: String, val value: String, val color: Color, val line: Boolean = false)
 
+/** Splits "2,050 kcal" into its number and its unit. Texts such as "7h 15m" stay whole. */
+private val numberAndUnit = Regex("(-?[\\d.,]+)( (?:kcal|kg|g))")
+
+/** Every chart uses one size for its numbers. The unit is smaller, so three of them fit in a row. */
+@Composable
+private fun figureText(value: String): AnnotatedString {
+    val (number, unit) = numberAndUnit.matchEntire(value)?.destructured ?: return AnnotatedString(value)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    return buildAnnotatedString {
+        append(number)
+        withStyle(SpanStyle(muted, 13.sp, FontWeight.Normal)) { append(unit) }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChartFigures(figures: List<ChartFigure>) {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         figures.forEach { figure ->
@@ -230,15 +261,42 @@ private fun ChartFigures(figures: List<ChartFigure>) {
                         style = MaterialTheme.typography.labelMedium)
                 }
                 Text(
-                    figure.value,
-                    style = if (figures.size > 2) MaterialTheme.typography.titleMedium
-                        else MaterialTheme.typography.titleLarge,
+                    figureText(figure.value),
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
             }
         }
     }
 }
+
+/** The average of the whole period stands out a little from the comparison that follows it. */
+@Composable
+private fun PeriodSummary(average: String?, change: String?) {
+    if (average == null && change == null) return
+    val ink = MaterialTheme.colorScheme.onSurface
+    Text(
+        buildAnnotatedString {
+            if (average != null) withStyle(SpanStyle(ink, fontFamily = dmMedium)) { append(average) }
+            if (average != null && change != null) append(" · ")
+            change?.let { append(if (average == null) it.replaceFirstChar(Char::uppercase) else it) }
+        },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+    )
+}
+
+/** The chart's dashed goal line, named below the graph. */
+@Composable
+private fun GoalKey(text: String, color: Color) =
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(18.dp, 2.dp)) {
+            drawLine(color, Offset(0f, center.y), Offset(size.width, center.y), 1.5.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
+        }
+        Hint(text)
+    }
 
 @Composable
 internal fun ReportChart(
@@ -249,7 +307,6 @@ internal fun ReportChart(
     label: (Double) -> String,
     empty: String,
     target: Double? = null,
-    targetName: String = "Current goal",
     scaleFromZero: Boolean = true,
     monthLabels: Boolean = false,
     monthlyValues: Boolean = false,
@@ -307,6 +364,7 @@ internal fun ReportChart(
             Hint(empty)
             return@Panel
         }
+        subtitle?.let { Hint(it) }
         if (loading) Hint("Loading earlier readings…")
         ChartSwitchRow(title, tracks, averages.firstOrNull()?.color,
             (if (onlyAverage) emptyList<String>() else visible.map { it.name }) + listOfNotNull(AVERAGE.takeIf { averageOn }),
@@ -316,10 +374,12 @@ internal fun ReportChart(
             return@Panel
         }
         val day = selected?.takeIf { readable }
-        val dayName = day?.format(format)
-        if (dayName != null && (compare || onLine)) Text(dayName, style = MaterialTheme.typography.labelLarge)
         val points = if (onlyAverage || day == null) emptyList()
             else shown.mapNotNull { track -> track.values.firstOrNull { it.day == day }?.let { track to it } }
+        // What is special about the day stands beside its date, away from the sources below the graph.
+        val dayName = day?.let { listOf(it.format(format)) + points.mapNotNull { (_, point) -> point.note }.distinct() }
+            ?.joinToString(" · ")
+        if (dayName != null && (compare || onLine)) Text(dayName, style = MaterialTheme.typography.labelLarge)
         ChartFigures(
             points.map { (track, point) ->
                 ChartFigure(if (compare) track.name else dayName.orEmpty(), label(point.value), track.color)
@@ -341,8 +401,7 @@ internal fun ReportChart(
             val summary = track.summary!!
             val period = if (track.average!!.line.isEmpty() || byMonth) null
                 else "Period average " + label(summary.average)
-            listOfNotNull(period, summary.change).takeIf { it.isNotEmpty() }
-                ?.let { Hint(it.joinToString(" · ").replaceFirstChar(Char::uppercase)) }
+            PeriodSummary(period, summary.change)
         }
         val high = minMax.maxOrNull() ?: 0.0
         val low = minMax.minOrNull() ?: 0.0
@@ -416,10 +475,7 @@ internal fun ReportChart(
                                 Offset(0f, y(value)),
                                 Offset(size.width, y(value)),
                                 1.5.dp.toPx(),
-                                pathEffect =
-                                    androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                                        floatArrayOf(5.dp.toPx(), 4.dp.toPx())
-                                    ),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
                             )
                         }
                         val barCount = if (overlayBars) 1 else shown.count { it.bars }.coerceAtLeast(1)
@@ -566,14 +622,7 @@ internal fun ReportChart(
                 }
             }
         }
-        subtitle?.let { Hint(it) }
-        if (target != null) Hint(targetName + " · " + label(target))
-        val details = points.mapNotNull { (track, point) -> point.detail?.let { track.name to it } } +
-            averaged.mapNotNull { track ->
-                track.average!!.takeIf { !byMonth }?.near(day)?.detail
-                    ?.let { averageName(track, "7-day average") to it }
-            }
-        if (details.map { it.second }.distinct().size == 1) Hint(details.first().second)
-        else details.forEach { (name, detail) -> Hint("$name · $detail") }
+        if (target != null) GoalKey("Goal " + label(target), targetColor)
+        chartSources(points.map { (track, point) -> track.name to point.source })?.let { Hint(it) }
     }
 }

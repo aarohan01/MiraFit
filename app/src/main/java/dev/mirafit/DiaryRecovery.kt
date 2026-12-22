@@ -84,7 +84,8 @@ internal fun RecoveryExportButton(
             scope.launch {
                 try {
                     withContext(Dispatchers.IO) {
-                        val payload = encryptedRecoveryCopy(snapshot(), pass)
+                        val raw = snapshot()
+                        val payload = encryptedRecoveryCopy(raw, pass, FoodPhotos.read(context, raw))
                         checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use {
                             it.write(payload)
                         }
@@ -134,7 +135,9 @@ internal fun DiaryRecovery(raw: String?, retry: () -> Unit, recovered: (Diary) -
                                 checkNotNull(context.contentResolver.openInputStream(uri)).use {
                                     it.readBytes()
                                 }
-                            recoverDiaryBackup(bytes, pass, validLocalHealth(raw))
+                            recoverDiaryBackup(bytes, pass, validLocalHealth(raw)) {
+                                FoodPhotos.restore(context, it)
+                            }
                         }
                     info = "Backup verified."
                 } catch (e: CancellationException) {
