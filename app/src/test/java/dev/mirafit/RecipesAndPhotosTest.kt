@@ -118,8 +118,9 @@ class FoodPicturesTest {
 
     private fun tap(s: String) = ui.reveal(ui.onNodeWithText(s)).performClick()
 
+    /** What is stored now. A new diary is stored with its first change. */
     private fun saved(): Diary =
-        decode(runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().get()!!.json })
+        runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().get() }?.let { decode(it.json) } ?: seed()
 
     private fun newRecipe() {
         ui.onNode(hasText("Kitchen") and hasClickAction()).performClick()
