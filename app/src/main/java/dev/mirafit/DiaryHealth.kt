@@ -168,7 +168,7 @@ internal fun DiaryHealth(
                 }
             }
             if (timeline.samples.values.any { it.isNotEmpty() }) {
-                val checked = timeline.checkedAt?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+                val checked = timeline.checkedAt?.takeIf { it > java.time.LocalDateTime.MIN }?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
                 Hint(if (checked == null) "Health Connect" else "Health Connect · $checked")
             }
         }
@@ -295,7 +295,7 @@ internal fun DayReadings(
             OutlinedButton(openSleep, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = ControlShape) {
                 Text("Log or refresh sleep")
             }
-        timeline.checkedAt?.let {
+        timeline.checkedAt?.takeIf { it > java.time.LocalDateTime.MIN }?.let {
             Hint("Last checked " + it.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)))
         }
     }
