@@ -135,9 +135,6 @@ fun SwipeRow(enabled: Boolean = true, remove: () -> Unit, content: @Composable (
     }
 }
 
-internal fun Modifier.swipeDiaryDay(date: LocalDate, move: (LocalDate) -> Unit): Modifier =
-    horizontalSwipe(date) { right -> move(date.plusDays(if (right) -1 else 1)) }
-
 internal fun Modifier.horizontalSwipe(key: Any, swiped: (right: Boolean) -> Unit): Modifier =
     pointerInput(key) {
         var drag = 0f
@@ -152,55 +149,6 @@ internal fun Modifier.horizontalSwipe(key: Any, swiped: (right: Boolean) -> Unit
             drag += delta
         }
     }
-
-@Composable
-fun Week(d: Diary, date: LocalDate, today: LocalDate, move: (LocalDate) -> Unit) {
-    val start = if (date >= today.minusDays(6)) today.minusDays(6) else date.minusDays(6)
-    val sums = remember(d.log, start) { Report(d, start, start.plusDays(6)).days }
-    val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().semantics { testTag = "Diary week strip" }) {
-        repeat(7) { i ->
-            val day = start.plusDays(i.toLong())
-            val selected = date == day
-            val dayColor = if (selected) c.onPrimaryContainer else c.onBackground
-            Column(
-                Modifier.weight(1f)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(if (selected) c.primaryContainer else Color.Transparent)
-                    .selectable(selected, role = Role.Tab) { move(day) }
-                    .semantics { contentDescription = day.toString() }
-                    .padding(vertical = 7.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    day.format(DateTimeFormatter.ofPattern("EEE")),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = if (selected) dayColor else c.onSurfaceVariant,
-                )
-                Text(day.dayOfMonth.toString(), fontWeight = FontWeight.Bold, color = dayColor)
-                val v = sums[day.toString()]?.kcal ?: 0.0
-                val progress = intakeColor(level(v, d.goal), bar = true)
-                Box(
-                    Modifier.padding(top = 4.dp)
-                        .width(22.dp)
-                        .height(3.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (progress == Color(0xFFEB6000)) Color.White else c.outlineVariant
-                        )
-                ) {
-                    if (v > 0)
-                        Box(
-                            Modifier.fillMaxHeight()
-                                .fillMaxWidth((v / d.goal).coerceIn(.04, 1.0).toFloat())
-                                .background(progress)
-                        )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun MealBadge(i: Int) {
@@ -263,10 +211,12 @@ internal fun RepeatMealsDialog(
 }
 
 @Composable
-fun Daily(
+internal fun Daily(
     d: Diary,
     date: LocalDate,
     now: ZonedDateTime,
+    health: HealthPages,
+    settled: Boolean,
     save: (Diary) -> Unit,
     quick: () -> Unit,
     openHealth: () -> Unit,
@@ -284,7 +234,7 @@ fun Daily(
         RepeatMealsDialog(d, date, category, { repeat = null }, save)
     }
     Overview(d, entries.map { it.n }.total())
-    DiaryHealth(d, date, now, openSleep, openHealth, openReports)
+    DiaryHealth(d, date, now, health, settled, openSleep, openHealth, openReports)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
         TextButton(quick) {

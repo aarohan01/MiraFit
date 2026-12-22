@@ -1,8 +1,6 @@
 package dev.mirafit
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.room.Room
@@ -20,7 +18,7 @@ class FlowTest {
     @Test
     fun newControls() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Open Health").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Open Health").reveal().performClick()
         ui.onNodeWithText("Preview 7 days", substring = true).performScrollTo().assertIsDisplayed()
         text("Settings").performClick()
         text("Open request file").performScrollTo().assertIsDisplayed()
@@ -48,22 +46,7 @@ class FlowTest {
 
     fun tap(s: String) = text(s).reveal().performClick()
 
-    // performScrollTo only moves the nearest scroller, which inside a report is the page swipe.
-    fun SemanticsNodeInteraction.reveal(): SemanticsNodeInteraction {
-        val pages = hasTestTag("Report pages")
-        if (!hasAnyAncestor(pages).matches(fetchSemanticsNode())) return performScrollTo()
-        val screen = ui.onNode(
-            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(pages)
-        )
-        val view = screen.fetchSemanticsNode()
-        val node = fetchSemanticsNode()
-        val middle = node.positionInRoot.y + node.size.height / 2f
-        screen.performSemanticsAction(SemanticsActions.ScrollBy) {
-            it(0f, middle - view.positionInRoot.y - view.size.height / 2f)
-        }
-        ui.waitForIdle()
-        return this
-    }
+    fun SemanticsNodeInteraction.reveal(): SemanticsNodeInteraction = ui.reveal(this)
 
     private fun lastHaptics(): Set<Int> {
         fun views(view: android.view.View): List<android.view.View> = listOf(view) +
@@ -109,7 +92,7 @@ class FlowTest {
     @Test
     fun nutrientNames() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").reveal().performClick()
         plus("Protein oats")
         ui.waitForIdle()
         for (n in listOf("Protein", "Carbohydrates", "Fat", "Fiber")) {
@@ -146,7 +129,7 @@ class FlowTest {
     @Test
     fun navigationAndLog() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").reveal().performClick()
         plus("Protein oats")
         ui.waitForIdle()
         text("Log portion").performClick()
@@ -167,7 +150,7 @@ class FlowTest {
         tap("Month")
         tap("Day")
         text("Diary").performClick()
-        ui.onNodeWithContentDescription("Open Health").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Open Health").reveal().performClick()
         text("Health Connect").assertExists()
         text("Manage permissions").assertExists()
         text("Active calories").assertExists()
@@ -254,7 +237,7 @@ class FlowTest {
     @Test
     fun consistentSearchInAllThreeScreens() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").reveal().performClick()
         ui.onNode(hasSetTextAction() and hasText("Search foods and recipes"))
             .performTextInput("egg")
         waitFor("USDA foods")
@@ -312,7 +295,7 @@ class FlowTest {
     @Test
     fun manualHealth() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Open Health").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Open Health").reveal().performClick()
         captureSearch("Health-connection")
         ui.onNode(hasSetTextAction() and hasText("Steps"))
             .performScrollTo()
@@ -767,7 +750,7 @@ class FlowTest {
     fun multiMeal() {
         waitFor("Breakfast")
         text("1800").assertExists()
-        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").reveal().performClick()
         plus("Usual coffee • estimate")
         ui.onNodeWithContentDescription("Change Usual coffee • estimate")
             .performScrollTo()
@@ -785,7 +768,7 @@ class FlowTest {
         text("Egg.").assertDoesNotExist()
         tap("Breakfast")
         text("Egg.").assertExists()
-        ui.onNodeWithContentDescription("Actions for Egg.", substring = true).performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Actions for Egg.", substring = true).reveal().performClick()
         text("Copy to").performClick()
         tap("Lunch")
         tap("Copy food")
@@ -795,7 +778,7 @@ class FlowTest {
             ui.onAllNodesWithContentDescription("Actions for Egg.", substring = true)
                 .fetchSemanticsNodes().size == 1
         }
-        ui.onNodeWithContentDescription("Actions for Egg.", substring = true).performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Actions for Egg.", substring = true).reveal().performClick()
         text("Move to").performClick()
         tap("Lunch")
         tap("Move food")
@@ -871,7 +854,7 @@ class FlowTest {
         ui.onNodeWithContentDescription(today.toString()).assertIsSelected()
         ui.onNodeWithContentDescription(today.plusDays(1).toString()).assertDoesNotExist()
         ui.onNodeWithContentDescription(base.toString()).performClick()
-        ui.onNodeWithContentDescription("Add to Breakfast").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Add to Breakfast").reveal().performClick()
         plus("Egg. • Boiled.")
         text("Log portion").performClick()
         ui.waitUntil(10000) {
@@ -884,7 +867,7 @@ class FlowTest {
         text("Repeat").performClick()
         waitFor("Egg.")
         text("1722").assertExists()
-        ui.onNodeWithContentDescription("Actions for Egg.", substring = true).performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Actions for Egg.", substring = true).reveal().performClick()
         text("Delete").performClick()
         ui.waitUntil(10000) { ui.onAllNodesWithText("Egg.").fetchSemanticsNodes().isEmpty() }
         text("1800").assertExists()

@@ -8,6 +8,9 @@
 - Keep the period and dates in view while scrolling Reports.
 - Show the latest 7 days under By day in Nutrition, with a button for the rest.
 - Call the app MiraFit instead of MiraFit 4. Updates still install over the current app.
+- Slide between Diary days like Reports periods. The page follows the finger with the next day beside it, and a day tapped in the week strip slides in too.
+- Scroll the week strip sideways to earlier days. It stops at today, the highlight moves with the page, and the first of each month shows the month's name. Swiping on the strip scrolls it and no longer changes the day.
+- Keep the Diary's Health Connect readings while the app is open, read the days nearby early, and show each reading as it arrives.
 
 ## 0.6.12
 

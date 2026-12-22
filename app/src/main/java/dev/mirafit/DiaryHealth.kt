@@ -33,6 +33,8 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 internal val BurnActiveColor = Color(0xFFFF881D)
 internal val BurnPassiveColor = Color(0xFF0092D9)
@@ -118,21 +120,53 @@ private fun remainingDayLabel(minutesLeft: Long): String {
     }
 }
 
+/**
+ * One day's readings. Each metric is read and kept on its own, so a slow one does not hold back the
+ * others and a day seen before shows its readings at once.
+ */
+@Composable
+private fun HealthPages.diaryDay(date: LocalDate): HealthTimeline {
+    val parts = diaryHealthMetrics.map { timeline(date, date, setOf(it)) }
+    return HealthTimeline(
+        parts.first().access,
+        parts.fold(emptyMap<HealthMetric, List<HealthSample>>()) { all, part -> all + part.samples },
+        parts.flatMapTo(mutableSetOf()) { it.failed },
+        parts.mapNotNull { it.checkedAt }.takeIf { it.size == parts.size }?.max(),
+    )
+}
+
+private suspend fun HealthPages.loadDiaryDay(date: LocalDate) = coroutineScope {
+    diaryHealthMetrics.forEach { launch { load(date, date, setOf(it)) } }
+}
+
 @Composable
 internal fun DiaryHealth(
     diary: Diary,
     date: LocalDate,
     now: ZonedDateTime,
+    health: HealthPages,
+    settled: Boolean,
     openSleep: () -> Unit,
     openHealth: () -> Unit,
     openReports: () -> Unit,
 ) {
     if (diary.healthLayout == DiaryHealthLayout.OFF) return
     val today = date == now.toLocalDate()
-    var requestedRefresh by remember { mutableIntStateOf(0) }
-    val timeRefresh = if (today) (now.toEpochSecond() / 300).toInt() else 0
-    val timeline = rememberHealthTimeline(date, date, diaryHealthMetrics.toSet(), timeRefresh + requestedRefresh)
-    val requestSleep = rememberLauncherForActivityResult(RequestPermission()) { requestedRefresh++ }
+    val timeline = health.diaryDay(date)
+    val fiveMinutes = if (today) now.toEpochSecond() / 300 else 0
+    val opened = remember { fiveMinutes }
+    LaunchedEffect(fiveMinutes) { if (fiveMinutes != opened) health.loadDiaryDay(date) }
+    // Read the days around this one once its own readings are in, so they slide in filled.
+    val loaded = timeline.checkedAt != null
+    LaunchedEffect(settled, loaded, health.visit) {
+        if (settled && loaded)
+            for (offset in listOf(-1L, 1L, -2L, -3L)) {
+                val day = date.plusDays(offset)
+                if (day <= now.toLocalDate()) health.loadDiaryDay(day)
+            }
+    }
+    // Returning from the permission screen resumes the app, which reads the new access.
+    val requestSleep = rememberLauncherForActivityResult(RequestPermission()) {}
     var details by remember(date) { mutableStateOf<HealthMetric?>(null) }
     val active = timeline.forDay(diary, date, HealthMetric.ACTIVE)
     val total = timeline.forDay(diary, date, HealthMetric.TOTAL)

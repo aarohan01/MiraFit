@@ -10,6 +10,14 @@
 6. Scroll down in Trends and Nutrition. The period and dates should stay at the top, and the arrows and swipes should still work there.
 7. In Nutrition → Month, By day should list 7 days, with a button for the rest.
 
+## Diary day pages and week strip
+
+1. Swipe right for the previous day and left for the next. The page should follow your finger with the other day beside it, and a short drag should spring back. Swipe left on Today and confirm it stays. Scroll down first and check that vertical scrolling still works and the position is kept.
+2. Drag and flick the week strip. It should glide, rest on whole days, and stop at Today without changing the open day. Tap a day several weeks back and confirm it slides in once.
+3. Scroll the strip away, then swipe the page. The strip should return to the selected day.
+4. With Health Connect allowed, swipe back three days at a normal pace. Activity should already be filled for days nearby, and returning to a day should not show dashes again. Open Sleep, tap Refresh sleep, go back, and check that the Diary agrees.
+5. Set App motion to Reduced and Off. Days should snap into place without sliding.
+
 ## 0.6.12 Reports
 
 1. In Reports → Trends, open Day, Week, Month, 3 mo, and Year. Each should end today with Later turned off. Go back two periods and return with Later, then with a tap on the dates.

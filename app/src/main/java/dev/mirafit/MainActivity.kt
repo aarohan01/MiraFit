@@ -289,15 +289,14 @@ fun Tracker() {
     var kitchenSection by remember { mutableIntStateOf(0) }
     var page by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(LocalDate.now()) }
-    var diarySwipeDirection by remember { mutableIntStateOf(0) }
-    fun selectDate(day: LocalDate, swipe: Boolean = false) {
-        val today = LocalDate.now()
-        if (swipe && day > date && date >= today) return
-        val destination = if (swipe) minOf(day, today) else day
-        if (destination == date) return
-        diarySwipeDirection = if (swipe) destination.compareTo(date).coerceIn(-1, 1) else 0
-        date = destination
+    var diarySlides by remember { mutableStateOf(false) }
+    fun selectDate(day: LocalDate, slide: Boolean = false) {
+        if (day == date) return
+        diarySlides = slide
+        date = day
     }
+    // Kept here so opening another page or tab does not drop the readings.
+    val diaryHealth = rememberHealthPages()
     val now by produceState(ZonedDateTime.now()) {
         while (isActive) {
             value = ZonedDateTime.now()
@@ -452,8 +451,13 @@ fun Tracker() {
             return
         }
         "sleep" -> {
-            Sheet("Sleep", dismiss) {
-                DiarySleepPage(d, date) { next -> save(next) { dismiss() } }
+            val leave = {
+                // Refresh sleep may have found a newer reading than the Diary holds.
+                diaryHealth.resume()
+                dismiss()
+            }
+            Sheet("Sleep", leave) {
+                DiarySleepPage(d, date) { next -> save(next) { leave() } }
             }
             return
         }
@@ -665,10 +669,12 @@ fun Tracker() {
                         Column(
                             Modifier.fillMaxSize()
                                 .then(
-                                    if (diary) Modifier
-                                        .semantics { testTag = "Diary day navigation" }
-                                        .swipeDiaryDay(date) { selectDate(it, swipe = true) }
-                                        .diaryDayMotion(date, diarySwipeDirection)
+                                    // The day pages take their own swipes. This covers the space below a short day.
+                                    if (diary) Modifier.horizontalSwipe(date) { right ->
+                                        val today = now.toLocalDate()
+                                        val day = date.plusDays(if (right) -1 else 1)
+                                        if (right || date < today) selectDate(minOf(day, today), slide = true)
+                                    }
                                     else Modifier
                                 )
                                 .verticalScroll(scroll)
@@ -731,12 +737,13 @@ fun Tracker() {
                                 }
                                 else ->
                                     when (tab) {
-                                        0 -> {
-                                            if (d.hideDiaryWeek != true) Week(d, date, now.toLocalDate()) { selectDate(it) }
+                                        0 -> DiaryPages(d, date, now.toLocalDate(), diarySlides, ::selectDate) { day, settled ->
                                             Daily(
                                                 d,
-                                                date,
+                                                day,
                                                 now,
+                                                diaryHealth,
+                                                settled,
                                                 commit,
                                                 { add(quick = true) },
                                                 { tab = 3 },
