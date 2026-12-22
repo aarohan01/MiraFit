@@ -1,8 +1,6 @@
 package dev.mirafit
 
 import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -33,8 +31,6 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 
 internal val BurnActiveColor = Color(0xFFFF881D)
 internal val BurnPassiveColor = Color(0xFF0092D9)
@@ -120,25 +116,6 @@ private fun remainingDayLabel(minutesLeft: Long): String {
     }
 }
 
-/**
- * One day's readings. Each metric is read and kept on its own, so a slow one does not hold back the
- * others and a day seen before shows its readings at once.
- */
-@Composable
-private fun HealthPages.diaryDay(date: LocalDate): HealthTimeline {
-    val parts = diaryHealthMetrics.map { timeline(date, date, setOf(it)) }
-    return HealthTimeline(
-        parts.first().access,
-        parts.fold(emptyMap<HealthMetric, List<HealthSample>>()) { all, part -> all + part.samples },
-        parts.flatMapTo(mutableSetOf()) { it.failed },
-        parts.mapNotNull { it.checkedAt }.takeIf { it.size == parts.size }?.max(),
-    )
-}
-
-private suspend fun HealthPages.loadDiaryDay(date: LocalDate) = coroutineScope {
-    diaryHealthMetrics.forEach { launch { load(date, date, setOf(it)) } }
-}
-
 @Composable
 internal fun DiaryHealth(
     diary: Diary,
@@ -149,24 +126,22 @@ internal fun DiaryHealth(
     openSleep: () -> Unit,
     openHealth: () -> Unit,
     openReports: () -> Unit,
+    setup: HealthSetup? = null,
 ) {
     if (diary.healthLayout == DiaryHealthLayout.OFF) return
     val today = date == now.toLocalDate()
-    val timeline = health.diaryDay(date)
+    val metrics = remember { diaryHealthMetrics.toSet() }
+    val timeline = health.timeline(date, date, metrics)
     val fiveMinutes = if (today) now.toEpochSecond() / 300 else 0
     val opened = remember { fiveMinutes }
-    LaunchedEffect(fiveMinutes) { if (fiveMinutes != opened) health.loadDiaryDay(date) }
+    LaunchedEffect(fiveMinutes) { if (fiveMinutes != opened) health.load(date, date, metrics, force = true) }
     // Read the days around this one once its own readings are in, so they slide in filled.
-    val loaded = timeline.checkedAt != null
-    LaunchedEffect(settled, loaded, health.visit) {
-        if (settled && loaded)
-            for (offset in listOf(-1L, 1L, -2L, -3L)) {
-                val day = date.plusDays(offset)
-                if (day <= now.toLocalDate()) health.loadDiaryDay(day)
-            }
+    LaunchedEffect(settled, health.visit) {
+        if (settled) for (offset in listOf(0L, -1L, 1L, -2L, -3L)) {
+            val day = date.plusDays(offset)
+            health.load(day, day, metrics)
+        }
     }
-    // Returning from the permission screen resumes the app, which reads the new access.
-    val requestSleep = rememberLauncherForActivityResult(RequestPermission()) {}
     var details by remember(date) { mutableStateOf<HealthMetric?>(null) }
     val active = timeline.forDay(diary, date, HealthMetric.ACTIVE)
     val total = timeline.forDay(diary, date, HealthMetric.TOTAL)
@@ -176,8 +151,6 @@ internal fun DiaryHealth(
         if (mixedSources) "Estimated split" else null,
         if (today && share != null) remainingDayLabel(share.minutesLeft) else null,
     ).joinToString(" · ")
-    val sleep = timeline.forDay(diary, date, HealthMetric.SLEEP)
-    val canRequestSleep = timeline.access.available && !timeline.access.canRead(HealthMetric.SLEEP)
     Panel {
         Column {
             Liner {
@@ -278,11 +251,11 @@ internal fun DiaryHealth(
                 }
             }
         }
-        if (sleep == null && date <= now.toLocalDate() && canRequestSleep) {
-            TextButton({ requestSleep.launch(HealthMetric.SLEEP.permission) }) {
-                Text("Allow sleep access")
+        if (date <= now.toLocalDate())
+            setup?.let {
+                val action = it.diaryAction(diary.health)
+                if (action != null) TextButton(it::connect) { Text(action) }
             }
-        }
     }
     details?.let { metric ->
         val reading = timeline.forDay(diary, date, metric)
@@ -331,14 +304,13 @@ internal fun DiaryHealth(
 }
 
 @Composable
-internal fun DiarySleepPage(diary: Diary, date: LocalDate, save: (Diary) -> Unit) {
+internal fun DiarySleepPage(diary: Diary, date: LocalDate, connect: () -> Unit, save: (Diary) -> Unit) {
     val metric = HealthMetric.SLEEP
     val context = LocalContext.current
     var settingsError by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     val timeline = rememberHealthTimeline(date, date, setOf(metric), refresh)
     val reading = timeline.forDay(diary, date, metric)
-    val requestSleep = rememberLauncherForActivityResult(RequestPermission()) { refresh++ }
     val canRequestSleep = timeline.access.available && !timeline.access.canRead(metric)
     val pastOrToday = date <= LocalDate.now()
     val dayKey = date.toString()
@@ -352,7 +324,7 @@ internal fun DiarySleepPage(diary: Diary, date: LocalDate, save: (Diary) -> Unit
             Hint("Source · " + reading.source)
         }
         if (pastOrToday && canRequestSleep) {
-            TextButton({ requestSleep.launch(metric.permission) }) { Text("Allow sleep access") }
+            TextButton(connect) { Text(HealthNeed.ACCESS.action) }
         }
         if (pastOrToday && timeline.access.available) {
             if (timeline.access.canRead(metric)) {

@@ -224,6 +224,7 @@ internal fun Daily(
     openReports: () -> Unit,
     removeEntry: (Entry) -> Unit,
     transferEntry: (Entry, Boolean) -> Unit,
+    healthSetup: HealthSetup? = null,
     open: (Int, Entry?) -> Unit,
 ) {
     val today = date.toString()
@@ -234,7 +235,7 @@ internal fun Daily(
         RepeatMealsDialog(d, date, category, { repeat = null }, save)
     }
     Overview(d, entries.map { it.n }.total())
-    DiaryHealth(d, date, now, health, settled, openSleep, openHealth, openReports)
+    DiaryHealth(d, date, now, health, settled, openSleep, openHealth, openReports, healthSetup)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
         TextButton(quick) {

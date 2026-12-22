@@ -18,6 +18,15 @@
 4. With Health Connect allowed, swipe back three days at a normal pace. Activity should already be filled for days nearby, and returning to a day should not show dashes again. Open Sleep, tap Refresh sleep, go back, and check that the Diary agrees.
 5. Set App motion to Reduced and Off. Days should snap into place without sliding.
 
+## Unreleased: Health Connect setup
+
+1. Open MiraFit without Health Connect access. The offer should appear over the Diary. Choose **Not now**, relaunch, and confirm only the line in Activity remains.
+2. Press that line. Android should ask for all six metrics, sleep included, and older history. Note whether older history is on a second screen. Allow everything and confirm the import starts by itself.
+3. Compare the oldest date and a few days with Health Connect. Manual weight and sleep must be unchanged. Import again and confirm nothing new is added.
+4. Switch to another app during an import and return. It should continue.
+5. Press **Undo** on the result and confirm only the imported readings disappear.
+6. Remove all access in Health Connect and reopen MiraFit. The offer should appear once more. Refuse access twice, press again, and confirm the Health Connect settings open.
+
 ## 0.6.12 Reports
 
 1. In Reports → Trends, open Day, Week, Month, 3 mo, and Year. Each should end today with Later turned off. Go back two periods and return with Later, then with a tap on the dates.

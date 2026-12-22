@@ -1,7 +1,6 @@
 package dev.mirafit
 
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.health.connect.AggregateRecordsGroupedByPeriodResponse
 import android.health.connect.AggregateRecordsRequest
@@ -17,8 +16,6 @@ import android.health.connect.datatypes.WeightRecord
 import android.os.Build
 import android.os.OutcomeReceiver
 import android.os.ext.SdkExtensions
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -395,7 +392,7 @@ internal fun HealthMetric.display(value: Double): String =
     else java.text.NumberFormat.getIntegerInstance().format(value) + unit
 
 @Composable
-internal fun HealthConnection(history: Map<String, Reading>) {
+internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup) {
     val context = LocalContext.current
     val now = LocalDate.now()
     var refresh by remember { mutableIntStateOf(0) }
@@ -403,10 +400,8 @@ internal fun HealthConnection(history: Map<String, Reading>) {
     val current =
         rememberHealthTimeline(now.minusDays(29), now, HealthMetric.entries.toSet(), refresh)
     val connection = current.access
-    val requestPermissions =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            refresh++
-        }
+    val need = setup.need(history)
+    val ready = setup.step == null
     Panel {
         Heading("Health Connect")
         Text(connection.label, fontWeight = FontWeight.Bold)
@@ -415,22 +410,15 @@ internal fun HealthConnection(history: Map<String, Reading>) {
                 ?.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
                 ?.let { "Last checked " + it } ?: "Checking access and readings…"
         )
+        if (connection.available) {
+            if (need == HealthNeed.NONE)
+                OutlinedButton(setup::connect, enabled = ready, shape = ControlShape) { Text(need.action) }
+            else Action(need.action, ready, setup::connect)
+            Hint("Fills in missing days and keeps the readings you already saved or entered.")
+        }
         Liner {
             TextButton(
-                {
-                    settingsError = false
-                    val manage =
-                        Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS)
-                            .putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName)
-                    runCatching { context.startActivity(manage) }
-                        .onFailure {
-                            if (connection.granted.size < HealthMetric.entries.size)
-                                requestPermissions.launch(
-                                    HealthMetric.entries.map { it.permission }.toTypedArray()
-                                )
-                            else settingsError = true
-                        }
-                },
+                { settingsError = !openHealthPermissions(context) },
                 enabled = connection.available,
                 modifier = Modifier.weight(1f),
             ) {

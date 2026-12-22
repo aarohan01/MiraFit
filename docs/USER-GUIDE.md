@@ -24,7 +24,9 @@ The active tab has a solid icon and a short line under its label. Both use your 
 
 ## Import Health Connect history
 
-Open the heart in the Diary Activity panel or choose **Settings → Health Connect**. In **Import readings**, choose **Import all history**. Allow the metrics you want, approve Android’s older-history permission when offered, and review the dates and count before saving. The import adds missing days and fields while keeping already saved values. It reads supported metrics shared to Health Connect, including workout calories when a matching energy reading is available.
+When MiraFit opens without full access or without imported data, it offers **Connect and import**. One press asks for steps, weight, active and total calories, sleep, workouts, and older history, then imports and saves everything it can read up to yesterday. Keep MiraFit open while it works. The import adds missing days and fields while keeping already saved values, and **Undo** on the last screen removes only what it added. Today's readings stay live in the Diary.
+
+**Not now** keeps the offer away. A short line in the Diary Activity panel starts the same steps later, and so does the button on the Health screen, which you reach from the heart or **Settings → Health Connect**. If Android stops asking after two refusals, that button opens the Health Connect settings for MiraFit instead. It reads supported metrics shared to Health Connect, including workout calories when a matching energy reading is available.
 
 ## 0.6.5 — Diary health and Reports
 

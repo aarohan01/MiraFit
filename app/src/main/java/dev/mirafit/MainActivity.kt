@@ -371,6 +371,11 @@ fun Tracker() {
         }
     }
     val commit: (Diary) -> Unit = { save(it.catalogUpdate()) }
+    val healthSetup = rememberHealthSetup(d, busy) { next, after -> save(next, undo = true, after = after) }
+    if (page == "" && sheet == "")
+        HealthSetupDialogs(healthSetup, d.health, offer = tab == 0) { change ->
+            save(d.copy(health = change.apply(d.health)), undo = true) { healthSetup.undone() }
+        }
     fun persistIngredient(f: Food, after: () -> Unit) {
         if (d.foods.any { it.key == f.key }) after()
         else save(d.copy(foods = d.foods + f)) { after() }
@@ -457,7 +462,7 @@ fun Tracker() {
                 dismiss()
             }
             Sheet("Sleep", leave) {
-                DiarySleepPage(d, date) { next -> save(next) { leave() } }
+                DiarySleepPage(d, date, { leave(); healthSetup.connect() }) { next -> save(next) { leave() } }
             }
             return
         }
@@ -757,6 +762,7 @@ fun Tracker() {
                                                     transfer = EntryTransfer(entry, duplicate)
                                                     sheet = "entry destination"
                                                 },
+                                                healthSetup,
                                             ) { k, e ->
                                                 if (e == null) add(k)
                                                 else {
@@ -770,7 +776,7 @@ fun Tracker() {
                                         }
                                         2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, scroll, reportsFromActivity)
                                         3 -> {
-                                            HealthConnection(d.health)
+                                            HealthConnection(d.health, healthSetup)
                                             DateStrip(date) { selectDate(it) }
                                             key(date) { HealthPanel(d, date, commit) }
                                         }

@@ -10,7 +10,9 @@
 - Call the app MiraFit instead of MiraFit 4. Updates still install over the current app.
 - Slide between Diary days like Reports periods. The page follows the finger with the next day beside it, and a day tapped in the week strip slides in too.
 - Scroll the week strip sideways to earlier days. It stops at today, the highlight moves with the page, and the first of each month shows the month's name. Swiping on the strip scrolls it and no longer changes the day.
-- Keep the Diary's Health Connect readings while the app is open, read the days nearby early, and show each reading as it arrives.
+- Show the Diary's Health Connect readings from the phone at once, read the days nearby early, and update each reading as it arrives.
+- Connect Health Connect with one press. It asks for every metric, sleep included, and for older history, then imports and saves all missing days up to yesterday. Saved and manual readings stay as they are, and Undo removes only what the import added.
+- Offer to connect and import when access or imported data is missing. After Not now, a short line in the Diary Activity panel replaces the offer.
 
 ## 0.6.12
 
