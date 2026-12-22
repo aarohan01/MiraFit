@@ -166,24 +166,28 @@ internal fun DiaryPages(
 private const val HOLD_MILLIS = 250L
 
 /**
- * Whether a touch picks days or scrolls the strip. A drag from the selected day picks at once. From
- * another day a short hold comes first, so a plain swipe still scrolls.
+ * Where a touch starts picking days, or null when it scrolls the strip. A drag from the selected day
+ * picks at once. From another day a short hold comes first, so a plain swipe still scrolls.
  */
-private suspend fun AwaitPointerEventScope.picksDays(down: PointerInputChange, onSelected: Boolean): Boolean =
+private suspend fun AwaitPointerEventScope.pickStart(down: PointerInputChange, onSelected: Boolean): Float? {
+    var x: Float? = down.position.x
     withTimeoutOrNull(HOLD_MILLIS) {
-        var picks: Boolean? = null
-        while (picks == null) {
+        while (true) {
             val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
             val moved = change?.let { it.position - down.position }
-            if (change == null || moved == null || !change.pressed || abs(moved.y) >= viewConfiguration.touchSlop)
-                picks = false
-            else if (abs(moved.x) >= viewConfiguration.touchSlop * .8f) {
-                picks = onSelected
+            if (change == null || moved == null || !change.pressed || abs(moved.y) >= viewConfiguration.touchSlop) {
+                x = null
+                break
+            }
+            if (abs(moved.x) >= viewConfiguration.touchSlop * .8f) {
+                x = change.position.x.takeIf { onSelected }
                 if (onSelected) change.consume()
+                break
             }
         }
-        picks
-    } ?: true
+    }
+    return x
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -279,9 +283,9 @@ private fun Week(
                     // A touch on a moving strip stops it.
                     if (state.isScrollInProgress) return@awaitEachGesture
                     val onSelected = dayAt(down.position.x) == open
-                    if (!picksDays(down, onSelected)) return@awaitEachGesture
+                    val start = pickStart(down, onSelected) ?: return@awaitEachGesture
                     try {
-                        finger = down.position.x
+                        finger = start
                         pick(finger)
                         while (true) {
                             val change = awaitPointerEvent(PointerEventPass.Initial).changes
