@@ -287,6 +287,7 @@ fun Tracker() {
     var tab by remember { mutableIntStateOf(0) }
     var reportsFromActivity by remember { mutableStateOf(false) }
     var kitchenSection by remember { mutableIntStateOf(0) }
+    var reportSection by remember(tab) { mutableIntStateOf(0) }
     var page by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(LocalDate.now()) }
     var diarySlides by remember { mutableStateOf(false) }
@@ -577,6 +578,7 @@ fun Tracker() {
                 }
             } else {
                 val diary = page == "" && tab == 0
+                val reports = page == "" && tab == 2
                 @Composable
                 fun DiaryControls() {
                     if (diary) {
@@ -617,7 +619,7 @@ fun Tracker() {
                 if (!(page == "" && tab == 1 && keyboardVisible))
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val compact =
-                            diary &&
+                            (diary || reports) &&
                                 (maxWidth < 300.dp ||
                                     LocalDensity.current.fontScale > 1.2f)
                         Column {
@@ -648,8 +650,13 @@ fun Tracker() {
                                 )
                                 if (busy) CircularProgressIndicator(Modifier.size(20.dp))
                                 if (!compact) DiaryControls()
+                                if (reports && !compact)
+                                    Box(Modifier.widthIn(max = 180.dp)) {
+                                        ReportSections(reportSection) { reportSection = it }
+                                    }
                             }
-                            if (compact)
+                            if (compact && reports) ReportSections(reportSection) { reportSection = it }
+                            else if (compact)
                                 Liner {
                                     DiaryControls()
                                     Spacer(Modifier.weight(1f))
@@ -779,7 +786,8 @@ fun Tracker() {
                                                 }
                                             }
                                         }
-                                        2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, scroll, reportsFromActivity)
+                                        2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, scroll,
+                                            reportSection, reportsFromActivity)
                                         3 -> {
                                             HealthConnection(d.health, healthSetup)
                                             DateStrip(date) { selectDate(it) }

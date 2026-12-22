@@ -10,6 +10,8 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
  * report or a Diary day is the sideways page swipe.
  */
 internal fun ComposeTestRule.reveal(node: SemanticsNodeInteraction): SemanticsNodeInteraction {
+    // The bars above a page are always in view.
+    if (!hasAnyAncestor(hasScrollAction()).matches(node.fetchSemanticsNode())) return node
     val pages = hasTestTag("Report pages") or hasTestTag("Diary day navigation")
     if (!hasAnyAncestor(pages).matches(node.fetchSemanticsNode())) return node.performScrollTo()
     val screen = onNode(

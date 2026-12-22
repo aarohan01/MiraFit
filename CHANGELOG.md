@@ -7,7 +7,7 @@
 - Show the touched day and the average side by side above each chart, with the change from the same days of the period before. Days that reach the average are brighter, and a thin dashed line behind the bars marks it.
 - Label every month in Year with its first letter.
 - Draw the 7-day average in 3 mo and Year as a thinner line, and show notes such as Daily average by month below every chart.
-- Keep the period and dates in view while scrolling Reports.
+- Keep the period and dates in view while scrolling Reports. Trends and Nutrition now sit beside the title, and a calendar button by the dates picks a custom range.
 - Show the latest 7 days under By day in Nutrition, with a button for the rest.
 - Call the app MiraFit instead of MiraFit 4. Updates still install over the current app.
 - Add ingredients to a recipe the way foods are added in the Diary. An added ingredient stays in the results with a tick, and a second tap takes it out. Calories and protein for the recipe stay in view, and Frequent, Recent, Recipes, and Favorites are listed before you type. After a label scan or a new ingredient, the search stays open.

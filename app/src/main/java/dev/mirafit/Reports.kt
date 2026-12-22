@@ -14,7 +14,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
@@ -145,6 +144,11 @@ private val trendMetrics =
     setOf(HealthMetric.TOTAL, HealthMetric.ACTIVE, HealthMetric.STEPS, HealthMetric.WEIGHT, HealthMetric.SLEEP)
 private val nutritionMetrics = setOf(HealthMetric.TOTAL)
 
+/** Chooses between health trends and nutrition, beside the Reports title. */
+@Composable
+internal fun ReportSections(section: Int, choose: (Int) -> Unit) =
+    Chips(listOf("Trends", "Nutrition"), section, flat = true, action = choose)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Reports(
@@ -154,6 +158,7 @@ fun Reports(
     save: (Diary) -> Unit,
     openHealth: () -> Unit,
     scroll: ScrollState,
+    section: Int,
     fromActivity: Boolean = false,
 ) {
     val style = d.reportDateStyle
@@ -161,19 +166,18 @@ fun Reports(
     var base by remember { mutableStateOf(if (fromActivity) minOf(initial, today) else today) }
     var returns by remember { mutableIntStateOf(0) }
     var period by remember { mutableStateOf(if (fromActivity) ReportPeriod.WEEK else ReportPeriod.THREE_MONTHS) }
-    var section by remember { mutableIntStateOf(0) }
     var custom by remember { mutableStateOf(base.minusDays(29) to base) }
     var picking by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     var macro by remember { mutableIntStateOf(0) }
     var burnFocus by remember { mutableStateOf<String?>(null) }
     var view by remember { mutableStateOf(ChartView.BOTH) }
-    val weightEdit = remember { mutableStateOf<LocalDate?>(null) }
+    val weightEdit = remember(section) { mutableStateOf<LocalDate?>(null) }
     val pages = remember(period, style, base, today, custom) { ReportPages(period, style, base, today, custom) }
     val pager = remember(pages, returns) { PagerState(pages.first) { pages.count } }
     val health = rememberHealthPages()
     val scope = rememberCoroutineScope()
     val slide = LocalMotion.current.value == Motion.SUBTLE
+    LaunchedEffect(section) { scroll.scrollTo(0) }
     val (start, end) = pages.dates(pager.currentPage)
     val turn: (Boolean) -> Unit = { earlier ->
         val page = pager.targetPage + if (earlier) -1 else 1
@@ -206,23 +210,6 @@ fun Reports(
             .horizontalSwipe(Unit) { right -> swiped(right) },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Liner {
-            Box(Modifier.weight(1f)) {
-                Chips(listOf("Trends", "Nutrition"), section, flat = true) {
-                    weightEdit.value = null
-                    section = it
-                }
-            }
-            Box {
-                IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "Report options") }
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ Text("Custom range") }, {
-                        menu = false
-                        picking = true
-                    })
-                }
-            }
-        }
         val presets = ReportPeriod.entries.dropLast(1)
         // The period and dates stay at the top while the charts scroll beneath them.
         Column(
@@ -253,6 +240,9 @@ fun Reports(
                     Modifier.weight(1f),
                 ) {
                     Text(reportDateLabel(period, style, start, end))
+                }
+                IconButton({ picking = true }, Modifier.size(40.dp)) {
+                    Glyph(R.drawable.ic_calendardays, "Custom range", 18, MaterialTheme.colorScheme.primary)
                 }
                 if (period != ReportPeriod.CUSTOM)
                     IconButton({ turn(false) }, enabled = end < today) {
