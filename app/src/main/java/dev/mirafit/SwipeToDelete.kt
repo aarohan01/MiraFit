@@ -16,12 +16,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -34,8 +35,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * A row that a left swipe removes. The row moves over its card and uncovers the bin with [label], which turns
- * solid once letting go removes it. Then the row leaves and the rows below move up. Only a left swipe that
+ * A row that a left swipe removes. The row moves over its card and uncovers a bin, which turns red and says
+ * [label] once letting go removes it. Then the row leaves and the rows below move up. Only a left swipe that
  * starts on the row is taken, so a right swipe still reaches the Diary's day pages and vertical drags still scroll.
  */
 @Composable
@@ -134,27 +135,28 @@ fun SwipeRow(remove: () -> Unit, label: String = "Delete", content: @Composable 
 /** How far a row moves until letting go removes it. */
 private val SWIPE_DISTANCE = 80.dp
 
-/** The bin that a moving row uncovers, on the card itself. */
+/** The bin that a moving row uncovers, on the card itself. Its [label] joins it once there is room for both. */
 @Composable
 private fun RemovalHint(label: String, ready: Boolean, modifier: Modifier) {
-    val red = MaterialTheme.colorScheme.error
-    val ink = if (ready) red else red.copy(alpha = .6f)
+    val c = MaterialTheme.colorScheme
     val animated = LocalMotion.current.value == Motion.SUBTLE
-    val scale by
-        animateFloatAsState(if (ready) 1.12f else 1f, if (animated) tween(120) else snap(), label = "swipe bin")
-    Box(modifier, contentAlignment = Alignment.CenterEnd) {
-        Row(
-            Modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                transformOrigin = TransformOrigin(1f, .5f)
-            },
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Glyph(R.drawable.ic_trash, size = 18, tint = ink)
-            Text(label, color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
+    val turned by animateFloatAsState(if (ready) 1f else 0f, if (animated) tween(120) else snap(), label = "swipe bin")
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // A large word would still be half covered by the row.
+        if (LocalDensity.current.fontScale <= 1.2f)
+            Text(
+                label,
+                Modifier.graphicsLayer { alpha = turned },
+                color = c.error,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        Glyph(R.drawable.ic_trash, size = 18, tint = lerp(c.onSurfaceVariant, c.error, turned))
     }
 }
 

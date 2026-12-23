@@ -248,8 +248,12 @@ fun AddSheet(
                 Spacer(Modifier.height(8.dp))
                 if (!keyboardVisible || quick) {
                     @Composable
-                    fun Day() =
-                        TextAction({ calendar = true }, edge = null, padding = PaddingValues(horizontal = 8.dp)) {
+                    fun Day(last: Boolean) =
+                        TextAction(
+                            { calendar = true },
+                            edge = if (last) Edge.END else null,
+                            padding = PaddingValues(horizontal = if (last) 12.dp else 8.dp),
+                        ) {
                             Text(day.format(DateTimeFormatter.ofPattern("MMM d")))
                         }
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -261,7 +265,7 @@ fun AddSheet(
                             Column {
                                 Liner {
                                     MealChoice(d, category, { category = it }, Modifier.weight(1f))
-                                    Day()
+                                    Day(last = true)
                                 }
                                 if (parts.isEmpty())
                                     TextAction({ quick = !quick }) {
@@ -271,7 +275,7 @@ fun AddSheet(
                         } else {
                             Liner {
                                 MealChoice(d, category, { category = it }, Modifier.weight(1f))
-                                Day()
+                                Day(last = parts.isNotEmpty())
                                 if (parts.isEmpty())
                                     TextAction({ quick = !quick }, edge = Edge.END) {
                                         Text(if (quick) "Foods" else "Quick add")
