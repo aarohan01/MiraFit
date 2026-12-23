@@ -119,7 +119,7 @@ class ConsistencyTest {
         ui.onNodeWithText("your own").performClick()
         val unit = "Name of the unit, e.g. slice"
         waitFor(unit)
-        ui.onNodeWithText("a name for your own unit", substring = true).assertExists()
+        ui.onNodeWithText("Add your own unit").assertIsNotEnabled()
         field(unit).performScrollTo().performClick()
         field(unit).assertIsFocused().performTextInput("slice")
         ui.onNodeWithText("Nutrition for 1 slice").assertExists()

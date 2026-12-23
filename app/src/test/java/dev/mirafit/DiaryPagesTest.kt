@@ -279,6 +279,9 @@ class DiaryPagesTest {
         waitFor("Meal 1")
         ui.onNodeWithText("Yesterday").assertIsDisplayed()
         ui.onNodeWithText("Snack bar").assertExists()
+        // The day stays where it was scrolled to. A tap on the tab goes to its top.
+        ui.onNodeWithText("Diary").performClick()
+        ui.waitForIdle()
         day(0).performClick()
         ui.onNodeWithText("Meal 0").assertExists()
         ui.onNodeWithText("Snack bar").assertDoesNotExist()

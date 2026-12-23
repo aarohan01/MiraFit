@@ -292,9 +292,8 @@ class ServingForms(base: Food? = null) {
 
     fun remove(form: ServingForm) {
         if (all.size == 1) return
-        // The next one takes the place of the first, with values of its own.
-        val next = all[1].takeIf { form === first && it.blank }
-        next?.fill(nutrition(next))
+        // The next one takes the place of the first, with all of its values filled in.
+        if (form === first) nutrition(all[1])?.let(all[1]::fill)
         all -= form
         if (open === form) open = null
         if (open == null) open = kept.firstOrNull { nutrition(it) == null }

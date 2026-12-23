@@ -21,6 +21,17 @@
 - Give each kind of unit of an ingredient its own nutrition: a weight, a volume, a count, and units with a name of your own. 100 g with its values also gives ounces. **Add another unit** then takes 1 cup with its values, which also gives mL, fl oz, tbsp, and tsp. No "=" amounts are shown or asked for. For a second unit only the calories are needed, and what is left empty is worked out from the first.
 - Add units to an ingredient that is already saved, on its page. A unit that nothing uses can be taken away again, with Undo. Values, meals, and recipes that were saved before stay as they are.
 - Start ingredients in a recipe at 100 g, 100 mL, or 1 of their unit instead of the amount used last. Choosing another unit in Set quantity starts at 100 or 1 too, instead of an odd equal amount, and going back to a unit brings back the amount set in it.
+- Calm the swipe that removes something. The row slides aside over a small bin instead of a red block. The bin turns solid once letting go removes the row, and the rows below close the gap.
+- Say **Recipe** at the right end of a row when a food is a recipe, in Add food, the Diary, and the searches. Ingredients say nothing.
+- Give each unit of a new ingredient a button that adds it, such as **Add 1 cup**. It joins the list under Units, and **Add another unit** starts the next one.
+- Edit a saved ingredient, from its page or its three-dot menu. Meals that were already logged keep their numbers, and recipes with it use the new ones from then on. Undo takes it all back.
+- Keep an edited recipe or ingredient where it was in Frequent and Recent, with its heart and the amount used last. An edit used to start it from zero.
+- Let every reading that is typed for a day replace the synced one, in the Diary and in Reports. Typed steps and calories were ignored as soon as a synced reading existed. An emptied field goes back to the synced one.
+- Say in a line above the Diary when it is not backed up, when the last automatic backup failed, or when a week of meals is missing from the last copy. **Back up** opens the backup in Settings, and the cross hides the line for a week.
+- Keep every tab as it was left while the app is open: the list, search, and place in Kitchen, and the charts, period, and dates in Reports. A tap on the tab in view goes to its top. Activity in the Diary still opens the week of its day.
+- Make Health a page with a Back arrow that returns to where it was opened. Settings has one row for it.
+- Log from a page in Kitchen with the same Add food page as everywhere else, with that food selected. Its date opens the calendar, and hidden meals are not offered any more.
+- Replace a logged food with the same lists and search as in Add food.
 
 ## 0.6.14
 

@@ -5,12 +5,12 @@
 1. Look at buttons, fields, chips, food pictures, cards, dialogs, menus, and the bottom sheets in a dark and a light theme. Buttons and boxes should have barely rounded corners and cards slightly more.
 2. Open every tab and page. Titles should stand at one height, and the Back arrow, titles, cards, and page-level text buttons should start at the same left edge.
 3. In cards, compare the left edge of headings, text buttons, and fields, and the right edge of numbers, arrows, plus signs, and hearts.
-4. Open New ingredient, Quick add, and Reports → Log weight. The keyboard should open in the first field. Press Enter through each form. The last field should close the keyboard. In New ingredient, Details goes on to Calories, past the amount wheels.
+4. Open New ingredient, Quick add, and Reports → Log weight. The keyboard should open in the first field. Press Enter through each form. The last field should close the keyboard. In New ingredient, Details goes on to Source and from there to Calories, past the amount wheels.
 5. Open Kitchen, Add food, Settings, and Health. The keyboard should stay closed until a field is tapped.
 6. In Settings → Daily targets, tap Calories and press Enter. The next number should be selected, so typing replaces it.
 7. In the recipe builder, open Total weight. The keyboard should open on the number, and Enter should close the dialog. The simulated tests cannot open a dialog with a text field.
 8. Set Android's font size to large and repeat step 2.
-9. Tap the date in Add to diary, Move to, Copy to, Log weight, and Manual entries in Health. The calendar should open each time. Pick a day, then use Today. Log weight and Manual entries should not offer days in the future.
+9. Tap the date in Add food, Move to, Copy to, Log weight, and Manual entries in Health. The calendar should open each time. Pick a day, then use Today. Add food, Log weight, and Manual entries should not offer days in the future.
 10. Delete a recipe from its page, from its three-dot menu, and with a swipe. It should go at once, and Undo should bring it back. A meal that used it should keep its calories.
 11. In Settings, change Calories and leave with the Diary tab before doing anything else. The Diary should use the new number. Empty the field and tap another one. The earlier number should come back.
 12. Rename a meal, and hide another right after it. Both should stay after a restart. A name that another meal has should show a note and not be saved.
@@ -18,8 +18,17 @@
 14. Leave a new recipe with only a name. Swipe it away under **Not saved yet** in Kitchen and bring it back with Undo.
 15. Swipe an ingredient away in Kitchen → Foods and bring it back. Delete a saved USDA food from its page, then find it under USDA search and save it again.
 16. In New recipe and New ingredient, the picture should be as tall as the name field and line up with it, also with large text. Add a photo with **Take** and with **Choose**, and remove it. Saving should not ask about a photo.
-17. In New ingredient, fill in 100 g, tap **Add another unit**, and give 1 cup only its calories. The 100 g should become a row that says "Also oz", and the rest of the cup should be worked out. Go on with a count and with **your own** on the unit wheel. No line should start with "=".
+17. In New ingredient, fill in 100 g and tap **Add 100 g**. It should become a row that says "Also oz". Tap **Add another unit**, give 1 cup only its calories, and add it. The rest of the cup should be worked out. Go on with a count and with **your own** on the unit wheel. No line should start with "=".
 18. Open a saved ingredient and add 1 cup to it. Its calories for 100 g should not change. Add it to a recipe. It should start at 100 g, and the unit wheel should show only g, oz, cup, mL, fl oz, tsp, and tbsp. Cup should start at 1, with ¼, ⅓, ½, ⅔, and ¾ above it. Tap the amount and type 0.22.
+19. Swipe a food slowly in the Diary. A bin should appear beside the row, gray at first and red once the phone vibrates. Let go before that, and the row should slide back. Let go after it, and the rows below should move up. Repeat with App motion set to Off.
+20. Look at Add food and a day in the Diary. Recipes should say "Recipe" at the right end of the row, and ingredients nothing.
+21. Open an ingredient that a recipe and an earlier meal use, tap **Edit**, and change its calories. The earlier meal should keep its calories, and the recipe should have new ones. Tap Undo, and both should be as before. Then change only its name. The earlier meal should show the new name.
+22. Edit a recipe that is high in Frequent. It should stay there, with its heart and its last amount.
+23. In Health, type steps for a day that also has a synced reading. The Diary and Reports should show the typed number. Empty the field and save. Both should show the synced one again. Compare today's total burned in the Diary and in Reports → Day.
+24. With at least three days of meals and automatic backups off, the Diary should start with a line about the backup. **Back up** should open that part of Settings. The cross should hide the line. After **Save encrypted backup**, the line should stay away for a week of meals.
+25. In Kitchen, scroll down in Foods, open one, and go back. The list should stand where it was. Do the same with a search, and by switching tabs. In Reports, choose Month and Nutrition, switch tabs, and return. Tap the tab you are in to go to its top.
+26. Open Health from the Diary, from Settings, and from the end of Reports → Trends. Back should return to each.
+27. Open a recipe in Kitchen and tap **Log portion**. Add food should open with the recipe selected, your meals without the hidden ones, and a date that opens the calendar. In the Diary, tap a food and **Replace food**. The lists should be those of Add food.
 
 ## 0.6.14 Review fixes
 

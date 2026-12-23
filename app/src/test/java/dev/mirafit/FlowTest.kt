@@ -898,6 +898,8 @@ class FlowTest {
             ui.onAllNodesWithContentDescription(base.plusDays(1).toString())
                 .fetchSemanticsNodes().isNotEmpty()
         }
+        text("Diary").performClick()
+        ui.waitForIdle()
         ui.onNodeWithContentDescription(base.plusDays(1).toString()).performClick()
         tap("Quick add")
         tap("Repeat all of yesterday’s meals")
