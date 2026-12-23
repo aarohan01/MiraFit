@@ -159,12 +159,12 @@ class ReviewProbe : ReviewBase() {
         step("move") { icon("Actions for Usual coffee • estimate"); tap("Move to"); snap("$prefix-move"); closeSheet() }
         step("kitchen") { tab("Kitchen"); snap("$prefix-kitchen-recipes"); targets("Kitchen recipes")
             tap("Foods"); snap("$prefix-kitchen-foods"); targets("Kitchen foods") }
-        step("food page") { tap("Whole Wheat Atta."); snap("$prefix-food-page"); tap("Log portion"); snap("$prefix-log-from-kitchen"); back() }
+        step("food page") { tap("Whole Wheat Atta."); snap("$prefix-food-page"); tap("Log portion"); snap("$prefix-log-from-kitchen"); back(); back() }
         step("plus") { tab("Kitchen"); icon("Add to Kitchen"); snap("$prefix-kitchen-plus"); tap("New ingredient"); snap("$prefix-new-ingredient"); back() }
-        step("recipe") { tab("Kitchen"); tap("Chicken gravy • example"); snap("$prefix-recipe-page"); tap("Edit"); snap("$prefix-recipe-builder"); targets("Recipe builder"); back() }
+        step("recipe") { tab("Kitchen"); tap("Recipes"); tap("Chicken gravy • example"); snap("$prefix-recipe-page"); tap("Edit"); snap("$prefix-recipe-builder"); targets("Recipe builder"); back(); back() }
         step("reports") { tab("Reports"); snap("$prefix-reports"); targets("Reports"); tap("Week"); snap("$prefix-reports-week"); tap("Nutrition"); snap("$prefix-nutrition-week") }
         step("settings") { tab("Settings"); snap("$prefix-settings"); targets("Settings") }
-        step("health") { tab("Diary"); icon("Open Health"); snap("$prefix-health"); targets("Health") }
+        step("health") { tab("Diary"); icon("Open Health"); snap("$prefix-health"); targets("Health"); back() }
     }
 
     @Test fun dark() { load(sample()); screens("dark") }
@@ -219,9 +219,9 @@ class ReviewProbe : ReviewBase() {
             tap("Day"); snap("$prefix-n-day-1"); tap("Week"); tap("Nutrition"); snap("$prefix-n-nutrition-1"); to("Protein"); snap("$prefix-n-nutrition-2")
         }
         step("n-health") { tab("Diary"); icon("Open Health"); snap("$prefix-n-health-1")
-            ui.onNodeWithText("Save readings").performScrollTo(); snap("$prefix-n-health-2"); targets("Health") }
+            ui.onNodeWithText("Save readings").performScrollTo(); snap("$prefix-n-health-2"); targets("Health"); back() }
         step("n-kitchen") { tab("Kitchen"); snap("$prefix-n-kitchen"); tap("Chicken gravy • example"); snap("$prefix-n-recipe")
-            tap("Log portion"); snap("$prefix-n-recipe-log"); back() }
+            tap("Log portion"); snap("$prefix-n-recipe-log"); back(); back() }
         step("n-builder") { tab("Kitchen"); icon("Actions for Chicken gravy • example"); tap("Edit"); snap("$prefix-n-builder")
             // Robolectric never settles a dialog that holds a text field, not even a plain Material one.
             tap("All nutrients"); snap("$prefix-n-builder-nutrients"); tap("Done"); icon("Back") }
@@ -235,9 +235,9 @@ class ReviewProbe : ReviewBase() {
         step("n-units") { tab("Kitchen"); icon("Add to Kitchen"); tap("New ingredient"); snap("$prefix-n-ingredient")
             val values = listOf("Ingredient name" to "Greek yogurt", "Calories (kcal)" to "60", "Protein (g)" to "10", "Carbs (g)" to "4", "Fat (g)" to "0")
             for ((label, value) in values) ui.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(value)
-            ui.reveal(ui.onNodeWithText("Nutrition for 100 g")); snap("$prefix-n-units-1"); tap("Add another unit"); snap("$prefix-n-units-2")
-            ui.onNode(hasSetTextAction() and hasText("Calories (kcal)")).performScrollTo().performTextInput("150"); ui.reveal(ui.onNodeWithText("Add another unit")); snap("$prefix-n-units-3")
-            tap("Add another unit"); tap("Add another unit"); snap("$prefix-n-units-4"); back(); tap("Discard") }
+            ui.reveal(ui.onNodeWithText("Add 100 g")); snap("$prefix-n-units-1"); tap("Add 100 g"); snap("$prefix-n-units-2"); tap("Add another unit"); snap("$prefix-n-units-3")
+            ui.onNode(hasSetTextAction() and hasText("Calories (kcal)")).performScrollTo().performTextInput("150"); ui.reveal(ui.onNodeWithText("Add 1 cup")); snap("$prefix-n-units-4")
+            tap("Add 1 cup"); snap("$prefix-n-units-5"); back(); tap("Discard") }
         step("n-kitchen-photo") { tab("Kitchen"); ui.waitUntil(5000) { true }; Thread.sleep(500); ui.waitForIdle(); snap("$prefix-n-kitchen-photo") }
     }
 
@@ -261,15 +261,50 @@ class ReviewProbe : ReviewBase() {
         step("t-nutrition") { tap("Nutrition"); to("Period total"); snap("$prefix-t-nutrition-1"); to("By meal"); snap("$prefix-t-nutrition-2"); to("By day"); snap("$prefix-t-nutrition-3"); to("Foods & recipes"); snap("$prefix-t-nutrition-4") }
         step("t-dates") { icon("Custom range"); snap("$prefix-t-dates"); tap("Cancel") }
         step("t-settings") { tab("Settings"); for ((i, s) in listOf("Dark themes", "Report dates", "Daily targets", "Meal categories", "New category", "Mira requests", "Backup & recovery", "Automatic meal backups", "Move health readings").withIndex()) { to(s); snap("$prefix-t-settings-${i + 1}") } }
-        step("t-draft") { tab("Kitchen"); icon("Add to Kitchen"); tap("New recipe"); field("Name").performTextInput("Lemon rice"); ui.waitForIdle(); icon("Back"); waitFor("Not saved yet"); snap("$prefix-t-draft")
+        step("t-draft") { tab("Kitchen"); tap("Recipes"); icon("Add to Kitchen"); tap("New recipe"); field("Name").performTextInput("Lemon rice"); ui.waitForIdle(); icon("Back"); waitFor("Not saved yet"); snap("$prefix-t-draft")
             ui.onNodeWithText("Lemon rice").performTouchInput { swipeLeft(250.dp.toPx(), 50.dp.toPx()) }; waitFor("Unsaved recipe deleted"); snap("$prefix-t-draft-gone") }
         step("t-ingredient-page") { tap("Foods"); snap("$prefix-t-foods"); tap("Whole Wheat Atta."); snap("$prefix-t-food-page")
-            tap("Add another unit"); snap("$prefix-t-unit-1"); field("Calories (kcal)").performScrollTo().performTextInput("455"); ui.reveal(ui.onNodeWithText("Add 1 cup")); snap("$prefix-t-unit-2"); tap("Add 1 cup"); waitFor("Also mL, fl oz, tsp, tbsp"); to("Units"); snap("$prefix-t-unit-3"); tap("Change picture"); snap("$prefix-t-picture"); closeSheet(); back() }
+            tap("Add another unit"); snap("$prefix-t-unit-1"); field("Calories (kcal)").performScrollTo().performTextInput("455"); ui.reveal(ui.onNodeWithText("Add 1 cup")); snap("$prefix-t-unit-2"); tap("Add 1 cup"); waitFor("Also mL, fl oz, tsp, tbsp"); to("Units"); snap("$prefix-t-unit-3"); tap("Change picture"); snap("$prefix-t-picture"); closeSheet(); back(); tap("Recipes") }
         step("t-recipe-cup") { tab("Kitchen"); icon("Add to Kitchen"); tap("New recipe"); field("Name").performTextInput("Roti"); tap("Add ingredient"); field("Add ingredient").performTextInput("atta"); waitFor("Your kitchen"); snap("$prefix-t-cup-1")
             ui.onAllNodesWithContentDescription("Change Whole Wheat Atta.").onFirst().performScrollTo().performClick(); ui.waitForIdle()
             ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("cup")); ui.onNodeWithText("cup").performClick(); ui.waitForIdle(); snap("$prefix-t-cup-2"); tap("Add ingredient"); tap("Done"); snap("$prefix-t-cup-3"); tap("Discard"); ui.onAllNodesWithText("Discard").onLast().performClick(); ui.waitForIdle() }
         step("t-taken") { tab("Settings"); field("Meal 1").performScrollTo().performTextReplacement("Lunch"); ui.waitForIdle(); snap("$prefix-t-taken"); field("Meal 1").performImeAction() }
         step("t-compact") { to("Compact row"); tap("Compact row"); tab("Diary"); snap("$prefix-t-compact") }
+    }
+
+    private fun thirteen(prefix: String) {
+        fun to(s: String) { ui.reveal(ui.onAllNodesWithText(s).onFirst()); ui.waitForIdle() }
+        fun field(s: String) = ui.onNode(hasSetTextAction() and hasText(s))
+        fun hold(s: String, dp: Float) = ui.onAllNodesWithText(s).onFirst().performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(width - 4f, centerY)); repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(-(dp / 10).dp.toPx(), 0f)) } }
+        fun release(s: String) { ui.onAllNodesWithText(s).onFirst().performTouchInput { cancel() }; ui.waitForIdle() }
+        step("v-backup") { snap("$prefix-v-diary") }
+        step("v-marks") { to("Usual coffee • estimate"); snap("$prefix-v-marks")
+            hold("Usual coffee • estimate", 60f); snap("$prefix-v-swipe-1"); release("Usual coffee • estimate")
+            hold("Usual coffee • estimate", 110f); snap("$prefix-v-swipe-2"); release("Usual coffee • estimate") }
+        step("v-add") { icon("Add to Lunch"); snap("$prefix-v-add"); tap("Recipes"); snap("$prefix-v-add-recipes"); icon("Add Chicken gravy • example"); snap("$prefix-v-added"); icon("Close"); tap("Discard") }
+        step("v-replace") { tap("Usual coffee • estimate"); snap("$prefix-v-entry"); tap("Replace food"); snap("$prefix-v-replace"); back(); back() }
+        step("v-health") { icon("Open Health"); snap("$prefix-v-health"); to("Save readings"); snap("$prefix-v-health-2"); back() }
+        step("v-kitchen") { tab("Kitchen"); snap("$prefix-v-kitchen"); hold("Chicken gravy • example", 110f); snap("$prefix-v-kitchen-swipe"); release("Chicken gravy • example")
+            tap("Foods"); snap("$prefix-v-foods"); icon("Actions for Whole Wheat Atta."); snap("$prefix-v-foods-menu"); tap("Edit"); snap("$prefix-v-edit-1"); to("Save ingredient"); snap("$prefix-v-edit-2"); back()
+            tap("Whole Wheat Atta."); snap("$prefix-v-food"); tap("Log portion"); snap("$prefix-v-log"); back(); back() }
+        step("v-units") { icon("Add to Kitchen"); tap("New ingredient")
+            for ((label, value) in listOf("Ingredient name" to "Greek yogurt", "Calories (kcal)" to "60", "Protein (g)" to "10", "Carbs (g)" to "4", "Fat (g)" to "0"))
+                field(label).performScrollTo().performTextInput(value)
+            to("Save ingredient"); snap("$prefix-v-units-1"); tap("Add 100 g"); to("Save ingredient"); snap("$prefix-v-units-2"); tap("Add another unit"); snap("$prefix-v-units-3")
+            field("Calories (kcal)").performScrollTo().performTextInput("150"); to("Add 1 cup"); snap("$prefix-v-units-4"); tap("Add 1 cup"); to("Save ingredient"); snap("$prefix-v-units-5"); back(); tap("Discard") }
+        step("v-settings") { tab("Settings"); to("Health"); snap("$prefix-v-settings"); tab("Diary"); if (shown("Back up")) { tap("Back up"); snap("$prefix-v-settings-backup"); tab("Diary") } }
+    }
+
+    @Test fun thirteenDark() { load(quick()); thirteen("dark") }
+    @Test fun thirteenLight() { load(quick(), 6); thirteen("light") }
+
+    @Test
+    fun thirteenLarge() {
+        waitFor("Breakfast")
+        RuntimeEnvironment.setFontScale(1.5f)
+        load(quick()); thirteen("large")
+        RuntimeEnvironment.setFontScale(1f)
     }
 
     @Test fun tenDark() { load(quick()); ten("dark") }
