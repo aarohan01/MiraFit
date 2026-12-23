@@ -107,27 +107,71 @@ class UnitsTest {
     @Test
     fun eachKindOfUnitIsOfferedOnce() {
         val forms = ServingForms()
-        assertEquals(UnitAmount("g", 100.0), UnitAmount(forms.first.unit, forms.first.amount))
+        fun open() = forms.open!!
+        fun ServingForm.type(vararg values: String) = values.forEachIndexed { i, v -> fields[i] = v }
+        assertEquals(UnitAmount("g", 100.0), UnitAmount(open().unit, open().amount))
+        // It joins the list once its nutrition is there.
+        assertFalse(forms.finished)
+        open().type("60", "10", "4", "1")
+        assertTrue(forms.finished)
+        forms.done()
+        assertNull(forms.open)
         forms.add()
-        assertEquals("1 cup", forms.open.label)
-        assertFalse("g" in forms.free(forms.open) || "oz" in forms.free(forms.open))
-        assertTrue("ml" in forms.free(forms.open))
+        assertEquals("1 cup", open().label)
+        assertFalse("g" in forms.free(open()) || "oz" in forms.free(open()))
+        assertTrue("ml" in forms.free(open()))
         assertFalse("ml" in forms.free(forms.first))
+        // Opening another one drops what was only just started.
+        forms.show(forms.first)
+        assertEquals(listOf("g"), forms.all.map { it.unit })
+        forms.done()
         forms.add()
-        assertEquals("1 unit", forms.open.label)
+        assertFalse(forms.finished)
+        open().type("150")
+        forms.done()
         forms.add()
-        assertEquals("your own unit", forms.open.label)
-        forms.open.name = "slice"
-        assertEquals("1 slice", forms.open.label)
-        // A typed name of a unit on the wheel is that unit.
-        forms.open.name = "Cup"
-        assertEquals("cup", forms.open.unit)
-        // Without the first amount, the next one takes its place.
+        assertEquals("1 unit", open().label)
+        open().type("30")
+        forms.done()
+        forms.add()
+        assertEquals("your own unit", open().label)
+        open().name = "slice"
+        assertEquals("1 slice", open().label)
+        open().type("20")
+        assertTrue(forms.finished)
+        // A typed name of a unit on the wheel is that unit, and it is there already.
+        open().name = "Cup"
+        assertEquals("cup", open().unit)
+        assertFalse(forms.finished)
+        open().name = "slice"
+        forms.done()
+        // Without the first amount, the next one takes its place, with the nutrition it had.
+        val cup = forms.nutrition(forms.all[1])!!
         forms.remove(forms.first)
         assertEquals("cup", forms.first.unit)
+        assertEquals(cup, forms.nutrition(forms.first))
+        assertNull(forms.open)
         // A label for a volume replaces the volume that was there.
         forms.scan(UnitAmount("ml", 240.0))
         assertEquals(1, forms.all.count { sameKind(it.unit, "ml") })
-        assertEquals(UnitAmount("ml", 240.0), UnitAmount(forms.open.unit, forms.open.amount))
+        assertEquals(UnitAmount("ml", 240.0), UnitAmount(open().unit, open().amount))
+    }
+
+    @Test
+    fun anIngredientOpensForEditingExactlyAsItWasSaved() {
+        val d = seed().catalogUpdate()
+        for (f in d.foods.filter { !it.recipe && !it.deleted } + food + base) {
+            val forms = ServingForms(f)
+            val again = forms.food(f.name, f.note, f.icon).copy(key = f.key)
+            assertEquals(f.name, f.n, again.n)
+            for ((unit, amount) in f.units) assertEquals("${f.name} $unit", amount, again.units[unit] ?: -1.0, 1e-9 * amount)
+            assertEquals(f.name, f.servings, again.servings)
+        }
+        // New calories for 100 g count for the weights only. A cup keeps its own.
+        val forms = ServingForms(food)
+        forms.first.fields[0] = "80"
+        val changed = forms.food("Yogurt", "Label", null)
+        assertEquals(80.0, Portion(changed.key, 100.0, "g").of(changed).kcal, 1e-9)
+        assertEquals(150.0, Portion(changed.key, 1.0, "cup").of(changed).kcal, 1e-9)
     }
 }

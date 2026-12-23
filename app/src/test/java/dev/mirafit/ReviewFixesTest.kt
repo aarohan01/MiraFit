@@ -213,14 +213,21 @@ class ReviewScreensTest {
         for ((label, value) in listOf("Calories (kcal)" to "60", "Protein (g)" to "10", "Carbs (g)" to "4", "Fat (g)" to "0"))
             type(label, value)
         assertFalse(shown("Still needed"))
-        // A cup comes next, with nutrition of its own. The finished amount becomes one row.
+        // The button puts it in the list, and only then the next one can be started.
+        ui.onNodeWithText("Add another unit").assertDoesNotExist()
+        tap("Add 100 g")
+        waitFor("Units")
+        ui.onNodeWithText("Calories (kcal)").assertDoesNotExist()
+        // A cup comes next, with nutrition of its own.
         tap("Add another unit")
         waitFor("Nutrition for 1 cup")
         ui.onNodeWithText("60 kcal · 10 g protein").assertExists()
         ui.onNodeWithText("Also oz").assertExists()
         ui.onNodeWithText("MiraFit works out mL, fl oz, tsp, tbsp from this.").assertExists()
         assertFalse(shown("= "))
-        ui.onNodeWithText("Still needed: calories for 1 cup.").assertExists()
+        // One that was only just started is not needed.
+        assertFalse(shown("Still needed"))
+        ui.onNodeWithText("Add 1 cup").assertIsNotEnabled()
         type("Calories (kcal)", "150")
         ui.onNodeWithText("Worked out: 25 g protein, 10 g carbs, 0 g fat.").assertExists()
         type("Protein (g)", "24")
@@ -228,11 +235,14 @@ class ReviewScreensTest {
         ui.onNodeWithContentDescription("Back").performClick()
         waitFor("Leave without saving?")
         ui.onNodeWithText("Keep editing").performClick()
+        tap("Add 1 cup")
+        ui.onNodeWithText("Add another unit").assertExists()
         // A row opens again with its values.
         tap("100 g")
         ui.onNodeWithText("Nutrition for 100 g").assertExists()
         ui.onNodeWithText("Calories (kcal)").assertTextContains("60")
         ui.onNodeWithText("150 kcal · 24 g protein").assertExists()
+        tap("Done")
         tap("Save ingredient")
         waitFor("Ingredient saved")
         val food = saved().foods.last()

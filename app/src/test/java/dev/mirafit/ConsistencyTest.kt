@@ -106,9 +106,12 @@ class ConsistencyTest {
         waitFor("Breakfast")
         openNewIngredient()
         enterThrough(
-            "Ingredient name", "Brand (optional)", "Details, e.g. raw, skinless", "Calories (kcal)", "Protein (g)",
-            "Carbs (g)", "Fat (g)", "Fiber (g, optional)", "Source",
+            "Ingredient name", "Brand (optional)", "Details, e.g. raw, skinless", "Source", "Calories (kcal)",
+            "Protein (g)", "Carbs (g)", "Fat (g)", "Fiber (g, optional)",
         )
+        for (label in listOf("Calories (kcal)", "Protein (g)", "Carbs (g)", "Fat (g)"))
+            field(label).performScrollTo().performTextInput("5")
+        tap("Add 100 g")
         // A unit of one's own is the last one on the wheel, and its name comes before its nutrition.
         tap("Add another unit")
         ui.reveal(ui.onNodeWithTag("Unit wheel"))

@@ -20,6 +20,7 @@ class FlowTest {
         waitFor("Breakfast")
         ui.onNodeWithContentDescription("Open Health").reveal().performClick()
         text("Unavailable on this device").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Back").performClick()
         text("Settings").performClick()
         text("Open request file").performScrollTo().assertIsDisplayed()
         text("Choose backup folder").performScrollTo().assertIsNotEnabled()
@@ -167,6 +168,7 @@ class FlowTest {
         text("Health Connect").assertExists()
         text("Unavailable on this device").assertExists()
         text("Manual entries").assertExists()
+        ui.onNodeWithContentDescription("Back").performClick()
         text("Settings").performClick()
         text("Backup & recovery").performScrollTo().assertIsDisplayed()
         text("Diary").performClick()
@@ -322,6 +324,7 @@ class FlowTest {
             .performTextInput("7400")
         tap("Save readings")
         waitFor("Undo")
+        ui.onNodeWithContentDescription("Back").performClick()
         text("Reports").performClick()
         ui.onNodeWithText("7,400").performScrollTo().assertIsDisplayed()
         text("Undo").assertDoesNotExist()
@@ -461,7 +464,7 @@ class FlowTest {
         Assert.assertEquals(435.0, saved.sleepMinutes!!, 0.0)
         Assert.assertEquals("Manual", saved.sleepSource)
         Assert.assertEquals(2011.0, saved.burn!!, 0.0)
-        text("Diary").performClick()
+        ui.onNodeWithContentDescription("Back").performClick()
         ui.waitUntil(20000) {
             ui.onAllNodesWithText("7h 15m", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
@@ -572,16 +575,6 @@ class FlowTest {
         ui.onNode(oldest).assertExists()
         tap("Show fewer days")
         ui.onNode(oldest).assertDoesNotExist()
-    }
-
-    private fun reportLabel(
-        period: ReportPeriod,
-        style: ReportDates = ReportDates.ROLLING,
-        pages: Long = 0,
-    ): String {
-        val today = java.time.LocalDate.now()
-        val (start, end) = period.dates(period.advance(today, pages, style), today, style)
-        return reportDateLabel(period, style, start, end)
     }
 
     @Test
@@ -766,11 +759,17 @@ class FlowTest {
         tap("Tikka • example")
         text("Chicken Thighs.").assertExists()
         ui.onNodeWithText("serving", substring = true, ignoreCase = true).assertDoesNotExist()
+        // The same page as Add food, with this recipe selected.
         tap("Log portion")
+        waitFor("Selected foods")
+        ui.onNodeWithContentDescription("Change Chicken gravy • example").reveal().performClick()
         ui.onNodeWithTag("Amount wheel").assertIsDisplayed()
         ui.onNodeWithTag("Unit wheel").assertExists()
-        tap("Log portion")
-        waitFor("Chicken gravy • example")
+        tap("Apply amount")
+        text("Log portion").performClick()
+        waitFor("Meals")
+        text("Chicken gravy • example").assertExists()
+        text("Recipe").assertExists()
     }
 
     @Test

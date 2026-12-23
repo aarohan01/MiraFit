@@ -135,12 +135,12 @@ class SavedAtOnceTest {
     }
 
     /** Opens the calendar behind the date that is shown now, and picks [day] in the same month. */
-    private fun pick(from: LocalDate, day: LocalDate) {
-        tap(from.named())
+    private fun pick(from: LocalDate, day: LocalDate, shown: (LocalDate) -> String = { it.named() }) {
+        tap(shown(from))
         val name = day.format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.US))
         ui.onNode(hasText(name, substring = true) and hasClickAction()).performClick()
         ui.onNodeWithText("Select").performClick()
-        ui.onNodeWithText(day.named()).assertExists()
+        ui.onNodeWithText(shown(day)).assertExists()
     }
 
     @Test
@@ -148,16 +148,18 @@ class SavedAtOnceTest {
         val today = LocalDate.now()
         val other = today.withDayOfMonth(if (today.dayOfMonth == 12) 13 else 12)
         waitFor("Breakfast")
-        // Add to diary
+        // Add food, here from a page in Kitchen. Days that are still to come can't be picked.
         tap("Kitchen")
         tap("Chicken gravy • example")
         tap("Log portion")
-        pick(today, other)
-        ui.onNodeWithText(other.named()).performClick()
+        fun short(day: LocalDate) = day.format(DateTimeFormatter.ofPattern("MMM d"))
+        if (other < today) pick(today, other, ::short)
+        ui.onNodeWithText(short(minOf(today, other))).performClick()
         ui.onNode(hasText("Today") and hasClickAction()).performClick()
-        ui.onNodeWithText(today.named()).assertExists()
-        tap("Log portion")
+        ui.onNodeWithText(short(today)).assertExists()
+        ui.onNodeWithText("Log portion").performClick()
         waitSaved { it.log.singleOrNull()?.date == today.toString() }
+        waitFor("Meals")
         // Move to
         ui.reveal(ui.onNodeWithContentDescription("Actions for Chicken gravy", substring = true)).performClick()
         ui.onNodeWithText("Move to").performClick()
