@@ -341,10 +341,10 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
             val syncText = if (syncing) "Syncing…" else "Sync now"
             if (need == HealthNeed.NONE) {
                 Action(syncText, !syncing, ::sync)
-                SecondAction(need.action, ready, setup::connect)
+                SecondAction(need.action, ready, click = setup::connect)
             } else {
                 Action(need.action, ready, setup::connect)
-                if (access.granted.isNotEmpty()) SecondAction(syncText, !syncing, ::sync)
+                if (access.granted.isNotEmpty()) SecondAction(syncText, !syncing, click = ::sync)
             }
             SecondAction("Manage permissions") { settingsError = !openHealthPermissions(context) }
             if (settingsError) Hint("Open Health Connect in Android Settings to change access.")
