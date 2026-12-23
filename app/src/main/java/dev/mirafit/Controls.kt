@@ -1,5 +1,7 @@
 package dev.mirafit
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
@@ -13,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -233,6 +237,7 @@ fun Input(
     val focus = LocalFocusManager.current
     var typed by remember { mutableStateOf(TextFieldValue(s)) }
     var focused by remember { mutableStateOf(false) }
+    var touched by remember { mutableStateOf(false) }
     val shown = if (typed.text == s) typed else TextFieldValue(s, TextRange(if (focused) s.length else 0))
     val current by rememberUpdatedState(shown)
     OutlinedTextField(
@@ -243,8 +248,9 @@ fun Input(
             typed = if (text == change.text) change else TextFieldValue(text, TextRange(text.length))
             if (changed) update(text)
         },
-        m.onFocusChanged {
-            if (it.isFocused != focused) {
+        m.whileTouched { touched = it }.onFocusChanged {
+            // A tap says itself where the cursor goes.
+            if (it.isFocused != focused && !(it.isFocused && touched)) {
                 val end = if (it.isFocused) current.text.length else 0
                 typed = current.copy(selection = TextRange(if (replace) 0 else end, end))
             }
@@ -270,6 +276,22 @@ fun Input(
             if (secret) PasswordVisualTransformation() else VisualTransformation.None,
     )
 }
+
+/** Says when a finger touches this and when it lifts, before and after the control itself hears of it. */
+private fun Modifier.whileTouched(change: (Boolean) -> Unit): Modifier =
+    pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            change(true)
+            try {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Final)
+                } while (event.changes.any { it.pressed })
+            } finally {
+                change(false)
+            }
+        }
+    }
 
 /** Puts the cursor in [field] and opens the keyboard as soon as a form that is all typing appears. */
 @Composable

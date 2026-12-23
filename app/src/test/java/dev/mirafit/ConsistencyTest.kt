@@ -135,6 +135,9 @@ class ConsistencyTest {
         // A tap puts the cursor where it lands. Without the cursor, the field shows the beginning of its text.
         field("Meal 1").performScrollTo().performTouchInput { click(Offset(dp(18), centerY)) }
         assertEquals(TextRange(0), cursor("Meal 1"))
+        field("Meal 2").performScrollTo().performTouchInput { click(Offset(dp(60), centerY)) }
+        assertTrue(cursor("Meal 2").toString(), cursor("Meal 2").let { it.collapsed && it.start in 1..12 })
+        assertEquals(TextRange(0), cursor("Meal 1"))
         field("Calories").performScrollTo().performTouchInput { click(Offset(dp(18), centerY)) }
         assertEquals(TextRange(0), cursor("Calories"))
         field("Calories").performImeAction()
