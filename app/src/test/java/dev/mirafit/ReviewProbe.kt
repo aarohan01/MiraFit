@@ -243,7 +243,8 @@ class ReviewProbe : ReviewBase() {
         fun field(s: String) = ui.onNode(hasSetTextAction() and hasText(s))
         step("t-themes") { icon("Change theme"); snap("$prefix-t-themes"); icon("Close") }
         step("t-week") { to("Meals"); snap("$prefix-t-meals") }
-        step("t-copy") { icon("Actions for Usual coffee • estimate"); tap("Copy to"); snap("$prefix-t-copy"); icon("Close") }
+        step("t-copy") { icon("Actions for Usual coffee • estimate"); tap("Copy to"); snap("$prefix-t-copy"); tap(java.time.LocalDate.now().named()); snap("$prefix-t-copy-date"); tap("Today"); icon("Close") }
+        step("t-delete") { tab("Kitchen"); icon("Actions for Chicken gravy • example"); tap("Delete"); waitFor("Undo"); snap("$prefix-t-deleted"); tap("Undo"); waitFor("Chicken gravy • example"); tab("Diary") }
         step("t-selected") { icon("Add to Dinner"); ui.onAllNodes(hasContentDescription("Add ", substring = true) and hasClickAction()).onFirst().performScrollTo().performClick()
             ui.waitForIdle(); snap("$prefix-t-selected-1"); to("Selected nutrition"); snap("$prefix-t-selected-2")
             field("Search foods and recipes").performTextInput("milk"); waitFor("USDA foods"); snap("$prefix-t-search"); field("Search foods and recipes").performTextClearance()
@@ -257,6 +258,7 @@ class ReviewProbe : ReviewBase() {
         step("t-nutrition") { tap("Nutrition"); to("Period total"); snap("$prefix-t-nutrition-1"); to("By meal"); snap("$prefix-t-nutrition-2"); to("By day"); snap("$prefix-t-nutrition-3"); to("Foods & recipes"); snap("$prefix-t-nutrition-4") }
         step("t-dates") { icon("Custom range"); snap("$prefix-t-dates"); tap("Cancel") }
         step("t-settings") { tab("Settings"); for ((i, s) in listOf("Dark themes", "Report dates", "Daily targets", "Meal categories", "New category", "Mira requests", "Backup & recovery", "Automatic meal backups", "Move health readings").withIndex()) { to(s); snap("$prefix-t-settings-${i + 1}") } }
+        step("t-taken") { field("Meal 1").performScrollTo().performTextReplacement("Lunch"); ui.waitForIdle(); snap("$prefix-t-taken"); field("Meal 1").performImeAction() }
         step("t-compact") { to("Compact row"); tap("Compact row"); tab("Diary"); snap("$prefix-t-compact") }
     }
 
