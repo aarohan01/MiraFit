@@ -382,7 +382,11 @@ fun FoodUnits(f: Food, used: (Serving) -> Boolean, guard: LeaveGuard?, change: (
     val list = remember(f) { f.servingList() }
     val notice = remember(f.key) { RemovalNotice() }
     notice.Watch()
-    val current by rememberUpdatedState(f)
+    // Undo comes after the removal was saved, so it starts from the food and the diary as they are then.
+    val undo by rememberUpdatedState { s: Serving ->
+        runCatching { f.withServing(s) }.onSuccess { change?.invoke(it) }
+        Unit
+    }
     Panel {
         Heading("Units")
         list.forEachIndexed { i, item ->
@@ -398,9 +402,7 @@ fun FoodUnits(f: Food, used: (Serving) -> Boolean, guard: LeaveGuard?, change: (
                     if (own == null || kept || change == null) null
                     else ({
                         change(f.withoutServing(own))
-                        notice.show(UnitAmount(own.unit, own.amount).label + " removed") {
-                            runCatching { current.withServing(own) }.onSuccess(change)
-                        }
+                        notice.show(UnitAmount(own.unit, own.amount).label + " removed") { undo(own) }
                     }),
             )
         }
