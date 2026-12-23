@@ -101,45 +101,13 @@ class ReviewFixesTest {
     }
 
     @Test
-    fun anAddedWeightBringsAllWeightsAndAnAddedVolumeAllVolumes() {
-        val serving = ServingUnits()
-        assertEquals(UnitAmount("g", 100.0), serving.reference)
-        serving.add()
-        assertFalse("g" in serving.free || "oz" in serving.free)
-        assertTrue("cup" in serving.free && "ml" in serving.free)
-        val oz = serving.converted(serving.added.single()).single()
-        assertEquals("oz", oz.unit)
-        assertEquals(100 / 28.35, oz.amount, 1e-9)
-        serving.choose("cup")
-        assertEquals(1.0, serving.amount, 0.0)
-        serving.add()
-        assertEquals(listOf("unit"), serving.free)
-        assertEquals(
-            mapOf("ml" to 240.0, "fl oz" to 8.0, "tsp" to 48.0, "tbsp" to 16.0),
-            serving.converted(serving.added.last()).associate { it.unit to it.amount },
-        )
-        val food = Food(name = "Yogurt", n = Nutrition(60.0), units = serving.units()).withPortions()
-        assertEquals("g", food.units.keys.first())
-        assertEquals(240.0, food.units.getValue("ml"), 1e-9)
-        assertEquals(8.0, food.units.getValue("fl oz"), 1e-9)
-        assertEquals(setOf(UnitAmount("g", 100.0), UnitAmount("cup", 1.0)), food.servingUnits().toSet())
-        assertEquals(2, food.servingUnits().size)
-        // Without the first amount, the nutrition is for the next one.
-        serving.remove(UnitAmount("g", 100.0))
-        assertEquals(UnitAmount("cup", 1.0), serving.reference)
-        serving.clear()
-        assertNull(serving.reference)
-    }
-
-    @Test
     fun everyWeightAndEveryVolumeConverts() {
         for (kind in listOf(listOf("g", "oz"), listOf("ml", "fl oz", "tsp", "tbsp", "cup")))
             for (unit in kind) {
-                val serving = ServingUnits(listOf(UnitAmount(unit, 2.0)))
-                assertEquals(unit, (kind - unit).toSet(), serving.converted(serving.added.single()).map { it.unit }.toSet())
-                val saved = Food(name = "Food", n = Nutrition(60.0), units = serving.units()).withPortions()
+                assertEquals(unit, (kind - unit).toSet(), unitsLike(unit).toSet())
+                val saved = Food(name = "Food", n = Nutrition(60.0), units = mapOf(unit to 2.0)).withPortions()
                 assertTrue(unit, saved.units.keys.containsAll(kind))
-                assertEquals(unit, listOf(UnitAmount(unit, 2.0)), saved.servingUnits())
+                assertEquals(unit, listOf(UnitAmount(unit, 2.0)), saved.unitGroups())
             }
         assertEquals(1.0, equalAmount(mapOf("fl oz" to 1.0), "ml")!! / 30, 1e-9)
         assertEquals(3.0, equalAmount(mapOf("tbsp" to 1.0), "tsp")!!, 1e-9)
@@ -168,6 +136,8 @@ class ReviewScreensTest {
     private fun waitFor(s: String) = ui.waitUntil(20000) { shown(s) }
 
     private fun tap(s: String) = ui.reveal(ui.onNodeWithText(s)).performClick()
+
+    private fun SemanticsNodeInteraction.reveal() = ui.reveal(this)
 
     private fun load(d: Diary) {
         waitFor("Breakfast")
@@ -238,34 +208,115 @@ class ReviewScreensTest {
         waitFor("Still needed: a name, calories, protein, carbs, fat.")
         ui.onNodeWithText("Ingredient name").performTextInput("Test yogurt")
         ui.onNodeWithText("Nutrition for 100 g").assertExists()
-        tap("Add 100 g")
-        ui.onNodeWithText("100 g").assertExists()
-        ui.onNodeWithText("= 3.53 oz").assertExists()
-        // The entry row now sits below the list with another unit.
-        assertTrue(
-            ui.onNodeWithTag("unit entry").fetchSemanticsNode().positionInRoot.y >
-                ui.onNodeWithText("100 g").fetchSemanticsNode().positionInRoot.y)
-        ui.reveal(ui.onNodeWithTag("Unit wheel"))
-        ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("cup"))
-        ui.onNodeWithText("cup").performClick()
-        ui.waitUntil(20000) { shown("Add 1 cup") }
-        tap("Add 1 cup")
-        ui.onNodeWithText("= 1 cup").assertExists()
-        ui.onNodeWithText("= 240 mL · 8 fl oz · 48 tsp · 16 tbsp").assertExists()
+        ui.onNodeWithText("MiraFit works out oz from this.").assertExists()
+        fun type(label: String, value: String) = ui.onNodeWithText(label).performScrollTo().performTextInput(value)
         for ((label, value) in listOf("Calories (kcal)" to "60", "Protein (g)" to "10", "Carbs (g)" to "4", "Fat (g)" to "0"))
-            ui.onNodeWithText(label).performScrollTo().performTextInput(value)
+            type(label, value)
+        assertFalse(shown("Still needed"))
+        // The button puts it in the list, and only then the next one can be started.
+        ui.onNodeWithText("Add another unit").assertDoesNotExist()
+        tap("Add 100 g")
+        waitFor("Units")
+        ui.onNodeWithText("Calories (kcal)").assertDoesNotExist()
+        // A cup comes next, with nutrition of its own.
+        tap("Add another unit")
+        waitFor("Nutrition for 1 cup")
+        ui.onNodeWithText("60 kcal · 10 g protein").assertExists()
+        ui.onNodeWithText("Also oz").assertExists()
+        ui.onNodeWithText("MiraFit works out mL, fl oz, tsp, tbsp from this.").assertExists()
+        assertFalse(shown("= "))
+        // One that was only just started is not needed.
+        assertFalse(shown("Still needed"))
+        ui.onNodeWithText("Add 1 cup").assertIsNotEnabled()
+        type("Calories (kcal)", "150")
+        ui.onNodeWithText("Worked out: 25 g protein, 10 g carbs, 0 g fat.").assertExists()
+        type("Protein (g)", "24")
+        ui.onNodeWithText("Worked out: 10 g carbs, 0 g fat.").assertExists()
         ui.onNodeWithContentDescription("Back").performClick()
         waitFor("Leave without saving?")
         ui.onNodeWithText("Keep editing").performClick()
-        assertFalse(shown("Still needed"))
+        tap("Add 1 cup")
+        ui.onNodeWithText("Add another unit").assertExists()
+        // A row opens again with its values.
+        tap("100 g")
+        ui.onNodeWithText("Nutrition for 100 g").assertExists()
+        ui.onNodeWithText("Calories (kcal)").assertTextContains("60")
+        ui.onNodeWithText("150 kcal · 24 g protein").assertExists()
+        tap("Done")
         tap("Save ingredient")
-        waitFor("Add a photo?")
-        ui.onNodeWithText("Save without a photo").performClick()
         waitFor("Ingredient saved")
         val food = saved().foods.last()
         assertEquals(100.0, food.units.getValue("g"), 0.0)
-        assertEquals(1.0, food.units.getValue("cup"), 0.0)
-        assertEquals(16.0, food.units.getValue("tbsp"), 1e-9)
+        assertEquals(listOf(Serving("cup", 1.0, Nutrition(150.0, 24.0, 10.0, 0.0))), food.servings)
+        assertEquals(150.0 / 16, Portion(food.key, 1.0, "tbsp").of(food).kcal, 1e-9)
+        assertEquals(60.0, food.n.kcal, 0.0)
+    }
+
+    @Test
+    fun aSavedIngredientGetsACupAndARecipeCountsWithIt() {
+        load(seed().catalogUpdate())
+        ui.onNodeWithText("Kitchen").performClick()
+        ui.onNodeWithText("Foods").performClick()
+        tap("Whole Wheat Atta.")
+        val before = saved().food("atta")
+        ui.onNodeWithText("Also oz").assertExists()
+        tap("Add another unit")
+        waitFor("Nutrition for 1 cup")
+        ui.reveal(ui.onNodeWithText("Add 1 cup")).assertIsNotEnabled()
+        ui.onNodeWithText("Calories (kcal)").performScrollTo().performTextInput("455")
+        // Leaving now would lose what was typed.
+        ui.onNodeWithContentDescription("Back").performClick()
+        waitFor("The new unit has not been saved.")
+        ui.onNodeWithText("Keep editing").performClick()
+        tap("Add 1 cup")
+        waitFor("Also mL, fl oz, tsp, tbsp")
+        ui.waitUntil(20000) { saved().food("atta").servings?.size == 1 }
+        val atta = saved().food("atta")
+        assertEquals(before.n, atta.n)
+        assertEquals(before.units, atta.units.filterKeys { it in before.units })
+        assertEquals(455.0, Portion("atta", 1.0, "cup").of(atta).kcal, 1e-9)
+        // Nothing uses it yet, so it can go, and Undo brings it back.
+        ui.onNodeWithContentDescription("Remove 1 cup").reveal().performClick()
+        waitFor("1 cup removed")
+        ui.waitUntil(20000) { saved().food("atta").servings == null }
+        assertEquals(before, saved().food("atta"))
+        ui.onNodeWithText("Undo").reveal().performClick()
+        waitFor("Also mL, fl oz, tsp, tbsp")
+        ui.onNodeWithContentDescription("Back").performClick()
+
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        ui.onNodeWithText("New recipe").performClick()
+        ui.onNodeWithText("Name").performTextInput("Roti")
+        ui.onNodeWithText("Add ingredient").performClick()
+        ui.onNode(hasSetTextAction() and hasText("Add ingredient")).performTextInput("atta")
+        ui.waitUntil(20000) {
+            ui.onAllNodesWithContentDescription("Change Whole Wheat Atta.").fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNodeWithContentDescription("Change Whole Wheat Atta.").performScrollTo().performClick()
+        val amount = hasAnyAncestor(hasTestTag("Amount wheel")) and isSelected()
+        ui.onNode(amount and hasText("100")).assertExists()
+        ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("cup"))
+        ui.onNodeWithText("cup").performClick()
+        ui.waitUntil(20000) { ui.onAllNodes(amount and hasText("1")).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithTag("Amount wheel").performScrollToNode(hasText("⅓"))
+        ui.onNodeWithText("⅓").performClick()
+        ui.waitUntil(20000) { shown("152 kcal") }
+        ui.onNode(amount and hasClickAction()).performClick()
+        ui.onNodeWithText("Amount (cup)").performTextReplacement("0.22")
+        ui.onNodeWithText("Done").performClick()
+        waitFor("100 kcal")
+        tap("Add ingredient")
+        ui.onNodeWithText("Done").performClick()
+        ui.onNodeWithText("Save recipe").performClick()
+        waitFor("Recipe saved")
+        val roti = saved().foods.last()
+        assertEquals(listOf(Portion("atta", 0.22, "cup")), roti.parts)
+        assertEquals(100.1, roti.n.kcal, 1e-9)
+        // Now the recipe needs the cup.
+        ui.onNodeWithText("Foods").performClick()
+        tap("Whole Wheat Atta.")
+        waitFor("Used in a meal or a recipe")
+        assertTrue(ui.onAllNodesWithContentDescription("Remove 1 cup").fetchSemanticsNodes().isEmpty())
     }
 
     @Test

@@ -372,9 +372,9 @@ internal fun HealthOffer(need: HealthNeed, missing: Set<String>, connect: () -> 
             }
         },
         confirmButton = {
-            TextButton(connect) { Text(if (need == HealthNeed.IMPORT) "Import" else "Connect and import") }
+            DialogAction(connect) { Text(if (need == HealthNeed.IMPORT) "Import" else "Connect and import") }
         },
-        dismissButton = { TextButton(notNow) { Text("Not now") } },
+        dismissButton = { DialogAction(notNow) { Text("Not now") } },
     )
 }
 
@@ -391,20 +391,20 @@ internal fun HealthProgress(range: Pair<LocalDate, LocalDate>?, hide: () -> Unit
                 Hint("Keep MiraFit open. If you switch apps, the import continues when you return.")
             }
         },
-        confirmButton = { TextButton(hide) { Text("Hide") } },
+        confirmButton = { DialogAction(hide) { Text("Hide") } },
     )
 }
 
 @Composable
 internal fun HealthResult(done: HealthStep.Done, undo: (HealthImportUndo) -> Unit, close: () -> Unit) {
     val undoButton: (@Composable () -> Unit)? =
-        if (done.undo == null) null else ({ TextButton({ undo(done.undo) }) { Text("Undo") } })
+        if (done.undo == null) null else ({ DialogAction({ undo(done.undo) }) { Text("Undo") } })
     AlertDialog(
         onDismissRequest = close,
         properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(done.title) },
         text = { Text(done.message) },
-        confirmButton = { TextButton(close) { Text("Done") } },
+        confirmButton = { DialogAction(close) { Text("Done") } },
         dismissButton = undoButton,
     )
 }

@@ -19,8 +19,14 @@ fun Double.shown() = String.format(Locale.US, "%,.2f", this).trimEnd('0').trimEn
 
 private val fullDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
+private val weekdayDate = DateTimeFormatter.ofPattern("EEE, MMM d")
+
 /** One date style everywhere: Dec 22, 2026. */
 fun LocalDate.shown(): String = format(fullDate)
+
+/** A day to choose or log on, such as "Today · Tue, Dec 22". Another year is named too. */
+fun LocalDate.named(today: LocalDate = LocalDate.now()): String =
+    (if (this == today) "Today · " else "") + format(weekdayDate) + if (year == today.year) "" else ", $year"
 
 fun LocalDateTime.shown(): String =
     toLocalDate().shown() + ", " + format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
@@ -124,27 +130,48 @@ data class Portion(
         require(f.key == food && amount.positive() && edible > 0 && edible <= 100) {
             "Invalid amount or edible %"
         }
-        val divisor = f.units[unit] ?: error("Unsupported unit for " + f.name)
-        return (f.n * (amount / divisor * edible / 100)).also { it.check() }
+        require(unit in f.units) { "Unsupported unit for " + f.name }
+        val own = f.servingWith(unit)
+        val n = own?.n ?: f.n
+        val divisor = own?.amountIn(unit) ?: f.units.getValue(unit)
+        return (n * (amount / divisor * edible / 100)).also { it.check() }
     }
 }
+
+/** An amount of a food with nutrition of its own, such as 1 cup of a food whose other values are for 100 g. */
+data class Serving(val unit: String = "", val amount: Double = 0.0, val n: Nutrition = Nutrition()) {
+    /** The same amount in another unit of its kind. */
+    internal fun amountIn(other: String): Double =
+        if (other == unit) amount else equalAmount(mapOf(unit to amount), other) ?: error("Not a unit of one kind")
+}
+
+/** The source of the foods that MiraFit starts with. */
+internal const val STARTER_NOTE = "Estimate • check package"
 
 data class Food(
     val key: String = id(),
     val name: String,
     val n: Nutrition,
+    // How much of each unit goes with [n]. For the units in [servings] this only leads to a weight.
     val units: Map<String, Double>,
     val parts: List<Portion> = emptyList(),
-    val note: String = "Estimate • check package",
+    val note: String = STARTER_NOTE,
     // Gson maps absent primitive flags in 0.1.0 diaries to false.
     val deleted: Boolean = false,
     // A USDA reference used in the diary or a recipe can exist without a Kitchen listing.
     val catalogOnly: Boolean = false,
     // A built-in icon's name or a photo's id. Without one, the name decides.
     val icon: String? = null,
+    // Nutrition typed for units that [n] was not given for. Absent on older diaries.
+    val servings: List<Serving>? = null,
+    // Keys of the versions before this one, which past meals still use. Absent on foods that were never edited.
+    val former: List<String>? = null,
 ) {
     val recipe
         get() = parts.isNotEmpty()
+
+    /** The amount that [unit] gets its nutrition from, when that is not [n]. */
+    internal fun servingWith(unit: String): Serving? = servings?.firstOrNull { sameKind(it.unit, unit) }
 
     fun check() {
         require(
@@ -156,6 +183,17 @@ data class Food(
             "Check name and yield"
         }
         n.check()
+        servings?.forEachIndexed { i, serving ->
+            serving.n.check()
+            require(
+                serving.amount.positive() &&
+                    serving.unit in units &&
+                    !sameKind(serving.unit, units.keys.first()) &&
+                    servings.take(i).none { sameKind(it.unit, serving.unit) }
+            ) {
+                "Check the units"
+            }
+        }
     }
 }
 
@@ -205,7 +243,6 @@ data class Diary(
     val hideDiaryWeek: Boolean? = null,
     val excludedReportDays: Set<String>? = null,
     val reportDates: String? = null,
-    val skipPhotoOffer: Boolean? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget
@@ -219,6 +256,15 @@ data class Diary(
 
     fun food(key: String) = foods.first { it.key == key }
 
+    /** The food that new meals use for [key], which can be a later version of it. */
+    fun latest(key: String): Food? =
+        foods.firstOrNull { it.key == key && !it.deleted && !it.catalogOnly }
+            ?: foods.lastOrNull { !it.deleted && key in it.former.orEmpty() }
+
+    /** The same amount of the food as it is now. A unit that the food no longer has keeps the earlier version. */
+    fun latest(p: Portion): Portion =
+        latest(p.food)?.takeIf { it.key != p.food && p.unit in it.units }?.let { p.copy(food = it.key) } ?: p
+
     fun calc(p: Portion) = p.of(food(p.food))
 
     fun deleteRecipe(key: String): Diary {
@@ -230,12 +276,23 @@ data class Diary(
         val keep = mutableListOf<Food>()
         for (item in foods.asReversed()) {
             val f = if (item.key == key) item.copy(deleted = true) else item
-            if (!f.deleted || f.key in needed) {
+            // Without the deleted one, a starter that updates bring along would come back.
+            if (!f.deleted || f.key in needed || namedMilk.any { it.key == f.key }) {
                 keep += f
                 f.parts.forEach { needed.add(it.food) }
             }
         }
         return copy(foods = keep.reversed(), favorites = favorites - key).validate()
+    }
+
+    /** Takes a recipe or an ingredient out of Kitchen. Meals and recipes that use it keep it. */
+    fun deleteFromKitchen(key: String): Diary {
+        val target = food(key)
+        if (target.recipe) return deleteRecipe(key)
+        require(!target.deleted)
+        // A USDA food can be found and saved again, so it only leaves Kitchen.
+        val gone = if (key.startsWith("fdc_")) target.copy(catalogOnly = true) else target.copy(deleted = true)
+        return copy(foods = foods.map { if (it.key == key) gone else it }, favorites = favorites - key).validate()
     }
 
     fun recipe(
@@ -305,6 +362,18 @@ data class Diary(
         excludedReportDays.orEmpty().forEach { LocalDate.parse(it) }
         return this
     }
+}
+
+internal fun Diary.canNameMeal(name: String): Boolean = name.isNotBlank() && name !in categories
+
+internal fun Diary.withMealName(meal: Int, name: String): Diary =
+    if (meal !in categories.indices || !canNameMeal(name)) this
+    else copy(categories = categories.toMutableList().also { it[meal] = name })
+
+/** Hides a meal or shows it again. The last one in sight stays. */
+internal fun Diary.withMealToggled(meal: Int): Diary {
+    val next = hidden.toggle(meal)
+    return if (categories.indices.all { it in next }) this else copy(hidden = next)
 }
 
 internal fun validateHealthHistory(health: Map<String, Reading>) {

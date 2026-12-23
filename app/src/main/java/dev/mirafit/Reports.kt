@@ -14,13 +14,13 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,7 +39,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
 
-private const val DAY_MS = 86400000L
+internal const val DAY_MS = 86400000L
 
 internal enum class ReportPeriod(val label: String) {
     DAY("Day"), WEEK("Week"), MONTH("Month"), THREE_MONTHS("3 mo"), YEAR("Year"), CUSTOM("Custom");
@@ -150,34 +150,60 @@ private val nutritionMetrics = setOf(HealthMetric.TOTAL)
 internal fun ReportSections(section: Int, choose: (Int) -> Unit) =
     Chips(listOf("Trends", "Nutrition"), section, flat = true, action = choose)
 
+/** Where Reports was left. It opens there again until the app is closed. */
+@Stable
+class ReportPlace {
+    var section by mutableIntStateOf(0)
+    internal var period by mutableStateOf(ReportPeriod.THREE_MONTHS)
+
+    /** The day whose dates are shown, or null for today, whichever day that is by then. */
+    internal var day by mutableStateOf<LocalDate?>(null)
+    internal var custom by mutableStateOf<Pair<LocalDate, LocalDate>?>(null)
+    internal var macro by mutableIntStateOf(0)
+    internal val switches = ChartSwitches()
+
+    /** The section that the page was last scrolled in. */
+    internal var scrolled = 0
+
+    /** The week of [day] in Trends, for the Diary's Activity card. */
+    fun openWeek(day: LocalDate, today: LocalDate) {
+        section = 0
+        period = ReportPeriod.WEEK
+        this.day = day.takeIf { it < today }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Reports(
     d: Diary,
-    initial: LocalDate,
     today: LocalDate,
     save: (Diary) -> Unit,
     openHealth: () -> Unit,
     scroll: ScrollState,
-    section: Int,
-    fromActivity: Boolean = false,
+    place: ReportPlace,
 ) {
     val style = d.reportDateStyle
-    // The Reports tab opens on today. The Diary's Activity heading opens the day it was showing.
-    var base by remember { mutableStateOf(if (fromActivity) minOf(initial, today) else today) }
+    val section = place.section
+    var base by remember { mutableStateOf(place.day ?: today) }
     var returns by remember { mutableIntStateOf(0) }
-    var period by remember { mutableStateOf(if (fromActivity) ReportPeriod.WEEK else ReportPeriod.THREE_MONTHS) }
-    var custom by remember { mutableStateOf(base.minusDays(29) to base) }
+    var period by place::period
+    var macro by place::macro
+    val custom = place.custom ?: (base.minusDays(29) to base)
     var picking by remember { mutableStateOf(false) }
-    var macro by remember { mutableIntStateOf(0) }
-    val switches = remember { ChartSwitches() }
+    val switches = place.switches
     val weightEdit = remember(section) { mutableStateOf<LocalDate?>(null) }
     val pages = remember(period, style, base, today, custom) { ReportPages(period, style, base, today, custom) }
     val pager = remember(pages, returns) { PagerState(pages.first) { pages.count } }
     val health = rememberHealthPages()
     val scope = rememberCoroutineScope()
     val slide = LocalMotion.current.value == Motion.SUBTLE
-    LaunchedEffect(section) { scroll.scrollTo(0) }
+    LaunchedEffect(section) {
+        if (section != place.scrolled) scroll.scrollTo(0)
+        place.scrolled = section
+    }
+    val shownDay by rememberUpdatedState { pages.day(pager.currentPage).takeIf { it < today } }
+    DisposableEffect(place) { onDispose { if (place.period != ReportPeriod.CUSTOM) place.day = shownDay() } }
     val (start, end) = pages.dates(pager.currentPage)
     val turn: (Boolean) -> Unit = { earlier ->
         val page = pager.targetPage + if (earlier) -1 else 1
@@ -227,7 +253,7 @@ fun Reports(
             }
             Liner {
                 if (period != ReportPeriod.CUSTOM)
-                    IconButton({ turn(true) }) { Icon(Icons.Default.KeyboardArrowLeft, "Earlier") }
+                    StepIcon(false, "Earlier") { turn(true) }
                 // The calendar stands right beside the dates, and both are centered between the arrows.
                 Row(
                     Modifier.weight(1f),
@@ -242,7 +268,7 @@ fun Reports(
                     ) {
                         Glyph(R.drawable.ic_calendardays, "Custom range", 17, MaterialTheme.colorScheme.primary)
                     }
-                    TextButton(
+                    TextAction(
                         {
                             if (period == ReportPeriod.CUSTOM) picking = true
                             else {
@@ -252,21 +278,19 @@ fun Reports(
                             }
                         },
                         Modifier.weight(1f, fill = false),
-                        shape = ControlShape,
-                        contentPadding = PaddingValues(start = 2.dp, end = 12.dp),
+                        edge = null,
+                        padding = PaddingValues(start = 2.dp, end = 12.dp),
                     ) {
                         Text(reportDateLabel(period, style, start, end))
                     }
                 }
                 if (period != ReportPeriod.CUSTOM)
-                    IconButton({ turn(false) }, enabled = end < today) {
-                        Icon(Icons.Default.KeyboardArrowRight, "Later")
-                    }
+                    StepIcon(true, "Later", end < today) { turn(false) }
             }
         }
         if (picking) {
             ReportDateDialog(custom, today, { picking = false }) { first, last ->
-                custom = first to last
+                place.custom = first to last
                 period = ReportPeriod.CUSTOM
                 picking = false
             }
@@ -326,11 +350,15 @@ private fun ReportDateDialog(
                 color = MaterialTheme.colorScheme.surface,
             ) {
                 Column {
-                    Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Liner {
                             Box(Modifier.weight(1f)) { Heading("Report dates") }
                             val calendar = picker.displayMode == DisplayMode.Picker
-                            IconButton({ picker.displayMode = if (calendar) DisplayMode.Input else DisplayMode.Picker }) {
+                            EdgeIcon(
+                                { picker.displayMode = if (calendar) DisplayMode.Input else DisplayMode.Picker },
+                                Edge.END,
+                                3.dp,
+                            ) {
                                 Icon(if (calendar) Icons.Default.Edit else Icons.Default.DateRange,
                                     if (calendar) "Type dates" else "Show calendar")
                             }
@@ -360,8 +388,8 @@ private fun ReportDateDialog(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(close) { Text("Cancel") }
-                        TextButton({ apply(checkNotNull(first), checkNotNull(last)) },
+                        DialogAction(close) { Text("Cancel") }
+                        DialogAction({ apply(checkNotNull(first), checkNotNull(last)) },
                             enabled = first != null && last != null && last <= today && !tooLong) { Text("Apply dates") }
                     }
                 }
@@ -391,12 +419,9 @@ internal fun reportHealthSeries(
         .filter { it in start..end }
         .sorted()
         .mapNotNull { date ->
-            val local = saved[date]
-            val sample =
-                if (metric in setOf(HealthMetric.WEIGHT, HealthMetric.SLEEP) && local?.source == "Manual") local
-                else live[date] ?: local
-            sample?.let {
-                val running = metric in setOf(HealthMetric.STEPS, HealthMetric.ACTIVE, HealthMetric.TOTAL)
+            chosenSample(saved[date], live[date])?.let {
+                val running =
+                    it.source != TYPED && metric in setOf(HealthMetric.STEPS, HealthMetric.ACTIVE, HealthMetric.TOTAL)
                 ChartValue(date, it.value, it.source, note = SO_FAR.takeIf { running && date == LocalDate.now() })
             }
         }
@@ -624,7 +649,7 @@ private fun NutritionReports(
             Hint(if (n == null) "No meals" else report.entries.filter { it.date == date }.map { it.n }.text().summary())
             if (n != null && date < todayKey) {
                 val included = date in includedDays
-                TextButton({ save(d.includeDayInReports(date, !included)) }) {
+                TextAction({ save(d.includeDayInReports(date, !included)) }) {
                     Text(if (included) "Exclude from averages" else "Include in averages")
                 }
             }
@@ -646,7 +671,7 @@ private fun NutritionReports(
             }
         }
         if (dates.size > DAYS_SHOWN)
-            TextButton({ all = !all }) { Text(if (all) "Show fewer days" else "Show all ${dates.size} days") }
+            TextAction({ all = !all }) { Text(if (all) "Show fewer days" else "Show all ${dates.size} days") }
     }
     if (report.entries.isNotEmpty())
         Panel {
@@ -719,12 +744,12 @@ private fun WeightReports(
                 )
                 latest?.let { Hint(listOfNotNull(it.day.shown(), it.source).joinToString(" · ")) }
             }
-            TextButton({ edit = minOf(anchor.coerceIn(start, end), LocalDate.now()) }) {
+            TextAction({ edit = minOf(anchor.coerceIn(start, end), LocalDate.now()) }, edge = Edge.END) {
                 Text("Log weight")
             }
         }
         if (readings.isNotEmpty()) {
-            TextButton({ expanded = !expanded }) { Text(if (expanded) "Hide weigh-ins" else "Show weigh-ins") }
+            TextAction({ expanded = !expanded }) { Text(if (expanded) "Hide weigh-ins" else "Show weigh-ins") }
             if (expanded)
                 readings.asReversed().forEach { point ->
                     Liner {
@@ -732,14 +757,13 @@ private fun WeightReports(
                             NameAndValue(point.day.shown(), point.value.f() + " kg")
                             point.source?.let { Hint(it) }
                         }
-                        TextButton({ edit = point.day }) { Text("Edit") }
+                        TextAction({ edit = point.day }, edge = Edge.END) { Text("Edit") }
                     }
                 }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WeightEntry(
     first: LocalDate,
@@ -757,32 +781,16 @@ private fun WeightEntry(
     BackHandler(!calendar, close)
     Panel {
         Heading("Log weight")
-        TextButton({ calendar = true }) { Text(day.shown()) }
-        Input("Weight (kg)", text, true) { text = it }
-        Action("Save weight", weight != null) { save(day, weight!!) }
-        TextButton(close) { Text("Cancel") }
-    }
-    if (calendar) {
-        val picker = rememberDatePickerState(initialSelectedDateMillis = day.toEpochDay() * DAY_MS)
-        val date = picker.selectedDateMillis?.let { LocalDate.ofEpochDay(it / DAY_MS) }
-        DatePickerDialog(
-            onDismissRequest = { calendar = false },
-            confirmButton = {
-                TextButton(
-                    {
-                        day = date!!
-                        calendar = false
-                    },
-                    enabled = date != null && date <= LocalDate.now(),
-                ) {
-                    Text("Select")
-                }
-            },
-            dismissButton = { TextButton({ calendar = false }) { Text("Cancel") } },
-        ) {
-            DatePicker(picker)
+        TextAction({ calendar = true }) { Text(day.named()) }
+        val field = remember { FocusRequester() }
+        Input("Weight (kg)", text, true, Modifier.fillMaxWidth().focusRequester(field), enter = Enter.CLOSE) {
+            text = it
         }
+        StartTyping(field)
+        Action("Save weight", weight != null) { save(day, weight!!) }
+        TextAction(close) { Text("Cancel") }
     }
+    if (calendar) DayCalendar(day, LocalDate.now(), { calendar = false }) { day = it }
 }
 
 private fun monthlyHealthAverage(points: List<ChartValue>): List<ChartValue> =
@@ -898,5 +906,5 @@ private fun TrendReports(
     )
     WeightReports(d, start, end, anchor, timeline, monthLabels, period, switches,
         summary(HealthMetric.WEIGHT) { it.f() + " kg" }, weightEdit, save)
-    TextButton(openHealth) { Text("Open Health") }
+    TextAction(openHealth) { Text("Open Health") }
 }

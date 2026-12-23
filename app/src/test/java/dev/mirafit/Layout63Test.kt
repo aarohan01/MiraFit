@@ -144,14 +144,20 @@ class Layout63Test {
         ui.onNode(unitLabel and hasText("mL")).assertIsDisplayed()
         unit.performScrollToIndex(4)
         ui.onNode(unitLabel and hasText("cup")).assertIsDisplayed()
-        ui.onNode(selectedAmount and hasText("0.417")).assertIsDisplayed()
+        // Another unit starts at 1, or at 100 for g and mL, instead of an odd equal amount.
+        ui.onNode(selectedAmount and hasText("1")).assertIsDisplayed()
         amount.performTouchInput { swipeUp(durationMillis = 1200) }
-        ui.onNode(selectedAmount and hasText("0.417")).assertDoesNotExist()
+        ui.onNode(selectedAmount and hasText("1")).assertDoesNotExist()
         ui.onNode(selectedAmount and hasClickAction()).performClick()
         ui.onNode(hasSetTextAction() and hasText("Amount (cup)")).performTextReplacement("0.57")
         ui.onNodeWithText("Done").performClick()
         ui.onNode(selectedAmount and hasText("0.57")).assertIsDisplayed()
         capture("Quantity-wheels-Daylight")
+        // Going back to a unit brings back the amount that was set in it.
+        unit.performScrollToIndex(0)
+        ui.onNode(selectedAmount and hasText("100")).assertIsDisplayed()
+        unit.performScrollToIndex(4)
+        ui.onNode(selectedAmount and hasText("0.57")).assertIsDisplayed()
         ui.onNodeWithText("Select food").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Deselect Brewed Coffee.").assertExists()
     }

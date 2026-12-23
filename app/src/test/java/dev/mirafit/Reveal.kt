@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import java.time.LocalDate
 
 /**
  * Scrolls the screen to [node]. performScrollTo only moves the nearest scroller, which inside a
@@ -25,4 +26,15 @@ internal fun ComposeTestRule.reveal(node: SemanticsNodeInteraction): SemanticsNo
     }
     waitForIdle()
     return node
+}
+
+/** The dates that Reports shows for a period that ends today, or [pages] later. */
+internal fun reportLabel(
+    period: ReportPeriod,
+    style: ReportDates = ReportDates.ROLLING,
+    pages: Long = 0,
+): String {
+    val today = LocalDate.now()
+    val (start, end) = period.dates(period.advance(today, pages, style), today, style)
+    return reportDateLabel(period, style, start, end)
 }

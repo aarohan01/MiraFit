@@ -24,7 +24,7 @@ val LocalMotion = compositionLocalOf { MotionLook(Motion.SUBTLE) {} }
 @Composable
 fun MotionSettings() {
     val look = LocalMotion.current
-    Text("App motion", style = MaterialTheme.typography.titleMedium)
+    Subheading("App motion")
     Chips(Motion.entries.map { it.label }, look.value.ordinal) { look.change(Motion.entries[it]) }
     Hint(
         when (look.value) {

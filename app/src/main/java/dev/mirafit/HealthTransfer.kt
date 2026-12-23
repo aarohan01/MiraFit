@@ -90,14 +90,10 @@ fun HealthTransfer(d: Diary, pass: String, save: (Diary) -> Unit) {
     Panel {
         Heading("Move health readings")
         Hint("Optional, separate encrypted file. Enter a passphrase above. Choose private storage.")
-        OutlinedButton(
-            { out.launch("Health-" + LocalDate.now() + ".mfh") },
-            enabled = pass.length >= 10 && d.health.isNotEmpty(),
-            shape = ControlShape,
-        ) {
-            Text("Export health only")
+        SecondAction("Export health only", pass.length >= 10 && d.health.isNotEmpty()) {
+            out.launch("Health-" + LocalDate.now() + ".mfh")
         }
-        TextButton({ load.launch(arrayOf("*/*")) }, enabled = pass.length >= 10) {
+        TextAction({ load.launch(arrayOf("*/*")) }, enabled = pass.length >= 10) {
             Text("Check health file")
         }
         if (info.isNotEmpty()) Hint(info)
@@ -138,7 +134,7 @@ fun InboxLink(set: (String) -> Unit) {
     Hint(
         "Optional private inbox. Export JSON below and upload it there to share meals with Mira. Download a request and review it here."
     )
-    OutlinedButton({
+    SecondAction("Open Mira inbox") {
         runCatching {
                 c.startActivity(
                     Intent(
@@ -148,9 +144,7 @@ fun InboxLink(set: (String) -> Unit) {
                 )
             }
             .onFailure { error = "Open the inbox link in your browser." }
-    }, shape = ControlShape) {
-        Text("Open Mira inbox")
     }
-    TextButton({ pick.launch(arrayOf("*/*")) }) { Text("Open request file") }
+    TextAction({ pick.launch(arrayOf("*/*")) }) { Text("Open request file") }
     if (error.isNotBlank()) Hint(error)
 }

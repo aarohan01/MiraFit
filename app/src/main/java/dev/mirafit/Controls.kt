@@ -1,0 +1,308 @@
+package dev.mirafit
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.flow.first
+
+/** The side of its row that a control lines up with. */
+enum class Edge {
+    START,
+    END,
+}
+
+/**
+ * Lets [inset] of a control's empty space hang over the side of its row, so that what is drawn, not
+ * the larger touch area, lines up with the text there. [height] does the same above and below.
+ */
+fun Modifier.overhang(edge: Edge, inset: Dp, height: Dp = 0.dp): Modifier =
+    layout { measurable, constraints ->
+        val side = inset.roundToPx()
+        val above = height.roundToPx()
+        val placeable = measurable.measure(constraints.offset(horizontal = side))
+        layout(
+            (placeable.width - side).coerceAtLeast(0),
+            (placeable.height - 2 * above).coerceAtLeast(0),
+        ) {
+            placeable.placeRelative(if (edge == Edge.START) -side else 0, -above)
+        }
+    }
+
+private val textActionPadding = 12.dp
+
+/**
+ * A choice in plain words, without a box. The words line up with the text at [edge]. Without an
+ * edge the button keeps its own padding, as in a dialog or between two arrows.
+ */
+@Composable
+fun TextAction(
+    click: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    edge: Edge? = Edge.START,
+    padding: PaddingValues = PaddingValues(horizontal = textActionPadding, vertical = 8.dp),
+    content: @Composable RowScope.() -> Unit,
+) {
+    TextButton(
+        click,
+        if (edge == null) modifier else modifier.overhang(edge, textActionPadding),
+        enabled = enabled,
+        shape = ControlShape,
+        contentPadding = padding,
+        content = content,
+    )
+}
+
+/** An answer at the bottom of a dialog. */
+@Composable
+fun DialogAction(click: () -> Unit, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
+    TextAction(click, enabled = enabled, edge = null, content = content)
+
+/** An icon button at the side of a row. [margin] is the empty space inside the icon itself. */
+@Composable
+fun EdgeIcon(
+    click: () -> Unit,
+    edge: Edge,
+    margin: Dp,
+    enabled: Boolean = true,
+    height: Dp = 0.dp,
+    content: @Composable () -> Unit,
+) = IconButton(click, Modifier.overhang(edge, 12.dp + margin, height), enabled = enabled, content = content)
+
+/** One step back or forward, at the left or right side of a row. */
+@Composable
+fun StepIcon(
+    forward: Boolean,
+    label: String,
+    enabled: Boolean = true,
+    edge: Edge? = if (forward) Edge.END else Edge.START,
+    height: Dp = 0.dp,
+    click: () -> Unit,
+) {
+    IconButton(
+        click,
+        Modifier.overhang(edge ?: Edge.START, if (edge == null) 0.dp else 20.dp, height),
+        enabled = enabled,
+    ) {
+        Icon(if (forward) Icons.Default.KeyboardArrowRight else Icons.Default.KeyboardArrowLeft, label)
+    }
+}
+
+/** The title of a screen, at the same height and size everywhere, with an arrow back or its own controls. */
+@Composable
+fun PageHeader(
+    title: String,
+    back: (() -> Unit)? = null,
+    backLabel: String = "Back",
+    enabled: Boolean = true,
+    note: String? = null,
+    controls: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (back != null) {
+            EdgeIcon(back, Edge.START, 4.dp, enabled) { Icon(Icons.Default.ArrowBack, backLabel) }
+            Spacer(Modifier.width(4.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                fontSize = 24.sp,
+                lineHeight = 27.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-.7).sp,
+            )
+            note?.let { Hint(it) }
+        }
+        controls()
+    }
+}
+
+/** Two buttons side by side, equally wide, and equally high when large text wraps in one of them. */
+@Composable
+fun ButtonPair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) { first() }
+        Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) { second() }
+    }
+}
+
+/** Lines a control up with the box of the field beside it, which starts below half of its label. */
+fun Modifier.besideField(): Modifier =
+    layout { measurable, constraints ->
+        val label = 8.sp.roundToPx()
+        val placeable = measurable.measure(constraints.offset(vertical = -label))
+        layout(placeable.width, placeable.height + label) { placeable.placeRelative(0, label) }
+    }
+
+/** The name of one group of choices inside a card. */
+@Composable
+fun Subheading(t: String) = Text(t, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp)
+
+/** The one main button of a card or screen. */
+@Composable
+fun Action(text: String, enabled: Boolean = true, click: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Button(
+        click,
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pressMotion(interaction),
+        enabled = enabled,
+        shape = ControlShape,
+        contentPadding = actionPadding,
+        interactionSource = interaction,
+    ) {
+        Text(text, textAlign = TextAlign.Center)
+    }
+}
+
+/** An outlined button as large as [Action], for the choices beside it. */
+@Composable
+fun SecondAction(text: String, enabled: Boolean = true, icon: ImageVector? = null, click: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    OutlinedButton(
+        click,
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pressMotion(interaction),
+        enabled = enabled,
+        shape = ControlShape,
+        contentPadding = actionPadding,
+        interactionSource = interaction,
+    ) {
+        icon?.let {
+            Icon(it, null, Modifier.size(19.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, textAlign = TextAlign.Center)
+    }
+}
+
+private val actionPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+
+/** What the keyboard's Enter key does in a field. */
+enum class Enter {
+    /** Moves the cursor to the next field of the form. */
+    NEXT,
+
+    /** Closes the keyboard, in the last field. */
+    CLOSE,
+}
+
+/**
+ * A field of a form. Enter moves on to the next field, and in the last one, with [Enter.CLOSE], it
+ * closes the keyboard. [entered] replaces that. A cursor that arrives by itself stands behind the text,
+ * or with [replace], as in numbers, selects it so that typing starts over. A tap still puts it anywhere.
+ * Without the cursor, a text that is longer than the field shows its beginning.
+ */
+@Composable
+fun Input(
+    label: String,
+    s: String,
+    num: Boolean = false,
+    m: Modifier = Modifier.fillMaxWidth(),
+    secret: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
+    enter: Enter = Enter.NEXT,
+    entered: (() -> Unit)? = null,
+    replace: Boolean = num,
+    update: (String) -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    var typed by remember { mutableStateOf(TextFieldValue(s)) }
+    var focused by remember { mutableStateOf(false) }
+    var touched by remember { mutableStateOf(false) }
+    val shown = if (typed.text == s) typed else TextFieldValue(s, TextRange(if (focused) s.length else 0))
+    val current by rememberUpdatedState(shown)
+    OutlinedTextField(
+        shown,
+        { change ->
+            val text = change.text.take(120)
+            val changed = text != typed.text || text != s
+            typed = if (text == change.text) change else TextFieldValue(text, TextRange(text.length))
+            if (changed) update(text)
+        },
+        m.whileTouched { touched = it }.onFocusChanged {
+            // A tap says itself where the cursor goes.
+            if (it.isFocused != focused && !(it.isFocused && touched)) {
+                val end = if (it.isFocused) current.text.length else 0
+                typed = current.copy(selection = TextRange(if (replace) 0 else end, end))
+            }
+            focused = it.isFocused
+        },
+        label = { Text(label) },
+        textStyle = textStyle,
+        singleLine = true,
+        shape = ControlShape,
+        keyboardOptions =
+            KeyboardOptions(
+                keyboardType =
+                    if (num) KeyboardType.Decimal
+                    else if (secret) KeyboardType.Password else KeyboardType.Text,
+                imeAction = if (enter == Enter.NEXT) ImeAction.Next else ImeAction.Done,
+            ),
+        keyboardActions =
+            KeyboardActions(
+                onNext = { entered?.invoke() ?: defaultKeyboardAction(ImeAction.Next) },
+                onDone = { entered?.invoke() ?: focus.clearFocus() },
+            ),
+        visualTransformation =
+            if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+    )
+}
+
+/** Says when a finger touches this and when it lifts, before and after the control itself hears of it. */
+private fun Modifier.whileTouched(change: (Boolean) -> Unit): Modifier =
+    pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            change(true)
+            try {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Final)
+                } while (event.changes.any { it.pressed })
+            } finally {
+                change(false)
+            }
+        }
+    }
+
+/** Puts the cursor in [field] and opens the keyboard as soon as a form that is all typing appears. */
+@Composable
+fun StartTyping(field: FocusRequester, start: Boolean = true) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val window = LocalWindowInfo.current
+    LaunchedEffect(field) {
+        if (!start) return@LaunchedEffect
+        // A dialog's keyboard only opens once its window has the focus.
+        snapshotFlow { window.isWindowFocused }.first { it }
+        field.requestFocus()
+        keyboard?.show()
+    }
+}

@@ -48,6 +48,16 @@ fun equalAmount(known: Map<String, Double>, unit: String): Double? {
     return amount * sizes.getValue(other) / sizes.getValue(unit)
 }
 
+/** Where an amount starts when its unit is chosen. */
+internal fun startAmount(unit: String): Double = if (unit == "g" || unit == "ml") 100.0 else 1.0
+
+/** The other units that MiraFit works out by itself from [unit]: weights from a weight, volumes from a volume. */
+internal fun unitsLike(unit: String): List<String> = standardUnits.filter { it != unit && sameKind(it, unit) }
+
+/** What a recipe starts with when this food is added to it: 100 g, 100 mL, or 1 of its unit. */
+internal fun Food.start(): Portion =
+    if (recipe) standard() else units.keys.first().let { Portion(key, startAmount(it), it) }
+
 // Every value means quantity of that unit for the existing nutrition reference.
 fun Food.withPortions(): Food {
     val g = units["g"]
@@ -145,11 +155,11 @@ internal fun Food.offered(p: Portion): Portion =
 fun Diary.suggestedPortion(f: Food, category: Int? = null): Portion =
     log.asReversed()
         .firstOrNull {
-            it.portion.food == f.key &&
+            (it.portion.food == f.key || it.portion.food in f.former.orEmpty()) &&
                 (category == null || it.category == category) &&
                 it.portion.unit in f.units
         }
-        ?.let { f.offered(it.portion) } ?: f.standard()
+        ?.let { f.offered(it.portion.copy(food = f.key)) } ?: f.standard()
 
 fun precise(v: Double) = String.format(Locale.US, "%.8f", v).trimEnd('0').trimEnd('.')
 
@@ -355,6 +365,8 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
     var waste by remember(f.key, original) { mutableStateOf(p.edible < 100) }
     var edible by remember(f.key, original) { mutableStateOf(precise(p.edible)) }
     var showNutrients by remember(f.key, original) { mutableStateOf(false) }
+    // Going back to a unit brings back the amount that was set in it.
+    val amounts = remember(f.key, original) { mutableMapOf<String, Double>() }
     val cur =
         p.copy(
             amount =
@@ -366,13 +378,16 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
     val request = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     fun finishAmount() {
+        keyboard?.hide()
         if (!cur.amount.positive()) return
         exact = cur.amount
         p = p.copy(amount = cur.amount)
         editAmount = false
-        keyboard?.hide()
     }
-    FoodName(f, size = 20)
+    Liner {
+        Box(Modifier.weight(1f)) { FoodName(f, size = 20) }
+        RecipeMark(f)
+    }
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -385,14 +400,13 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
                     qty,
                     true,
                     Modifier.fillMaxWidth().focusRequester(request),
+                    enter = Enter.CLOSE,
+                    entered = ::finishAmount,
                 ) {
                     qty = it
                 }
-                TextButton(::finishAmount, enabled = cur.amount.positive()) { Text("Done") }
-                LaunchedEffect(Unit) {
-                    request.requestFocus()
-                    keyboard?.show()
-                }
+                TextAction(::finishAmount, enabled = cur.amount.positive()) { Text("Done") }
+                StartTyping(request)
             }
         } else {
             PortionWheel(
@@ -417,27 +431,31 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
             format = ::displayUnit,
         ) { unit ->
             if (unit != p.unit) {
-                val validAmount = cur.amount.positive()
-                val validEdible = cur.edible > 0 && cur.edible <= 100
-                val basis = if (validAmount && validEdible) cur else p
-                val converted = basis.convert(f, unit)
-                p = converted
-                exact = converted.amount
-                if (validAmount) qty = precise(converted.amount)
+                if (cur.amount.positive()) amounts[p.unit] = cur.amount
+                val amount = amounts[unit] ?: startAmount(unit)
+                p = Portion(f.key, amount, unit)
+                exact = amount
+                qty = precise(amount)
                 edible = "100"
                 waste = false
             }
         }
     }
     if (p.unit == "g" && (waste || remember(f.name) { !f.recipe && f.hasWaste() })) {
-        TextButton({
+        var asked by remember { mutableStateOf(false) }
+        val percent = remember { FocusRequester() }
+        TextAction({
             waste = !waste
+            asked = waste
             if (!waste) p = p.copy(edible = 100.0)
         }) {
             Text(if (waste) "Weighed without bones or peel" else "Weighed with bones or peel?")
         }
         if (waste) {
-            Input("Edible %", edible, true) { edible = it }
+            Input("Edible %", edible, true, Modifier.fillMaxWidth().focusRequester(percent), enter = Enter.CLOSE) {
+                edible = it
+            }
+            StartTyping(percent, asked)
             Hint("How much of the weight you eat. Only that part is counted.")
         }
     }
@@ -462,7 +480,7 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
                 Modifier.weight(1f),
                 fontWeight = FontWeight.SemiBold,
             )
-            TextButton({ showNutrients = !showNutrients }) {
+            TextAction({ showNutrients = !showNutrients }, edge = Edge.END) {
                 Text(if (showNutrients) "Hide nutrients" else "All nutrients")
             }
         }
@@ -473,6 +491,18 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
         keyboard?.hide()
         submit(cur)
     }
+}
+
+/** Puts the word for a recipe right above its amount, in line with the food's name and calories. */
+@Composable
+fun MarkedPortion(f: Food, chip: @Composable () -> Unit) {
+    if (!f.recipe) chip()
+    else
+        Column(horizontalAlignment = Alignment.End) {
+            RecipeMark(f, Modifier.padding(end = 10.dp))
+            // Only the chip's text takes up space. Its touch area reaches over the word and below the row.
+            Box(Modifier.overhang(Edge.END, 0.dp, 12.dp)) { chip() }
+        }
 }
 
 @Composable
@@ -503,7 +533,11 @@ fun FoodSearchRow(
         @Composable
         fun AddButton() {
             val interaction = remember { MutableInteractionSource() }
-            IconButton(add, Modifier.pressMotion(interaction), interactionSource = interaction) {
+            IconButton(
+                add,
+                Modifier.overhang(Edge.END, 17.dp).pressMotion(interaction),
+                interactionSource = interaction,
+            ) {
                 Icon(
                     if (selected) Icons.Default.Check else Icons.Default.Add,
                     (if (selected) "Deselect " else "Add ") + f.name,
@@ -516,8 +550,9 @@ fun FoodSearchRow(
         if (compact) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Liner {
-                    Artwork(f, 38)
+                    Artwork(f)
                     Identity(Modifier.weight(1f))
+                    RecipeMark(f)
                 }
                 Liner {
                     Spacer(Modifier.weight(1f))
@@ -527,9 +562,9 @@ fun FoodSearchRow(
             }
         } else {
             Liner {
-                Artwork(f, 38)
+                Artwork(f)
                 Identity(Modifier.weight(1f))
-                PortionChip(p, f, muted = true, click = choose)
+                MarkedPortion(f) { PortionChip(p, f, muted = true, click = choose) }
                 AddButton()
             }
         }

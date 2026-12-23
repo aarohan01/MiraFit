@@ -1,5 +1,38 @@
 # MiraFit changelog
 
+## 0.6.15
+
+- Make corners squarer everywhere: 3 dp for buttons, fields, chips, and pictures, and 6 dp for cards, dialogs, and bottom sheets. Progress lines use the 2 dp corners of the Reports bars, and pressing a text button no longer shows a pill.
+- Line everything up on the same edges. Text buttons start where the text above them starts, icons at the side end where the cards or their text end, and all cards have the same inner margin.
+- Give every page the same title size and height, with the Back arrow in one place.
+- Show food pictures in one size in every list, set dialog titles like card titles, and put Set quantity in a card like Add to diary and Edit entry.
+- Show Remove food and Discard in red, like every other choice that removes something.
+- Make all framed buttons one size, and give every search field the same look, with a clear button.
+- Start typing right away in forms that are all typing: New ingredient, Quick add, Log weight, Total weight, and an exact amount. Enter moves to the next field, and the last one closes the keyboard. Screens for reading or picking keep the keyboard closed until a tap.
+- Put the cursor behind text that is already there. A number is selected instead, so typing replaces it. A name that is longer than its field shows its beginning until it is tapped.
+- Write a chosen day the same way in Add to diary, Move to, Copy to, Log weight, and Edit entry, such as "Today · Tue, Dec 22".
+- Open the calendar with a tap on the date wherever one is chosen: the Diary, Add to diary, Move to, Copy to, Log weight, and Manual entries. It has Select and Today. In Add to diary and Manual entries, the tap used to jump to today.
+- Delete a recipe at once and offer Undo, from its page and the three-dot menu as with a swipe. The question before it is gone. Earlier meals and recipes that use it keep it.
+- Save daily targets and meal names as they are typed, like everything else in Settings. Update goals and Save are gone. A target that isn't a number above 0 and a meal name that is empty or already taken are not saved, and the saved value comes back when the cursor leaves the field.
+- Open Move to and Copy to over the Diary instead of on a page of their own. They show the food, the date, and the meals with their icons, and a tap on a meal finishes it.
+- Swipe away recipes that were not saved, and ingredients in Kitchen, with Undo. The page of an ingredient has Delete ingredient. Meals and recipes that use it keep it, and a USDA food can be saved again.
+- Make the picture in New recipe and New ingredient as tall as the name field beside it and line the two up. The pen on the picture is gone. Saved recipes and ingredients have Change picture on their page.
+- Put an optional photo right below the name in New recipe and New ingredient. The question after saving and its setting are gone.
+- Give each kind of unit of an ingredient its own nutrition: a weight, a volume, a count, and units with a name of your own. 100 g with its values also gives ounces. **Add another unit** then takes 1 cup with its values, which also gives mL, fl oz, tbsp, and tsp. No "=" amounts are shown or asked for. For a second unit only the calories are needed, and what is left empty is worked out from the first.
+- Add units to an ingredient that is already saved, on its page. A unit that nothing uses can be taken away again, with Undo. Values, meals, and recipes that were saved before stay as they are.
+- Start ingredients in a recipe at 100 g, 100 mL, or 1 of their unit instead of the amount used last. Choosing another unit in Set quantity starts at 100 or 1 too, instead of an odd equal amount, and going back to a unit brings back the amount set in it.
+- Calm the swipe that removes something. The row slides aside over a small bin instead of a red block. The bin turns solid once letting go removes the row, and the rows below close the gap.
+- Say **Recipe** at the right end of a row when a food is a recipe, in Add food, the Diary, and the searches. Ingredients say nothing.
+- Give each unit of a new ingredient a button that adds it, such as **Add 1 cup**. It joins the list under Units, and **Add another unit** starts the next one.
+- Edit a saved ingredient, from its page or its three-dot menu. Meals that were already logged keep their numbers, and recipes with it use the new ones from then on. Undo takes it all back.
+- Keep an edited recipe or ingredient where it was in Frequent and Recent, with its heart and the amount used last. An edit used to start it from zero.
+- Let every reading that is typed for a day replace the synced one, in the Diary and in Reports. Typed steps and calories were ignored as soon as a synced reading existed. An emptied field goes back to the synced one.
+- Say in a line above the Diary when it is not backed up, when the last automatic backup failed, or when a week of meals is missing from the last copy. **Back up** opens the backup in Settings, and the cross hides the line for a week.
+- Keep every tab as it was left while the app is open: the list, search, and place in Kitchen, and the charts, period, and dates in Reports. A tap on the tab in view goes to its top. Activity in the Diary still opens the week of its day.
+- Make Health a page with a Back arrow that returns to where it was opened. Settings has one row for it.
+- Log from a page in Kitchen with the same Add food page as everywhere else, with that food selected. Its date opens the calendar, and hidden meals are not offered any more.
+- Replace a logged food with the same lists and search as in Add food.
+
 ## 0.6.14
 
 - Log recipes in grams, ounces, or as a part of the recipe, the way ingredients are logged. The choice between a serving and the whole recipe is gone. A recipe's page shows its nutrition for 100 g and what the whole recipe makes. Earlier entries in servings keep their numbers.

@@ -136,7 +136,15 @@ private val type =
             displaySmall = t.displaySmall.copy(fontFamily = dm),
             headlineLarge = t.headlineLarge.copy(fontFamily = dm),
             headlineMedium = t.headlineMedium.copy(fontFamily = dm),
-            headlineSmall = t.headlineSmall.copy(fontFamily = dm),
+            // The titles of dialogs look like the titles of cards and sheets.
+            headlineSmall =
+                t.headlineSmall.copy(
+                    fontFamily = dm,
+                    fontSize = 22.sp,
+                    lineHeight = 27.sp,
+                    letterSpacing = (-0.6).sp,
+                    fontWeight = FontWeight.Bold,
+                ),
             bodyLarge = t.bodyLarge.copy(fontFamily = dm),
             bodyMedium = t.bodyMedium.copy(fontFamily = dm),
             bodySmall = t.bodySmall.copy(fontFamily = dm),
@@ -196,6 +204,7 @@ fun MiraTheme(content: @Composable () -> Unit) {
             typography = type,
             shapes =
                 Shapes(
+                    extraSmall = ControlShape,
                     small = ControlShape,
                     medium = CardShape,
                     large = CardShape,
@@ -212,11 +221,7 @@ fun ThemeGrid() {
     val look = LocalLook.current
     Chips(preferences, look.mode, action = look.change)
     for (start in listOf(0, 6)) {
-        Text(
-            if (start == 0) "Dark themes" else "Light themes",
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
-        )
+        Subheading(if (start == 0) "Dark themes" else "Light themes")
         (start..start + 5).chunked(3).forEach { row ->
             // Previews stay in line when a long name takes two lines.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -226,7 +231,7 @@ fun ThemeGrid() {
                     val on = i == look.selected
                     val outline = if (on) cs.primary else Color.Gray.copy(alpha = .45f)
                     Column(
-                        Modifier.weight(1f).selectable(on) { look.pick(i) }.padding(2.dp),
+                        Modifier.weight(1f).selectable(on) { look.pick(i) }.padding(bottom = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(
@@ -243,28 +248,28 @@ fun ThemeGrid() {
                                 Box(
                                     Modifier.fillMaxWidth(.4f)
                                         .height(4.dp)
-                                        .background(cs.onSurface, CircleShape)
+                                        .background(cs.onSurface, BarShape)
                                 )
                                 Column(
                                     Modifier.fillMaxWidth()
-                                        .background(cs.surface, RoundedCornerShape(6.dp))
+                                        .background(cs.surface, ControlShape)
                                         .padding(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
                                     Box(
                                         Modifier.fillMaxWidth(.45f)
                                             .height(3.dp)
-                                            .background(cs.onSurfaceVariant, CircleShape)
+                                            .background(cs.onSurfaceVariant, BarShape)
                                     )
                                     Box(
                                         Modifier.fillMaxWidth()
                                             .height(4.dp)
-                                            .background(cs.outlineVariant, CircleShape)
+                                            .background(cs.outlineVariant, BarShape)
                                     ) {
                                         Box(
                                             Modifier.fillMaxWidth(.65f)
                                                 .fillMaxHeight()
-                                                .background(cs.primary, CircleShape)
+                                                .background(cs.primary, BarShape)
                                         )
                                     }
                                 }

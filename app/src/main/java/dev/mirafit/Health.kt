@@ -14,7 +14,7 @@ internal fun Reading.typed(
     burn: Double?,
     sleepMinutes: Double?,
 ): Reading {
-    fun source(new: Double?, old: Double?, from: String?) = if (new == null || new == old) from else "Manual"
+    fun source(new: Double?, old: Double?, from: String?) = if (new == null || new == old) from else TYPED
     return copy(
         kg = kg,
         steps = steps,
@@ -58,14 +58,22 @@ internal fun ManualReadings(d: Diary, shown: LocalDate, today: LocalDate, save: 
             labels.indices.chunked(if (LocalDensity.current.fontScale > 1.2f) 1 else 2).forEach { row ->
                 Liner {
                     row.forEach { i ->
-                        Input(labels[i], typed[i], true, Modifier.weight(1f)) { typed[i] = it }
+                        Input(
+                            labels[i],
+                            typed[i],
+                            true,
+                            Modifier.weight(1f),
+                            enter = if (i == labels.lastIndex) Enter.CLOSE else Enter.NEXT,
+                        ) {
+                            typed[i] = it
+                        }
                     }
                 }
             }
             val next = saved.fromText(before, typed.toList())
             if (next == null) Hint("Check the numbers. Steps are whole, and minutes go up to 59.")
             Action("Save readings", next != null && typed.toList() != before) { save(d.withReadings(day, next!!)) }
-            Hint("Weight and sleep you type replace synced ones. For steps and calories, a synced reading comes first.")
+            Hint("What you type replaces the synced reading of that day. Empty a field to go back to the synced one.")
         }
     }
 }

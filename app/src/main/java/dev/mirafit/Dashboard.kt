@@ -75,8 +75,9 @@ internal fun foodIcon(name: String, recipe: Boolean): Int {
     }
 }
 
+/** The picture of a food, in one size for every list. */
 @Composable
-fun Artwork(f: Food, size: Int = 44) {
+fun Artwork(f: Food, size: Int = 38) {
     Picture(f.icon, remember(f.name, f.recipe) { foodIcon(f) }, size)
 }
 
@@ -106,7 +107,7 @@ fun MealBadge(i: Int) {
             else -> intakeColor(Intake.OPEN)
         }
     Box(
-        Modifier.size(36.dp).background(tint.copy(alpha = .11f), ControlShape),
+        Modifier.size(38.dp).background(tint.copy(alpha = .11f), ControlShape),
         contentAlignment = Alignment.Center,
     ) {
         Glyph(
@@ -146,12 +147,12 @@ internal fun RepeatMealsDialog(
             }
         },
         confirmButton = {
-            TextButton({
+            DialogAction({
                 close()
                 save(diary.repeat(date, category))
             }, enabled = copied.isNotEmpty()) { Text("Repeat") }
         },
-        dismissButton = { TextButton(close) { Text("Cancel") } },
+        dismissButton = { DialogAction(close) { Text("Cancel") } },
     )
 }
 
@@ -169,6 +170,7 @@ internal fun Daily(
     removeEntry: (Entry) -> Unit,
     transferEntry: (Entry, Boolean) -> Unit,
     healthSetup: HealthSetup? = null,
+    note: @Composable () -> Unit = {},
     open: (Int, Entry?) -> Unit,
 ) {
     val today = date.toString()
@@ -178,11 +180,12 @@ internal fun Daily(
     repeat?.let { category ->
         RepeatMealsDialog(d, date, category, { repeat = null }, save)
     }
+    if (date == now.toLocalDate()) note()
     Overview(d, entries.map { it.n })
     DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
-        TextButton(quick) {
+        TextAction(quick, edge = Edge.END) {
             Glyph(R.drawable.ic_zap, size = 17)
             Spacer(Modifier.width(5.dp))
             Text("Quick add")
@@ -197,7 +200,7 @@ internal fun Daily(
                 var expanded by remember(items.size) { mutableStateOf(items.isNotEmpty()) }
                 val c = MaterialTheme.colorScheme
                 Surface(shape = CardShape) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                         Liner {
                             Row(
                                 Modifier.weight(1f)
@@ -206,7 +209,7 @@ internal fun Daily(
                                     }
                                     .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 MealBadge(i)
                                 Column(Modifier.weight(1f)) {
@@ -230,8 +233,10 @@ internal fun Daily(
                                         Modifier.size(19.dp),
                                     )
                             }
+                            // The box, not its touch area, ends where the other cards' text ends.
                             FilledTonalIconButton(
                                 { open(i, null) },
+                                Modifier.overhang(Edge.END, 4.dp),
                                 shape = ControlShape,
                             ) {
                                 Icon(Icons.Default.Add, "Add to $name")
@@ -248,21 +253,22 @@ internal fun Daily(
                                                     .clickable { open(i, e) }
                                                     .padding(vertical = 9.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             ) {
                                                 val f = d.food(e.portion.food)
-                                                Artwork(f, 36)
-                                                Column {
+                                                Artwork(f)
+                                                Column(Modifier.weight(1f)) {
                                                     FoodName(f)
                                                     Hint(
                                                         e.portion.label() +
                                                             " · " + kcalText(e.n.kcal)
                                                     )
                                                 }
+                                                RecipeMark(f)
                                             }
                                             Box {
                                                 var menu by remember { mutableStateOf(false) }
-                                                IconButton({ menu = true }) {
+                                                IconButton({ menu = true }, Modifier.overhang(Edge.END, 4.dp)) {
                                                     Icon(
                                                         Icons.Default.MoreVert,
                                                         "Actions for " + d.food(e.portion.food).name,
@@ -284,7 +290,7 @@ internal fun Daily(
                                 }
                             }
                             if (prev.any { it.category == i })
-                                TextButton({ repeat = i }) {
+                                TextAction({ repeat = i }) {
                                     Text("Repeat yesterday’s " + name.lowercase())
                                 }
                         }
@@ -332,7 +338,7 @@ fun BottomTabs(tab: Int, go: (Int) -> Unit, add: () -> Unit) {
             FilledIconButton(
                 add,
                 Modifier.size(48.dp).pressMotion(plusInteraction),
-                shape = CardShape,
+                shape = ControlShape,
                 interactionSource = plusInteraction,
             ) {
                 Icon(Icons.Default.Add, if (tab == 1) "Add to Kitchen" else "Add food")
@@ -366,7 +372,7 @@ private fun BottomTab(id: Int, label: String, outline: Int, active: Boolean, mod
                 Modifier.align(Alignment.BottomCenter)
                     .width(17.dp)
                     .height(2.5.dp)
-                    .background(ink, CircleShape)
+                    .background(ink, BarShape)
             )
         }
     }
@@ -381,51 +387,71 @@ internal fun Diary.transferEntry(entry: Entry, date: LocalDate, category: Int, d
     return copy(log = entries)
 }
 
+/** Where a logged food goes, over the Diary: the day, and below it the meals. A tap on a meal finishes it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EntryDestination(
     diary: Diary,
     entry: Entry,
     duplicate: Boolean,
+    enabled: Boolean,
+    close: () -> Unit,
     choose: (LocalDate, Int) -> Unit,
 ) {
-    val originalDate = LocalDate.parse(entry.date)
-    var date by remember { mutableStateOf(originalDate) }
-    var category by remember { mutableIntStateOf(entry.category) }
-    var calendar by remember { mutableStateOf(false) }
-    Panel {
-        FoodName(diary.food(entry.portion.food))
-        Hint(entry.portion.label())
-        Liner {
-            IconButton({ date = date.minusDays(1) }) {
-                Icon(Icons.Default.KeyboardArrowLeft, "Previous date")
-            }
-            TextButton({ calendar = true }, Modifier.weight(1f)) {
-                Text(date.format(DateTimeFormatter.ofPattern("MMM d, yyyy")))
-            }
-            IconButton({ date = date.plusDays(1) }) {
-                Icon(Icons.Default.KeyboardArrowRight, "Next date")
-            }
-        }
-        Chips(diary.categories, category) { category = it }
-        Action(
-            if (duplicate) "Copy food" else "Move food",
-            duplicate || date != originalDate || category != entry.category,
+    val from = LocalDate.parse(entry.date)
+    var date by remember { mutableStateOf(from) }
+    val c = MaterialTheme.colorScheme
+    ModalBottomSheet(
+        onDismissRequest = close,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = c.surface,
+        shape = BottomSheetShape,
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
+                .semantics { testTag = "entry destination" },
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            choose(date, category)
+            Heading(if (duplicate) "Copy to" else "Move to")
+            Liner {
+                val food = diary.food(entry.portion.food)
+                Artwork(food)
+                Column(Modifier.weight(1f)) {
+                    FoodName(food)
+                    Hint(entry.portion.label() + " · " + kcalText(entry.n.kcal))
+                }
+                RecipeMark(food)
+            }
+            Column {
+                HorizontalDivider(color = c.outlineVariant)
+                DateStrip(date) { date = it }
+                HorizontalDivider(color = c.outlineVariant)
+            }
+            Column {
+                diary.categories.forEachIndexed { i, name ->
+                    if (i in diary.hidden && i != entry.category) return@forEachIndexed
+                    val here = !duplicate && date == from && i == entry.category
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(ControlShape)
+                            .clickable(enabled && !here, role = Role.Button) { choose(date, i) }
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MealBadge(i)
+                        Text(
+                            name,
+                            Modifier.weight(1f),
+                            color = if (here) c.onSurfaceVariant else c.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        if (here) Hint("It is here now")
+                    }
+                }
+            }
         }
-    }
-    if (calendar) {
-        val picker = rememberDatePickerState(initialSelectedDateMillis = date.toEpochDay() * 86400000L)
-        DatePickerDialog(
-            onDismissRequest = { calendar = false },
-            confirmButton = {
-                TextButton({
-                    picker.selectedDateMillis?.let { date = LocalDate.ofEpochDay(it / 86400000L) }
-                    calendar = false
-                }) { Text("Select date") }
-            },
-            dismissButton = { TextButton({ calendar = false }) { Text("Cancel") } },
-        ) { DatePicker(picker) }
     }
 }

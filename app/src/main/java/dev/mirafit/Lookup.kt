@@ -32,13 +32,11 @@ fun fromUSDA(line: String): Food {
 }
 
 @Composable
-fun Lookup(d: Diary, save: (Diary) -> Unit, view: (Food) -> Unit) {
-    var query by remember { mutableStateOf("") }
-    Input("Search USDA foods", query) { query = it }
-    val scroll = rememberScrollState()
-    LaunchedEffect(query) { scroll.scrollTo(0) }
+fun Lookup(d: Diary, place: KitchenPlace, save: (Diary) -> Unit, view: (Food) -> Unit) {
+    val query = place.usda
+    InlineSearch(query, { place.usda = it }, label = "Search USDA foods")
     Column(
-        Modifier.fillMaxWidth().verticalScroll(scroll),
+        Modifier.fillMaxWidth().verticalScroll(place.scroll),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Hint("7,793 offline USDA foods · Search by name or FoodData Central ID.")
@@ -66,5 +64,5 @@ fun Diary.saveCatalogFood(food: Food): Diary {
 @Composable
 fun SaveCatalogFood(d: Diary, food: Food, save: (Diary) -> Unit) {
     if (d.foods.any { it.key == food.key && !it.catalogOnly }) Hint("In kitchen")
-    else TextButton({ save(d.saveCatalogFood(food)) }) { Text("Save to kitchen") }
+    else TextAction({ save(d.saveCatalogFood(food)) }, edge = Edge.END) { Text("Save to kitchen") }
 }

@@ -1,5 +1,7 @@
 package dev.mirafit
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -8,87 +10,153 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
- * A row that a left swipe removes. Only a left swipe that starts on the row is taken, so a right
- * swipe still reaches the Diary's day pages and vertical drags still scroll.
+ * A row that a left swipe removes. The row moves over its card and uncovers a bin, which turns red and says
+ * [label] once letting go removes it. Then the row leaves and the rows below move up. Only a left swipe that
+ * starts on the row is taken, so a right swipe still reaches the Diary's day pages and vertical drags still scroll.
  */
 @Composable
-fun SwipeRow(enabled: Boolean = true, remove: () -> Unit, content: @Composable () -> Unit) {
-    var drag by remember { mutableFloatStateOf(0f) }
-    var held by remember { mutableStateOf(false) }
-    val animated = LocalMotion.current.value == Motion.SUBTLE
-    val x by animateFloatAsState(drag, if (held || !animated) snap() else tween(160), label = "swipe row")
+fun SwipeRow(remove: () -> Unit, label: String = "Delete", content: @Composable () -> Unit) {
+    var x by remember { mutableFloatStateOf(0f) }
+    var height by remember { mutableFloatStateOf(1f) }
+    var ready by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val animated by rememberUpdatedState(LocalMotion.current.value == Motion.SUBTLE)
     val action by rememberUpdatedState(remove)
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
-    Box(Modifier.fillMaxWidth().clip(CardShape)) {
+    val returning = remember { arrayOfNulls<Job>(1) }
+    suspend fun slide(to: Float, time: Int) {
+        if (animated) animate(x, to, animationSpec = tween(time, easing = FastOutSlowInEasing)) { value, _ -> x = value }
+        else x = to
+    }
+    suspend fun leave(width: Float) {
+        try {
+            slide(-width, 170)
+            if (animated) animate(1f, 0f, animationSpec = tween(150)) { value, _ -> height = value }
+        } finally {
+            // Leaving the page in the middle of it still removes the row.
+            action()
+        }
+        // A row that is still here was refused, so it comes back.
+        delay(1500)
+        height = 1f
+        ready = false
+        leaving = false
+        slide(0f, 170)
+    }
+    Box(
+        Modifier.fillMaxWidth()
+            .then(
+                if (height == 1f) Modifier
+                else Modifier.clipToBounds().layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, (placeable.height * height).roundToInt()) { placeable.place(0, 0) }
+                }
+            )
+    ) {
         if (x < 0)
-            Box(
-                Modifier.matchParentSize()
-                    .background(MaterialTheme.colorScheme.errorContainer)
-                    .padding(end = 12.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.onErrorContainer)
-            }
+            RemovalHint(
+                label,
+                ready,
+                Modifier.matchParentSize().graphicsLayer { alpha = height * (-x / SWIPE_DISTANCE.toPx()).coerceAtMost(1f) },
+            )
         Box(
             Modifier.fillMaxWidth()
                 .offset { IntOffset(x.roundToInt(), 0) }
-                .then(
-                    if (enabled)
-                        Modifier.pointerInput(Unit) {
-                            val threshold = 80.dp.toPx()
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                var moved = Offset.Zero
-                                while (moved.x > -viewConfiguration.touchSlop) {
-                                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-                                    if (change == null || !change.pressed || change.isConsumed)
-                                        return@awaitEachGesture
-                                    moved += change.positionChange()
-                                    val slop = viewConfiguration.touchSlop
-                                    if (moved.x >= slop || abs(moved.y) >= slop) return@awaitEachGesture
-                                    if (moved.x <= -slop) change.consume()
-                                }
-                                held = true
-                                try {
-                                    val released = horizontalDrag(down.id) { change ->
-                                        val before = drag
-                                        drag = (drag + change.positionChange().x).coerceIn(-threshold * 1.5f, 0f)
-                                        change.consume()
-                                        // Letting go now deletes.
-                                        if (before > -threshold && drag <= -threshold)
-                                            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                    }
-                                    if (released && drag <= -threshold) action()
-                                } finally {
-                                    held = false
-                                    drag = 0f
-                                }
+                .pointerInput(Unit) {
+                    val threshold = SWIPE_DISTANCE.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var moved = Offset.Zero
+                        while (moved.x > -viewConfiguration.touchSlop) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed || change.isConsumed || leaving)
+                                return@awaitEachGesture
+                            moved += change.positionChange()
+                            val slop = viewConfiguration.touchSlop
+                            if (moved.x >= slop || abs(moved.y) >= slop) return@awaitEachGesture
+                            if (moved.x <= -slop) change.consume()
+                        }
+                        returning[0]?.cancel()
+                        var removes = false
+                        try {
+                            val released = horizontalDrag(down.id) { change ->
+                                x = (x + change.positionChange().x).coerceIn(-size.width.toFloat(), 0f)
+                                change.consume()
+                                // Letting go now removes the row.
+                                if (!ready && x <= -threshold)
+                                    haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                ready = x <= -threshold
+                            }
+                            removes = released && ready
+                        } finally {
+                            if (removes) {
+                                leaving = true
+                                scope.launch { leave(size.width.toFloat()) }
+                            } else {
+                                ready = false
+                                returning[0] = scope.launch { slide(0f, 170) }
                             }
                         }
-                    else Modifier
-                )
-                .background(MaterialTheme.colorScheme.surface)
+                    }
+                }
+                .background(MaterialTheme.colorScheme.surface, CardShape)
         ) {
             content()
         }
+    }
+}
+
+/** How far a row moves until letting go removes it. */
+private val SWIPE_DISTANCE = 80.dp
+
+/** The bin that a moving row uncovers, on the card itself. Its [label] joins it once there is room for both. */
+@Composable
+private fun RemovalHint(label: String, ready: Boolean, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    val animated = LocalMotion.current.value == Motion.SUBTLE
+    val turned by animateFloatAsState(if (ready) 1f else 0f, if (animated) tween(120) else snap(), label = "swipe bin")
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // A large word would still be half covered by the row.
+        if (LocalDensity.current.fontScale <= 1.2f)
+            Text(
+                label,
+                Modifier.graphicsLayer { alpha = turned },
+                color = c.error,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        Glyph(R.drawable.ic_trash, size = 18, tint = lerp(c.onSurfaceVariant, c.error, turned))
     }
 }
 
@@ -99,6 +167,9 @@ internal class RemovalNotice {
 
     private val host = SnackbarHostState()
     private var removed by mutableStateOf<Removed?>(null)
+
+    val showing
+        get() = removed != null
 
     fun show(message: String, restore: () -> Unit) {
         removed = Removed(message, restore)

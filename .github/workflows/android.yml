@@ -24,5 +24,28 @@ jobs:
         run: |
           test -f "$ANDROID_HOME/platforms/android-35/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
+      # Maven Central refuses busy runners with 429. The tests need Android itself from there, which Robolectric
+      # downloads without trying again, so it is fetched here first, from Google's mirror or Maven Central.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-android-14
+      - name: Fetch Android for the tests
+        run: |
+          path=org/robolectric/android-all-instrumented/14-robolectric-10818077-i7
+          jar=android-all-instrumented-14-robolectric-10818077-i7.jar
+          mkdir -p ~/.m2/repository/$path && cd ~/.m2/repository/$path
+          [ -f "$jar" ] && exit 0
+          for repo in https://maven-central.storage-download.googleapis.com/maven2 https://repo.maven.apache.org/maven2; do
+            curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o new.sha512 "$repo/$path/$jar.sha512" &&
+              curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o new.jar "$repo/$path/$jar" &&
+              echo "$(cut -c1-128 new.sha512)  new.jar" | sha512sum -c && mv new.jar "$jar" && exit 0
+          done
+          exit 1
+      # Gradle gives up on a refused download after 3 seconds unless it is told to wait longer.
       - name: Test, lint and build debug
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+        run: >-
+          ./gradlew --no-daemon
+          -Dorg.gradle.internal.repository.max.tentatives=8
+          -Dorg.gradle.internal.repository.initial.backoff=2000
+          testDebugUnitTest lintDebug assembleDebug

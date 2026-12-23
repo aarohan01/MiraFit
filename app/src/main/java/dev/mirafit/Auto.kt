@@ -21,6 +21,7 @@ import com.google.gson.JsonParser
 import java.net.*
 import java.security.KeyStore
 import java.security.MessageDigest
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 import javax.crypto.*
@@ -74,6 +75,19 @@ private fun unlock(value: String): String {
 }
 
 private fun Context.prefs() = getSharedPreferences("AutoBackup", Context.MODE_PRIVATE)
+
+private const val BACKUP_FAILED = "Backup failed"
+
+/** Whether backups run by themselves, whether the last one failed, and the day of the last good one. */
+internal fun automaticBackup(c: Context): BackupState {
+    val p = c.prefs()
+    val last = p.getString("last", null)?.take(10)
+    return BackupState(
+        automatic = p.contains("dest"),
+        failed = p.getString("status", "").orEmpty().startsWith(BACKUP_FAILED),
+        last = last?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+    )
+}
 
 private val lock = Mutex()
 
@@ -295,7 +309,7 @@ class DiaryWorker(val c: Context, params: WorkerParameters) : CoroutineWorker(c,
                         .edit()
                         .putString(
                             "status",
-                            "Backup failed · check storage, Google access or re-enable backups. Earlier copies kept.",
+                            "$BACKUP_FAILED · check storage, Google access or re-enable backups. Earlier copies kept.",
                         )
                         .apply()
                     if (runAttemptCount < 3) Result.retry() else Result.failure()
@@ -396,32 +410,26 @@ fun AutoPanel(pass: String) {
                 p.edit().putString("status", "Waiting").apply()
                 scheduleBackup(c, true)
             }
-            TextButton({ configure(null) }, enabled = !working) { Text("Turn off · keep copies") }
+            TextAction({ configure(null) }, enabled = !working) { Text("Turn off · keep copies") }
         } else {
             Hint(
                 "Enter a passphrase above. Android Keystore protects the local copy. Use a dedicated folder or authorize Drive with a registered APK."
             )
             Action("Choose backup folder", pass.length >= 10 && !working) { folder.launch(null) }
-            OutlinedButton(
-                {
-                    Identity.getAuthorizationClient(c)
-                        .authorize(driveAuth)
-                        .addOnSuccessListener {
-                            if (it.hasResolution())
-                                consent.launch(
-                                    IntentSenderRequest.Builder(it.pendingIntent!!).build()
-                                )
-                            else if (it.accessToken != null) configure("drive")
-                            else problem = "Drive access unavailable."
-                        }
-                        .addOnFailureListener {
-                            problem = "Check Google OAuth registration or choose a folder."
-                        }
-                },
-                enabled = pass.length >= 10 && !working,
-                shape = ControlShape,
-            ) {
-                Text("Enable Google Drive backups")
+            SecondAction("Enable Google Drive backups", pass.length >= 10 && !working) {
+                Identity.getAuthorizationClient(c)
+                    .authorize(driveAuth)
+                    .addOnSuccessListener {
+                        if (it.hasResolution())
+                            consent.launch(
+                                IntentSenderRequest.Builder(it.pendingIntent!!).build()
+                            )
+                        else if (it.accessToken != null) configure("drive")
+                        else problem = "Drive access unavailable."
+                    }
+                    .addOnFailureListener {
+                        problem = "Check Google OAuth registration or choose a folder."
+                    }
             }
         }
         if (problem.isNotBlank()) Text(problem)

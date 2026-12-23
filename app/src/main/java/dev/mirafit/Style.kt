@@ -16,9 +16,15 @@ import kotlin.math.*
 
 val preferences = listOf("Light", "Dark", "System")
 
-/** Buttons, fields, chips, and pictures use 8 dp corners. Cards and dialogs use 12 dp. */
-val ControlShape = RoundedCornerShape(8.dp)
-val CardShape = RoundedCornerShape(12.dp)
+/** Buttons, fields, chips, and pictures use 3 dp corners. Cards and dialogs use 6 dp. */
+val ControlShape = RoundedCornerShape(3.dp)
+val CardShape = RoundedCornerShape(6.dp)
+
+/** A card that rises from the bottom of the screen. */
+val BottomSheetShape = CardShape.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))
+
+/** Progress lines and underlines, with the same corners as the bars in Reports. */
+val BarShape = RoundedCornerShape(2.dp)
 
 /** The value sits at the right, or moves to its own line when both don't fit. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -87,13 +93,12 @@ fun Report.averageText(): NutritionText? =
     }
 
 @Composable
-fun Nutrients(n: NutritionText, title: String = "Nutrition") {
+fun Nutrients(n: NutritionText, title: String = "Nutrition", boxed: Boolean = true) {
+    val box =
+        if (boxed) Modifier.clip(ControlShape).background(MaterialTheme.colorScheme.background).padding(14.dp)
+        else Modifier
     Column(
-        Modifier.fillMaxWidth()
-            .semantics { testTag = title }
-            .clip(ControlShape)
-            .background(MaterialTheme.colorScheme.background)
-            .padding(14.dp),
+        Modifier.fillMaxWidth().semantics { testTag = title }.then(box),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -167,7 +172,7 @@ fun IntakeLine(
     Box(
         Modifier.fillMaxWidth()
             .height(if (large) 9.dp else 6.dp)
-            .clip(CircleShape)
+            .clip(BarShape)
             .background(track)
             .semantics {
                 contentDescription = name + " progress"
@@ -176,7 +181,7 @@ fun IntakeLine(
             }
     ) {
         if (fill > 0)
-            Box(Modifier.fillMaxHeight().fillMaxWidth(fill).clip(CircleShape).background(color))
+            Box(Modifier.fillMaxHeight().fillMaxWidth(fill).clip(BarShape).background(color))
     }
 }
 
@@ -223,12 +228,19 @@ fun Overview(d: Diary, foods: List<Nutrition>) {
     val state = level(n.kcal, d.goal)
     val tint = intakeColor(state)
     Panel {
-        Liner {
-            Column(Modifier.weight(1f)) {
-                Hint(if (left < 0) "Calories over goal" else "Calories remaining")
-                Row(verticalAlignment = Alignment.Bottom) {
+        // Both names share a line, and so do both amounts.
+        Column {
+            Liner {
+                Box(Modifier.weight(1f)) {
+                    Hint(if (left < 0) "Calories over goal" else "Calories remaining")
+                }
+                Hint("Daily goal")
+            }
+            Row(Modifier.fillMaxWidth()) {
+                Row(Modifier.weight(1f).alignByBaseline()) {
                     Text(
                         whole(abs(left)),
+                        Modifier.alignByBaseline(),
                         fontSize = 36.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-1.2).sp,
@@ -236,19 +248,16 @@ fun Overview(d: Diary, foods: List<Nutrition>) {
                     )
                     Text(
                         " kcal",
-                        Modifier.padding(bottom = 3.dp),
+                        Modifier.alignByBaseline(),
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Hint("Daily goal")
                 Text(
                     kcalText(d.goal),
+                    Modifier.alignByBaseline(),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
-                    lineHeight = 30.sp,
                 )
             }
         }

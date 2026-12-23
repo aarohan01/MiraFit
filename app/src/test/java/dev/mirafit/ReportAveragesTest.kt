@@ -132,7 +132,9 @@ class ReportAveragesTest {
         assertEquals(12, reads.size)
         // The newest month comes first.
         assertEquals(today.withDayOfMonth(1), reads.first())
-        while (!file.readText().contains("STEPS")) kotlinx.coroutines.delay(5)
+        kotlinx.coroutines.withTimeout(10_000) {
+            while (!file.readText().contains("STEPS")) kotlinx.coroutines.delay(5)
+        }
 
         reads.clear()
         val second = pages(file, read = read)

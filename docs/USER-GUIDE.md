@@ -12,21 +12,25 @@ To restore from an existing encrypted meal backup, enter the passphrase for that
 
 ## Navigation
 
-The active tab has a solid icon and a short line under its label. Both use your chosen theme’s accent. Tap each tab to check that the line moves with you. The heart opens a separate Health screen, where none of the four tabs is selected.
+The active tab has a solid icon and a short line under its label. Both use your chosen theme’s accent. Tap each tab to check that the line moves with you. Tap the tab you are in to go to the top of its page. While MiraFit is open, each tab stays as you left it, with its list, search, and period. The heart opens Health on a page of its own, and Back returns to where you were.
 
 ## Diary activity and dates
 
-- Open **Settings → Diary display** for **Off**, **2×2**, or **Compact row**, and to toggle **Show week strip**. Compact row centers all four readings at standard text sizes. At narrow widths or larger text sizes it uses two rows for readability.
+- Open **Settings → Diary display** for **Off**, **2×2**, or **Compact row**, and to toggle **Show week strip**. Compact row shows all four readings on one line at standard text sizes. At narrow widths or larger text sizes it uses two rows for readability.
 - Tap anywhere on Activity to open Reports on the week ending that day. Tap the heart for the Health screen. The burn bar sits under Total burned in the two-row layout. In Compact row, it aligns with the left edge of the readings. The orange portion is active burn, the blue portion is total burn minus active burn, and gray shows the remaining part of today. The orange and blue portions together fill the elapsed part of the day. If active falls within total, the bar shows the split and labels it estimated when the sources differ. With total alone the blue section is the total. The bar uses recorded energy without predicting the rest of the day.
-- Swipe right to go back a day and left to go forward. The page follows your finger, and forward swipes stop at Today. Swipe the week strip itself to look through earlier days, and tap one to open it. To move from day to day, drag along the strip from the selected day, or press another day for a moment and then drag. Hold at the left end to keep going back. The first of each month shows the month's name. The calendar button opens the date picker with the week strip shown or hidden. Swipe a food left to delete it, or open its three-dot menu to edit, delete, move, or copy it. The same swipe removes ingredients in the recipe builder, selected foods in Add food, and recipes in Kitchen. Move and copy let you pick a date and meal. A brief Undo appears after delete, move, and copy. Leaving the screen dismisses it.
-- If a reading is blank, tap the heart. **Sync now** reads the last 30 days again, and **Manual entries** takes weight, steps, calories, and sleep for the day you were looking at. Change its date for another day. Sleep belongs to the day you woke up. Weight and sleep that you type take priority over synced ones. Empty a field and save to remove it.
+- Swipe right to go back a day and left to go forward. The page follows your finger, and forward swipes stop at Today. Swipe the week strip itself to look through earlier days, and tap one to open it. To move from day to day, drag along the strip from the selected day, or press another day for a moment and then drag. Hold at the left end to keep going back. The first of each month shows the month's name. The calendar button opens the date picker with the week strip shown or hidden. Swipe a food left to delete it, or open its three-dot menu to edit, delete, move, or copy it. A bin beside the row turns red once letting go deletes it. The same swipe removes ingredients in the recipe builder, selected foods in Add food, and recipes and ingredients in Kitchen. Move and copy open over the Diary: pick the date if it changes, then tap the meal. Wherever a form shows a date, the arrows go one day back or forward and a tap on the date opens the calendar. A brief Undo appears after delete, move, and copy. Leaving the screen dismisses it.
+- If a reading is blank, tap the heart. **Sync now** reads the last 30 days again, and **Manual entries** takes weight, steps, calories, and sleep for the day you were looking at. Change its date for another day. Sleep belongs to the day you woke up. What you type for a day takes the place of the synced reading, in the Diary and in Reports. Empty a field and save to go back to the synced one.
 - Reports automatically include past days with logged meals in averages. To leave out a partial day, open **Reports → Nutrition → By day** and choose **Exclude from averages**. This keeps the day visible in the totals and charts. Use **Include in averages** to reverse it.
+
+## Backup reminder
+
+After a few days of meals, the Diary shows a line when they could be lost with the phone: when nothing was ever backed up, when the last automatic backup failed, or when a week of meals is missing from the last copy. **Back up** opens **Backup & recovery** in Settings. The cross hides the line for a week. Readings that you type under Manual entries are not part of a meal backup. Use **Move health readings** in Settings for those.
 
 ## Import Health Connect history
 
 When MiraFit opens without full access or without imported data, it offers **Connect and import**. One press asks for steps, weight, active and total calories, sleep, workouts, and older history, then imports and saves everything it can read up to yesterday. Keep MiraFit open while it works. The import adds missing days and fields while keeping already saved values, and **Undo** on the last screen removes only what it added. Today's readings stay live in the Diary.
 
-**Not now** keeps the offer away. A short line in the Diary Activity panel starts the same steps later, and so does the button on the Health screen, which you reach from the heart or **Settings → Health Connect**. If Android stops asking after two refusals, that button opens the Health Connect settings for MiraFit instead. It reads supported metrics shared to Health Connect, including workout calories when a matching energy reading is available.
+**Not now** keeps the offer away. A short line in the Diary Activity panel starts the same steps later, and so does the button on the Health screen, which you reach from the heart or **Settings → Health**. If Android stops asking after two refusals, that button opens the Health Connect settings for MiraFit instead. It reads supported metrics shared to Health Connect, including workout calories when a matching energy reading is available.
 
 ## 0.6.5 — Diary health and Reports
 
@@ -35,7 +39,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 
 ## 0.6.4 — portions, ingredient search and Health
 
-- Settings, Reports and the Add to Kitchen menu use the same lightly rounded button style.
+- Settings, Reports and the Add to Kitchen menu use the same button style.
 - Add ingredient stays above the recipe total. It moves to the top during search. Tap plus to add a food and the tick to take it out, as in the Diary. Before you type, it lists foods you use often. Done or Back restores the draft with your changes.
 - The portion editor places the amount and unit on side-by-side wheels. Swipe either wheel or tap the selected amount to type an exact quantity.
 - Use USDA foods directly in the Diary and recipes. Choose Save to kitchen when you want one listed under Foods.
@@ -46,7 +50,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 - Add food, quantity, theme selection and manual readings are full-height pages, not rounded floating panels. The close action is on the right of a top-level page; the Back arrow is on the left in a child page. Android Back returns to the parent page and retains your food selections.
 - Kitchen search stays visible while you scroll. The navigation bar, Kitchen heading and browse tabs hide when the keyboard opens, giving results more space. They return after the keyboard closes.
 - Browse filters use flat text tabs with a green underline on the selected tab in Daylight (your accent in other themes). They wrap at large text sizes instead of cutting off. Search fields have clear separation from filters.
-- Main cards, input fields and action buttons use modest corner radii. Existing themes and intake colors are unchanged.
+- Main cards, input fields and action buttons use small corner radii. Existing themes and intake colors are unchanged.
 
 ## 0.6.2 — responsive controls and motion
 
@@ -54,6 +58,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 - Search remains unified. **eg** can return eggplant (a valid prefix match), and eggplant uses a neutral food icon instead of the egg icon.
 - Long food names/quantity labels use a second control row when space is limited. Long meal names, dates and quick-add controls adapt to the available width.
 - **Review selected foods** appears when you have selected items during a search. Tap it to clear the query and see your existing selections without losing them.
+- Everything in **Settings** saves by itself. Daily targets and meal names save while you type. A target must be a number above 0, and two meals can't have the same name. If something can't be saved, the earlier value comes back when you leave the field.
 - **Settings → Appearance → App motion**: Subtle (short screen entrance, tap feedback and progress animation), Reduced (short fade only), or Off (no added app motion). The preference stays on the device. Platform sheets/dialogs and ripples may continue to follow Android's system animation settings.
 - See the [UI review](UI-REVIEW.md) for the UI audit and further roadmap items.
 
@@ -68,9 +73,11 @@ Try egg, eg, eggp, eggplant, raw chicken thighs and carbmaster. Completed common
 - In **Kitchen**, search for **carbmaster** or **Karbmaster**. Both original and chocolate milk appear. Try **Fry’s chocolate milk**, **chicken thighs skinless raw**, **non fat Greek yoghurt** or **tur daal**. The first line shows the ingredient and brand in bold. The second line describes preparation or product details.
 - Tap **+** while in **Kitchen** to make a recipe, add an ingredient manually or scan a label. In **Diary**, the same button logs a meal.
 - **Recipes:** type a name and press Enter to go to the ingredients. Tap plus to add a food and the tick to take it out. An empty search shows your added ingredients first, then foods you use often. A recipe is logged in grams or ounces, or as a part of it, such as ½. MiraFit adds up its weight from the ingredients, counting 1 mL as 1 g, and marks it with "about". Cooking changes the weight, so weigh the finished food and enter it under **Total weight** for exact calories. The quantity chip changes an amount or unit. Unfinished recipes are kept on this device and listed under **Not saved yet** in Kitchen.
+- **Deleting a recipe or an ingredient:** swipe it left in Kitchen, or choose Delete on its page or in its three-dot menu. It goes at once, and Undo appears for a few seconds. Earlier meals and recipes that use it keep it. A USDA food can be saved to Kitchen again. A recipe under **Not saved yet** is deleted with the same swipe.
+- **Editing an ingredient:** choose **Edit** on its page or in its three-dot menu. Meals you already logged keep their numbers. Recipes with it use the new ones from then on. An edited USDA food becomes one of your own.
 - **Nested recipes:** create your own chicken tikka recipe, then search for it while creating gravy. Edit the saved tikka when its ingredients change. Parents update for future logging; already logged nutrition stays unchanged. Use a fraction or grams when a valid weight is known; optional yield settings allow additional servings or a measured finished weight. The app does not track batches or meal-prep inventory. Older saved recipes retain their original measurements.
-- **Portions:** open a quantity chip, swipe the amount and unit wheels or tap the selected amount to type an exact quantity. Unit changes preserve the equivalent nutrition. Apple and banana have small/medium/large sizes, eggs and cashews have individual counts, and suitable liquids have ml, cups and spoons. For a new ingredient, set the amount the nutrition values are for on the wheels and tap Add. Then add the same amount in other units, such as 1 cup. Custom portion adds a unit of your own. Estimated weights are not measured weights; use grams when accuracy matters. A volume is never converted to grams without a weight reference.
-- **Logging:** choose a meal/date, then tap + on foods or choose a quantity before selecting. Review the total beside Log before submitting. Previously logged amounts are remembered for the same meal category. The search covers both your kitchen and the bundled 7,793-record USDA database. MiraFit preserves the USDA nutrition reference with the recipe or log. Save to kitchen is optional. Manually created and confirmed scanned ingredients are saved independently; they survive leaving an unsaved recipe.
+- **Portions:** open a quantity chip, swipe the amount and unit wheels or tap the selected amount to type an exact quantity. Another unit starts at 1, or at 100 for g and mL, and going back to a unit brings back the amount you set in it. Apple and banana have small/medium/large sizes, eggs and cashews have individual counts, and suitable liquids have ml, cups and spoons. See **Units** below for your own ingredients. Estimated weights are not measured weights; use grams when accuracy matters. A volume is never converted to grams without a weight reference.
+- **Logging:** choose a meal, tap the date for another day, then tap + on foods or choose a quantity before selecting. **Log portion** on a page in Kitchen opens the same page with that food selected. Recipes say **Recipe** at the right end of their row. To swap a food in the Diary for another, tap it and choose **Replace food**. Review the total beside Log before submitting. Previously logged amounts are remembered for the same meal category. In a recipe, an ingredient starts at 100 g, 100 mL, or 1 of its unit. The search covers both your kitchen and the bundled 7,793-record USDA database. MiraFit preserves the USDA nutrition reference with the recipe or log. Save to kitchen is optional. Manually created and confirmed scanned ingredients are saved independently; they survive leaving an unsaved recipe.
 - **Search:** exact words, literal one-character prefixes, common aliases and curated food concepts/typos are ranked locally. Related results are labeled. This is not a trained embedding model and cannot identify every brand. Check the raw/cooked/skinless details and your package label.
 
 ## Portion references
@@ -79,11 +86,22 @@ Apple sizes (edible weights) follow the [USDA SR apple report](https://resources
 
 ## Units
 
-When you add an ingredient, set the amount its nutrition values are for and tap **Add**. One weight fills in the others (g and oz), and one volume fills in the others (mL, fl oz, cup, tbsp, and tsp). They are listed under the amount you added. Add a cup or a piece as well if you know what it weighs. A weight and a volume never convert into each other, because that depends on the food.
+An ingredient can have several kinds of units, each with nutrition of its own:
+
+- **Weight:** fill in one, such as 100 g, and MiraFit works out the others (g and oz).
+- **Volume:** fill in one, such as 1 cup, and MiraFit works out the others (mL, fl oz, tsp, tbsp, and cup).
+- **Count / unit:** one piece, such as an egg.
+- **Your own:** any unit with a name you type, such as a slice. It is the last choice on the unit wheel.
+
+In New ingredient, set the amount on the wheels, fill in what it holds, and tap the button below, such as **Add 100 g**. It joins the list of units. Then tap **Add another unit** for the next kind. A tap on a unit in the list opens it again. For a second one the calories are enough. MiraFit works out what you leave empty from the first. To add a unit to an ingredient you already saved, open it in Kitchen and tap **Add another unit** under Units. What you logged before stays the same. A unit that no meal or recipe uses can be removed there with its ×.
+
+The unit wheel in recipes and the Diary shows only the units an ingredient has. For cups and pieces the amounts include ¼, ⅓, ½, ⅔, and ¾, and a tap on the amount lets you type any number, such as 0.22.
+
+A recipe's weight needs grams. For an ingredient counted in cups that also has a weight, MiraFit compares the calories of both to tell what a cup weighs.
 
 ## Icons and photos
 
-Tap the picture of a recipe or an ingredient to change it, in Kitchen or while you create it. Choose a built-in icon, take a photo, or pick one from your phone. When you save something new, MiraFit offers to add a photo. After a scan with a photo of the front of the package, it offers that one. Turn the question off under **Settings → Food photos**.
+Tap the picture of a recipe or an ingredient to change it, in Kitchen or while you create it. Choose a built-in icon, take a photo, or pick one from your phone. While you create something new, **Photo (optional)** below its name has **Take** and **Choose** for a photo. After a scan with a photo of the front of the package, you can use that one too. On the page of a saved recipe or ingredient, **Change picture** does the same as a tap on the picture.
 
 ## Scan a package
 

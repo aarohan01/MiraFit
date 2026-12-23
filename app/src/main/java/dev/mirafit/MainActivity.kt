@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.*
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -23,7 +19,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
@@ -77,65 +72,6 @@ fun Liner(body: @Composable RowScope.() -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = body,
-    )
-}
-
-@Composable
-fun Action(text: String, enabled: Boolean = true, click: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Button(
-        click,
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).pressMotion(interaction),
-        enabled = enabled,
-        shape = ControlShape,
-        interactionSource = interaction,
-    ) {
-        Text(text)
-    }
-}
-
-/** An outlined button as large as [Action], for the choices beside it. */
-@Composable
-fun SecondAction(text: String, enabled: Boolean = true, click: () -> Unit) {
-    OutlinedButton(
-        click,
-        Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        enabled = enabled,
-        shape = ControlShape,
-    ) {
-        Text(text)
-    }
-}
-
-@Composable
-fun Input(
-    label: String,
-    s: String,
-    num: Boolean = false,
-    m: Modifier = Modifier.fillMaxWidth(),
-    secret: Boolean = false,
-    textStyle: androidx.compose.ui.text.TextStyle = LocalTextStyle.current,
-    next: (() -> Unit)? = null,
-    update: (String) -> Unit,
-) {
-    OutlinedTextField(
-        s,
-        { update(it.take(120)) },
-        m,
-        label = { Text(label) },
-        textStyle = textStyle,
-        singleLine = true,
-        shape = ControlShape,
-        keyboardOptions =
-            KeyboardOptions(
-                keyboardType =
-                    if (num) KeyboardType.Decimal
-                    else if (secret) KeyboardType.Password else KeyboardType.Text,
-                imeAction = if (next == null) ImeAction.Unspecified else ImeAction.Next,
-            ),
-        keyboardActions = KeyboardActions(onNext = next?.let { go -> { go() } }),
-        visualTransformation =
-            if (secret) PasswordVisualTransformation() else VisualTransformation.None,
     )
 }
 
@@ -209,7 +145,7 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
                                 Modifier.align(Alignment.BottomCenter)
                                     .width(22.dp)
                                     .height(2.5.dp)
-                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary, BarShape)
                             )
                     }
                 }
@@ -218,23 +154,46 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
     }
 }
 
-/** Steps through days. [last] is the latest one that can be chosen. */
+/** Steps through days, or picks one from the calendar behind the date. [last] is the latest one that can be chosen. */
 @Composable
 fun DateStrip(day: LocalDate, last: LocalDate? = null, move: (LocalDate) -> Unit) {
+    var calendar by remember { mutableStateOf(false) }
     Liner {
-        IconButton({ move(day.minusDays(1)) }) {
-            Icon(Icons.Default.KeyboardArrowLeft, "Previous day")
+        StepIcon(false, "Previous day") { move(day.minusDays(1)) }
+        TextAction({ calendar = true }, Modifier.weight(1f), edge = null) {
+            Text(day.named(), fontWeight = FontWeight.Bold)
         }
-        TextButton({ move(LocalDate.now()) }, Modifier.weight(1f)) {
-            Text(
-                (if (day == LocalDate.now()) "Today  ·  " else "") +
-                    day.format(DateTimeFormatter.ofPattern("EEE, MMM d")),
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        IconButton({ move(day.plusDays(1)) }, enabled = last == null || day < last) {
-            Icon(Icons.Default.KeyboardArrowRight, "Next day")
-        }
+        StepIcon(true, "Next day", last == null || day < last) { move(day.plusDays(1)) }
+    }
+    if (calendar) DayCalendar(day, last, { calendar = false }, move)
+}
+
+/** The calendar behind every single date. [last] is the latest day that can be chosen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DayCalendar(day: LocalDate, last: LocalDate? = null, close: () -> Unit, choose: (LocalDate) -> Unit) {
+    val picker =
+        rememberDatePickerState(
+            initialSelectedDateMillis = day.toEpochDay() * DAY_MS,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    last == null || Math.floorDiv(utcTimeMillis, DAY_MS) <= last.toEpochDay()
+                override fun isSelectableYear(year: Int): Boolean = last == null || year <= last.year
+            },
+        )
+    fun pick(chosen: LocalDate) {
+        choose(chosen)
+        close()
+    }
+    DatePickerDialog(
+        onDismissRequest = close,
+        confirmButton = {
+            val chosen = picker.selectedDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY_MS)) }
+            DialogAction({ pick(chosen!!) }, enabled = chosen != null) { Text("Select") }
+        },
+        dismissButton = { DialogAction({ pick(LocalDate.now()) }) { Text("Today") } },
+    ) {
+        DatePicker(picker)
     }
 }
 
@@ -243,12 +202,19 @@ fun Portion.label() =
 
 fun <T> Set<T>.toggle(x: T) = if (x in this) this - x else this + x
 
+/** The page behind the heart in the Diary, with the connection and the readings typed by hand. */
+private const val HEALTH = "Health"
+
 private data class DiaryUndo(
     val before: Diary,
     val tab: Int,
+    val page: String,
     val date: LocalDate,
     val message: String,
 )
+
+/** A page that lies under the one in view, and the food it shows. */
+private data class Place(val page: String, val food: Food?)
 
 /** What changed in Kitchen, for the bar with Undo. */
 internal fun kitchenMessage(before: Diary, after: Diary): String {
@@ -260,7 +226,19 @@ internal fun kitchenMessage(before: Diary, after: Diary): String {
         recipes > 0 || after.foods.any { f -> f.recipe && before.foods.none { it.key == f.key } } ->
             "Recipe saved"
         count(after, false) > count(before, false) -> "Ingredient saved"
+        count(after, false) < count(before, false) -> "Ingredient deleted"
         else -> "Kitchen updated"
+    }
+}
+
+/** Says that an ingredient was edited, and in how many recipes. */
+internal fun editMessage(before: Diary, after: Diary): String {
+    val known = before.foods.map { it.key }.toSet()
+    val recipes = after.foods.count { it.recipe && !it.deleted && it.key !in known }
+    return when (recipes) {
+        0 -> "Ingredient saved"
+        1 -> "Ingredient and 1 recipe updated"
+        else -> "Ingredient and $recipes recipes updated"
     }
 }
 
@@ -278,6 +256,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
     var loadFailed by remember { mutableStateOf(false) }
     var unreadableSnapshot by remember { mutableStateOf<String?>(null) }
     var loadAttempt by remember { mutableIntStateOf(0) }
+    var backup by remember { mutableStateOf(BackupState()) }
     fun say(t: String) {
         c.mainExecutor.execute { Toast.makeText(c, t, Toast.LENGTH_LONG).show() }
     }
@@ -287,6 +266,8 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
             // The diary replaces the whole screen, so it is set on the main thread. Tests can resume elsewhere.
             withContext(Dispatchers.Main.immediate) {
                 raw = withContext(Dispatchers.IO) { LocalDb.open(c).snapshots().get()?.json }
+                // Read before the Diary opens, so the line about it doesn't push the day down later.
+                backup = withContext(Dispatchers.IO) { backupState(c) }
                 data = withContext(Dispatchers.IO) { (raw?.let(::decode) ?: seed()).catalogUpdate() }
             }
         } catch (e: CancellationException) {
@@ -330,10 +311,13 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                 return
             }
     var tab by remember { mutableIntStateOf(0) }
-    var reportsFromActivity by remember { mutableStateOf(false) }
-    var kitchenSection by remember { mutableIntStateOf(0) }
-    var reportSection by remember(tab) { mutableIntStateOf(0) }
+    // Every tab stays as it was left while the app is open.
+    val kitchen = remember { KitchenPlace() }
+    val reports = remember { ReportPlace() }
+    val scrolls = remember { mutableMapOf<Any, ScrollState>() }
     var page by remember { mutableStateOf("") }
+    var behind by remember { mutableStateOf(emptyList<Place>()) }
+    var toBackup by remember { mutableStateOf(false) }
     var date by remember { mutableStateOf(clock().toLocalDate()) }
     var diarySlides by remember { mutableStateOf(false) }
     fun selectDate(day: LocalDate, slide: Boolean = false) {
@@ -355,9 +339,31 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
             delay(60_000L - value.toInstant().toEpochMilli() % 60_000L)
         }
     }
+    // The backup itself runs in the background, so its state is read again now and then.
+    LaunchedEffect(resumes, tab, page) { backup = withContext(Dispatchers.IO) { backupState(c) } }
     var cat by remember { mutableIntStateOf(0) }
     var chosen by remember { mutableStateOf<Food?>(null) }
     var edit by remember { mutableStateOf<Entry?>(null) }
+    var logging by remember { mutableStateOf<Food?>(null) }
+    fun open(next: String, food: Food? = null) {
+        behind = behind + Place(page, chosen)
+        page = next
+        chosen = food
+        scrolls.remove(next)
+    }
+    /** One page back, to the one that this page was opened from. */
+    fun back() {
+        val last = behind.lastOrNull()
+        behind = behind.dropLast(1)
+        page = last?.page.orEmpty()
+        chosen = last?.food
+    }
+    /** All the way back to the tab. */
+    fun close() {
+        behind = emptyList()
+        page = ""
+        chosen = null
+    }
     var sheet by remember { mutableStateOf("") }
     var transfer by remember { mutableStateOf<EntryTransfer?>(null) }
     // A Diary left open on today moves on at midnight, so new food is logged on the right day.
@@ -405,8 +411,10 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                     next.health != d.health -> "Readings saved"
                     else -> null
                 }
-                pendingUndo = if (message != null && stillInOrigin && page.isEmpty() && sheet.isEmpty())
-                    DiaryUndo(d, tab, date, message) else null
+                pendingUndo =
+                    if (message != null && stillInOrigin && (page.isEmpty() || page == HEALTH) && sheet.isEmpty())
+                        DiaryUndo(d, tab, page, date, message)
+                    else null
             } catch (e: Exception) {
                 say("Could not save. " + (e.message ?: "Verify values."))
             } finally {
@@ -417,7 +425,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
     val applyUndo by rememberUpdatedState<(Diary) -> Unit> { save(it, undo = true) }
     LaunchedEffect(pendingUndo, tab, date, page, sheet) {
         val notice = pendingUndo ?: return@LaunchedEffect
-        if (notice.tab != tab || notice.date != date || page.isNotEmpty() || sheet.isNotEmpty()) {
+        if (notice.tab != tab || notice.date != date || notice.page != page || sheet.isNotEmpty()) {
             pendingUndo = null
             return@LaunchedEffect
         }
@@ -433,9 +441,17 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
         }
     }
     val commit: (Diary) -> Unit = { save(it.catalogUpdate()) }
+    // Settings save by themselves, so a change waits for the one before it instead of being refused.
+    var changes by remember { mutableStateOf(emptyList<(Diary) -> Diary>()) }
+    LaunchedEffect(busy, changes) {
+        if (busy || changes.isEmpty()) return@LaunchedEffect
+        val next = changes.fold(d) { diary, change -> change(diary) }
+        changes = emptyList()
+        if (next != d) commit(next)
+    }
     val healthSetup = rememberHealthSetup(d, busy) { next, after -> save(next, undo = true, after = after) }
-    if (page == "" && sheet == "")
-        HealthSetupDialogs(healthSetup, d.health, offer = tab == 0) { change ->
+    if ((page == "" || page == HEALTH) && sheet == "")
+        HealthSetupDialogs(healthSetup, d.health, offer = page == "" && tab == 0) { change ->
             save(d.copy(health = change.apply(d.health)), undo = true) { healthSetup.undone() }
         }
     fun persistIngredient(f: Food, after: () -> Unit) {
@@ -443,16 +459,18 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
         else save(d.copy(foods = d.foods + f)) { after() }
     }
     var replacing by remember { mutableStateOf(false) }
-    var initialPortion by remember { mutableStateOf<Portion?>(null) }
-    val close = {
-        page = ""
-        Unit
-    }
+    val editing = page == "Food label" && replacing && chosen != null
     val guard = remember { LeaveGuard() }
-    guard.Question("The new ingredient has not been saved.")
-    val leavePage = { guard.leave(close) }
+    guard.Question(
+        when {
+            page == "Food" -> "The new unit has not been saved."
+            editing -> "The changes have not been saved."
+            else -> "The new ingredient has not been saved."
+        }
+    )
+    val leavePage = { guard.leave(::back) }
     BackHandler(page != "" || tab != 0) { if (page == "") tab = 0 else leavePage() }
-    val tabs = listOf("Diary", "Kitchen", "Reports", "Health", "Settings")
+    val tabs = mapOf(0 to "Diary", 1 to "Kitchen", 2 to "Reports", 4 to "Settings")
 
     fun firstMeal(): Int {
         val hour = java.time.LocalTime.now().hour
@@ -470,6 +488,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
     }
     fun add(i: Int = firstMeal(), quick: Boolean = false) {
         cat = if (i in d.hidden) firstMeal() else i
+        logging = null
         sheet = if (quick) "quick" else "add"
     }
     val dismiss = {
@@ -480,20 +499,24 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
     var scanning by remember { mutableStateOf(false) }
     fun createFood(recipe: Boolean, scan: Boolean = false) {
         sheet = ""
-        chosen = null
         replacing = false
         scanning = scan
-        page = if (recipe) "Build recipe" else "Food label"
+        open(if (recipe) "Build recipe" else "Food label")
+    }
+    fun editFood(f: Food, copy: Boolean) {
+        replacing = !copy
+        scanning = false
+        open(if (f.recipe) "Build recipe" else "Food label", f)
     }
     when (sheet) {
         "kitchen" ->
             ModalBottomSheet(
                 onDismissRequest = dismiss,
                 containerColor = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+                shape = BottomSheetShape,
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Heading("Add to Kitchen")
@@ -504,70 +527,39 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
             }
         "entry destination" -> {
             val action = checkNotNull(transfer)
-            Sheet(if (action.duplicate) "Copy to" else "Move to", dismiss) {
-                EntryDestination(d, action.entry, action.duplicate) { day, category ->
-                    val updated = d.transferEntry(action.entry, day, category, action.duplicate)
-                    save(updated, undoMessage = if (action.duplicate) "Food copied" else "Food moved") {
-                        dismiss()
-                    }
-                }
+            EntryDestination(d, action.entry, action.duplicate, !busy, dismiss) { day, category ->
+                val updated = d.transferEntry(action.entry, day, category, action.duplicate)
+                save(updated, undoMessage = if (action.duplicate) "Food copied" else "Food moved") { dismiss() }
             }
-            return
         }
         "themes" -> {
-            Sheet("Themes", dismiss, footer = { Action("Done", click = dismiss) }) { ThemeGrid() }
+            Sheet(
+                "Themes",
+                dismiss,
+                footer = { Box(Modifier.padding(top = 6.dp, bottom = 9.dp)) { Action("Done", click = dismiss) } },
+            ) {
+                ThemeGrid()
+            }
             return
         }
         "quick",
         "add" -> {
-            fun record(next: Diary, message: String?) =
+            fun record(next: Diary, day: LocalDate, message: String?) =
                 save(next, undoMessage = message) {
                     tab = 0
+                    close()
+                    selectDate(day)
                     dismiss()
                 }
             AddSheet(
-                d, date, cat, sheet == "quick", dismiss, ::persistIngredient,
-                repeated = { record(it, "Yesterday’s meals added") },
-            ) { next ->
-                record(next, null)
+                d, date, now.toLocalDate(), cat, sheet == "quick", logging, dismiss, ::persistIngredient,
+                repeated = { next, day -> record(next, day, "Yesterday’s meals added") },
+            ) { next, day ->
+                record(next, day, null)
             }
             return
         }
-        "date" -> {
-            val calendar =
-                rememberDatePickerState(
-                    initialSelectedDateMillis = date.toEpochDay() * 86_400_000L,
-                    initialDisplayedMonthMillis = date.toEpochDay() * 86_400_000L,
-                    selectableDates = object : SelectableDates {
-                        override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-                            Math.floorDiv(utcTimeMillis, 86_400_000L) <= now.toLocalDate().toEpochDay()
-                        override fun isSelectableYear(year: Int): Boolean = year <= now.year
-                    },
-                )
-            DatePickerDialog(
-                onDismissRequest = dismiss,
-                confirmButton = {
-                    TextButton({
-                        calendar.selectedDateMillis?.let {
-                            selectDate(LocalDate.ofEpochDay(it / 86400000L))
-                        }
-                        dismiss()
-                    }) {
-                        Text("Select")
-                    }
-                },
-                dismissButton = {
-                    TextButton({
-                        selectDate(LocalDate.now())
-                        dismiss()
-                    }) {
-                        Text("Today")
-                    }
-                },
-            ) {
-                DatePicker(calendar)
-            }
-        }
+        "date" -> DayCalendar(date, now.toLocalDate(), dismiss) { selectDate(it) }
     }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Scaffold(
@@ -578,7 +570,10 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                     BottomTabs(
                         tab,
                         {
-                            if (tab != 2 && it == 2) reportsFromActivity = false
+                            // A tap on the tab in view goes to its top.
+                            if (it == tab)
+                                scope.launch { (if (it == 1) kitchen.scroll else scrolls["" to it])?.animateScrollTo(0) }
+                            toBackup = false
                             tab = it
                         },
                         {
@@ -604,30 +599,36 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
         ) {
             Spacer(Modifier.height(9.dp))
             if (page == "Build recipe") {
-                RecipeEditor(d, chosen, replacing, close, ::persistIngredient) { items, f, after ->
+                RecipeEditor(d, chosen, replacing, ::back, ::persistIngredient) { items, f, after ->
                     save(
                         d.include(items, f.parts)
                             .reviseForFuture(if (replacing) chosen else null, f)
                     ) {
+                        // An edited recipe is still where it was in Kitchen. A new one is the first of its list.
+                        if (!replacing) kitchen.open(0)
                         tab = 1
-                        kitchenSection = 0
+                        behind = emptyList()
                         after()
                     }
                 }
             } else {
                 val diary = page == "" && tab == 0
-                val reports = page == "" && tab == 2
+                val charts = page == "" && tab == 2
                 @Composable
-                fun DiaryControls() {
+                fun DiaryControls(compact: Boolean) {
                     if (diary) {
-                        TextButton(
+                        TextAction(
                             { sheet = "date" },
-                            contentPadding = PaddingValues(horizontal = 6.dp),
+                            // On a line of its own, below the title, it starts where the title starts.
+                            if (compact) Modifier.overhang(Edge.START, 6.dp) else Modifier,
+                            edge = null,
+                            padding = PaddingValues(horizontal = 6.dp),
                         ) {
                             Glyph(R.drawable.ic_calendardays, "Select date", 16)
                             Text(" " + date.format(DateTimeFormatter.ofPattern("MMM d")))
                         }
-                        IconButton({ sheet = "themes" }, Modifier.size(40.dp)) {
+                        // The circle, not its touch area, ends where the cards below end.
+                        IconButton({ sheet = "themes" }, Modifier.overhang(Edge.END, 9.dp).size(40.dp)) {
                             Box(
                                 Modifier.size(22.dp)
                                     .background(MaterialTheme.colorScheme.primary, CircleShape)
@@ -657,48 +658,32 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                 if (!(page == "" && tab == 1 && keyboardVisible))
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val compact =
-                            (diary || reports) &&
+                            (diary || charts) &&
                                 (maxWidth < 300.dp ||
                                     LocalDensity.current.fontScale > 1.2f)
                         Column {
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (page != "")
-                                    IconButton(leavePage, enabled = !busy) {
-                                        Icon(Icons.Default.ArrowBack, "Back")
+                            val title =
+                                if (page == "Food label") { if (editing) "Edit ingredient" else "New ingredient" }
+                                else if (page != "") page
+                                else if (diary)
+                                    when (date) {
+                                        now.toLocalDate() -> "Today"
+                                        now.toLocalDate().minusDays(1) -> "Yesterday"
+                                        else -> "Diary"
                                     }
-                                val title =
-                                    if (page == "Food label") "New ingredient"
-                                    else if (page != "") page
-                                    else if (diary)
-                                        when (date) {
-                                            now.toLocalDate() -> "Today"
-                                            now.toLocalDate().minusDays(1) -> "Yesterday"
-                                            else -> "Diary"
-                                        }
-                                    else if (tab == 3) "Health Connect"
-                                    else tabs[tab]
-                                Text(
-                                    title,
-                                    Modifier.weight(1f),
-                                    fontSize = 24.sp,
-                                    lineHeight = 27.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-.7).sp,
-                                )
+                                else tabs.getValue(tab)
+                            PageHeader(title, if (page == "") null else leavePage, enabled = !busy) {
                                 if (busy) CircularProgressIndicator(Modifier.size(20.dp))
-                                if (!compact) DiaryControls()
-                                if (reports && !compact)
+                                if (!compact) DiaryControls(false)
+                                if (charts && !compact)
                                     Box(Modifier.widthIn(max = 180.dp)) {
-                                        ReportSections(reportSection) { reportSection = it }
+                                        ReportSections(reports.section) { reports.section = it }
                                     }
                             }
-                            if (compact && reports) ReportSections(reportSection) { reportSection = it }
+                            if (compact && charts) ReportSections(reports.section) { reports.section = it }
                             else if (compact)
                                 Liner {
-                                    DiaryControls()
+                                    DiaryControls(true)
                                     Spacer(Modifier.weight(1f))
                                 }
                         }
@@ -707,26 +692,18 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                     Kitchen(
                         d,
                         commit,
-                        { f ->
-                            chosen = f
-                            page = if (f.recipe) "Recipe" else "Food"
-                        },
+                        { f -> open(if (f.recipe) "Recipe" else "Food", f) },
                         { scan -> createFood(false, scan) },
-                        { recipe, copy ->
-                            chosen = recipe
-                            replacing = !copy
-                            page = "Build recipe"
-                        },
-                        kitchenSection,
+                        ::editFood,
+                        kitchen,
                         keyboardVisible,
                     ) { draft ->
-                        chosen = draft.base
                         replacing = draft.replace
-                        page = "Build recipe"
+                        open("Build recipe", draft.base)
                     }
                 } else
                     key(page, tab) {
-                        val scroll = rememberScrollState()
+                        val scroll = remember { scrolls.getOrPut(if (page == "") "" to tab else page) { ScrollState(0) } }
                         Column(
                             Modifier.fillMaxSize()
                                 .then(
@@ -743,40 +720,39 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             when (page) {
-                                "Add to diary",
-                                "Edit entry" ->
-                                    LogForm(
-                                        d,
-                                        date,
-                                        cat,
-                                        chosen,
-                                        initialPortion,
-                                        edit,
-                                        { selectedFood, p, k, day ->
-                                            save(
-                                                d.include(listOf(selectedFood), listOf(p))
-                                                    .put(
-                                                        day.toString(),
-                                                        k,
-                                                        p,
-                                                        edit?.key ?: id(),
-                                                    )
-                                            ) {
-                                                selectDate(day)
-                                                tab = 0
-                                                close()
-                                            }
-                                        },
-                                    )
+                                "Edit entry" -> {
+                                    val entry = edit!!
+                                    val f = chosen!!
+                                    val portion =
+                                        entry.portion.takeIf { it.food == f.key }
+                                            ?: d.suggestedPortion(f, entry.category)
+                                    EntryForm(d, entry, f, portion, { open("Replace food", f) }) { food, p ->
+                                        save(
+                                            d.include(listOf(food), listOf(p))
+                                                .put(entry.date, entry.category, p, entry.key),
+                                            after = ::close,
+                                        )
+                                    }
+                                }
+                                "Replace food" ->
+                                    ReplaceFood(d, edit!!.category, chosen!!) { f ->
+                                        back()
+                                        chosen = f
+                                    }
                                 "Food label" ->
                                     FoodEditor(
-                                        chosen, scanning && chosen == null, d.foods, guard, d.skipPhotoOffer != true,
+                                        chosen, scanning && chosen == null, d.foods, guard, replace = editing,
                                     ) { f ->
-                                        if (d.foods.any { it.key == f.key }) say("Already in your Kitchen")
-                                        persistIngredient(f) {
-                                            tab = 1
-                                            kitchenSection = 1
-                                            close()
+                                        if (editing) {
+                                            val next = d.editIngredient(chosen!!, f)
+                                            save(next, undoMessage = editMessage(d, next), after = ::close)
+                                        } else {
+                                            if (d.foods.any { it.key == f.key }) say("Already in your Kitchen")
+                                            persistIngredient(f) {
+                                                tab = 1
+                                                kitchen.open(1)
+                                                close()
+                                            }
                                         }
                                     }
                                 "Recipe",
@@ -787,20 +763,24 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                     Detail(
                                         d,
                                         f,
-                                        { p ->
-                                            initialPortion = p
-                                            edit = null
-                                            cat = firstMeal()
-                                            page = "Add to diary"
+                                        {
+                                            guard.leave {
+                                                add()
+                                                logging = f
+                                            }
                                         },
-                                        { copy ->
-                                            chosen = f
-                                            replacing = !copy
-                                            page = if (f.recipe) "Build recipe" else "Food label"
-                                        },
-                                        { save(d.deleteRecipe(f.key)) { close() } },
+                                        { copy -> guard.leave { editFood(f, copy) } },
+                                        if (saved == null || saved.catalogOnly || saved.deleted) null
+                                        else ({ save(d.deleteFromKitchen(f.key)) { close() } }),
                                         if (saved == null) null else ({ icon -> save(d.withIcon(f.key, icon)) }),
+                                        guard,
+                                        if (saved == null) null
+                                        else ({ next -> save(d.copy(foods = d.foods.map { if (it.key == next.key) next else it })) }),
                                     )
+                                }
+                                HEALTH -> {
+                                    HealthConnection(d.health, healthSetup, diaryHealth)
+                                    ManualReadings(d, date, now.toLocalDate(), commit)
                                 }
                                 else ->
                                     when (tab) {
@@ -813,9 +793,10 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                                 settled,
                                                 { save(it, undoMessage = "Yesterday’s meals added") },
                                                 { add(quick = true) },
-                                                { tab = 3 },
+                                                { open(HEALTH) },
                                                 {
-                                                    reportsFromActivity = true
+                                                    reports.openWeek(day, now.toLocalDate())
+                                                    scrolls.remove("" to 2)
                                                     tab = 2
                                                 },
                                                 { entry -> save(d.copy(log = d.log - entry)) },
@@ -824,30 +805,40 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                                     sheet = "entry destination"
                                                 },
                                                 healthSetup,
+                                                note = {
+                                                    val today = now.toLocalDate()
+                                                    d.backupReminder(backup, today)?.let { text ->
+                                                        BackupLine(
+                                                            text,
+                                                            {
+                                                                toBackup = true
+                                                                tab = 4
+                                                            },
+                                                        ) {
+                                                            quietBackupReminder(c, today)
+                                                            backup = backupState(c)
+                                                        }
+                                                    }
+                                                },
                                             ) { k, e ->
                                                 if (e == null) add(k)
                                                 else {
                                                     cat = k
                                                     edit = e
-                                                    initialPortion = null
-                                                    chosen = d.food(e.portion.food)
-                                                    page = "Edit entry"
+                                                    open("Edit entry", d.food(e.portion.food))
                                                 }
                                             }
                                         }
-                                        2 -> Reports(d, date, now.toLocalDate(), commit, { tab = 3 }, scroll,
-                                            reportSection, reportsFromActivity)
-                                        3 -> {
-                                            HealthConnection(d.health, healthSetup, diaryHealth)
-                                            ManualReadings(d, date, now.toLocalDate(), commit)
-                                        }
+                                        2 -> Reports(d, now.toLocalDate(), commit, { open(HEALTH) }, scroll, reports)
                                         4 -> Settings(
                                             d,
                                             commit,
+                                            change = { changes = changes + it },
                                             replaceDiary = {
                                                 save(it.catalogUpdate(), undoMessage = "Backup restored", keepCopy = true)
                                             },
-                                        ) { tab = 3 }
+                                            toBackup = toBackup,
+                                        ) { open(HEALTH) }
                                     }
                             }
                             Spacer(Modifier.height(24.dp))

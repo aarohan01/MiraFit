@@ -3,7 +3,6 @@ package dev.mirafit
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
@@ -19,7 +18,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.Duration
@@ -52,8 +50,7 @@ internal fun HealthTimeline.forDay(
 ): HealthSample? {
     val live = samples[metric]?.firstOrNull { it.day == day }
     val local = diary.health[day.toString()]?.let { savedHealthSample(it, metric, day) }
-    return if (metric in setOf(HealthMetric.WEIGHT, HealthMetric.SLEEP) && local?.source == "Manual")
-        local else live ?: local
+    return chosenSample(local, live)
 }
 
 internal data class BurnShare(
@@ -152,15 +149,15 @@ internal fun DiaryHealth(
     ) {
         Column {
             Liner {
-                Row(Modifier.weight(1f).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Heading("Activity")
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                // Moves the drawn heart, not its larger touch area, to the edge of the card's text.
-                IconButton(openHealth, Modifier.offset(x = 16.dp, y = (-1).dp)) {
+                // The drawn heart, not its larger touch area, ends at the edge of the card's text.
+                IconButton(openHealth, Modifier.overhang(Edge.END, 16.dp, 10.dp).offset(y = (-1).dp)) {
                     Glyph(R.drawable.ic_health, "Open Health")
                 }
             }
@@ -181,21 +178,17 @@ internal fun DiaryHealth(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 diaryHealthMetrics.chunked(if (compact) 4 else 2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
                         row.forEach { metric ->
                             val reading = timeline.forDay(diary, date, metric)
                             Column(
-                                Modifier.weight(1f).padding(if (compact) 4.dp else 8.dp),
-                                horizontalAlignment =
-                                    if (compact) Alignment.CenterHorizontally else Alignment.Start,
+                                Modifier.weight(1f).padding(vertical = if (compact) 4.dp else 8.dp),
                             ) {
-                                val textAlign = if (compact) TextAlign.Center else TextAlign.Start
                                 Text(
                                     if (metric == HealthMetric.TOTAL && today && !compact)
                                         "Burned so far" else metric.diaryLabel(compact),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = textAlign,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -209,7 +202,6 @@ internal fun DiaryHealth(
                                     style =
                                         if (compact) MaterialTheme.typography.titleSmall
                                         else MaterialTheme.typography.titleLarge,
-                                    textAlign = textAlign,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = if (compact) 1 else Int.MAX_VALUE,
                                     overflow = TextOverflow.Ellipsis,
@@ -229,7 +221,7 @@ internal fun DiaryHealth(
                 }
                 if (compact) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -244,7 +236,7 @@ internal fun DiaryHealth(
         if (date <= now.toLocalDate())
             setup?.let {
                 val action = it.diaryAction(diary.health)
-                if (action != null) TextButton(it::connect) { Text(action) }
+                if (action != null) TextAction(it::connect) { Text(action) }
             }
     }
 }
@@ -255,7 +247,7 @@ private fun BurnBar(share: BurnShare?, modifier: Modifier) {
     val active = share?.active ?: 0f
     val blue = share?.passive ?: 0f
     Row(
-        modifier.height(5.dp).clip(CircleShape)
+        modifier.height(5.dp).clip(BarShape)
             .background(track)
             .semantics {
                 contentDescription = when {

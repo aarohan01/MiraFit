@@ -35,7 +35,7 @@ fun Diary.applyRequest(r: Request): Diary {
             "Entry changed since export"
         }
     if (r.op in listOf("log", "correct", "recipe")) {
-        require(r.parts.none { food(it.food).deleted }) { "Recipe was deleted" }
+        require(r.parts.none { food(it.food).deleted }) { "A food in it was deleted" }
     }
     val result =
         when (r.op) {

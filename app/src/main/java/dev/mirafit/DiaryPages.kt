@@ -18,7 +18,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -340,7 +339,7 @@ private fun Week(
                     Modifier.padding(top = 4.dp)
                         .width(22.dp)
                         .height(3.dp)
-                        .clip(CircleShape)
+                        .clip(BarShape)
                         .background(if (progress == Color(0xFFEB6000)) Color.White else c.outlineVariant)
                 ) {
                     if (v > 0)

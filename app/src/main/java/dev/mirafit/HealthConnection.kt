@@ -282,6 +282,13 @@ internal fun savedHealthSample(
     return HealthSample(value, day, source)
 }
 
+/** The reading of a day: what was typed for it, then what is synced now, then what was imported. */
+internal fun chosenSample(saved: HealthSample?, synced: HealthSample?): HealthSample? =
+    if (saved?.source == TYPED) saved else synced ?: saved
+
+/** The source of readings that were typed by hand. */
+internal const val TYPED = "Manual"
+
 internal fun HealthTimeline.missing(metric: HealthMetric): String =
     when {
         !access.available -> "Health Connect unavailable"
@@ -327,6 +334,7 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
         }
     }
     Panel {
+        Heading("Health Connect")
         Column {
             Text(access.label, fontWeight = FontWeight.Bold)
             recent.checkedAt?.takeIf { it > LocalDateTime.MIN }?.let { Hint("Last synced " + it.shown()) }
@@ -341,10 +349,10 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
             val syncText = if (syncing) "Syncing…" else "Sync now"
             if (need == HealthNeed.NONE) {
                 Action(syncText, !syncing, ::sync)
-                SecondAction(need.action, ready, setup::connect)
+                SecondAction(need.action, ready, click = setup::connect)
             } else {
                 Action(need.action, ready, setup::connect)
-                if (access.granted.isNotEmpty()) SecondAction(syncText, !syncing, ::sync)
+                if (access.granted.isNotEmpty()) SecondAction(syncText, !syncing, click = ::sync)
             }
             SecondAction("Manage permissions") { settingsError = !openHealthPermissions(context) }
             if (settingsError) Hint("Open Health Connect in Android Settings to change access.")

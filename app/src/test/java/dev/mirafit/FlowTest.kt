@@ -20,6 +20,7 @@ class FlowTest {
         waitFor("Breakfast")
         ui.onNodeWithContentDescription("Open Health").reveal().performClick()
         text("Unavailable on this device").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Back").performClick()
         text("Settings").performClick()
         text("Open request file").performScrollTo().assertIsDisplayed()
         text("Choose backup folder").performScrollTo().assertIsNotEnabled()
@@ -48,12 +49,9 @@ class FlowTest {
 
     fun SemanticsNodeInteraction.reveal(): SemanticsNodeInteraction = ui.reveal(this)
 
-    /** Saves something new without the photo that MiraFit offers to add. */
-    fun saveNew(button: String) {
-        tap(button)
-        waitFor("Add a photo?")
-        text("Save without a photo").performClick()
-    }
+    /** Picks a meal in Move to or Copy to, which open over the Diary. */
+    fun intoMeal(name: String) =
+        ui.onNode(hasText(name) and hasAnyAncestor(hasTestTag("entry destination"))).reveal().performClick()
 
     private fun lastHaptics(): Set<Int> {
         fun views(view: android.view.View): List<android.view.View> = listOf(view) +
@@ -84,14 +82,23 @@ class FlowTest {
         val action = ui.onNodeWithContentDescription("Actions for Chicken gravy • example")
         action.performScrollTo().performClick()
         text("Delete").performClick()
-        text("Cancel").performClick()
-        text("Chicken gravy • example").assertExists()
-        action.performScrollTo().performClick()
-        text("Delete").performClick()
-        text("Delete recipe").performClick()
         waitFor("Undo")
         text("Chicken gravy • example").assertDoesNotExist()
         text("Gravy & rice • example").assertExists()
+        text("Undo").performClick()
+        waitFor("Chicken gravy • example")
+    }
+
+    @Test
+    fun deleteOnTheRecipePageAndUndo() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        tap("Chicken gravy • example")
+        tap("Delete recipe")
+        // The page closes, and Kitchen offers Undo.
+        waitFor("Undo")
+        text("Recipe deleted").assertExists()
+        text("Chicken gravy • example").assertDoesNotExist()
         text("Undo").performClick()
         waitFor("Chicken gravy • example")
     }
@@ -161,6 +168,7 @@ class FlowTest {
         text("Health Connect").assertExists()
         text("Unavailable on this device").assertExists()
         text("Manual entries").assertExists()
+        ui.onNodeWithContentDescription("Back").performClick()
         text("Settings").performClick()
         text("Backup & recovery").performScrollTo().assertIsDisplayed()
         text("Diary").performClick()
@@ -178,7 +186,7 @@ class FlowTest {
         searchRecipe("white rice cooked")
         plus("White Rice. • Cooked.")
         text("Done").performClick()
-        saveNew("Save recipe")
+        tap("Save recipe")
         waitFor("Undo")
         waitFor("Rice combo")
         text("Rice combo").assertExists()
@@ -216,7 +224,7 @@ class FlowTest {
         text("New recipe").performClick()
         text("Test draft").assertExists()
         text("Egg.").assertExists()
-        saveNew("Save recipe")
+        tap("Save recipe")
         waitFor("Test draft")
     }
 
@@ -276,7 +284,7 @@ class FlowTest {
         plus("Egg. • Boiled.")
         text("Done").performClick()
         text("1 ingredient").assertExists()
-        saveNew("Save recipe")
+        tap("Save recipe")
         waitFor("Search test")
     }
 
@@ -316,6 +324,7 @@ class FlowTest {
             .performTextInput("7400")
         tap("Save readings")
         waitFor("Undo")
+        ui.onNodeWithContentDescription("Back").performClick()
         text("Reports").performClick()
         ui.onNodeWithText("7,400").performScrollTo().assertIsDisplayed()
         text("Undo").assertDoesNotExist()
@@ -455,7 +464,7 @@ class FlowTest {
         Assert.assertEquals(435.0, saved.sleepMinutes!!, 0.0)
         Assert.assertEquals("Manual", saved.sleepSource)
         Assert.assertEquals(2011.0, saved.burn!!, 0.0)
-        text("Diary").performClick()
+        ui.onNodeWithContentDescription("Back").performClick()
         ui.waitUntil(20000) {
             ui.onAllNodesWithText("7h 15m", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
@@ -566,16 +575,6 @@ class FlowTest {
         ui.onNode(oldest).assertExists()
         tap("Show fewer days")
         ui.onNode(oldest).assertDoesNotExist()
-    }
-
-    private fun reportLabel(
-        period: ReportPeriod,
-        style: ReportDates = ReportDates.ROLLING,
-        pages: Long = 0,
-    ): String {
-        val today = java.time.LocalDate.now()
-        val (start, end) = period.dates(period.advance(today, pages, style), today, style)
-        return reportDateLabel(period, style, start, end)
     }
 
     @Test
@@ -760,11 +759,17 @@ class FlowTest {
         tap("Tikka • example")
         text("Chicken Thighs.").assertExists()
         ui.onNodeWithText("serving", substring = true, ignoreCase = true).assertDoesNotExist()
+        // The same page as Add food, with this recipe selected.
         tap("Log portion")
+        waitFor("Selected foods")
+        ui.onNodeWithContentDescription("Change Chicken gravy • example").reveal().performClick()
         ui.onNodeWithTag("Amount wheel").assertIsDisplayed()
         ui.onNodeWithTag("Unit wheel").assertExists()
-        tap("Log portion")
-        waitFor("Chicken gravy • example")
+        tap("Apply amount")
+        text("Log portion").performClick()
+        waitFor("Meals")
+        text("Chicken gravy • example").assertExists()
+        text("Recipe").assertExists()
     }
 
     @Test
@@ -773,7 +778,7 @@ class FlowTest {
         text("Kitchen").performClick()
         tap("Chicken gravy • example")
         tap("Copy")
-        saveNew("Save recipe")
+        tap("Save recipe")
         waitFor("Undo")
         waitFor("Search your kitchen")
         waitFor("Chicken gravy • example copy")
@@ -804,8 +809,7 @@ class FlowTest {
         text("Egg.").assertExists()
         ui.onNodeWithContentDescription("Actions for Egg.", substring = true).reveal().performClick()
         text("Copy to").performClick()
-        tap("Lunch")
-        tap("Copy food")
+        intoMeal("Lunch")
         waitFor("Food copied")
         text("Undo").performClick()
         ui.waitUntil(10000) {
@@ -814,8 +818,9 @@ class FlowTest {
         }
         ui.onNodeWithContentDescription("Actions for Egg.", substring = true).reveal().performClick()
         text("Move to").performClick()
-        tap("Lunch")
-        tap("Move food")
+        // The meal it is in now can't be picked, unless the day changes.
+        ui.onNode(hasText("It is here now")).assertIsNotEnabled()
+        intoMeal("Lunch")
         waitFor("Food moved")
         text("1,476").assertExists()
     }
@@ -844,7 +849,6 @@ class FlowTest {
         waitFor("Breakfast")
         text("Kitchen").performClick()
         text("Chicken gravy • example").performScrollTo().performTouchInput { swipeLeft() }
-        text("Delete recipe?").assertDoesNotExist()
         waitFor("Undo")
         text("Chicken gravy • example").assertDoesNotExist()
         text("Undo").performClick()
@@ -858,7 +862,7 @@ class FlowTest {
         ui.onNodeWithContentDescription("Actions for Chicken gravy • example").performScrollTo().performClick()
         text("Copy").performClick()
         ui.onNode(hasSetTextAction() and hasText("Chicken gravy • example copy")).assertExists()
-        saveNew("Save recipe")
+        tap("Save recipe")
         ui.waitUntil(10000) {
             ui.onAllNodesWithContentDescription("Actions for Chicken gravy • example copy").fetchSemanticsNodes().isNotEmpty()
         }
@@ -894,6 +898,8 @@ class FlowTest {
             ui.onAllNodesWithContentDescription(base.plusDays(1).toString())
                 .fetchSemanticsNodes().isNotEmpty()
         }
+        text("Diary").performClick()
+        ui.waitForIdle()
         ui.onNodeWithContentDescription(base.plusDays(1).toString()).performClick()
         tap("Quick add")
         tap("Repeat all of yesterday’s meals")
@@ -946,7 +952,7 @@ class FlowTest {
         text("Protein (g)").assertTextContains("11")
         text("My Cocoa. Kroger CARBmaster.").assertExists()
         ui.onNode(isToggleable()).performScrollTo().performClick()
-        saveNew("Save ingredient")
+        tap("Save ingredient")
         waitFor("Undo")
         text("Foods").performClick()
         waitFor("My Cocoa. Kroger CARBmaster.")
@@ -975,7 +981,7 @@ class FlowTest {
         text("Protein (g)").assertTextContains("12")
         text("Carbs (g)").assertTextContains("118")
         text("Fat (g)").assertTextContains("18")
-        text("240 g").assertExists()
+        text("Nutrition for 240 g").assertExists()
     }
 
     @Test
@@ -990,7 +996,7 @@ class FlowTest {
         tap("Chicken Thighs.")
         tap("Add ingredient")
         text("Done").performClick()
-        saveNew("Save recipe")
+        tap("Save recipe")
         waitFor("Undo")
         waitFor("Test chicken")
         tap("Test chicken")
@@ -1105,7 +1111,7 @@ class FlowTest {
         tap("Fill fields")
         text("Ingredient name").performScrollTo().performTextReplacement("My Greek yogurt")
         ui.onNode(isToggleable()).performScrollTo().performClick()
-        saveNew("Save ingredient")
+        tap("Save ingredient")
         waitFor("My Greek Yogurt.")
         val c = ui.activity.applicationContext
         // UI idling does not await Room IO; explicitly await the committed ingredient.
@@ -1122,12 +1128,13 @@ class FlowTest {
         // The search stays open with the new ingredient ticked.
         ui.onNodeWithContentDescription("Deselect My Greek Yogurt.", substring = true).assertExists()
         text("Done").performClick()
-        saveNew("Save recipe")
+        tap("Save recipe")
         waitFor("Undo")
         tap("My shake")
+        // Ingredients start at 100 g, also when the label is for 170 g.
         text("Nutrition for 100 g").assertExists()
-        text("59 kcal").assertExists()
-        text("Makes about 170 g · 100 kcal").assertExists()
+        ui.onAllNodesWithText("59 kcal").assertCountEquals(2)
+        text("Makes about 100 g · 59 kcal").assertExists()
         text("My Greek Yogurt.").assertExists()
     }
 }

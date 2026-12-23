@@ -3,7 +3,6 @@ package dev.mirafit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 
 /** Asks before Back or Close drops something that was filled in but not saved. */
@@ -33,14 +32,14 @@ class LeaveGuard {
             title = { Text("Leave without saving?") },
             text = { Text(text) },
             confirmButton = {
-                TextButton({
+                DialogAction({
                     leaving = null
                     action()
                 }) {
                     Text("Discard", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton({ leaving = null }) { Text("Keep editing") } },
+            dismissButton = { DialogAction({ leaving = null }) { Text("Keep editing") } },
         )
     }
 }
