@@ -88,6 +88,7 @@ abstract class ReviewBase {
     fun waitFor(s: String, part: Boolean = false) = ui.waitUntil(20000) { shown(s, part) }
     fun tap(s: String) { trace("tap $s"); ui.onAllNodesWithText(s).onFirst().let { runCatching { ui.reveal(it) }; it.performClick() }; ui.waitForIdle() }
     fun icon(s: String) { trace("icon $s"); ui.onAllNodesWithContentDescription(s).onFirst().let { runCatching { ui.reveal(it) }; it.performClick() }; ui.waitForIdle() }
+    fun closeSheet() { ui.onNodeWithContentDescription("Close sheet").performSemanticsAction(SemanticsActions.OnClick); ui.waitForIdle() }
     fun tab(s: String) { ui.onNode(hasText(s) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick(); ui.waitForIdle() }
     fun back() { ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }; ui.waitForIdle() }
 
@@ -154,7 +155,7 @@ class ReviewProbe : ReviewBase() {
         step("add") { icon("Add to Lunch"); snap("$prefix-add-food"); targets("Add food")
             tap("Quick add"); snap("$prefix-quick-add"); icon("Close") }
         step("entry") { icon("Actions for Usual coffee • estimate"); snap("$prefix-entry-menu"); tap("Edit"); snap("$prefix-edit-entry"); icon("Back") }
-        step("move") { icon("Actions for Usual coffee • estimate"); tap("Move to"); snap("$prefix-move"); icon("Close") }
+        step("move") { icon("Actions for Usual coffee • estimate"); tap("Move to"); snap("$prefix-move"); closeSheet() }
         step("kitchen") { tab("Kitchen"); snap("$prefix-kitchen-recipes"); targets("Kitchen recipes")
             tap("Foods"); snap("$prefix-kitchen-foods"); targets("Kitchen foods") }
         step("food page") { tap("Whole Wheat Atta."); snap("$prefix-food-page"); tap("Log portion"); snap("$prefix-log-from-kitchen"); back() }
@@ -228,13 +229,12 @@ class ReviewProbe : ReviewBase() {
             ui.onNode(hasSetTextAction() and hasText("Add ingredient")).performTextInput("rice"); waitFor("Your kitchen")
             ui.onAllNodesWithContentDescription("Add White Rice. • Cooked.").onFirst().performScrollTo().performClick(); snap("$prefix-n-new-3"); tap("Done"); snap("$prefix-n-new-4")
             icon("Change icon"); snap("$prefix-n-icons"); icon("Leaf"); snap("$prefix-n-new-5")
-            icon("Change icon"); tap("Use the automatic icon"); tap("Save recipe"); snap("$prefix-n-offer"); tap("Save without a photo")
+            icon("Change icon"); tap("Use the automatic icon"); tap("Save recipe"); waitFor("Recipe saved"); snap("$prefix-n-saved")
             ui.waitUntil(5000) { ui.onAllNodesWithText("Save recipe").fetchSemanticsNodes().isEmpty() } }
         step("n-units") { tab("Kitchen"); icon("Add to Kitchen"); tap("New ingredient"); snap("$prefix-n-ingredient")
             tap("Add 100 g"); ui.reveal(ui.onNodeWithText("Amount & units")); snap("$prefix-n-units-1")
             ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("cup")); ui.onNodeWithText("cup").performClick(); ui.waitForIdle()
             tap("Add 1 cup"); ui.reveal(ui.onNodeWithText("Amount & units")); snap("$prefix-n-units-2"); back(); tap("Discard") }
-        step("n-settings") { tab("Settings"); ui.onNodeWithTag("Photo offer setting").performScrollTo(); snap("$prefix-n-settings") }
         step("n-kitchen-photo") { tab("Kitchen"); ui.waitUntil(5000) { true }; Thread.sleep(500); ui.waitForIdle(); snap("$prefix-n-kitchen-photo") }
     }
 
@@ -243,7 +243,7 @@ class ReviewProbe : ReviewBase() {
         fun field(s: String) = ui.onNode(hasSetTextAction() and hasText(s))
         step("t-themes") { icon("Change theme"); snap("$prefix-t-themes"); icon("Close") }
         step("t-week") { to("Meals"); snap("$prefix-t-meals") }
-        step("t-copy") { icon("Actions for Usual coffee • estimate"); tap("Copy to"); snap("$prefix-t-copy"); tap(java.time.LocalDate.now().named()); snap("$prefix-t-copy-date"); tap("Today"); icon("Close") }
+        step("t-copy") { icon("Actions for Usual coffee • estimate"); tap("Copy to"); snap("$prefix-t-copy"); tap(java.time.LocalDate.now().named()); snap("$prefix-t-copy-date"); tap("Today"); closeSheet() }
         step("t-delete") { tab("Kitchen"); icon("Actions for Chicken gravy • example"); tap("Delete"); waitFor("Undo"); snap("$prefix-t-deleted"); tap("Undo"); waitFor("Chicken gravy • example"); tab("Diary") }
         step("t-selected") { icon("Add to Dinner"); ui.onAllNodes(hasContentDescription("Add ", substring = true) and hasClickAction()).onFirst().performScrollTo().performClick()
             ui.waitForIdle(); snap("$prefix-t-selected-1"); to("Selected nutrition"); snap("$prefix-t-selected-2")
@@ -258,7 +258,10 @@ class ReviewProbe : ReviewBase() {
         step("t-nutrition") { tap("Nutrition"); to("Period total"); snap("$prefix-t-nutrition-1"); to("By meal"); snap("$prefix-t-nutrition-2"); to("By day"); snap("$prefix-t-nutrition-3"); to("Foods & recipes"); snap("$prefix-t-nutrition-4") }
         step("t-dates") { icon("Custom range"); snap("$prefix-t-dates"); tap("Cancel") }
         step("t-settings") { tab("Settings"); for ((i, s) in listOf("Dark themes", "Report dates", "Daily targets", "Meal categories", "New category", "Mira requests", "Backup & recovery", "Automatic meal backups", "Move health readings").withIndex()) { to(s); snap("$prefix-t-settings-${i + 1}") } }
-        step("t-taken") { field("Meal 1").performScrollTo().performTextReplacement("Lunch"); ui.waitForIdle(); snap("$prefix-t-taken"); field("Meal 1").performImeAction() }
+        step("t-draft") { tab("Kitchen"); icon("Add to Kitchen"); tap("New recipe"); field("Name").performTextInput("Lemon rice"); ui.waitForIdle(); icon("Back"); waitFor("Not saved yet"); snap("$prefix-t-draft")
+            ui.onNodeWithText("Lemon rice").performTouchInput { swipeLeft() }; waitFor("Unsaved recipe deleted"); snap("$prefix-t-draft-gone") }
+        step("t-ingredient-page") { tap("Foods"); snap("$prefix-t-foods"); tap("Whole Wheat Atta."); snap("$prefix-t-food-page"); tap("Change picture"); snap("$prefix-t-picture"); closeSheet(); back() }
+        step("t-taken") { tab("Settings"); field("Meal 1").performScrollTo().performTextReplacement("Lunch"); ui.waitForIdle(); snap("$prefix-t-taken"); field("Meal 1").performImeAction() }
         step("t-compact") { to("Compact row"); tap("Compact row"); tab("Diary"); snap("$prefix-t-compact") }
     }
 
