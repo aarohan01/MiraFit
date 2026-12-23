@@ -48,12 +48,9 @@ class FlowTest {
 
     fun SemanticsNodeInteraction.reveal(): SemanticsNodeInteraction = ui.reveal(this)
 
-    /** Saves something new without the photo that MiraFit offers to add. */
-    fun saveNew(button: String) {
-        tap(button)
-        waitFor("Add a photo?")
-        text("Save without a photo").performClick()
-    }
+    /** Picks a meal in Move to or Copy to, which open over the Diary. */
+    fun intoMeal(name: String) =
+        ui.onNode(hasText(name) and hasAnyAncestor(hasTestTag("entry destination"))).reveal().performClick()
 
     private fun lastHaptics(): Set<Int> {
         fun views(view: android.view.View): List<android.view.View> = listOf(view) +
@@ -187,7 +184,7 @@ class FlowTest {
         searchRecipe("white rice cooked")
         plus("White Rice. • Cooked.")
         text("Done").performClick()
-        saveNew("Save recipe")
+        tap("Save recipe")
         waitFor("Undo")
         waitFor("Rice combo")
         text("Rice combo").assertExists()
@@ -225,7 +222,7 @@ class FlowTest {
         text("New recipe").performClick()
         text("Test draft").assertExists()
         text("Egg.").assertExists()
-        saveNew("Save recipe")
+        tap("Save recipe")
         waitFor("Test draft")
     }
 
@@ -285,7 +282,7 @@ class FlowTest {
         plus("Egg. • Boiled.")
         text("Done").performClick()
         text("1 ingredient").assertExists()
-        saveNew("Save recipe")
+        tap("Save recipe")
         waitFor("Search test")
     }
 
@@ -782,7 +779,7 @@ class FlowTest {
         text("Kitchen").performClick()
         tap("Chicken gravy • example")
         tap("Copy")
-        saveNew("Save recipe")
+        tap("Save recipe")
         waitFor("Undo")
         waitFor("Search your kitchen")
         waitFor("Chicken gravy • example copy")
@@ -813,8 +810,7 @@ class FlowTest {
         text("Egg.").assertExists()
         ui.onNodeWithContentDescription("Actions for Egg.", substring = true).reveal().performClick()
         text("Copy to").performClick()
-        tap("Lunch")
-        tap("Copy food")
+        intoMeal("Lunch")
         waitFor("Food copied")
         text("Undo").performClick()
         ui.waitUntil(10000) {
@@ -823,8 +819,9 @@ class FlowTest {
         }
         ui.onNodeWithContentDescription("Actions for Egg.", substring = true).reveal().performClick()
         text("Move to").performClick()
-        tap("Lunch")
-        tap("Move food")
+        // The meal it is in now can't be picked, unless the day changes.
+        ui.onNode(hasText("It is here now")).assertIsNotEnabled()
+        intoMeal("Lunch")
         waitFor("Food moved")
         text("1,476").assertExists()
     }
@@ -866,7 +863,7 @@ class FlowTest {
         ui.onNodeWithContentDescription("Actions for Chicken gravy • example").performScrollTo().performClick()
         text("Copy").performClick()
         ui.onNode(hasSetTextAction() and hasText("Chicken gravy • example copy")).assertExists()
-        saveNew("Save recipe")
+        tap("Save recipe")
         ui.waitUntil(10000) {
             ui.onAllNodesWithContentDescription("Actions for Chicken gravy • example copy").fetchSemanticsNodes().isNotEmpty()
         }
@@ -954,7 +951,7 @@ class FlowTest {
         text("Protein (g)").assertTextContains("11")
         text("My Cocoa. Kroger CARBmaster.").assertExists()
         ui.onNode(isToggleable()).performScrollTo().performClick()
-        saveNew("Save ingredient")
+        tap("Save ingredient")
         waitFor("Undo")
         text("Foods").performClick()
         waitFor("My Cocoa. Kroger CARBmaster.")
@@ -998,7 +995,7 @@ class FlowTest {
         tap("Chicken Thighs.")
         tap("Add ingredient")
         text("Done").performClick()
-        saveNew("Save recipe")
+        tap("Save recipe")
         waitFor("Undo")
         waitFor("Test chicken")
         tap("Test chicken")
@@ -1113,7 +1110,7 @@ class FlowTest {
         tap("Fill fields")
         text("Ingredient name").performScrollTo().performTextReplacement("My Greek yogurt")
         ui.onNode(isToggleable()).performScrollTo().performClick()
-        saveNew("Save ingredient")
+        tap("Save ingredient")
         waitFor("My Greek Yogurt.")
         val c = ui.activity.applicationContext
         // UI idling does not await Room IO; explicitly await the committed ingredient.
@@ -1130,7 +1127,7 @@ class FlowTest {
         // The search stays open with the new ingredient ticked.
         ui.onNodeWithContentDescription("Deselect My Greek Yogurt.", substring = true).assertExists()
         text("Done").performClick()
-        saveNew("Save recipe")
+        tap("Save recipe")
         waitFor("Undo")
         tap("My shake")
         text("Nutrition for 100 g").assertExists()

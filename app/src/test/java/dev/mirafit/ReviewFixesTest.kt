@@ -259,8 +259,6 @@ class ReviewScreensTest {
         ui.onNodeWithText("Keep editing").performClick()
         assertFalse(shown("Still needed"))
         tap("Save ingredient")
-        waitFor("Add a photo?")
-        ui.onNodeWithText("Save without a photo").performClick()
         waitFor("Ingredient saved")
         val food = saved().foods.last()
         assertEquals(100.0, food.units.getValue("g"), 0.0)

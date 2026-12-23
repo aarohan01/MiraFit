@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -151,11 +151,11 @@ internal object FoodPhotos {
 
 /** A food's photo or icon. [automatic] stands in until one is chosen, or when a photo is missing. */
 @Composable
-internal fun Picture(icon: String?, automatic: Int, size: Int) {
+internal fun Picture(icon: String?, automatic: Int, size: Int, modifier: Modifier = Modifier.size(size.dp)) {
     val c = MaterialTheme.colorScheme
     val photo = photoId(icon)
     Box(
-        Modifier.size(size.dp).clip(ControlShape).background(c.surfaceVariant),
+        modifier.clip(ControlShape).background(c.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
         if (photo == null)
@@ -175,26 +175,68 @@ internal fun Picture(icon: String?, automatic: Int, size: Int) {
     }
 }
 
-/** A picture that opens the icon choices when it is tapped. */
+/** Opens the icon choices. They stay open until one is chosen or the sheet is closed. */
 @Composable
-internal fun EditablePicture(icon: String?, automatic: Int, size: Int, change: (String?) -> Unit) {
+internal fun rememberIconSheet(icon: String?, automatic: Int, change: (String?) -> Unit): () -> Unit {
     var open by remember { mutableStateOf(false) }
     if (open) IconSheet(icon, automatic, { open = false }, change)
-    val c = MaterialTheme.colorScheme
-    Box(
-        Modifier.size((size + 5).dp)
-            .clip(ControlShape)
-            .clickable(role = Role.Button) { open = true }
-            .semantics { contentDescription = "Change icon" }
+    return remember { { open = true } }
+}
+
+/** Makes a picture open the icon choices with a tap. */
+internal fun Modifier.changesPicture(open: () -> Unit): Modifier =
+    clip(ControlShape).clickable(role = Role.Button, onClick = open).semantics { contentDescription = "Change icon" }
+
+/**
+ * The picture of a new food beside the field for its [name], as tall as the box of the field, and below them the
+ * choices for a photo. [packagePhoto] is the front of the package from a scan.
+ */
+@Composable
+internal fun PictureAndName(
+    icon: String?,
+    automatic: Int,
+    packagePhoto: String? = null,
+    change: (String?) -> Unit,
+    name: @Composable (Modifier) -> Unit,
+) {
+    val open = rememberIconSheet(icon, automatic, change)
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Picture(icon, automatic, size)
-        Box(
-            Modifier.align(Alignment.BottomEnd).size(20.dp).background(c.primary, ControlShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Default.Edit, null, Modifier.size(12.dp), tint = c.onPrimary)
-        }
+        Picture(
+            icon,
+            automatic,
+            56,
+            Modifier.besideField().fillMaxHeight().aspectRatio(1f, true).changesPicture(open),
+        )
+        name(Modifier.weight(1f))
     }
+    PhotoLine(icon, packagePhoto, change)
+}
+
+/** A photo is an extra, so its choices stay on one quiet line. */
+@Composable
+private fun PhotoLine(icon: String?, packagePhoto: String?, change: (String?) -> Unit) {
+    var problem by remember { mutableStateOf("") }
+    val photo =
+        rememberPhotoSource({ problem = it }) {
+            problem = ""
+            change(it)
+        }
+    val chosen = photoId(icon) != null
+    Liner {
+        Box(Modifier.weight(1f)) { Hint(if (chosen) "Photo added" else "Photo (optional)") }
+        TextAction(photo.take, edge = null) { Text("Take") }
+        TextAction(photo.choose, edge = if (chosen) null else Edge.END) { Text("Choose") }
+        if (chosen)
+            EdgeIcon({ change(null) }, Edge.END, 6.dp) {
+                Icon(Icons.Default.Close, "Remove photo", Modifier.size(19.dp))
+            }
+    }
+    if (packagePhoto != null && icon != packagePhoto)
+        TextAction({ change(packagePhoto) }) { Text("Use the photo of the package") }
+    if (problem.isNotEmpty()) Text(problem, color = MaterialTheme.colorScheme.error)
 }
 
 private fun shot(c: Context): File =
@@ -228,14 +270,6 @@ internal fun rememberPhotoSource(problem: (String) -> Unit, done: (String) -> Un
             runCatching { gallery.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
                 .onFailure { problem("The photo picker could not be opened.") }
         },
-    )
-}
-
-@Composable
-private fun PhotoButtons(photo: PhotoSource) {
-    ButtonPair(
-        { SecondAction("Take photo", click = photo.take) },
-        { SecondAction("Choose photo", click = photo.choose) },
     )
 }
 
@@ -281,36 +315,12 @@ private fun IconSheet(current: String?, automatic: Int, close: () -> Unit, chang
                     }
                 }
             }
-            PhotoButtons(photo)
+            ButtonPair(
+                { SecondAction("Take photo", click = photo.take) },
+                { SecondAction("Choose photo", click = photo.choose) },
+            )
             if (problem.isNotEmpty()) Text(problem, color = c.error)
             if (current != null) TextAction({ pick(null) }) { Text("Use the automatic icon") }
         }
     }
-}
-
-/** Asked before something new is saved without an icon. [save] receives the photo's icon, or null. */
-@Composable
-internal fun PhotoOffer(packagePhoto: String?, close: () -> Unit, save: (String?) -> Unit) {
-    var problem by remember { mutableStateOf("") }
-    val photo = rememberPhotoSource({ problem = it }, save)
-    AlertDialog(
-        onDismissRequest = close,
-        shape = CardShape,
-        title = { Text("Add a photo?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("It becomes the icon in your Kitchen and Diary.")
-                if (packagePhoto != null)
-                    Liner {
-                        Picture(packagePhoto, R.drawable.ic_salad, 48)
-                        Box(Modifier.weight(1f)) { Action("Use the package photo") { save(packagePhoto) } }
-                    }
-                PhotoButtons(photo)
-                if (problem.isNotEmpty()) Text(problem, color = MaterialTheme.colorScheme.error)
-                Hint("You can turn this question off in Settings.")
-            }
-        },
-        confirmButton = { DialogAction({ save(null) }) { Text("Save without a photo") } },
-        dismissButton = { DialogAction(close) { Text("Cancel") } },
-    )
 }

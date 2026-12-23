@@ -14,6 +14,10 @@
 10. Delete a recipe from its page, from its three-dot menu, and with a swipe. It should go at once, and Undo should bring it back. A meal that used it should keep its calories.
 11. In Settings, change Calories and leave with the Diary tab before doing anything else. The Diary should use the new number. Empty the field and tap another one. The earlier number should come back.
 12. Rename a meal, and hide another right after it. Both should stay after a restart. A name that another meal has should show a note and not be saved.
+13. Move a food and copy a food from its three-dot menu. A sheet with the date and the meals should open over the Diary, and a tap on a meal should finish it. The meal the food is in now can only be picked for a copy or on another day.
+14. Leave a new recipe with only a name. Swipe it away under **Not saved yet** in Kitchen and bring it back with Undo.
+15. Swipe an ingredient away in Kitchen → Foods and bring it back. Delete a saved USDA food from its page, then find it under USDA search and save it again.
+16. In New recipe and New ingredient, the picture should be as tall as the name field and line up with it, also with large text. Add a photo with **Take** and with **Choose**, and remove it. Saving should not ask about a photo.
 
 ## 0.6.14 Review fixes
 
@@ -36,7 +40,7 @@
 3. Start a new recipe. The keyboard should be open on the name. Press Enter and check that the ingredient search opens.
 4. Add a new ingredient with 100 g, then 1 cup. Ounces should show under the first, and mL, fl oz, tbsp, and tsp under the second. Log it in one of those units.
 5. Tap the picture of a recipe and of an ingredient. Choose an icon, take a photo, and choose a photo from the phone. The picture should change in Kitchen, the Diary, and Add food.
-6. Save a new ingredient and a new recipe. MiraFit should offer a photo once for each. Scan the front of a package and check that its photo is offered. Turn off **Settings → Food photos → Offer a photo when saving** and check that the question is gone.
+6. Save a new ingredient and a new recipe. Saving should not ask about a photo. Scan the front of a package and check that its photo can be used.
 7. Make an encrypted backup with a photo in use, remove the app's data on a spare device, and restore. The photo should return.
 8. Open Health from the heart. Press Sync now, Import, and Manage permissions. Type a weight and a night for an earlier day, save, and check both in Reports. Undo it.
 9. Look at every Reports chart in Week, Month, 3 mo, and Year. The text below should say only what belongs to that chart.

@@ -211,7 +211,6 @@ data class Diary(
     val hideDiaryWeek: Boolean? = null,
     val excludedReportDays: Set<String>? = null,
     val reportDates: String? = null,
-    val skipPhotoOffer: Boolean? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget
@@ -236,12 +235,23 @@ data class Diary(
         val keep = mutableListOf<Food>()
         for (item in foods.asReversed()) {
             val f = if (item.key == key) item.copy(deleted = true) else item
-            if (!f.deleted || f.key in needed) {
+            // Without the deleted one, a starter that updates bring along would come back.
+            if (!f.deleted || f.key in needed || namedMilk.any { it.key == f.key }) {
                 keep += f
                 f.parts.forEach { needed.add(it.food) }
             }
         }
         return copy(foods = keep.reversed(), favorites = favorites - key).validate()
+    }
+
+    /** Takes a recipe or an ingredient out of Kitchen. Meals and recipes that use it keep it. */
+    fun deleteFromKitchen(key: String): Diary {
+        val target = food(key)
+        if (target.recipe) return deleteRecipe(key)
+        require(!target.deleted)
+        // A USDA food can be found and saved again, so it only leaves Kitchen.
+        val gone = if (key.startsWith("fdc_")) target.copy(catalogOnly = true) else target.copy(deleted = true)
+        return copy(foods = foods.map { if (it.key == key) gone else it }, favorites = favorites - key).validate()
     }
 
     fun recipe(

@@ -219,6 +219,7 @@ internal fun kitchenMessage(before: Diary, after: Diary): String {
         recipes > 0 || after.foods.any { f -> f.recipe && before.foods.none { it.key == f.key } } ->
             "Recipe saved"
         count(after, false) > count(before, false) -> "Ingredient saved"
+        count(after, false) < count(before, false) -> "Ingredient deleted"
         else -> "Kitchen updated"
     }
 }
@@ -471,15 +472,10 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
             }
         "entry destination" -> {
             val action = checkNotNull(transfer)
-            Sheet(if (action.duplicate) "Copy to" else "Move to", dismiss) {
-                EntryDestination(d, action.entry, action.duplicate) { day, category ->
-                    val updated = d.transferEntry(action.entry, day, category, action.duplicate)
-                    save(updated, undoMessage = if (action.duplicate) "Food copied" else "Food moved") {
-                        dismiss()
-                    }
-                }
+            EntryDestination(d, action.entry, action.duplicate, !busy, dismiss) { day, category ->
+                val updated = d.transferEntry(action.entry, day, category, action.duplicate)
+                save(updated, undoMessage = if (action.duplicate) "Food copied" else "Food moved") { dismiss() }
             }
-            return
         }
         "themes" -> {
             Sheet(
@@ -698,7 +694,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                     )
                                 "Food label" ->
                                     FoodEditor(
-                                        chosen, scanning && chosen == null, d.foods, guard, d.skipPhotoOffer != true,
+                                        chosen, scanning && chosen == null, d.foods, guard,
                                     ) { f ->
                                         if (d.foods.any { it.key == f.key }) say("Already in your Kitchen")
                                         persistIngredient(f) {
@@ -726,7 +722,8 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                             replacing = !copy
                                             page = if (f.recipe) "Build recipe" else "Food label"
                                         },
-                                        { save(d.deleteRecipe(f.key)) { close() } },
+                                        if (saved == null || saved.catalogOnly || saved.deleted) null
+                                        else ({ save(d.deleteFromKitchen(f.key)) { close() } }),
                                         if (saved == null) null else ({ icon -> save(d.withIcon(f.key, icon)) }),
                                     )
                                 }

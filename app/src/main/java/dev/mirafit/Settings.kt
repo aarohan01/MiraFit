@@ -120,21 +120,6 @@ fun Settings(
         }
         Hint(d.reportDateStyle.explanation)
     }
-    Panel {
-        Heading("Food photos")
-        Liner {
-            Text("Offer a photo when saving", Modifier.weight(1f))
-            Switch(
-                checked = d.skipPhotoOffer != true,
-                onCheckedChange = { on -> change { it.copy(skipPhotoOffer = !on) } },
-                modifier = Modifier.semantics {
-                    testTag = "Photo offer setting"
-                    contentDescription = "Offer a photo when saving"
-                },
-            )
-        }
-        Hint("Asks for a photo when you save a new recipe or ingredient, typed or scanned. You can always add one later by tapping its icon.")
-    }
     TextAction(openHealth) { Text("Health Connect") }
     Panel {
         Heading("Daily targets")

@@ -71,6 +71,8 @@ fun Kitchen(
     var section by remember { mutableIntStateOf(initialSection) }
     var search by remember { mutableStateOf("") }
     val global = search.isNotBlank() && section != 3
+    val notice = remember { RemovalNotice() }
+    notice.Watch()
     Column(
         Modifier.fillMaxSize().padding(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -104,7 +106,7 @@ fun Kitchen(
                 val mixed = groups.saved.any { it.recipe }
                 GroupedFoodResults(groups, search) { f, saved ->
                     if (saved) {
-                        SwipeRow(f.recipe, remove = { save(d.deleteRecipe(f.key)) }) {
+                        SwipeRow(remove = { save(d.deleteFromKitchen(f.key)) }) {
                             CatalogSearchRow(f, { view(f) }) {
                                 // The dots have more empty space around them than the heart.
                                 val inset = if (mixed) 16.dp else 12.dp
@@ -134,12 +136,12 @@ fun Kitchen(
                         .matched(search)
                 }
             val mixed = results.any { it.recipe }
-            if (section == 0) UnsavedRecipes(d, continueDraft)
+            if (section == 0) UnsavedRecipes(d, notice, continueDraft)
             if (results.isEmpty()) Hint("No matching items")
             var limit by remember(section, search) { mutableIntStateOf(40) }
             results.take(limit).forEach { f ->
                 key(f.key) {
-                    SwipeRow(f.recipe, remove = { save(d.deleteRecipe(f.key)) }) {
+                    SwipeRow(remove = { save(d.deleteFromKitchen(f.key)) }) {
                         Row(
                             // The dots have more empty space around them than the heart.
                             Modifier.padding(
@@ -190,28 +192,42 @@ fun Kitchen(
             }
             if (results.size > limit) TextAction({ limit += 40 }) { Text("Show more") }
         }
+        notice.Host()
     }
 }
 
 /** Recipes that were changed and left without saving, so they are not lost from sight. */
 @Composable
-private fun UnsavedRecipes(d: Diary, open: (UnsavedRecipe) -> Unit) {
+private fun UnsavedRecipes(d: Diary, notice: RemovalNotice, open: (UnsavedRecipe) -> Unit) {
     val c = LocalContext.current
-    val drafts = remember(d) { unsavedRecipes(c, d) }
+    var changes by remember { mutableIntStateOf(0) }
+    val drafts = remember(d, changes) { unsavedRecipes(c, d) }
+    fun remove(item: UnsavedRecipe) {
+        clearDraft(c, item.key)
+        changes++
+        notice.show("Unsaved recipe deleted") {
+            writeDraft(c, item.key, item.draft)
+            changes++
+        }
+    }
     if (drafts.isEmpty()) return
     Panel {
         Text("Not saved yet", fontWeight = FontWeight.Bold)
         drafts.forEach { item ->
-            val count = item.draft.parts.size
-            Liner {
-                Column(Modifier.weight(1f)) {
-                    Text(item.draft.name.ifBlank { "New recipe" })
-                    Hint(
-                        (if (item.replace) "Changes to a saved recipe" else "New recipe") + " · " +
-                            if (count == 1) "1 ingredient" else "$count ingredients"
-                    )
+            key(item.key) {
+                val count = item.draft.parts.size
+                SwipeRow(remove = { remove(item) }) {
+                    Liner {
+                        Column(Modifier.weight(1f)) {
+                            Text(item.draft.name.ifBlank { "New recipe" })
+                            Hint(
+                                (if (item.replace) "Changes to a saved recipe" else "New recipe") + " · " +
+                                    if (count == 1) "1 ingredient" else "$count ingredients"
+                            )
+                        }
+                        TextAction({ open(item) }, edge = Edge.END) { Text("Continue") }
+                    }
                 }
-                TextAction({ open(item) }, edge = Edge.END) { Text("Continue") }
             }
         }
     }
@@ -272,21 +288,26 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
     }
 }
 
-/** [icon] saves a new icon for this food. It is null for foods that are not in the Kitchen yet. */
+/**
+ * [icon] saves a new icon for this food. It is null for foods that were never saved, and [remove] is null for foods
+ * that are not in the Kitchen.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Detail(
     d: Diary,
     f: Food,
     log: (Portion) -> Unit,
     edit: (Boolean) -> Unit,
-    remove: () -> Unit,
+    remove: (() -> Unit)?,
     icon: ((String?) -> Unit)? = null,
 ) {
     val p = f.standard()
     val n = p.of(f)
+    val choosePicture = icon?.let { rememberIconSheet(f.icon, remember(f.name, f.recipe) { foodIcon(f) }, it) }
     Liner {
-        if (icon == null) Artwork(f, 75)
-        else EditablePicture(f.icon, remember(f.name, f.recipe) { foodIcon(f) }, 75, icon)
+        if (choosePicture == null) Artwork(f, 75)
+        else Box(Modifier.changesPicture(choosePicture)) { Artwork(f, 75) }
         Box(Modifier.weight(1f)) { FoodName(f, size = 22) }
     }
     Panel {
@@ -320,15 +341,14 @@ fun Detail(
             TextAction({ edit(false) }, edge = Edge.END) { Text("Edit") }
         }
         Panel { Breakdown(d, f, 1.0) }
-        Liner {
-            TextAction({ edit(true) }) { Text("Copy") }
-            Spacer(Modifier.weight(1f))
-            TextAction(remove, edge = Edge.END) {
-                Text("Delete recipe", color = MaterialTheme.colorScheme.error)
-            }
-        }
-    } else {
-        Hint(f.note)
+    } else Hint(f.note)
+    // Large text moves the last choice to a line of its own.
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         TextAction({ edit(true) }) { Text("Copy") }
+        if (choosePicture != null) TextAction(choosePicture, edge = null) { Text("Change picture") }
+        if (remove != null)
+            TextAction(remove, edge = Edge.END) {
+                Text(if (f.recipe) "Delete recipe" else "Delete ingredient", color = MaterialTheme.colorScheme.error)
+            }
     }
 }

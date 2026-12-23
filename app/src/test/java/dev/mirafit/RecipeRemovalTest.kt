@@ -65,6 +65,40 @@ class RecipeRemovalTest {
     }
 
     @Test
+    fun ingredientsLeaveKitchenButNotTheMealsAndRecipesThatUseThem() {
+        val logged = d.put("2026-12-18", 0, Portion("rice", 200.0, "g")).copy(favorites = setOf("rice"))
+        val next = logged.deleteFromKitchen("rice")
+        assertTrue(next.food("rice").deleted)
+        assertTrue(next.favorites.isEmpty())
+        assertEquals(logged.log, next.log)
+        assertEquals(logged.food("plate").n, next.food("plate").n)
+        assertEquals("Ingredient deleted", kitchenMessage(logged, next))
+        assertTrue(next.suggestions(0, "rice", 0).none { it.key == "rice" })
+        assertTrue(runCatching { next.deleteFromKitchen("rice") }.isFailure)
+        // The same call takes a recipe out.
+        assertEquals(d.deleteRecipe("bowl"), d.deleteFromKitchen("bowl"))
+    }
+
+    @Test
+    fun aDeletedUsdaFoodCanBeSavedAgain() {
+        val usda = fromUSDA("172195\tMilk, dry, nonfat, regular, with added vitamin A and vitamin D\t362\t36.16\t51.98\t0.77\t0")
+        val kept = d.saveCatalogFood(usda)
+        val next = kept.deleteFromKitchen(usda.key)
+        val found = groupFoodSearch(next.foods, listOf(usda), "milk dry")
+        assertTrue(found.saved.none { it.key == usda.key })
+        assertTrue(found.usda.any { it.key == usda.key })
+        assertEquals(kept, next.saveCatalogFood(found.usda.first { it.key == usda.key }))
+    }
+
+    @Test
+    fun aDeletedStarterStaysDeleted() {
+        val all = d.catalogUpdate()
+        val milk = namedMilk.first().key
+        val next = all.deleteFromKitchen(milk).deleteRecipe("bowl").catalogUpdate()
+        assertTrue(next.food(milk).deleted)
+    }
+
+    @Test
     fun nestedCleanup() {
         val x = d.deleteRecipe("tikka").deleteRecipe("gravy").deleteRecipe("plate")
         assertFalse(x.foods.any { it.key in setOf("tikka", "gravy", "plate") })

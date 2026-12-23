@@ -72,7 +72,11 @@ private fun RecipeDraft.differsFrom(start: RecipeDraft) =
     name != start.name || weight != start.weight || parts != start.parts || icon != start.icon
 
 /** Recipe changes that were left without saving. [base] is null for a new recipe. */
-data class UnsavedRecipe(val base: Food?, val replace: Boolean, val draft: RecipeDraft)
+data class UnsavedRecipe(val base: Food?, val replace: Boolean, val draft: RecipeDraft) {
+    /** Where the draft is kept. */
+    val key
+        get() = draftKey(base, replace)
+}
 
 fun unsavedRecipes(c: Context, d: Diary): List<UnsavedRecipe> =
     draftPrefs(c).all.keys.sorted().mapNotNull { key ->
@@ -174,7 +178,6 @@ fun RecipeEditor(
     var editIndex by remember { mutableIntStateOf(-1) }
     var discard by remember { mutableStateOf(false) }
     var showWeight by remember { mutableStateOf(false) }
-    var offering by remember { mutableStateOf(false) }
     var showMacros by remember { mutableStateOf(false) }
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
     val focus = LocalFocusManager.current
@@ -257,7 +260,7 @@ fun RecipeEditor(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                FoodEditor(null, nested == 2, original.foods, guard, original.skipPhotoOffer != true) { f ->
+                FoodEditor(null, nested == 2, original.foods, guard) { f ->
                     persist(f) {
                         add(f, f.standard())
                         nested = 0
@@ -357,16 +360,6 @@ fun RecipeEditor(
             },
             confirmButton = { DialogAction({ showMacros = false }) { Text("Done") } },
         )
-    fun save(photo: String?) =
-        submit(staged.values.toList(), ready!!.copy(icon = photo)) {
-            clearDraft(c, k)
-            close()
-        }
-    if (offering && ready != null)
-        PhotoOffer(null, { offering = false }) { photo ->
-            offering = false
-            save(photo)
-        }
     Column(
         Modifier.fillMaxSize().padding(bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -410,12 +403,11 @@ fun RecipeEditor(
                     )
                     return@Column
                 }
-                Liner {
-                    EditablePicture(icon, remember(name) { foodIcon(name, true) }, 56) { icon = it }
+                PictureAndName(icon, remember(name) { foodIcon(name, true) }, change = { icon = it }) { m ->
                     Input(
                         "Name",
                         name,
-                        m = Modifier.weight(1f).focusRequester(nameField),
+                        m = m.focusRequester(nameField),
                         textStyle =
                             MaterialTheme.typography.headlineSmall.copy(
                                 fontWeight = FontWeight.Bold
@@ -549,7 +541,10 @@ fun RecipeEditor(
                 )
             }
             Action("Save recipe", ready != null) {
-                if (original.skipPhotoOffer != true && icon == null && !replace) offering = true else save(icon)
+                submit(staged.values.toList(), ready!!) {
+                    clearDraft(c, k)
+                    close()
+                }
             }
         }
     }

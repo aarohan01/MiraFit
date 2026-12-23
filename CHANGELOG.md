@@ -15,6 +15,10 @@
 - Open the calendar with a tap on the date wherever one is chosen: the Diary, Add to diary, Move to, Copy to, Log weight, and Manual entries. It has Select and Today. In Add to diary and Manual entries, the tap used to jump to today.
 - Delete a recipe at once and offer Undo, from its page and the three-dot menu as with a swipe. The question before it is gone. Earlier meals and recipes that use it keep it.
 - Save daily targets and meal names as they are typed, like everything else in Settings. Update goals and Save are gone. A target that isn't a number above 0 and a meal name that is empty or already taken are not saved, and the saved value comes back when the cursor leaves the field.
+- Open Move to and Copy to over the Diary instead of on a page of their own. They show the food, the date, and the meals with their icons, and a tap on a meal finishes it.
+- Swipe away recipes that were not saved, and ingredients in Kitchen, with Undo. The page of an ingredient has Delete ingredient. Meals and recipes that use it keep it, and a USDA food can be saved again.
+- Make the picture in New recipe and New ingredient as tall as the name field beside it and line the two up. The pen on the picture is gone. Saved recipes and ingredients have Change picture on their page.
+- Put an optional photo right below the name in New recipe and New ingredient. The question after saving and its setting are gone.
 
 ## 0.6.14
 

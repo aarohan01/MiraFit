@@ -230,20 +230,78 @@ class FoodPicturesTest {
         ui.waitUntil(20000) { saved().food("atta").icon == null }
     }
 
+    /** The box of a field, without the half of its label that stands above it. */
+    private fun box(label: String): androidx.compose.ui.geometry.Rect {
+        val field = ui.onNode(hasSetTextAction() and hasText(label)).fetchSemanticsNode().boundsInRoot
+        val inset = 8 * ui.activity.resources.displayMetrics.scaledDensity
+        return field.copy(top = field.top + inset)
+    }
+
     @Test
-    fun theSettingTurnsThePhotoQuestionOff() {
+    fun thePictureIsAsTallAsTheNameBesideIt() {
         waitFor("Breakfast")
-        ui.onNodeWithText("Settings").performClick()
-        ui.onNodeWithTag("Photo offer setting").performScrollTo().assertIsOn().performClick()
-        ui.waitUntil(20000) { saved().skipPhotoOffer == true }
         newRecipe()
+        fun check(label: String) {
+            val picture = ui.onNodeWithContentDescription("Change icon").fetchSemanticsNode().boundsInRoot
+            assertEquals(box(label).top, picture.top, 1.5f)
+            assertEquals(box(label).bottom, picture.bottom, 1.5f)
+            assertEquals(picture.height, picture.width, 1.5f)
+        }
+        check("Name")
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        ui.onNodeWithText("New ingredient").performClick()
+        check("Ingredient name")
+    }
+
+    @Test
+    fun aPhotoIsAnOptionInTheFormAndSavingAsksNothing() {
+        waitFor("Breakfast")
+        newRecipe()
+        ui.onNodeWithText("Photo (optional)").assertExists()
+        ui.onNodeWithText("Take").assertHasClickAction()
+        ui.onNodeWithText("Choose").assertHasClickAction()
         ui.onNodeWithText("Name").performTextInput("Quiet recipe")
         ui.onNodeWithText("Add ingredient").performClick()
         ui.onNodeWithContentDescription("Add Egg. • Boiled.").performScrollTo().performClick()
         ui.onNodeWithText("Done").performClick()
         ui.onNodeWithText("Save recipe").performClick()
         waitFor("Recipe saved")
-        assertFalse(shown("Add a photo?"))
         assertEquals("Quiet recipe", saved().foods.last().name)
+        assertNull(saved().foods.last().icon)
+    }
+
+    @Test
+    fun anUnsavedRecipeIsSwipedAwayAndComesBackWithUndo() {
+        waitFor("Breakfast")
+        newRecipe()
+        ui.onNodeWithText("Name").performTextInput("Lemon rice")
+        waitFor("Draft, not saved yet")
+        ui.onNodeWithContentDescription("Back").performClick()
+        waitFor("Not saved yet")
+        ui.onNodeWithText("Lemon rice").performTouchInput { swipeLeft() }
+        waitFor("Unsaved recipe deleted")
+        assertFalse(shown("Lemon rice") || shown("Not saved yet"))
+        assertTrue(draftPrefs(app).all.isEmpty())
+        ui.onNodeWithText("Undo").performClick()
+        waitFor("Lemon rice")
+        ui.onNodeWithText("Continue").performClick()
+        ui.onNodeWithText("Name").assertTextContains("Lemon rice")
+    }
+
+    @Test
+    fun anIngredientIsDeletedWithASwipeOrFromItsPage() {
+        waitFor("Breakfast")
+        ui.onNode(hasText("Kitchen") and hasClickAction()).performClick()
+        ui.onNodeWithText("Foods").performClick()
+        ui.reveal(ui.onNodeWithText("Whole Wheat Atta.")).performTouchInput { swipeLeft() }
+        waitFor("Ingredient deleted")
+        assertFalse(shown("Whole Wheat Atta."))
+        ui.onNodeWithText("Undo").performClick()
+        waitFor("Whole Wheat Atta.")
+        tap("Whole Wheat Atta.")
+        tap("Delete ingredient")
+        waitFor("Ingredient deleted")
+        assertTrue(saved().food("atta").deleted)
     }
 }

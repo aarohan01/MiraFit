@@ -162,8 +162,8 @@ class SavedAtOnceTest {
         ui.reveal(ui.onNodeWithContentDescription("Actions for Chicken gravy", substring = true)).performClick()
         ui.onNodeWithText("Move to").performClick()
         pick(today, other)
-        ui.onNodeWithText("Move food").performClick()
-        waitSaved { it.log.single().date == other.toString() }
+        ui.onNode(hasText(seed().categories[2]) and hasAnyAncestor(hasTestTag("entry destination"))).performClick()
+        waitSaved { it.log.single().let { e -> e.date == other.toString() && e.category == 2 } }
     }
 
     @Test

@@ -118,7 +118,6 @@ fun FoodEditor(
     scan: Boolean = false,
     existing: List<Food> = emptyList(),
     guard: LeaveGuard? = null,
-    offerPhoto: Boolean = false,
     submit: (Food) -> Unit,
 ) {
     val initial = base?.let { parseTitle(it.name) }
@@ -131,7 +130,6 @@ fun FoodEditor(
     var name by remember { mutableStateOf(initialName) }
     var icon by remember { mutableStateOf(base?.icon) }
     var packagePhoto by remember { mutableStateOf<String?>(null) }
-    var offered by remember { mutableStateOf<Food?>(null) }
     val initialUnits = remember { base?.servingUnits().orEmpty() }
     val serving = remember { ServingUnits(initialUnits) }
     var custom by remember { mutableStateOf(false) }
@@ -226,9 +224,8 @@ fun FoodEditor(
             }
         }
     Panel {
-        Liner {
-            EditablePicture(icon, remember(name) { foodIcon(name, false) }, 52) { icon = it }
-            Input("Ingredient name", name, m = Modifier.weight(1f).focusRequester(nameField)) { name = it }
+        PictureAndName(icon, remember(name) { foodIcon(name, false) }, packagePhoto, { icon = it }) { m ->
+            Input("Ingredient name", name, m = m.focusRequester(nameField)) { name = it }
         }
         Input("Brand (optional)", brand) { brand = it }
         Input("Details, e.g. raw, skinless", details) { details = it }
@@ -318,16 +315,6 @@ fun FoodEditor(
         ready == null -> Hint("Check the numbers and units. A unit can be listed only once.")
         scanned && !checked -> Hint("Tick the box once you have checked the label.")
     }
-    fun save(f: Food) {
-        if (offerPhoto && f.icon == null) offered = f else submit(f)
-    }
-    offered?.let { f ->
-        PhotoOffer(packagePhoto, { offered = null }) { photo ->
-            offered = null
-            icon = photo
-            submit(f.copy(icon = photo))
-        }
-    }
     var duplicate by remember { mutableStateOf<Food?>(null) }
     duplicate?.let { old ->
         AlertDialog(
@@ -349,7 +336,7 @@ fun FoodEditor(
             dismissButton = {
                 DialogAction({
                     duplicate = null
-                    ready?.let(::save)
+                    ready?.let(submit)
                 }) {
                     Text("Save a copy")
                 }
@@ -360,6 +347,6 @@ fun FoodEditor(
         val f = ready!!
         val old =
             existing.firstOrNull { !it.deleted && !it.recipe && tokens(it.name) == tokens(f.name) }
-        if (old != null) duplicate = old else save(f)
+        if (old != null) duplicate = old else submit(f)
     }
 }

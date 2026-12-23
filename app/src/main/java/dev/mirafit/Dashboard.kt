@@ -384,26 +384,70 @@ internal fun Diary.transferEntry(entry: Entry, date: LocalDate, category: Int, d
     return copy(log = entries)
 }
 
+/** Where a logged food goes, over the Diary: the day, and below it the meals. A tap on a meal finishes it. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EntryDestination(
     diary: Diary,
     entry: Entry,
     duplicate: Boolean,
+    enabled: Boolean,
+    close: () -> Unit,
     choose: (LocalDate, Int) -> Unit,
 ) {
-    val originalDate = LocalDate.parse(entry.date)
-    var date by remember { mutableStateOf(originalDate) }
-    var category by remember { mutableIntStateOf(entry.category) }
-    Panel {
-        FoodName(diary.food(entry.portion.food))
-        Hint(entry.portion.label())
-        DateStrip(date) { date = it }
-        Chips(diary.categories, category) { category = it }
-        Action(
-            if (duplicate) "Copy food" else "Move food",
-            duplicate || date != originalDate || category != entry.category,
+    val from = LocalDate.parse(entry.date)
+    var date by remember { mutableStateOf(from) }
+    val c = MaterialTheme.colorScheme
+    ModalBottomSheet(
+        onDismissRequest = close,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = c.surface,
+        shape = BottomSheetShape,
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
+                .semantics { testTag = "entry destination" },
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            choose(date, category)
+            Heading(if (duplicate) "Copy to" else "Move to")
+            Liner {
+                val food = diary.food(entry.portion.food)
+                Artwork(food)
+                Column(Modifier.weight(1f)) {
+                    FoodName(food)
+                    Hint(entry.portion.label() + " · " + kcalText(entry.n.kcal))
+                }
+            }
+            Column {
+                HorizontalDivider(color = c.outlineVariant)
+                DateStrip(date) { date = it }
+                HorizontalDivider(color = c.outlineVariant)
+            }
+            Column {
+                diary.categories.forEachIndexed { i, name ->
+                    if (i in diary.hidden && i != entry.category) return@forEachIndexed
+                    val here = !duplicate && date == from && i == entry.category
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(ControlShape)
+                            .clickable(enabled && !here, role = Role.Button) { choose(date, i) }
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MealBadge(i)
+                        Text(
+                            name,
+                            Modifier.weight(1f),
+                            color = if (here) c.onSurfaceVariant else c.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        if (here) Hint("It is here now")
+                    }
+                }
+            }
         }
     }
 }

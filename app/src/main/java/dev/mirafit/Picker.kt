@@ -258,7 +258,7 @@ fun AddSheet(
             return@Sheet
         }
         if (nested != 0) {
-            FoodEditor(null, nested == 2, original.foods, ingredientGuard, original.skipPhotoOffer != true) { f ->
+            FoodEditor(null, nested == 2, original.foods, ingredientGuard) { f ->
                 persist(f) {
                     select(f, f.standard())
                     nested = 0

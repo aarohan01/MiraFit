@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
  * swipe still reaches the Diary's day pages and vertical drags still scroll.
  */
 @Composable
-fun SwipeRow(enabled: Boolean = true, remove: () -> Unit, content: @Composable () -> Unit) {
+fun SwipeRow(remove: () -> Unit, content: @Composable () -> Unit) {
     var drag by remember { mutableFloatStateOf(0f) }
     var held by remember { mutableStateOf(false) }
     val animated = LocalMotion.current.value == Motion.SUBTLE
@@ -51,41 +51,37 @@ fun SwipeRow(enabled: Boolean = true, remove: () -> Unit, content: @Composable (
         Box(
             Modifier.fillMaxWidth()
                 .offset { IntOffset(x.roundToInt(), 0) }
-                .then(
-                    if (enabled)
-                        Modifier.pointerInput(Unit) {
-                            val threshold = 80.dp.toPx()
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                var moved = Offset.Zero
-                                while (moved.x > -viewConfiguration.touchSlop) {
-                                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-                                    if (change == null || !change.pressed || change.isConsumed)
-                                        return@awaitEachGesture
-                                    moved += change.positionChange()
-                                    val slop = viewConfiguration.touchSlop
-                                    if (moved.x >= slop || abs(moved.y) >= slop) return@awaitEachGesture
-                                    if (moved.x <= -slop) change.consume()
-                                }
-                                held = true
-                                try {
-                                    val released = horizontalDrag(down.id) { change ->
-                                        val before = drag
-                                        drag = (drag + change.positionChange().x).coerceIn(-threshold * 1.5f, 0f)
-                                        change.consume()
-                                        // Letting go now deletes.
-                                        if (before > -threshold && drag <= -threshold)
-                                            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                    }
-                                    if (released && drag <= -threshold) action()
-                                } finally {
-                                    held = false
-                                    drag = 0f
-                                }
-                            }
+                .pointerInput(Unit) {
+                    val threshold = 80.dp.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var moved = Offset.Zero
+                        while (moved.x > -viewConfiguration.touchSlop) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed || change.isConsumed)
+                                return@awaitEachGesture
+                            moved += change.positionChange()
+                            val slop = viewConfiguration.touchSlop
+                            if (moved.x >= slop || abs(moved.y) >= slop) return@awaitEachGesture
+                            if (moved.x <= -slop) change.consume()
                         }
-                    else Modifier
-                )
+                        held = true
+                        try {
+                            val released = horizontalDrag(down.id) { change ->
+                                val before = drag
+                                drag = (drag + change.positionChange().x).coerceIn(-threshold * 1.5f, 0f)
+                                change.consume()
+                                // Letting go now deletes.
+                                if (before > -threshold && drag <= -threshold)
+                                    haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                            }
+                            if (released && drag <= -threshold) action()
+                        } finally {
+                            held = false
+                            drag = 0f
+                        }
+                    }
+                }
                 .background(MaterialTheme.colorScheme.surface, CardShape)
         ) {
             content()
