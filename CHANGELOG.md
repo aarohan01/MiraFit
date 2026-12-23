@@ -1,6 +1,6 @@
 # MiraFit changelog
 
-## Unreleased
+## 0.6.15
 
 - Make corners squarer everywhere: 3 dp for buttons, fields, chips, and pictures, and 6 dp for cards, dialogs, and bottom sheets. Progress lines use the 2 dp corners of the Reports bars, and pressing a text button no longer shows a pill.
 - Line everything up on the same edges. Text buttons start where the text above them starts, icons at the side end where the cards or their text end, and all cards have the same inner margin.
