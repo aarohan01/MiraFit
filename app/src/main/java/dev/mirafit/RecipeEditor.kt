@@ -90,7 +90,7 @@ fun InlineSearch(
     value: String,
     update: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Search foods and recipes",
+    label: String = "Search foods and recipes",
     focus: Boolean = false,
     scan: (() -> Unit)? = null,
 ) {
@@ -105,15 +105,14 @@ fun InlineSearch(
         }
         val compact =
             maxWidth < 280.dp ||
-                (placeholder.length > (if (scan == null) 26 else 18) && maxWidth < 345.dp) ||
+                (label.length > (if (scan == null) 26 else 18) && maxWidth < 345.dp) ||
                 LocalDensity.current.fontScale > 1.2f
         OutlinedTextField(
             value,
             { update(it.take(120)) },
             Modifier.fillMaxWidth().focusRequester(request),
             singleLine = true,
-            placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            label = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             shape = ControlShape,
             // The results are already there while typing, so Enter only closes the keyboard.
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -239,7 +238,7 @@ fun RecipeEditor(
                     clearDraft(c, k)
                     close()
                 }) {
-                    Text("Discard")
+                    Text("Discard", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = { DialogAction({ discard = false }) { Text("Cancel") } },
@@ -293,19 +292,21 @@ fun RecipeEditor(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                PortionEditor(f, p, if (editIndex < 0) "Add ingredient" else "Apply amount") { q ->
-                    if (editIndex < 0) add(f, q)
-                    else parts = parts.toMutableList().apply { set(editIndex, q) }
-                    editing = null
-                }
-                if (editIndex >= 0)
-                    TextAction({
-                        remove(editIndex)
+                Panel {
+                    PortionEditor(f, p, if (editIndex < 0) "Add ingredient" else "Apply amount") { q ->
+                        if (editIndex < 0) add(f, q)
+                        else parts = parts.toMutableList().apply { set(editIndex, q) }
                         editing = null
-                    }) {
-                        Text("Remove ingredient", color = MaterialTheme.colorScheme.error)
                     }
-                TextAction({ editing = null }) { Text("Cancel") }
+                    if (editIndex >= 0)
+                        TextAction({
+                            remove(editIndex)
+                            editing = null
+                        }) {
+                            Text("Remove ingredient", color = MaterialTheme.colorScheme.error)
+                        }
+                    TextAction({ editing = null }) { Text("Cancel") }
+                }
             }
         }
         return
@@ -380,11 +381,13 @@ fun RecipeEditor(
                     typing,
                     scan = { openNew(2) },
                 )
-                TextAction({ endSearch() }, edge = Edge.END) { Text("Done") }
+                Box(Modifier.besideField()) { TextAction({ endSearch() }, edge = Edge.END) { Text("Done") } }
             }
         else
             PageHeader("Build recipe", close, note = if (unsaved) "Draft, not saved yet" else null) {
-                TextAction({ discard = true }, edge = Edge.END) { Text("Discard") }
+                TextAction({ discard = true }, edge = Edge.END) {
+                    Text("Discard", color = MaterialTheme.colorScheme.error)
+                }
             }
         key(search) {
             Column(
@@ -434,7 +437,7 @@ fun RecipeEditor(
                         key(i, p.food) {
                             SwipeRow(remove = { remove(i) }) {
                                 Liner {
-                                    Artwork(f, 42)
+                                    Artwork(f)
                                     Column(
                                         Modifier.weight(1f).clickable {
                                             if (f.recipe) expanded[f.key] = expanded[f.key] != true
@@ -515,8 +518,8 @@ fun RecipeEditor(
                 }
             }
             if (total != null)
-                Liner {
-                    Column(Modifier.weight(1f)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).alignByBaseline()) {
                         Hint("Recipe total")
                         Text(
                             kcalText(total.kcal),
@@ -526,7 +529,7 @@ fun RecipeEditor(
                         if (mass != null && parts.isNotEmpty())
                             Hint(kcalText(total.kcal * 100 / mass) + " per 100 g")
                     }
-                    Column(horizontalAlignment = Alignment.End) {
+                    Column(Modifier.alignByBaseline(), horizontalAlignment = Alignment.End) {
                         Text(
                             grams(total.knownProtein) + " protein",
                             color = MaterialTheme.colorScheme.primary,

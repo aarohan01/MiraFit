@@ -443,7 +443,13 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
             return
         }
         "themes" -> {
-            Sheet("Themes", dismiss, footer = { Action("Done", click = dismiss) }) { ThemeGrid() }
+            Sheet(
+                "Themes",
+                dismiss,
+                footer = { Box(Modifier.padding(top = 6.dp, bottom = 9.dp)) { Action("Done", click = dismiss) } },
+            ) {
+                ThemeGrid()
+            }
             return
         }
         "quick",
@@ -546,10 +552,12 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                 val diary = page == "" && tab == 0
                 val reports = page == "" && tab == 2
                 @Composable
-                fun DiaryControls() {
+                fun DiaryControls(compact: Boolean) {
                     if (diary) {
                         TextAction(
                             { sheet = "date" },
+                            // On a line of its own, below the title, it starts where the title starts.
+                            if (compact) Modifier.overhang(Edge.START, 6.dp) else Modifier,
                             edge = null,
                             padding = PaddingValues(horizontal = 6.dp),
                         ) {
@@ -604,7 +612,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                 else tabs[tab]
                             PageHeader(title, if (page == "") null else leavePage, enabled = !busy) {
                                 if (busy) CircularProgressIndicator(Modifier.size(20.dp))
-                                if (!compact) DiaryControls()
+                                if (!compact) DiaryControls(false)
                                 if (reports && !compact)
                                     Box(Modifier.widthIn(max = 180.dp)) {
                                         ReportSections(reportSection) { reportSection = it }
@@ -613,7 +621,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                             if (compact && reports) ReportSections(reportSection) { reportSection = it }
                             else if (compact)
                                 Liner {
-                                    DiaryControls()
+                                    DiaryControls(true)
                                     Spacer(Modifier.weight(1f))
                                 }
                         }

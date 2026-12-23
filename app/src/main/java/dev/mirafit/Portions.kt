@@ -525,7 +525,7 @@ fun FoodSearchRow(
         if (compact) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Liner {
-                    Artwork(f, 38)
+                    Artwork(f)
                     Identity(Modifier.weight(1f))
                 }
                 Liner {
@@ -536,7 +536,7 @@ fun FoodSearchRow(
             }
         } else {
             Liner {
-                Artwork(f, 38)
+                Artwork(f)
                 Identity(Modifier.weight(1f))
                 PortionChip(p, f, muted = true, click = choose)
                 AddButton()

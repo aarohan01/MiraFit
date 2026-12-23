@@ -17,7 +17,7 @@ import java.time.LocalDate
 fun Catalog(d: Diary, choose: (Food) -> Unit, create: ((Boolean) -> Unit)? = null) {
     var search by remember { mutableStateOf("") }
     var kind by remember { mutableIntStateOf(0) }
-    InlineSearch(search, { search = it }, placeholder = "Find a food or meal")
+    InlineSearch(search, { search = it }, label = "Find a food or meal")
     if (search.isBlank())
         Chips(listOf("All", "Recipes", "Foods", "Favorites", "Recent"), kind) { kind = it }
     val recent = d.log.asReversed().map { it.portion.food }.distinct()

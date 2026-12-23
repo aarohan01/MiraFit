@@ -75,8 +75,9 @@ internal fun foodIcon(name: String, recipe: Boolean): Int {
     }
 }
 
+/** The picture of a food, in one size for every list. */
 @Composable
-fun Artwork(f: Food, size: Int = 44) {
+fun Artwork(f: Food, size: Int = 38) {
     Picture(f.icon, remember(f.name, f.recipe) { foodIcon(f) }, size)
 }
 
@@ -106,7 +107,7 @@ fun MealBadge(i: Int) {
             else -> intakeColor(Intake.OPEN)
         }
     Box(
-        Modifier.size(36.dp).background(tint.copy(alpha = .11f), ControlShape),
+        Modifier.size(38.dp).background(tint.copy(alpha = .11f), ControlShape),
         contentAlignment = Alignment.Center,
     ) {
         Glyph(
@@ -206,7 +207,7 @@ internal fun Daily(
                                     }
                                     .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 MealBadge(i)
                                 Column(Modifier.weight(1f)) {
@@ -250,10 +251,10 @@ internal fun Daily(
                                                     .clickable { open(i, e) }
                                                     .padding(vertical = 9.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             ) {
                                                 val f = d.food(e.portion.food)
-                                                Artwork(f, 36)
+                                                Artwork(f)
                                                 Column {
                                                     FoodName(f)
                                                     Hint(

@@ -137,7 +137,7 @@ fun CatalogSearchRow(f: Food, choose: (() -> Unit)?, action: @Composable () -> U
         if (compact)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Liner {
-                    Artwork(f, 38)
+                    Artwork(f)
                     Identity(Modifier.weight(1f))
                 }
                 Liner {
@@ -147,7 +147,7 @@ fun CatalogSearchRow(f: Food, choose: (() -> Unit)?, action: @Composable () -> U
             }
         else
             Liner {
-                Artwork(f, 38)
+                Artwork(f)
                 Identity(Modifier.weight(1f))
                 action()
             }

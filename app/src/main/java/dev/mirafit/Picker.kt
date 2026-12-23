@@ -241,18 +241,20 @@ fun AddSheet(
         },
     ) {
         editing?.let { (f, p) ->
-            PortionEditor(f, p, if (f.key in selected) "Apply amount" else "Select food") { q ->
-                select(f, q)
-                editing = null
-            }
-            if (f.key in selected)
-                TextAction({
-                    remove(f)
+            Panel {
+                PortionEditor(f, p, if (f.key in selected) "Apply amount" else "Select food") { q ->
+                    select(f, q)
                     editing = null
-                }) {
-                    Text("Remove food")
                 }
-            TextAction({ editing = null }) { Text("Cancel") }
+                if (f.key in selected)
+                    TextAction({
+                        remove(f)
+                        editing = null
+                    }) {
+                        Text("Remove food", color = MaterialTheme.colorScheme.error)
+                    }
+                TextAction({ editing = null }) { Text("Cancel") }
+            }
             return@Sheet
         }
         if (nested != 0) {
@@ -332,7 +334,7 @@ fun AddSheet(
             }
             if (parts.isNotEmpty() && total != null) {
                 Panel {
-                    Nutrients(parts.map { d.calc(it) }.text(), "Selected nutrition")
+                    Nutrients(parts.map { d.calc(it) }.text(), "Selected nutrition", boxed = false)
                     val left = d.goal - current.kcal - total.kcal
                     Hint(kcalText(abs(left)) + if (left < 0) " over" else " left")
                 }

@@ -140,6 +140,26 @@ fun PageHeader(
     }
 }
 
+/** Two buttons side by side, equally wide, and equally high when large text wraps in one of them. */
+@Composable
+fun ButtonPair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) { first() }
+        Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) { second() }
+    }
+}
+
+/** Lines a control up with the box of the field beside it, which starts below half of its label. */
+fun Modifier.besideField(): Modifier =
+    layout { measurable, constraints ->
+        val label = 8.sp.roundToPx()
+        val placeable = measurable.measure(constraints.offset(vertical = -label))
+        layout(placeable.width, placeable.height + label) { placeable.placeRelative(0, label) }
+    }
+
 /** The name of one group of choices inside a card. */
 @Composable
 fun Subheading(t: String) = Text(t, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp)
@@ -195,6 +215,7 @@ enum class Enter {
  * A field of a form. Enter moves on to the next field, and in the last one, with [Enter.CLOSE], it
  * closes the keyboard. [entered] replaces that. A cursor that arrives by itself stands behind the text,
  * or with [replace], as in numbers, selects it so that typing starts over. A tap still puts it anywhere.
+ * Without the cursor, a text that is longer than the field shows its beginning.
  */
 @Composable
 fun Input(
@@ -210,9 +231,9 @@ fun Input(
     update: (String) -> Unit,
 ) {
     val focus = LocalFocusManager.current
-    var typed by remember { mutableStateOf(TextFieldValue(s, TextRange(s.length))) }
-    val shown = if (typed.text == s) typed else TextFieldValue(s, TextRange(s.length))
+    var typed by remember { mutableStateOf(TextFieldValue(s)) }
     var focused by remember { mutableStateOf(false) }
+    val shown = if (typed.text == s) typed else TextFieldValue(s, TextRange(if (focused) s.length else 0))
     val current by rememberUpdatedState(shown)
     OutlinedTextField(
         shown,
@@ -223,8 +244,10 @@ fun Input(
             if (changed) update(text)
         },
         m.onFocusChanged {
-            if (it.isFocused && !focused && replace)
-                typed = current.copy(selection = TextRange(0, current.text.length))
+            if (it.isFocused != focused) {
+                val end = if (it.isFocused) current.text.length else 0
+                typed = current.copy(selection = TextRange(if (replace) 0 else end, end))
+            }
             focused = it.isFocused
         },
         label = { Text(label) },

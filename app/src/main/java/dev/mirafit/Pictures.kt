@@ -233,10 +233,10 @@ internal fun rememberPhotoSource(problem: (String) -> Unit, done: (String) -> Un
 
 @Composable
 private fun PhotoButtons(photo: PhotoSource) {
-    Liner {
-        Box(Modifier.weight(1f)) { SecondAction("Take photo", click = photo.take) }
-        Box(Modifier.weight(1f)) { SecondAction("Choose photo", click = photo.choose) }
-    }
+    ButtonPair(
+        { SecondAction("Take photo", click = photo.take) },
+        { SecondAction("Choose photo", click = photo.choose) },
+    )
 }
 
 /** The built-in icons, and a photo from the camera or the phone. */

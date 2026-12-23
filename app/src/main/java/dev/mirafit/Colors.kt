@@ -136,7 +136,15 @@ private val type =
             displaySmall = t.displaySmall.copy(fontFamily = dm),
             headlineLarge = t.headlineLarge.copy(fontFamily = dm),
             headlineMedium = t.headlineMedium.copy(fontFamily = dm),
-            headlineSmall = t.headlineSmall.copy(fontFamily = dm),
+            // The titles of dialogs look like the titles of cards and sheets.
+            headlineSmall =
+                t.headlineSmall.copy(
+                    fontFamily = dm,
+                    fontSize = 22.sp,
+                    lineHeight = 27.sp,
+                    letterSpacing = (-0.6).sp,
+                    fontWeight = FontWeight.Bold,
+                ),
             bodyLarge = t.bodyLarge.copy(fontFamily = dm),
             bodyMedium = t.bodyMedium.copy(fontFamily = dm),
             bodySmall = t.bodySmall.copy(fontFamily = dm),

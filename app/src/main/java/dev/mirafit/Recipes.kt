@@ -115,7 +115,7 @@ fun Kitchen(
             Lookup(d, save, view)
             return@Column
         }
-        InlineSearch(search, { search = it }, placeholder = "Search your kitchen")
+        InlineSearch(search, { search = it }, label = "Search your kitchen")
         val scroll = rememberScrollState()
         LaunchedEffect(search, section) { scroll.scrollTo(0) }
         Column(
@@ -128,11 +128,14 @@ fun Kitchen(
         ) {
             if (global) {
                 val groups = sharedFoodSearch(d.foods, search)
+                val mixed = groups.saved.any { it.recipe }
                 GroupedFoodResults(groups, search) { f, saved ->
                     if (saved) {
                         SwipeRow(f.recipe, remove = { save(d.deleteRecipe(f.key)) }) {
                             CatalogSearchRow(f, { view(f) }) {
-                                KitchenActions(d, f, save, true, editRecipe, Modifier.overhang(Edge.END, 16.dp)) {
+                                // The dots have more empty space around them than the heart.
+                                val inset = if (mixed) 16.dp else 12.dp
+                                KitchenActions(d, f, save, mixed, editRecipe, Modifier.overhang(Edge.END, inset)) {
                                     pending = f
                                 }
                             }
@@ -159,6 +162,7 @@ fun Kitchen(
                         }
                         .matched(search)
                 }
+            val mixed = results.any { it.recipe }
             if (section == 0) UnsavedRecipes(d, continueDraft)
             if (results.isEmpty()) Hint("No matching items")
             var limit by remember(section, search) { mutableIntStateOf(40) }
@@ -169,7 +173,7 @@ fun Kitchen(
                             // The dots have more empty space around them than the heart.
                             Modifier.padding(
                                 start = 16.dp,
-                                end = if (f.recipe || section == 2) 0.dp else 4.dp,
+                                end = if (mixed) 0.dp else 4.dp,
                                 top = 9.dp,
                                 bottom = 9.dp,
                             ),
@@ -178,9 +182,9 @@ fun Kitchen(
                             Row(
                                 Modifier.weight(1f).clickable { view(f) },
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Artwork(f, if (f.recipe) 44 else 36)
+                                Artwork(f)
                                 val p = f.standard()
                                 val n = p.of(f)
                                 Column(Modifier.weight(1f)) {
@@ -208,7 +212,7 @@ fun Kitchen(
                             }
                             // The same gap on both sides of the heart.
                             if (f.recipe) Spacer(Modifier.width(14.dp))
-                            KitchenActions(d, f, save, section == 2, editRecipe) { pending = f }
+                            KitchenActions(d, f, save, mixed, editRecipe) { pending = f }
                         }
                     }
                 }
@@ -256,7 +260,7 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
                     .padding(vertical = 6.dp)
             ) {
                 Liner {
-                    if (depth < 2) Artwork(child, 34)
+                    if (depth < 2) Artwork(child)
                     Column(Modifier.weight(1f)) {
                         FoodName(child, size = 14)
                         Hint(

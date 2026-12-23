@@ -18,7 +18,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.Duration
@@ -180,21 +179,17 @@ internal fun DiaryHealth(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 diaryHealthMetrics.chunked(if (compact) 4 else 2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
                         row.forEach { metric ->
                             val reading = timeline.forDay(diary, date, metric)
                             Column(
-                                Modifier.weight(1f).padding(horizontal = if (compact) 4.dp else 0.dp, vertical = if (compact) 4.dp else 8.dp),
-                                horizontalAlignment =
-                                    if (compact) Alignment.CenterHorizontally else Alignment.Start,
+                                Modifier.weight(1f).padding(vertical = if (compact) 4.dp else 8.dp),
                             ) {
-                                val textAlign = if (compact) TextAlign.Center else TextAlign.Start
                                 Text(
                                     if (metric == HealthMetric.TOTAL && today && !compact)
                                         "Burned so far" else metric.diaryLabel(compact),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = textAlign,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -208,7 +203,6 @@ internal fun DiaryHealth(
                                     style =
                                         if (compact) MaterialTheme.typography.titleSmall
                                         else MaterialTheme.typography.titleLarge,
-                                    textAlign = textAlign,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = if (compact) 1 else Int.MAX_VALUE,
                                     overflow = TextOverflow.Ellipsis,

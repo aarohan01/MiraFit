@@ -93,13 +93,12 @@ fun Report.averageText(): NutritionText? =
     }
 
 @Composable
-fun Nutrients(n: NutritionText, title: String = "Nutrition") {
+fun Nutrients(n: NutritionText, title: String = "Nutrition", boxed: Boolean = true) {
+    val box =
+        if (boxed) Modifier.clip(ControlShape).background(MaterialTheme.colorScheme.background).padding(14.dp)
+        else Modifier
     Column(
-        Modifier.fillMaxWidth()
-            .semantics { testTag = title }
-            .clip(ControlShape)
-            .background(MaterialTheme.colorScheme.background)
-            .padding(14.dp),
+        Modifier.fillMaxWidth().semantics { testTag = title }.then(box),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)

@@ -38,7 +38,10 @@ fun Settings(
     }
     Panel {
         Heading("Diary display")
-        Column(Modifier.semantics { testTag = "Diary health layout settings" }) {
+        Column(
+            Modifier.semantics { testTag = "Diary health layout settings" },
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
             Subheading("Activity layout")
             Chips(DiaryHealthLayout.entries.map { it.label }, d.healthLayout.ordinal) {
                 save(d.copy(diaryHealthLayout = DiaryHealthLayout.entries[it].name))
@@ -119,7 +122,7 @@ fun Settings(
                 Input("Meal " + (i + 1), v, false, Modifier.weight(1f), enter = Enter.CLOSE) { v = it }
                 // One width for every choice, so all the fields end at the same place.
                 Box(
-                    Modifier.width(44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+                    Modifier.besideField().width(44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
                     if (v != n)

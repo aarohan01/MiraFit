@@ -217,12 +217,10 @@ internal fun LabelScanner(
             else
                 "Fit the whole nutrition panel in the frame, from the serving size to the protein. Drag the corners to crop it. Partial rescans keep known values; conflicts need your review."
         )
-        Liner {
-            Box(Modifier.weight(1f)) { Action("Camera", !busy && !opening) { photograph() } }
-            Box(Modifier.weight(1f)) {
-                SecondAction("Choose photo", !busy) { choose.launch(arrayOf("image/*")) }
-            }
-        }
+        ButtonPair(
+            { Action("Camera", !busy && !opening) { photograph() } },
+            { SecondAction("Choose photo", !busy) { choose.launch(arrayOf("image/*")) } },
+        )
         if (plain) TextAction({ camera() }, enabled = !busy) { Text("Use the phone's camera app") }
         if (message.isNotEmpty()) Text(message)
         choices?.let { draft ->

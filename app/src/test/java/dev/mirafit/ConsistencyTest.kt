@@ -1,9 +1,11 @@
 package dev.mirafit
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.text.TextRange
 import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +63,9 @@ class ConsistencyTest {
 
     private fun typed(label: String) =
         field(label).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    private fun cursor(label: String) =
+        field(label).fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
 
     private fun nothingFocused() =
         assertTrue(ui.onAllNodes(isFocused() and hasSetTextAction()).fetchSemanticsNodes().isEmpty())
@@ -127,6 +132,15 @@ class ConsistencyTest {
         assertEquals("155", typed("Protein (g)"))
         field("Protein (g)").performImeAction()
         enterThrough("Carbs (g)", "Fat (g)", "Fiber (g)")
+        // A tap puts the cursor where it lands. Without the cursor, the field shows the beginning of its text.
+        field("Meal 1").performScrollTo().performTouchInput { click(Offset(dp(18), centerY)) }
+        assertEquals(TextRange(0), cursor("Meal 1"))
+        field("Calories").performScrollTo().performTouchInput { click(Offset(dp(18), centerY)) }
+        assertEquals(TextRange(0), cursor("Calories"))
+        field("Calories").performImeAction()
+        assertEquals(TextRange(0, 3), cursor("Protein (g)"))
+        assertEquals(TextRange(0), cursor("Calories"))
+        enterThrough("Protein (g)", "Carbs (g)", "Fat (g)", "Fiber (g)")
         // Every meal's field ends at the same place, whatever stands beside it.
         ui.onNodeWithText("Meal categories").performScrollTo()
         val ends = (1..6).map { field("Meal $it").fetchSemanticsNode().size.width }

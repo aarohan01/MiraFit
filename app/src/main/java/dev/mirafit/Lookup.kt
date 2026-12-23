@@ -34,7 +34,7 @@ fun fromUSDA(line: String): Food {
 @Composable
 fun Lookup(d: Diary, save: (Diary) -> Unit, view: (Food) -> Unit) {
     var query by remember { mutableStateOf("") }
-    InlineSearch(query, { query = it }, placeholder = "Search USDA foods")
+    InlineSearch(query, { query = it }, label = "Search USDA foods")
     val scroll = rememberScrollState()
     LaunchedEffect(query) { scroll.scrollTo(0) }
     Column(
