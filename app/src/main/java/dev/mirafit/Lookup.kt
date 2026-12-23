@@ -34,7 +34,7 @@ fun fromUSDA(line: String): Food {
 @Composable
 fun Lookup(d: Diary, save: (Diary) -> Unit, view: (Food) -> Unit) {
     var query by remember { mutableStateOf("") }
-    Input("Search USDA foods", query) { query = it }
+    InlineSearch(query, { query = it }, placeholder = "Search USDA foods")
     val scroll = rememberScrollState()
     LaunchedEffect(query) { scroll.scrollTo(0) }
     Column(
@@ -66,5 +66,5 @@ fun Diary.saveCatalogFood(food: Food): Diary {
 @Composable
 fun SaveCatalogFood(d: Diary, food: Food, save: (Diary) -> Unit) {
     if (d.foods.any { it.key == food.key && !it.catalogOnly }) Hint("In kitchen")
-    else TextButton({ save(d.saveCatalogFood(food)) }) { Text("Save to kitchen") }
+    else TextAction({ save(d.saveCatalogFood(food)) }, edge = Edge.END) { Text("Save to kitchen") }
 }

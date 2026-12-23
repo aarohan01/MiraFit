@@ -1,5 +1,16 @@
 # MiraFit changelog
 
+## Unreleased
+
+- Make corners squarer everywhere: 3 dp for buttons, fields, chips, and pictures, and 6 dp for cards, dialogs, and bottom sheets. Progress lines use the 2 dp corners of the Reports bars, and pressing a text button no longer shows a pill.
+- Line everything up on the same edges. Text buttons start where the text above them starts, icons at the side end where the cards or their text end, and all cards have the same inner margin.
+- Give every page the same title size and height, with the Back arrow in one place.
+- Make all framed buttons one size, and give every search field the same look, with a clear button.
+- Start typing right away in forms that are all typing: New ingredient, Quick add, Log weight, Total weight, a custom portion, and an exact amount. Enter moves to the next field, and the last one closes the keyboard. Screens for reading or picking keep the keyboard closed until a tap.
+- Put the cursor behind text that is already there. A number is selected instead, so typing replaces it.
+- Keep the Custom unit field open when its text is emptied.
+- Write a chosen day the same way in Add to diary, Move to, Copy to, Log weight, and Edit entry, such as "Today · Tue, Dec 22".
+
 ## 0.6.14
 
 - Log recipes in grams, ounces, or as a part of the recipe, the way ingredients are logged. The choice between a serving and the whole recipe is gone. A recipe's page shows its nutrition for 100 g and what the whole recipe makes. Earlier entries in servings keep their numbers.

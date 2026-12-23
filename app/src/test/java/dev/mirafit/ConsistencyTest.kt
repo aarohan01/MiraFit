@@ -1,0 +1,178 @@
+package dev.mirafit
+
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import java.io.File
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+class SavedFilesTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun aFinishedFileTakesThePlaceOfAnOlderOne() {
+        val saved = folder.newFile().apply { writeText("old") }
+        val next = File(saved.path + ".new").apply { writeText("new") }
+        next.takePlaceOf(saved)
+        assertEquals("new", saved.readText())
+        assertFalse(next.exists())
+    }
+
+    @Test
+    fun aDayIsNamedTheSameWayEverywhere() {
+        val today = LocalDate.of(2026, 12, 22)
+        assertEquals("Today · Tue, Dec 22", today.named(today))
+        assertEquals("Mon, Dec 21", today.minusDays(1).named(today))
+        assertEquals("Wed, Dec 31, 2025", LocalDate.of(2025, 12, 31).named(today))
+    }
+}
+
+/** Where the cursor goes in each form, and which edges line up. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w412dp-h850dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ConsistencyTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    @After
+    fun reset() {
+        draftPrefs(ui.activity.applicationContext).edit().clear().commit()
+        runBlocking(Dispatchers.IO) { LocalDb.open(ui.activity.applicationContext).snapshots().clearRows() }
+    }
+
+    private fun shown(s: String) = ui.onAllNodesWithText(s, substring = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(s: String) = ui.waitUntil(20000) { shown(s) }
+
+    private fun tap(s: String) = ui.reveal(ui.onNodeWithText(s)).performClick()
+
+    private fun field(label: String) = ui.onNode(hasSetTextAction() and hasText(label))
+
+    private fun typed(label: String) =
+        field(label).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    private fun nothingFocused() =
+        assertTrue(ui.onAllNodes(isFocused() and hasSetTextAction()).fetchSemanticsNodes().isEmpty())
+
+    /** Presses Enter through [labels]. The first one has the cursor, and the last one closes the keyboard. */
+    private fun enterThrough(vararg labels: String) {
+        for (label in labels) field(label).assertIsFocused().performImeAction()
+        nothingFocused()
+    }
+
+    /** Where these words stand. A page's title comes before the tab with the same name. */
+    private fun words(s: String): Rect =
+        ui.onAllNodesWithText(s, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.minBy { it.top }
+
+    private fun dp(value: Int) = value * ui.activity.resources.displayMetrics.density
+
+    private fun openNewIngredient() {
+        ui.onNode(hasText("Kitchen") and hasClickAction()).performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        ui.onNodeWithText("New ingredient").performClick()
+        waitFor("Ingredient name")
+    }
+
+    @Test
+    fun quickAddStartsInItsFirstField() {
+        waitFor("Breakfast")
+        tap("Quick add")
+        enterThrough("Description", "Calories", "Protein in grams (optional)")
+        // Add food is mostly for picking, so its search waits for a tap.
+        ui.onNodeWithText("Foods").performClick()
+        nothingFocused()
+        ui.onNodeWithText("Quick add").performClick()
+        field("Description").assertIsFocused()
+    }
+
+    @Test
+    fun aNewIngredientMovesThroughItsFields() {
+        waitFor("Breakfast")
+        openNewIngredient()
+        // The amount wheels come next, so Details closes the keyboard.
+        enterThrough("Ingredient name", "Brand (optional)", "Details, e.g. raw, skinless")
+        tap("Add 100 g")
+        field("Details, e.g. raw, skinless").performScrollTo().performClick()
+        enterThrough(
+            "Details, e.g. raw, skinless", "Calories (kcal)", "Protein (g)", "Carbs (g)", "Fat (g)",
+            "Fiber (g, optional)", "Source",
+        )
+        tap("Add custom portion")
+        field("Custom unit").assertIsFocused().performTextInput("slice")
+        assertEquals("slice", typed("Custom unit"))
+        // Emptying the field keeps it, and the cursor in it.
+        field("Custom unit").performTextClearance()
+        field("Custom unit").assertIsFocused()
+        ui.onNodeWithText("custom portion’s name", substring = true).assertExists()
+        field("Custom unit").performImeAction()
+        field("How many").assertIsFocused()
+    }
+
+    @Test
+    fun aSavedAmountIsReplacedByTyping() {
+        waitFor("Breakfast")
+        tap("Settings")
+        waitFor("Daily targets")
+        nothingFocused()
+        field("Calories").performScrollTo().performClick()
+        field("Calories").performImeAction()
+        field("Protein (g)").assertIsFocused().performTextInput("155")
+        assertEquals("155", typed("Protein (g)"))
+        field("Protein (g)").performImeAction()
+        enterThrough("Carbs (g)", "Fat (g)", "Fiber (g)")
+        // Every meal's field ends at the same place, whatever stands beside it.
+        ui.onNodeWithText("Meal categories").performScrollTo()
+        val ends = (1..6).map { field("Meal $it").fetchSemanticsNode().size.width }
+        assertEquals(ends.toString(), 1, ends.toSet().size)
+    }
+
+    @Test
+    fun enterAcceptsATypedAmount() {
+        waitFor("Breakfast")
+        ui.reveal(ui.onNodeWithContentDescription("Add to Breakfast")).performClick()
+        ui.onNodeWithContentDescription("Change Egg. • Boiled.").performScrollTo().performClick()
+        val amount = hasAnyAncestor(hasTestTag("Amount wheel")) and isSelected()
+        ui.onNode(amount and hasClickAction()).performClick()
+        field("Amount (egg)").assertIsFocused().performTextInput("7")
+        field("Amount (egg)").performImeAction()
+        ui.onNode(amount and hasText("7")).assertExists()
+        nothingFocused()
+    }
+
+    @Test
+    fun wordsAndIconsShareTheSameEdges() {
+        waitFor("Breakfast")
+        val screen = ui.onRoot().fetchSemanticsNode().size.width.toFloat()
+        val title = words("Today")
+        assertEquals(dp(16), title.left, 2f)
+        for (s in listOf("Calories remaining", "Activity", "Steps")) assertEquals(s, dp(32), words(s).left, 2f)
+        for (s in listOf("Daily goal", "1,800 kcal")) assertEquals(s, screen - dp(32), words(s).right, 2f)
+        assertEquals(words("Calories remaining").top, words("Daily goal").top, 1f)
+        val circle = ui.onNodeWithContentDescription("Change theme", useUnmergedTree = true)
+        assertEquals(screen - dp(16), circle.fetchSemanticsNode().boundsInRoot.right, 2f)
+        ui.reveal(ui.onNodeWithText("Quick add"))
+        assertEquals(screen - dp(16), words("Quick add").right, 2f)
+
+        // The title of every page stands at the same height.
+        ui.onNodeWithText("Quick add").performClick()
+        assertEquals(title.top, words("Quick add").top, 2f)
+        ui.onNodeWithContentDescription("Close").performClick()
+        for (page in listOf("Kitchen", "Reports", "Settings")) {
+            ui.onNode(hasText(page) and hasClickAction()).performClick()
+            assertEquals(page, title.top, words(page).top, 2f)
+        }
+        openNewIngredient()
+        assertEquals(title.top, words("New ingredient").top, 2f)
+        assertEquals(dp(16), words("Scan nutrition label").left, 2f)
+    }
+}

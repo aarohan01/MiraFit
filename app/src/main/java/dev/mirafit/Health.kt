@@ -58,7 +58,15 @@ internal fun ManualReadings(d: Diary, shown: LocalDate, today: LocalDate, save: 
             labels.indices.chunked(if (LocalDensity.current.fontScale > 1.2f) 1 else 2).forEach { row ->
                 Liner {
                     row.forEach { i ->
-                        Input(labels[i], typed[i], true, Modifier.weight(1f)) { typed[i] = it }
+                        Input(
+                            labels[i],
+                            typed[i],
+                            true,
+                            Modifier.weight(1f),
+                            enter = if (i == labels.lastIndex) Enter.CLOSE else Enter.NEXT,
+                        ) {
+                            typed[i] = it
+                        }
                     }
                 }
             }

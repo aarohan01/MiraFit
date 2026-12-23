@@ -19,8 +19,14 @@ fun Double.shown() = String.format(Locale.US, "%,.2f", this).trimEnd('0').trimEn
 
 private val fullDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
+private val weekdayDate = DateTimeFormatter.ofPattern("EEE, MMM d")
+
 /** One date style everywhere: Dec 22, 2026. */
 fun LocalDate.shown(): String = format(fullDate)
+
+/** A day to choose or log on, such as "Today · Tue, Dec 22". Another year is named too. */
+fun LocalDate.named(today: LocalDate = LocalDate.now()): String =
+    (if (this == today) "Today · " else "") + format(weekdayDate) + if (year == today.year) "" else ", $year"
 
 fun LocalDateTime.shown(): String =
     toLocalDate().shown() + ", " + format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))

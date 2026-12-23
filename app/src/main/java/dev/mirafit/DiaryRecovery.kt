@@ -100,15 +100,9 @@ internal fun RecoveryExportButton(
                 }
             }
         }
-    OutlinedButton(
-        {
-            waiting = true
-            export.launch("MiraFit-recovery-" + java.time.LocalDate.now() + ".mfr")
-        },
-        enabled = enabled && pass.length >= 10 && !waiting,
-        shape = ControlShape,
-    ) {
-        Text(label)
+    SecondAction(label, enabled && pass.length >= 10 && !waiting) {
+        waiting = true
+        export.launch("MiraFit-recovery-" + java.time.LocalDate.now() + ".mfr")
     }
     if (result.isNotBlank()) Hint(result)
 }
@@ -159,8 +153,8 @@ internal fun DiaryRecovery(raw: String?, retry: () -> Unit, recovered: (Diary) -
         Panel {
             Heading("Diary recovery")
             Hint("MiraFit couldn’t open your diary. The saved data is still on this device.")
-            TextButton(retry, enabled = !busy) { Text("Retry opening diary") }
-            Input("Passphrase · 10+ characters", pass, secret = true) {
+            TextAction(retry, enabled = !busy) { Text("Retry opening diary") }
+            Input("Passphrase · 10+ characters", pass, secret = true, enter = Enter.CLOSE) {
                 pass = it
                 preview = null
             }
@@ -172,13 +166,7 @@ internal fun DiaryRecovery(raw: String?, retry: () -> Unit, recovered: (Diary) -
             } else {
                 Hint("Export is unavailable because MiraFit couldn’t read the local snapshot.")
             }
-            OutlinedButton(
-                { choose.launch(arrayOf("*/*")) },
-                enabled = pass.length >= 10 && !busy,
-                shape = ControlShape,
-            ) {
-                Text("Choose backup")
-            }
+            SecondAction("Choose backup", pass.length >= 10 && !busy) { choose.launch(arrayOf("*/*")) }
             if (info.isNotBlank()) Hint(info)
         }
     }
@@ -196,7 +184,7 @@ internal fun DiaryRecovery(raw: String?, retry: () -> Unit, recovered: (Diary) -
                 )
             },
             confirmButton = {
-                TextButton({
+                DialogAction({
                     preview = null
                     busy = true
                     scope.launch {
@@ -221,7 +209,7 @@ internal fun DiaryRecovery(raw: String?, retry: () -> Unit, recovered: (Diary) -
                     Text("Restore diary")
                 }
             },
-            dismissButton = { TextButton({ preview = null }) { Text("Cancel") } },
+            dismissButton = { DialogAction({ preview = null }) { Text("Cancel") } },
         )
     }
 }

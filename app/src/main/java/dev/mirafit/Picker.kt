@@ -8,6 +8,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -39,21 +41,10 @@ fun Sheet(
             .padding(horizontal = 16.dp)
             .semantics { testTag = "full screen page" }
     ) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (innerPage) {
-                IconButton(close, Modifier.size(48.dp)) {
-                    Icon(Icons.Default.ArrowBack, "Back to foods")
-                }
-                Spacer(Modifier.width(4.dp))
-            }
-            Box(Modifier.weight(1f)) { Heading(title) }
-            if (!innerPage) IconButton(close) { Icon(Icons.Default.Close, "Close") }
+        Spacer(Modifier.height(9.dp))
+        PageHeader(title, if (innerPage) close else null, "Back to foods") {
+            if (!innerPage) EdgeIcon(close, Edge.END, 5.dp) { Icon(Icons.Default.Close, "Close") }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(12.dp))
         header()
         Column(
             Modifier.weight(1f)
@@ -185,7 +176,7 @@ fun AddSheet(
                                     )
                                 }
                             if (parts.isNotEmpty() && find.isNotBlank()) {
-                                TextButton({ find = "" }) { Text("Review selected foods") }
+                                TextAction({ find = "" }) { Text("Review selected foods") }
                             }
                             Action(
                                 when {
@@ -206,6 +197,7 @@ fun AddSheet(
         },
         header = {
             if (nested == 0 && editing == null) {
+                Spacer(Modifier.height(8.dp))
                 if (!keyboardVisible || quick) {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val compact =
@@ -219,7 +211,7 @@ fun AddSheet(
                                     Hint(date.format(DateTimeFormatter.ofPattern("MMM d")))
                                 }
                                 if (parts.isEmpty())
-                                    TextButton({ quick = !quick }) {
+                                    TextAction({ quick = !quick }) {
                                         Text(if (quick) "Foods" else "Quick add")
                                     }
                             }
@@ -228,15 +220,15 @@ fun AddSheet(
                                 MealChoice(d, category, { category = it }, Modifier.weight(1f))
                                 Hint(date.format(DateTimeFormatter.ofPattern("MMM d")))
                                 if (parts.isEmpty())
-                                    TextButton({ quick = !quick }) {
+                                    TextAction({ quick = !quick }, edge = Edge.END) {
                                         Text(if (quick) "Foods" else "Quick add")
                                     }
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
                 }
-                if (!quick)
+                if (!quick) {
+                    if (!keyboardVisible) Spacer(Modifier.height(10.dp))
                     InlineSearch(
                         find,
                         { find = it },
@@ -244,6 +236,7 @@ fun AddSheet(
                         "Search foods and recipes",
                         scan = { nested = 2 },
                     )
+                }
             }
         },
     ) {
@@ -253,13 +246,13 @@ fun AddSheet(
                 editing = null
             }
             if (f.key in selected)
-                TextButton({
+                TextAction({
                     remove(f)
                     editing = null
                 }) {
                     Text("Remove food")
                 }
-            TextButton({ editing = null }) { Text("Cancel") }
+            TextAction({ editing = null }) { Text("Cancel") }
             return@Sheet
         }
         if (nested != 0) {
@@ -273,17 +266,19 @@ fun AddSheet(
         }
         if (quick) {
             if (priorMeals.isNotEmpty()) {
-                TextButton({ repeatAll = true }) { Text("Repeat all of yesterday’s meals") }
+                TextAction({ repeatAll = true }) { Text("Repeat all of yesterday’s meals") }
             }
-            Input("Description", label) { label = it }
+            val field = remember { FocusRequester() }
+            Input("Description", label, m = Modifier.fillMaxWidth().focusRequester(field)) { label = it }
+            StartTyping(field)
             Input("Calories", calories, true) { calories = it }
-            Input("Protein in grams (optional)", protein, true) { protein = it }
+            Input("Protein in grams (optional)", protein, true, enter = Enter.CLOSE) { protein = it }
             Hint("The day’s totals count what you enter here and mark the other nutrients as unknown.")
         } else {
             val groups = sharedFoodSearch(d.foods, find)
             val local = remember(d, category, kind) { d.suggestions(category, "", kind) }
             if (prev.isNotEmpty() && parts.isEmpty() && find.isBlank())
-                TextButton({ repeated(d.repeat(date, category)) }) {
+                TextAction({ repeated(d.repeat(date, category)) }) {
                     Text("Repeat yesterday’s meal · " + itemCount(prev.size))
                 }
             if (find.isBlank())
@@ -293,8 +288,8 @@ fun AddSheet(
             var limit by remember(category, find, kind) { mutableIntStateOf(30) }
             if (find.isNotBlank() && groups.empty && !groups.loading) {
                 Liner {
-                    TextButton({ nested = 1 }) { Text("New ingredient") }
-                    TextButton({ nested = 2 }) { Text("Scan label") }
+                    TextAction({ nested = 1 }) { Text("New ingredient") }
+                    TextAction({ nested = 2 }) { Text("Scan label") }
                 }
             }
             if (parts.isNotEmpty() && find.isBlank()) {
@@ -333,12 +328,14 @@ fun AddSheet(
                             FoodSearchRow(f, p, { editing = f to p }, { select(f, p) })
                         }
                     }
-                if (available.size > limit) TextButton({ limit += 30 }) { Text("Show more") }
+                if (available.size > limit) TextAction({ limit += 30 }) { Text("Show more") }
             }
             if (parts.isNotEmpty() && total != null) {
-                Nutrients(parts.map { d.calc(it) }.text(), "Selected nutrition")
-                val left = d.goal - current.kcal - total.kcal
-                Hint(kcalText(abs(left)) + if (left < 0) " over" else " left")
+                Panel {
+                    Nutrients(parts.map { d.calc(it) }.text(), "Selected nutrition")
+                    val left = d.goal - current.kcal - total.kcal
+                    Hint(kcalText(abs(left)) + if (left < 0) " over" else " left")
+                }
             }
         }
     }

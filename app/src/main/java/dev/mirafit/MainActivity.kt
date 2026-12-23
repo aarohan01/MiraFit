@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.*
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -23,7 +19,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
@@ -77,65 +72,6 @@ fun Liner(body: @Composable RowScope.() -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = body,
-    )
-}
-
-@Composable
-fun Action(text: String, enabled: Boolean = true, click: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Button(
-        click,
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).pressMotion(interaction),
-        enabled = enabled,
-        shape = ControlShape,
-        interactionSource = interaction,
-    ) {
-        Text(text)
-    }
-}
-
-/** An outlined button as large as [Action], for the choices beside it. */
-@Composable
-fun SecondAction(text: String, enabled: Boolean = true, click: () -> Unit) {
-    OutlinedButton(
-        click,
-        Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        enabled = enabled,
-        shape = ControlShape,
-    ) {
-        Text(text)
-    }
-}
-
-@Composable
-fun Input(
-    label: String,
-    s: String,
-    num: Boolean = false,
-    m: Modifier = Modifier.fillMaxWidth(),
-    secret: Boolean = false,
-    textStyle: androidx.compose.ui.text.TextStyle = LocalTextStyle.current,
-    next: (() -> Unit)? = null,
-    update: (String) -> Unit,
-) {
-    OutlinedTextField(
-        s,
-        { update(it.take(120)) },
-        m,
-        label = { Text(label) },
-        textStyle = textStyle,
-        singleLine = true,
-        shape = ControlShape,
-        keyboardOptions =
-            KeyboardOptions(
-                keyboardType =
-                    if (num) KeyboardType.Decimal
-                    else if (secret) KeyboardType.Password else KeyboardType.Text,
-                imeAction = if (next == null) ImeAction.Unspecified else ImeAction.Next,
-            ),
-        keyboardActions = KeyboardActions(onNext = next?.let { go -> { go() } }),
-        visualTransformation =
-            if (secret) PasswordVisualTransformation() else VisualTransformation.None,
     )
 }
 
@@ -209,7 +145,7 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
                                 Modifier.align(Alignment.BottomCenter)
                                     .width(22.dp)
                                     .height(2.5.dp)
-                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary, BarShape)
                             )
                     }
                 }
@@ -222,19 +158,11 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
 @Composable
 fun DateStrip(day: LocalDate, last: LocalDate? = null, move: (LocalDate) -> Unit) {
     Liner {
-        IconButton({ move(day.minusDays(1)) }) {
-            Icon(Icons.Default.KeyboardArrowLeft, "Previous day")
+        StepIcon(false, "Previous day") { move(day.minusDays(1)) }
+        TextAction({ move(LocalDate.now()) }, Modifier.weight(1f), edge = null) {
+            Text(day.named(), fontWeight = FontWeight.Bold)
         }
-        TextButton({ move(LocalDate.now()) }, Modifier.weight(1f)) {
-            Text(
-                (if (day == LocalDate.now()) "Today  ·  " else "") +
-                    day.format(DateTimeFormatter.ofPattern("EEE, MMM d")),
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        IconButton({ move(day.plusDays(1)) }, enabled = last == null || day < last) {
-            Icon(Icons.Default.KeyboardArrowRight, "Next day")
-        }
+        StepIcon(true, "Next day", last == null || day < last) { move(day.plusDays(1)) }
     }
 }
 
@@ -490,10 +418,10 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
             ModalBottomSheet(
                 onDismissRequest = dismiss,
                 containerColor = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+                shape = BottomSheetShape,
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Heading("Add to Kitchen")
@@ -547,7 +475,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
             DatePickerDialog(
                 onDismissRequest = dismiss,
                 confirmButton = {
-                    TextButton({
+                    DialogAction({
                         calendar.selectedDateMillis?.let {
                             selectDate(LocalDate.ofEpochDay(it / 86400000L))
                         }
@@ -557,7 +485,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                     }
                 },
                 dismissButton = {
-                    TextButton({
+                    DialogAction({
                         selectDate(LocalDate.now())
                         dismiss()
                     }) {
@@ -620,14 +548,16 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                 @Composable
                 fun DiaryControls() {
                     if (diary) {
-                        TextButton(
+                        TextAction(
                             { sheet = "date" },
-                            contentPadding = PaddingValues(horizontal = 6.dp),
+                            edge = null,
+                            padding = PaddingValues(horizontal = 6.dp),
                         ) {
                             Glyph(R.drawable.ic_calendardays, "Select date", 16)
                             Text(" " + date.format(DateTimeFormatter.ofPattern("MMM d")))
                         }
-                        IconButton({ sheet = "themes" }, Modifier.size(40.dp)) {
+                        // The circle, not its touch area, ends where the cards below end.
+                        IconButton({ sheet = "themes" }, Modifier.overhang(Edge.END, 9.dp).size(40.dp)) {
                             Box(
                                 Modifier.size(22.dp)
                                     .background(MaterialTheme.colorScheme.primary, CircleShape)
@@ -661,33 +591,18 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                 (maxWidth < 300.dp ||
                                     LocalDensity.current.fontScale > 1.2f)
                         Column {
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (page != "")
-                                    IconButton(leavePage, enabled = !busy) {
-                                        Icon(Icons.Default.ArrowBack, "Back")
+                            val title =
+                                if (page == "Food label") "New ingredient"
+                                else if (page != "") page
+                                else if (diary)
+                                    when (date) {
+                                        now.toLocalDate() -> "Today"
+                                        now.toLocalDate().minusDays(1) -> "Yesterday"
+                                        else -> "Diary"
                                     }
-                                val title =
-                                    if (page == "Food label") "New ingredient"
-                                    else if (page != "") page
-                                    else if (diary)
-                                        when (date) {
-                                            now.toLocalDate() -> "Today"
-                                            now.toLocalDate().minusDays(1) -> "Yesterday"
-                                            else -> "Diary"
-                                        }
-                                    else if (tab == 3) "Health Connect"
-                                    else tabs[tab]
-                                Text(
-                                    title,
-                                    Modifier.weight(1f),
-                                    fontSize = 24.sp,
-                                    lineHeight = 27.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-.7).sp,
-                                )
+                                else if (tab == 3) "Health Connect"
+                                else tabs[tab]
+                            PageHeader(title, if (page == "") null else leavePage, enabled = !busy) {
                                 if (busy) CircularProgressIndicator(Modifier.size(20.dp))
                                 if (!compact) DiaryControls()
                                 if (reports && !compact)

@@ -14,9 +14,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -170,7 +167,7 @@ private fun ChartButton(
 /** A dot stands for readings and a short line for an average. */
 @Composable
 private fun ChartMark(color: Color, line: Boolean) {
-    Box((if (line) Modifier.size(14.dp, 3.dp) else Modifier.size(10.dp)).background(color, CircleShape))
+    Box(if (line) Modifier.size(14.dp, 3.dp).background(color, BarShape) else Modifier.size(10.dp).background(color, CircleShape))
 }
 
 /** The switch that shows or hides a chart's average, beside one switch for each of its readings. */
@@ -352,11 +349,12 @@ internal fun ReportChart(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Heading(title) }
             if (readable && index >= 0) {
-                IconButton({ selected = days[index - 1] }, enabled = index > 0) {
-                    Icon(Icons.Default.KeyboardArrowLeft, "Previous reading")
+                // The arrows are taller than the title, but leave the card's space above it as it is.
+                StepIcon(false, "Previous reading", index > 0, edge = null, height = 10.dp) {
+                    selected = days[index - 1]
                 }
-                IconButton({ selected = days[index + 1] }, enabled = index < days.lastIndex) {
-                    Icon(Icons.Default.KeyboardArrowRight, "Next reading")
+                StepIcon(true, "Next reading", index < days.lastIndex, height = 10.dp) {
+                    selected = days[index + 1]
                 }
             }
         }

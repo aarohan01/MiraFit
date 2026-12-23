@@ -29,9 +29,9 @@ fun DeleteDialog(target: Food, close: () -> Unit, yes: () -> Unit) {
             )
         },
         confirmButton = {
-            TextButton(yes) { Text("Delete recipe", color = MaterialTheme.colorScheme.error) }
+            DialogAction(yes) { Text("Delete recipe", color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(close) { Text("Cancel") } },
+        dismissButton = { DialogAction(close) { Text("Cancel") } },
     )
 }
 
@@ -58,11 +58,12 @@ private fun KitchenActions(
     save: (Diary) -> Unit,
     align: Boolean,
     edit: (Food, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
     delete: () -> Unit,
 ) {
     val favorite = f.key in d.favorites
     val c = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton({ save(d.copy(favorites = d.favorites.toggle(f.key))) }, Modifier.size(40.dp)) {
             Icon(
                 if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -114,7 +115,7 @@ fun Kitchen(
             Lookup(d, save, view)
             return@Column
         }
-        Input("Search your kitchen", search) { search = it }
+        InlineSearch(search, { search = it }, placeholder = "Search your kitchen")
         val scroll = rememberScrollState()
         LaunchedEffect(search, section) { scroll.scrollTo(0) }
         Column(
@@ -131,14 +132,16 @@ fun Kitchen(
                     if (saved) {
                         SwipeRow(f.recipe, remove = { save(d.deleteRecipe(f.key)) }) {
                             CatalogSearchRow(f, { view(f) }) {
-                                KitchenActions(d, f, save, true, editRecipe) { pending = f }
+                                KitchenActions(d, f, save, true, editRecipe, Modifier.overhang(Edge.END, 16.dp)) {
+                                    pending = f
+                                }
                             }
                         }
                     } else {
                         CatalogSearchRow(f, { view(f) }) { SaveCatalogFood(d, f, save) }
                     }
                 }
-                TextButton({ create(true) }) { Text("Scan a missing ingredient") }
+                TextAction({ create(true) }) { Text("Scan a missing ingredient") }
                 return@Column
             }
             val results =
@@ -163,7 +166,13 @@ fun Kitchen(
                 key(f.key) {
                     SwipeRow(f.recipe, remove = { save(d.deleteRecipe(f.key)) }) {
                         Row(
-                            Modifier.padding(start = 10.dp, end = 2.dp, top = 9.dp, bottom = 9.dp),
+                            // The dots have more empty space around them than the heart.
+                            Modifier.padding(
+                                start = 16.dp,
+                                end = if (f.recipe || section == 2) 0.dp else 4.dp,
+                                top = 9.dp,
+                                bottom = 9.dp,
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(
@@ -204,7 +213,7 @@ fun Kitchen(
                     }
                 }
             }
-            if (results.size > limit) TextButton({ limit += 40 }) { Text("Show more") }
+            if (results.size > limit) TextAction({ limit += 40 }) { Text("Show more") }
         }
     }
 }
@@ -227,7 +236,7 @@ private fun UnsavedRecipes(d: Diary, open: (UnsavedRecipe) -> Unit) {
                             if (count == 1) "1 ingredient" else "$count ingredients"
                     )
                 }
-                TextButton({ open(item) }) { Text("Continue") }
+                TextAction({ open(item) }, edge = Edge.END) { Text("Continue") }
             }
         }
     }
@@ -270,7 +279,7 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
                     Modifier.padding(top = 7.dp)
                         .fillMaxWidth()
                         .height(4.dp)
-                        .clip(CircleShape)
+                        .clip(BarShape)
                         .background(MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Box(
@@ -339,18 +348,18 @@ fun Detail(
                     }
                 )
             }
-            TextButton({ edit(false) }) { Text("Edit") }
+            TextAction({ edit(false) }, edge = Edge.END) { Text("Edit") }
         }
         Panel { Breakdown(d, f, 1.0) }
         Liner {
-            TextButton({ edit(true) }) { Text("Copy") }
+            TextAction({ edit(true) }) { Text("Copy") }
             Spacer(Modifier.weight(1f))
-            TextButton({ pending = true }) {
+            TextAction({ pending = true }, edge = Edge.END) {
                 Text("Delete recipe", color = MaterialTheme.colorScheme.error)
             }
         }
     } else {
         Hint(f.note)
-        TextButton({ edit(true) }) { Text("Copy") }
+        TextAction({ edit(true) }) { Text("Copy") }
     }
 }

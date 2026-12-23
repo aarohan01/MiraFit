@@ -85,7 +85,7 @@ fun GroupedFoodResults(
             if (groups.usda.isEmpty() && groups.saved.isEmpty()) {
                 SearchSection("Other USDA matches", groups.other, 12) { row(it, false) }
             } else {
-                TextButton({ expanded = !expanded }) {
+                TextAction({ expanded = !expanded }) {
                     Text(
                         if (expanded) "Hide other USDA matches"
                         else "Other USDA matches (" + groups.other.size + ")"
@@ -113,7 +113,7 @@ private fun SearchSection(
             if (i > 0) HorizontalDivider()
             key(f.key) { row(f) }
         }
-        if (foods.size > limit) TextButton({ limit += pageSize }) { Text("Show more · " + title) }
+        if (foods.size > limit) TextAction({ limit += pageSize }) { Text("Show more · " + title) }
     }
 }
 

@@ -35,7 +35,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 
 ## 0.6.4 — portions, ingredient search and Health
 
-- Settings, Reports and the Add to Kitchen menu use the same lightly rounded button style.
+- Settings, Reports and the Add to Kitchen menu use the same button style.
 - Add ingredient stays above the recipe total. It moves to the top during search. Tap plus to add a food and the tick to take it out, as in the Diary. Before you type, it lists foods you use often. Done or Back restores the draft with your changes.
 - The portion editor places the amount and unit on side-by-side wheels. Swipe either wheel or tap the selected amount to type an exact quantity.
 - Use USDA foods directly in the Diary and recipes. Choose Save to kitchen when you want one listed under Foods.
@@ -46,7 +46,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 - Add food, quantity, theme selection and manual readings are full-height pages, not rounded floating panels. The close action is on the right of a top-level page; the Back arrow is on the left in a child page. Android Back returns to the parent page and retains your food selections.
 - Kitchen search stays visible while you scroll. The navigation bar, Kitchen heading and browse tabs hide when the keyboard opens, giving results more space. They return after the keyboard closes.
 - Browse filters use flat text tabs with a green underline on the selected tab in Daylight (your accent in other themes). They wrap at large text sizes instead of cutting off. Search fields have clear separation from filters.
-- Main cards, input fields and action buttons use modest corner radii. Existing themes and intake colors are unchanged.
+- Main cards, input fields and action buttons use small corner radii. Existing themes and intake colors are unchanged.
 
 ## 0.6.2 — responsive controls and motion
 

@@ -7,6 +7,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
@@ -15,7 +17,7 @@ import java.time.LocalDate
 fun Catalog(d: Diary, choose: (Food) -> Unit, create: ((Boolean) -> Unit)? = null) {
     var search by remember { mutableStateOf("") }
     var kind by remember { mutableIntStateOf(0) }
-    Input("Find a food or meal", search) { search = it }
+    InlineSearch(search, { search = it }, placeholder = "Find a food or meal")
     if (search.isBlank())
         Chips(listOf("All", "Recipes", "Foods", "Favorites", "Recent"), kind) { kind = it }
     val recent = d.log.asReversed().map { it.portion.food }.distinct()
@@ -33,14 +35,14 @@ fun Catalog(d: Diary, choose: (Food) -> Unit, create: ((Boolean) -> Unit)? = nul
             .matched(search)
     if (create != null)
         Liner {
-            TextButton({ create(false) }) { Text("New ingredient") }
-            TextButton({ create(true) }) { Text("Scan label") }
+            TextAction({ create(false) }) { Text("New ingredient") }
+            TextAction({ create(true) }) { Text("Scan label") }
         }
     if (search.isNotBlank()) {
         val groups = sharedFoodSearch(d.foods, search)
         GroupedFoodResults(groups, search) { f, _ ->
             CatalogSearchRow(f, { choose(f) }) {
-                IconButton({ choose(f) }) { Icon(Icons.Default.Add, "Choose " + f.name) }
+                EdgeIcon({ choose(f) }, Edge.END, 5.dp) { Icon(Icons.Default.Add, "Choose " + f.name) }
             }
         }
         return
@@ -64,11 +66,11 @@ fun Catalog(d: Diary, choose: (Food) -> Unit, create: ((Boolean) -> Unit)? = nul
                             " protein"
                     )
                 }
-                IconButton({ choose(f) }) { Icon(Icons.Default.Add, "Choose " + f.name) }
+                EdgeIcon({ choose(f) }, Edge.END, 5.dp) { Icon(Icons.Default.Add, "Choose " + f.name) }
             }
         }
     }
-    if (found.size > limit) TextButton({ limit += 40 }) { Text("Show more") }
+    if (found.size > limit) TextAction({ limit += 40 }) { Text("Show more") }
 }
 
 @Composable
@@ -93,7 +95,7 @@ fun LogForm(
         DateStrip(day) { day = it }
         Chips(d.categories, category) { category = it }
     } else {
-        Hint(d.categories[edit.category] + " · " + LocalDate.parse(edit.date).shown())
+        Hint(d.categories[edit.category] + " · " + LocalDate.parse(edit.date).named())
     }
     val f = food
     if (f == null) Catalog(d, { food = it })
@@ -106,7 +108,7 @@ fun LogForm(
             ) {
                 onSave(f, it, category, day)
             }
-            TextButton({ food = null }) { Text(if (edit == null) "Choose another food" else "Replace food") }
+            TextAction({ food = null }) { Text(if (edit == null) "Choose another food" else "Replace food") }
         }
 }
 
@@ -132,6 +134,7 @@ fun FoodEditor(
     var offered by remember { mutableStateOf<Food?>(null) }
     val initialUnits = remember { base?.servingUnits().orEmpty() }
     val serving = remember { ServingUnits(initialUnits) }
+    var custom by remember { mutableStateOf(false) }
     var extraUnit by remember { mutableStateOf("") }
     var extraAmount by remember { mutableStateOf("") }
     var label by remember { mutableStateOf(base?.note ?: "Package label") }
@@ -177,7 +180,7 @@ fun FoodEditor(
                 )
             },
             confirmButton = {
-                TextButton({
+                DialogAction({
                     merge(draft, true)
                     conflict = null
                 }) {
@@ -185,7 +188,7 @@ fun FoodEditor(
                 }
             },
             dismissButton = {
-                TextButton({
+                DialogAction({
                     merge(draft, false)
                     conflict = null
                 }) {
@@ -194,7 +197,10 @@ fun FoodEditor(
             },
         )
     }
-    if (!showScan) TextButton({ showScan = true }) { Text("Scan nutrition label") }
+    // A new ingredient starts with its name. A scan or a copy brings one along.
+    val nameField = remember { FocusRequester() }
+    StartTyping(nameField, !scan && base == null)
+    if (!showScan) TextAction({ showScan = true }) { Text("Scan nutrition label") }
     if (showScan)
         LabelScanner(autoOpen = scan, packagePhoto = { packagePhoto = it }) { draft, front ->
             if (draft.title.main.isNotBlank() && (front || name.isBlank())) name = draft.title.main
@@ -222,10 +228,17 @@ fun FoodEditor(
     Panel {
         Liner {
             EditablePicture(icon, remember(name) { foodIcon(name, false) }, 52) { icon = it }
-            Input("Ingredient name", name, m = Modifier.weight(1f)) { name = it }
+            Input("Ingredient name", name, m = Modifier.weight(1f).focusRequester(nameField)) { name = it }
         }
         Input("Brand (optional)", brand) { brand = it }
-        Input("Details, e.g. raw, skinless", details) { details = it }
+        // The wheels for the amount come next, so the keyboard makes room until an amount is added.
+        Input(
+            "Details, e.g. raw, skinless",
+            details,
+            enter = if (serving.reference == null) Enter.CLOSE else Enter.NEXT,
+        ) {
+            details = it
+        }
         if (name.isNotBlank()) {
             val t = formatLabel(name, brand, details)
             Text(t.first, fontWeight = FontWeight.Bold)
@@ -235,22 +248,24 @@ fun FoodEditor(
     val reference = serving.reference
     Panel {
         ServingUnitsEditor(serving)
-        TextButton({
-            if (extraUnit.isBlank()) extraUnit = "portion"
-            else {
-                extraUnit = ""
-                extraAmount = ""
-            }
+        val unitField = remember { FocusRequester() }
+        TextAction({
+            custom = !custom
+            extraUnit = if (custom) "portion" else ""
+            extraAmount = ""
         }) {
-            Text(if (extraUnit.isBlank()) "Add custom portion" else "Remove custom portion")
+            Text(if (custom) "Remove custom portion" else "Add custom portion")
         }
-        if (extraUnit.isNotBlank())
+        if (custom) {
             Liner {
-                Input("Custom unit", extraUnit, m = Modifier.weight(1f)) { extraUnit = it }
+                Input("Custom unit", extraUnit, m = Modifier.weight(1f).focusRequester(unitField), replace = true) {
+                    extraUnit = it
+                }
                 Input("How many", extraAmount, true, Modifier.weight(1f)) { extraAmount = it }
             }
-        if (extraUnit.isNotBlank())
+            StartTyping(unitField)
             Hint("How many of the custom unit make " + (reference?.label ?: "the amount above") + ".")
+        }
     }
     Panel {
         Heading(if (reference == null) "Nutrition" else "Nutrition for " + reference.label)
@@ -262,13 +277,13 @@ fun FoodEditor(
                 "Fiber (g, optional)",
             )
             .forEachIndexed { i, t -> Input(t, fields[i], true) { fields[i] = it } }
-        Input("Source", label) { label = it }
+        Input("Source", label, enter = Enter.CLOSE) { label = it }
     }
     val ready =
         runCatching {
                 val units = serving.units()
-                if (extraUnit.isNotBlank()) {
-                    require(extraUnit.trim() !in units)
+                if (custom) {
+                    require(extraUnit.isNotBlank() && extraUnit.trim() !in units)
                     units[extraUnit.trim()] = extraAmount.toDouble()
                 }
                 require(name.trim().trim('.').isNotBlank())
@@ -292,7 +307,7 @@ fun FoodEditor(
             .getOrNull()
     if (scanned)
         Liner {
-            Checkbox(checked, { checked = it })
+            Checkbox(checked, { checked = it }, Modifier.overhang(Edge.START, 14.dp))
             Text("I checked the amount and nutrients against the package.")
         }
     val missing = buildList {
@@ -301,7 +316,8 @@ fun FoodEditor(
         listOf("calories", "protein", "carbs", "fat").forEachIndexed { i, nutrient ->
             if (fields[i].toDoubleOrNull() == null) add(nutrient)
         }
-        if (extraUnit.isNotBlank() && extraAmount.toDoubleOrNull()?.positive() != true)
+        if (custom && extraUnit.isBlank()) add("the custom portion’s name")
+        if (custom && extraAmount.toDoubleOrNull()?.positive() != true)
             add("the custom portion’s number")
     }
     when {
@@ -330,7 +346,7 @@ fun FoodEditor(
                 )
             },
             confirmButton = {
-                TextButton({
+                DialogAction({
                     duplicate = null
                     submit(old)
                 }) {
@@ -338,7 +354,7 @@ fun FoodEditor(
                 }
             },
             dismissButton = {
-                TextButton({
+                DialogAction({
                     duplicate = null
                     ready?.let(::save)
                 }) {

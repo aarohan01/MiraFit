@@ -146,12 +146,12 @@ internal fun RepeatMealsDialog(
             }
         },
         confirmButton = {
-            TextButton({
+            DialogAction({
                 close()
                 save(diary.repeat(date, category))
             }, enabled = copied.isNotEmpty()) { Text("Repeat") }
         },
-        dismissButton = { TextButton(close) { Text("Cancel") } },
+        dismissButton = { DialogAction(close) { Text("Cancel") } },
     )
 }
 
@@ -182,7 +182,7 @@ internal fun Daily(
     DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
-        TextButton(quick) {
+        TextAction(quick, edge = Edge.END) {
             Glyph(R.drawable.ic_zap, size = 17)
             Spacer(Modifier.width(5.dp))
             Text("Quick add")
@@ -197,7 +197,7 @@ internal fun Daily(
                 var expanded by remember(items.size) { mutableStateOf(items.isNotEmpty()) }
                 val c = MaterialTheme.colorScheme
                 Surface(shape = CardShape) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                         Liner {
                             Row(
                                 Modifier.weight(1f)
@@ -230,8 +230,10 @@ internal fun Daily(
                                         Modifier.size(19.dp),
                                     )
                             }
+                            // The box, not its touch area, ends where the other cards' text ends.
                             FilledTonalIconButton(
                                 { open(i, null) },
+                                Modifier.overhang(Edge.END, 4.dp),
                                 shape = ControlShape,
                             ) {
                                 Icon(Icons.Default.Add, "Add to $name")
@@ -262,7 +264,7 @@ internal fun Daily(
                                             }
                                             Box {
                                                 var menu by remember { mutableStateOf(false) }
-                                                IconButton({ menu = true }) {
+                                                IconButton({ menu = true }, Modifier.overhang(Edge.END, 4.dp)) {
                                                     Icon(
                                                         Icons.Default.MoreVert,
                                                         "Actions for " + d.food(e.portion.food).name,
@@ -284,7 +286,7 @@ internal fun Daily(
                                 }
                             }
                             if (prev.any { it.category == i })
-                                TextButton({ repeat = i }) {
+                                TextAction({ repeat = i }) {
                                     Text("Repeat yesterday’s " + name.lowercase())
                                 }
                         }
@@ -332,7 +334,7 @@ fun BottomTabs(tab: Int, go: (Int) -> Unit, add: () -> Unit) {
             FilledIconButton(
                 add,
                 Modifier.size(48.dp).pressMotion(plusInteraction),
-                shape = CardShape,
+                shape = ControlShape,
                 interactionSource = plusInteraction,
             ) {
                 Icon(Icons.Default.Add, if (tab == 1) "Add to Kitchen" else "Add food")
@@ -366,7 +368,7 @@ private fun BottomTab(id: Int, label: String, outline: Int, active: Boolean, mod
                 Modifier.align(Alignment.BottomCenter)
                     .width(17.dp)
                     .height(2.5.dp)
-                    .background(ink, CircleShape)
+                    .background(ink, BarShape)
             )
         }
     }
@@ -397,15 +399,11 @@ internal fun EntryDestination(
         FoodName(diary.food(entry.portion.food))
         Hint(entry.portion.label())
         Liner {
-            IconButton({ date = date.minusDays(1) }) {
-                Icon(Icons.Default.KeyboardArrowLeft, "Previous date")
+            StepIcon(false, "Previous date") { date = date.minusDays(1) }
+            TextAction({ calendar = true }, Modifier.weight(1f), edge = null) {
+                Text(date.named(), fontWeight = FontWeight.Bold)
             }
-            TextButton({ calendar = true }, Modifier.weight(1f)) {
-                Text(date.format(DateTimeFormatter.ofPattern("MMM d, yyyy")))
-            }
-            IconButton({ date = date.plusDays(1) }) {
-                Icon(Icons.Default.KeyboardArrowRight, "Next date")
-            }
+            StepIcon(true, "Next date") { date = date.plusDays(1) }
         }
         Chips(diary.categories, category) { category = it }
         Action(
@@ -420,12 +418,12 @@ internal fun EntryDestination(
         DatePickerDialog(
             onDismissRequest = { calendar = false },
             confirmButton = {
-                TextButton({
+                DialogAction({
                     picker.selectedDateMillis?.let { date = LocalDate.ofEpochDay(it / 86400000L) }
                     calendar = false
                 }) { Text("Select date") }
             },
-            dismissButton = { TextButton({ calendar = false }) { Text("Cancel") } },
+            dismissButton = { DialogAction({ calendar = false }) { Text("Cancel") } },
         ) { DatePicker(picker) }
     }
 }

@@ -37,7 +37,8 @@ fun SwipeRow(enabled: Boolean = true, remove: () -> Unit, content: @Composable (
     val x by animateFloatAsState(drag, if (held || !animated) snap() else tween(160), label = "swipe row")
     val action by rememberUpdatedState(remove)
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
-    Box(Modifier.fillMaxWidth().clip(CardShape)) {
+    // Only a row on the move is cut off, so a button at its edge keeps its whole touch area.
+    Box(Modifier.fillMaxWidth().then(if (x < 0) Modifier.clip(CardShape) else Modifier)) {
         if (x < 0)
             Box(
                 Modifier.matchParentSize()
@@ -85,7 +86,7 @@ fun SwipeRow(enabled: Boolean = true, remove: () -> Unit, content: @Composable (
                         }
                     else Modifier
                 )
-                .background(MaterialTheme.colorScheme.surface)
+                .background(MaterialTheme.colorScheme.surface, CardShape)
         ) {
             content()
         }

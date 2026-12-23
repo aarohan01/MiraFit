@@ -396,32 +396,26 @@ fun AutoPanel(pass: String) {
                 p.edit().putString("status", "Waiting").apply()
                 scheduleBackup(c, true)
             }
-            TextButton({ configure(null) }, enabled = !working) { Text("Turn off · keep copies") }
+            TextAction({ configure(null) }, enabled = !working) { Text("Turn off · keep copies") }
         } else {
             Hint(
                 "Enter a passphrase above. Android Keystore protects the local copy. Use a dedicated folder or authorize Drive with a registered APK."
             )
             Action("Choose backup folder", pass.length >= 10 && !working) { folder.launch(null) }
-            OutlinedButton(
-                {
-                    Identity.getAuthorizationClient(c)
-                        .authorize(driveAuth)
-                        .addOnSuccessListener {
-                            if (it.hasResolution())
-                                consent.launch(
-                                    IntentSenderRequest.Builder(it.pendingIntent!!).build()
-                                )
-                            else if (it.accessToken != null) configure("drive")
-                            else problem = "Drive access unavailable."
-                        }
-                        .addOnFailureListener {
-                            problem = "Check Google OAuth registration or choose a folder."
-                        }
-                },
-                enabled = pass.length >= 10 && !working,
-                shape = ControlShape,
-            ) {
-                Text("Enable Google Drive backups")
+            SecondAction("Enable Google Drive backups", pass.length >= 10 && !working) {
+                Identity.getAuthorizationClient(c)
+                    .authorize(driveAuth)
+                    .addOnSuccessListener {
+                        if (it.hasResolution())
+                            consent.launch(
+                                IntentSenderRequest.Builder(it.pendingIntent!!).build()
+                            )
+                        else if (it.accessToken != null) configure("drive")
+                        else problem = "Drive access unavailable."
+                    }
+                    .addOnFailureListener {
+                        problem = "Check Google OAuth registration or choose a folder."
+                    }
             }
         }
         if (problem.isNotBlank()) Text(problem)

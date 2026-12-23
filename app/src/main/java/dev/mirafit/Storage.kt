@@ -2,6 +2,9 @@ package dev.mirafit
 
 import android.content.Context
 import androidx.room.*
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 @Entity data class Snapshot(@PrimaryKey val key: Int = 1, val json: String)
 
@@ -57,4 +60,9 @@ abstract class LocalDb : RoomDatabase() {
                             .also { db = it }
                 }
     }
+}
+
+/** Renames a finished file over an older one in one step. Unlike File.renameTo, this also works on Windows. */
+internal fun File.takePlaceOf(older: File) {
+    Files.move(toPath(), older.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
 }

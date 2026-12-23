@@ -136,7 +136,7 @@ fun ServingUnitsEditor(serving: ServingUnits) {
                     if (converted.isNotEmpty())
                         Hint("= " + converted.joinToString(" · ") { it.amount.shown() + " " + displayUnit(it.unit) })
                 }
-                IconButton({ serving.remove(row) }) {
+                EdgeIcon({ serving.remove(row) }, Edge.END, 6.dp) {
                     Icon(Icons.Default.Close, "Remove " + row.label, Modifier.size(19.dp))
                 }
             }
@@ -157,10 +157,10 @@ private fun UnitEntry(serving: ServingUnits, free: List<String>) {
     val request = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     fun finish() {
+        keyboard?.hide()
         if (!serving.amount.positive()) return
         exact = serving.amount
         typing = false
-        keyboard?.hide()
     }
     Row(
         Modifier.fillMaxWidth().semantics { testTag = "unit entry" },
@@ -174,15 +174,14 @@ private fun UnitEntry(serving: ServingUnits, free: List<String>) {
                     text,
                     true,
                     Modifier.fillMaxWidth().focusRequester(request),
+                    enter = Enter.CLOSE,
+                    entered = ::finish,
                 ) {
                     text = it
                     serving.amount = it.toDoubleOrNull() ?: 0.0
                 }
-                TextButton(::finish, enabled = serving.amount.positive()) { Text("Done") }
-                LaunchedEffect(Unit) {
-                    request.requestFocus()
-                    keyboard?.show()
-                }
+                TextAction(::finish, enabled = serving.amount.positive()) { Text("Done") }
+                StartTyping(request)
             }
         else
             PortionWheel(
@@ -208,17 +207,12 @@ private fun UnitEntry(serving: ServingUnits, free: List<String>) {
             onChoose = serving::choose,
         )
     }
-    OutlinedButton(
-        {
-            finish()
-            serving.add()
-        },
-        Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        enabled = serving.amount.positive(),
-        shape = ControlShape,
+    SecondAction(
+        "Add " + UnitAmount(serving.unit, serving.amount).label,
+        serving.amount.positive(),
+        Icons.Default.Add,
     ) {
-        Icon(Icons.Default.Add, null, Modifier.size(19.dp))
-        Spacer(Modifier.width(6.dp))
-        Text("Add " + UnitAmount(serving.unit, serving.amount).label)
+        finish()
+        serving.add()
     }
 }

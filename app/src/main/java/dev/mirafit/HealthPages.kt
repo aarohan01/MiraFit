@@ -127,7 +127,7 @@ internal class HealthPages(
             runCatching {
                 val next = File(file.path + ".new")
                 next.writeText(encodeHealthMonths(months, LocalDate.now()))
-                check(next.renameTo(file))
+                next.takePlaceOf(file)
             }
         }
         Unit

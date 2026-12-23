@@ -5,11 +5,14 @@ import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
 @Composable
@@ -30,12 +33,13 @@ fun Settings(
         Heading("Appearance")
         MotionSettings()
         HorizontalDivider()
+        Subheading("Theme")
         ThemeGrid()
     }
     Panel {
         Heading("Diary display")
         Column(Modifier.semantics { testTag = "Diary health layout settings" }) {
-            Text("Activity layout", style = MaterialTheme.typography.titleSmall)
+            Subheading("Activity layout")
             Chips(DiaryHealthLayout.entries.map { it.label }, d.healthLayout.ordinal) {
                 save(d.copy(diaryHealthLayout = DiaryHealthLayout.entries[it].name))
             }
@@ -77,7 +81,7 @@ fun Settings(
         }
         Hint("Asks for a photo when you save a new recipe or ingredient, typed or scanned. You can always add one later by tapping its icon.")
     }
-    TextButton(openHealth) { Text("Health Connect") }
+    TextAction(openHealth) { Text("Health Connect") }
     Panel {
         Heading("Daily targets")
         Liner {
@@ -87,7 +91,7 @@ fun Settings(
         Input("Carbs (g)", carbs, true) { carbs = it }
         Liner {
             Input("Fat (g)", fat, true, Modifier.weight(1f)) { fat = it }
-            Input("Fiber (g)", fiber, true, Modifier.weight(1f)) { fiber = it }
+            Input("Fiber (g)", fiber, true, Modifier.weight(1f), enter = Enter.CLOSE) { fiber = it }
         }
         Action(
             "Update goals",
@@ -112,33 +116,41 @@ fun Settings(
         d.categories.forEachIndexed { i, n ->
             var v by remember(i, n) { mutableStateOf(n) }
             Liner {
-                Input("Meal " + (i + 1), v, false, Modifier.weight(1f)) { v = it }
-                if (v != n)
-                    TextButton(
-                        {
-                            save(
-                                d.copy(
-                                    categories =
-                                        d.categories.toMutableList().also { it[i] = v.trim() }
+                Input("Meal " + (i + 1), v, false, Modifier.weight(1f), enter = Enter.CLOSE) { v = it }
+                // One width for every choice, so all the fields end at the same place.
+                Box(
+                    Modifier.width(44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    if (v != n)
+                        TextAction(
+                            {
+                                save(
+                                    d.copy(
+                                        categories =
+                                            d.categories.toMutableList().also { it[i] = v.trim() }
+                                    )
                                 )
-                            )
-                        },
-                        enabled = v.isNotBlank() && v.trim() !in d.categories,
-                    ) {
-                        Text("Save")
-                    }
-                else
-                    TextButton(
-                        { save(d.copy(hidden = d.hidden.toggle(i))) },
-                        enabled = i in d.hidden || d.categories.size - d.hidden.size > 1,
-                    ) {
-                        Text(if (i in d.hidden) "Show" else "Hide")
-                    }
+                            },
+                            enabled = v.isNotBlank() && v.trim() !in d.categories,
+                            edge = Edge.END,
+                        ) {
+                            Text("Save")
+                        }
+                    else
+                        TextAction(
+                            { save(d.copy(hidden = d.hidden.toggle(i))) },
+                            enabled = i in d.hidden || d.categories.size - d.hidden.size > 1,
+                            edge = Edge.END,
+                        ) {
+                            Text(if (i in d.hidden) "Show" else "Hide")
+                        }
+                }
             }
         }
         var add by remember { mutableStateOf("") }
-        Input("New category", add) { add = it }
-        TextButton(
+        Input("New category", add, enter = Enter.CLOSE) { add = it }
+        TextAction(
             {
                 save(d.copy(categories = d.categories + add.trim()))
                 add = ""
@@ -208,28 +220,22 @@ fun Settings(
         Hint(
             "Choose Drive or local storage in the file picker. Keep your passphrase separately. Photos of your foods are included. Health readings remain on this phone. Back up before changing phones or uninstalling."
         )
-        Input("Passphrase · 10+ characters", pass, secret = true) { pass = it }
+        Input("Passphrase · 10+ characters", pass, secret = true, enter = Enter.CLOSE) { pass = it }
         Action("Save encrypted backup", pass.length >= 10) {
             kind = "backup"
             export.launch("MiraFit-" + System.currentTimeMillis() + ".mfit")
         }
-        OutlinedButton(
-            { load.launch(arrayOf("*/*")) },
-            enabled = pass.length >= 10,
-            shape = ControlShape,
-        ) {
-            Text("Check & restore backup")
-        }
+        SecondAction("Check & restore backup", pass.length >= 10) { load.launch(arrayOf("*/*")) }
         if (status.isNotBlank()) Text(status)
         Hint("Exports below contain unencrypted meal data. Keep private.")
         Liner {
-            TextButton({
+            TextAction({
                 kind = "csv"
                 export.launch("diary.csv")
             }) {
                 Text("Export CSV")
             }
-            TextButton({
+            TextAction({
                 kind = "json"
                 export.launch("mirafit.json")
             }) {
@@ -244,7 +250,7 @@ fun Settings(
             Hint(
                 "This is your diary from just before the last restore. Go back to it here, or export it as an encrypted file."
             )
-            TextButton({
+            TextAction({
                 scope.launch {
                     val copy =
                         withContext(Dispatchers.IO) {
@@ -274,7 +280,7 @@ fun Settings(
                 )
             },
             confirmButton = {
-                TextButton({
+                DialogAction({
                     replaceDiary(v)
                     preview = null
                     status = ""
@@ -282,7 +288,7 @@ fun Settings(
                     Text("Replace diary")
                 }
             },
-            dismissButton = { TextButton({ preview = null }) { Text("Cancel") } },
+            dismissButton = { DialogAction({ preview = null }) { Text("Cancel") } },
         )
     }
 }

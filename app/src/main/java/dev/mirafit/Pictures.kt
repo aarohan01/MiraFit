@@ -17,8 +17,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -127,7 +125,7 @@ internal object FoodPhotos {
         folder(c).mkdirs()
         val next = File(folder(c), "$id.new")
         next.writeBytes(bytes)
-        check(next.renameTo(file(c, id)))
+        next.takePlaceOf(file(c, id))
     }
 
     /** The photos to put in an encrypted copy of [diary]. */
@@ -191,7 +189,7 @@ internal fun EditablePicture(icon: String?, automatic: Int, size: Int, change: (
     ) {
         Picture(icon, automatic, size)
         Box(
-            Modifier.align(Alignment.BottomEnd).size(20.dp).background(c.primary, CircleShape),
+            Modifier.align(Alignment.BottomEnd).size(20.dp).background(c.primary, ControlShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Default.Edit, null, Modifier.size(12.dp), tint = c.onPrimary)
@@ -235,17 +233,9 @@ internal fun rememberPhotoSource(problem: (String) -> Unit, done: (String) -> Un
 
 @Composable
 private fun PhotoButtons(photo: PhotoSource) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf("Take photo" to photo.take, "Choose photo" to photo.choose).forEach { (name, action) ->
-            OutlinedButton(
-                action,
-                Modifier.weight(1f).heightIn(min = 48.dp),
-                shape = ControlShape,
-                contentPadding = PaddingValues(horizontal = 8.dp),
-            ) {
-                Text(name)
-            }
-        }
+    Liner {
+        Box(Modifier.weight(1f)) { SecondAction("Take photo", click = photo.take) }
+        Box(Modifier.weight(1f)) { SecondAction("Choose photo", click = photo.choose) }
     }
 }
 
@@ -264,11 +254,11 @@ private fun IconSheet(current: String?, automatic: Int, close: () -> Unit, chang
         onDismissRequest = close,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.surface,
-        shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp),
+        shape = BottomSheetShape,
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Heading("Choose an icon")
@@ -293,7 +283,7 @@ private fun IconSheet(current: String?, automatic: Int, close: () -> Unit, chang
             }
             PhotoButtons(photo)
             if (problem.isNotEmpty()) Text(problem, color = c.error)
-            if (current != null) TextButton({ pick(null) }) { Text("Use the automatic icon") }
+            if (current != null) TextAction({ pick(null) }) { Text("Use the automatic icon") }
         }
     }
 }
@@ -320,7 +310,7 @@ internal fun PhotoOffer(packagePhoto: String?, close: () -> Unit, save: (String?
                 Hint("You can turn this question off in Settings.")
             }
         },
-        confirmButton = { TextButton({ save(null) }) { Text("Save without a photo") } },
-        dismissButton = { TextButton(close) { Text("Cancel") } },
+        confirmButton = { DialogAction({ save(null) }) { Text("Save without a photo") } },
+        dismissButton = { DialogAction(close) { Text("Cancel") } },
     )
 }

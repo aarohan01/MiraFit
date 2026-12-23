@@ -366,11 +366,11 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
     val request = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     fun finishAmount() {
+        keyboard?.hide()
         if (!cur.amount.positive()) return
         exact = cur.amount
         p = p.copy(amount = cur.amount)
         editAmount = false
-        keyboard?.hide()
     }
     FoodName(f, size = 20)
     Row(
@@ -385,14 +385,13 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
                     qty,
                     true,
                     Modifier.fillMaxWidth().focusRequester(request),
+                    enter = Enter.CLOSE,
+                    entered = ::finishAmount,
                 ) {
                     qty = it
                 }
-                TextButton(::finishAmount, enabled = cur.amount.positive()) { Text("Done") }
-                LaunchedEffect(Unit) {
-                    request.requestFocus()
-                    keyboard?.show()
-                }
+                TextAction(::finishAmount, enabled = cur.amount.positive()) { Text("Done") }
+                StartTyping(request)
             }
         } else {
             PortionWheel(
@@ -430,14 +429,20 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
         }
     }
     if (p.unit == "g" && (waste || remember(f.name) { !f.recipe && f.hasWaste() })) {
-        TextButton({
+        var asked by remember { mutableStateOf(false) }
+        val percent = remember { FocusRequester() }
+        TextAction({
             waste = !waste
+            asked = waste
             if (!waste) p = p.copy(edible = 100.0)
         }) {
             Text(if (waste) "Weighed without bones or peel" else "Weighed with bones or peel?")
         }
         if (waste) {
-            Input("Edible %", edible, true) { edible = it }
+            Input("Edible %", edible, true, Modifier.fillMaxWidth().focusRequester(percent), enter = Enter.CLOSE) {
+                edible = it
+            }
+            StartTyping(percent, asked)
             Hint("How much of the weight you eat. Only that part is counted.")
         }
     }
@@ -462,7 +467,7 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
                 Modifier.weight(1f),
                 fontWeight = FontWeight.SemiBold,
             )
-            TextButton({ showNutrients = !showNutrients }) {
+            TextAction({ showNutrients = !showNutrients }, edge = Edge.END) {
                 Text(if (showNutrients) "Hide nutrients" else "All nutrients")
             }
         }
@@ -503,7 +508,11 @@ fun FoodSearchRow(
         @Composable
         fun AddButton() {
             val interaction = remember { MutableInteractionSource() }
-            IconButton(add, Modifier.pressMotion(interaction), interactionSource = interaction) {
+            IconButton(
+                add,
+                Modifier.overhang(Edge.END, 17.dp).pressMotion(interaction),
+                interactionSource = interaction,
+            ) {
                 Icon(
                     if (selected) Icons.Default.Check else Icons.Default.Add,
                     (if (selected) "Deselect " else "Add ") + f.name,

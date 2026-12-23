@@ -8,11 +8,14 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import com.google.android.gms.tasks.Tasks
@@ -215,44 +218,42 @@ internal fun LabelScanner(
                 "Fit the whole nutrition panel in the frame, from the serving size to the protein. Drag the corners to crop it. Partial rescans keep known values; conflicts need your review."
         )
         Liner {
-            Button({ photograph() }, enabled = !busy && !opening, shape = ControlShape) { Text("Camera") }
-            OutlinedButton({ choose.launch(arrayOf("image/*")) }, enabled = !busy, shape = ControlShape) {
-                Text("Choose photo")
+            Box(Modifier.weight(1f)) { Action("Camera", !busy && !opening) { photograph() } }
+            Box(Modifier.weight(1f)) {
+                SecondAction("Choose photo", !busy) { choose.launch(arrayOf("image/*")) }
             }
         }
-        if (plain) TextButton({ camera() }, enabled = !busy) { Text("Use the phone's camera app") }
+        if (plain) TextAction({ camera() }, enabled = !busy) { Text("Use the phone's camera app") }
         if (message.isNotEmpty()) Text(message)
         choices?.let { draft ->
             draft.columns.forEach { column ->
-                OutlinedButton(
-                    {
-                        val picked = draft.pick(column)
-                        choices = null
-                        message = column.title + ": " + describe(picked, recognized)
-                        apply(picked, false)
-                    },
-                    Modifier.fillMaxWidth(),
-                    shape = ControlShape,
-                ) {
-                    Text(describe(column))
+                SecondAction(describe(column)) {
+                    val picked = draft.pick(column)
+                    choices = null
+                    message = column.title + ": " + describe(picked, recognized)
+                    apply(picked, false)
                 }
             }
         }
         if (recognized.isNotEmpty()) {
-            TextButton({ show = !show }) { Text(if (show) "Hide text" else "Review detected text") }
+            TextAction({ show = !show }) { Text(if (show) "Hide text" else "Review detected text") }
             if (show) Hint(recognized)
         }
         if (!front) {
-            TextButton({ paste = !paste }, enabled = !busy) {
+            TextAction({ paste = !paste }, enabled = !busy) {
                 Text(if (paste) "Close text entry" else "Paste label text")
             }
             if (paste) {
+                val field = remember { FocusRequester() }
                 OutlinedTextField(
                     raw,
                     { raw = it.take(6000) },
+                    Modifier.fillMaxWidth().focusRequester(field),
                     label = { Text("Nutrition facts text") },
                     maxLines = 6,
+                    shape = ControlShape,
                 )
+                StartTyping(field)
                 Action("Fill fields", raw.isNotBlank() && !busy) {
                     use(raw)
                     paste = false

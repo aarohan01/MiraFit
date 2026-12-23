@@ -14,13 +14,13 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -227,7 +227,7 @@ fun Reports(
             }
             Liner {
                 if (period != ReportPeriod.CUSTOM)
-                    IconButton({ turn(true) }) { Icon(Icons.Default.KeyboardArrowLeft, "Earlier") }
+                    StepIcon(false, "Earlier") { turn(true) }
                 // The calendar stands right beside the dates, and both are centered between the arrows.
                 Row(
                     Modifier.weight(1f),
@@ -242,7 +242,7 @@ fun Reports(
                     ) {
                         Glyph(R.drawable.ic_calendardays, "Custom range", 17, MaterialTheme.colorScheme.primary)
                     }
-                    TextButton(
+                    TextAction(
                         {
                             if (period == ReportPeriod.CUSTOM) picking = true
                             else {
@@ -252,16 +252,14 @@ fun Reports(
                             }
                         },
                         Modifier.weight(1f, fill = false),
-                        shape = ControlShape,
-                        contentPadding = PaddingValues(start = 2.dp, end = 12.dp),
+                        edge = null,
+                        padding = PaddingValues(start = 2.dp, end = 12.dp),
                     ) {
                         Text(reportDateLabel(period, style, start, end))
                     }
                 }
                 if (period != ReportPeriod.CUSTOM)
-                    IconButton({ turn(false) }, enabled = end < today) {
-                        Icon(Icons.Default.KeyboardArrowRight, "Later")
-                    }
+                    StepIcon(true, "Later", end < today) { turn(false) }
             }
         }
         if (picking) {
@@ -326,11 +324,15 @@ private fun ReportDateDialog(
                 color = MaterialTheme.colorScheme.surface,
             ) {
                 Column {
-                    Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Liner {
                             Box(Modifier.weight(1f)) { Heading("Report dates") }
                             val calendar = picker.displayMode == DisplayMode.Picker
-                            IconButton({ picker.displayMode = if (calendar) DisplayMode.Input else DisplayMode.Picker }) {
+                            EdgeIcon(
+                                { picker.displayMode = if (calendar) DisplayMode.Input else DisplayMode.Picker },
+                                Edge.END,
+                                3.dp,
+                            ) {
                                 Icon(if (calendar) Icons.Default.Edit else Icons.Default.DateRange,
                                     if (calendar) "Type dates" else "Show calendar")
                             }
@@ -360,8 +362,8 @@ private fun ReportDateDialog(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(close) { Text("Cancel") }
-                        TextButton({ apply(checkNotNull(first), checkNotNull(last)) },
+                        DialogAction(close) { Text("Cancel") }
+                        DialogAction({ apply(checkNotNull(first), checkNotNull(last)) },
                             enabled = first != null && last != null && last <= today && !tooLong) { Text("Apply dates") }
                     }
                 }
@@ -624,7 +626,7 @@ private fun NutritionReports(
             Hint(if (n == null) "No meals" else report.entries.filter { it.date == date }.map { it.n }.text().summary())
             if (n != null && date < todayKey) {
                 val included = date in includedDays
-                TextButton({ save(d.includeDayInReports(date, !included)) }) {
+                TextAction({ save(d.includeDayInReports(date, !included)) }) {
                     Text(if (included) "Exclude from averages" else "Include in averages")
                 }
             }
@@ -646,7 +648,7 @@ private fun NutritionReports(
             }
         }
         if (dates.size > DAYS_SHOWN)
-            TextButton({ all = !all }) { Text(if (all) "Show fewer days" else "Show all ${dates.size} days") }
+            TextAction({ all = !all }) { Text(if (all) "Show fewer days" else "Show all ${dates.size} days") }
     }
     if (report.entries.isNotEmpty())
         Panel {
@@ -719,12 +721,12 @@ private fun WeightReports(
                 )
                 latest?.let { Hint(listOfNotNull(it.day.shown(), it.source).joinToString(" · ")) }
             }
-            TextButton({ edit = minOf(anchor.coerceIn(start, end), LocalDate.now()) }) {
+            TextAction({ edit = minOf(anchor.coerceIn(start, end), LocalDate.now()) }, edge = Edge.END) {
                 Text("Log weight")
             }
         }
         if (readings.isNotEmpty()) {
-            TextButton({ expanded = !expanded }) { Text(if (expanded) "Hide weigh-ins" else "Show weigh-ins") }
+            TextAction({ expanded = !expanded }) { Text(if (expanded) "Hide weigh-ins" else "Show weigh-ins") }
             if (expanded)
                 readings.asReversed().forEach { point ->
                     Liner {
@@ -732,7 +734,7 @@ private fun WeightReports(
                             NameAndValue(point.day.shown(), point.value.f() + " kg")
                             point.source?.let { Hint(it) }
                         }
-                        TextButton({ edit = point.day }) { Text("Edit") }
+                        TextAction({ edit = point.day }, edge = Edge.END) { Text("Edit") }
                     }
                 }
         }
@@ -757,10 +759,14 @@ private fun WeightEntry(
     BackHandler(!calendar, close)
     Panel {
         Heading("Log weight")
-        TextButton({ calendar = true }) { Text(day.shown()) }
-        Input("Weight (kg)", text, true) { text = it }
+        TextAction({ calendar = true }) { Text(day.named()) }
+        val field = remember { FocusRequester() }
+        Input("Weight (kg)", text, true, Modifier.fillMaxWidth().focusRequester(field), enter = Enter.CLOSE) {
+            text = it
+        }
+        StartTyping(field)
         Action("Save weight", weight != null) { save(day, weight!!) }
-        TextButton(close) { Text("Cancel") }
+        TextAction(close) { Text("Cancel") }
     }
     if (calendar) {
         val picker = rememberDatePickerState(initialSelectedDateMillis = day.toEpochDay() * DAY_MS)
@@ -768,7 +774,7 @@ private fun WeightEntry(
         DatePickerDialog(
             onDismissRequest = { calendar = false },
             confirmButton = {
-                TextButton(
+                DialogAction(
                     {
                         day = date!!
                         calendar = false
@@ -778,7 +784,7 @@ private fun WeightEntry(
                     Text("Select")
                 }
             },
-            dismissButton = { TextButton({ calendar = false }) { Text("Cancel") } },
+            dismissButton = { DialogAction({ calendar = false }) { Text("Cancel") } },
         ) {
             DatePicker(picker)
         }
@@ -898,5 +904,5 @@ private fun TrendReports(
     )
     WeightReports(d, start, end, anchor, timeline, monthLabels, period, switches,
         summary(HealthMetric.WEIGHT) { it.f() + " kg" }, weightEdit, save)
-    TextButton(openHealth) { Text("Open Health") }
+    TextAction(openHealth) { Text("Open Health") }
 }

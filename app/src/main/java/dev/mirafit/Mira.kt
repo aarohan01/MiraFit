@@ -243,11 +243,11 @@ fun MiraPanel(d: Diary, save: (Diary) -> Unit) {
                 raw = ""
                 info = "Sync again to publish the updated diary."
             }
-        OutlinedButton({ confirm = true }, enabled = !busy, shape = ControlShape) { Text("Sync private Sheet") }
+        SecondAction("Sync private Sheet", !busy) { confirm = true }
         if (info.isNotBlank()) Hint(info)
         queue
             .filter { request(it).id !in d.applied }
-            .forEach { json -> TextButton({ raw = json }) { Text("Review " + request(json).id) } }
+            .forEach { json -> TextAction({ raw = json }) { Text("Review " + request(json).id) } }
     }
     if (confirm)
         AlertDialog(
@@ -259,7 +259,7 @@ fun MiraPanel(d: Diary, save: (Diary) -> Unit) {
                 )
             },
             confirmButton = {
-                TextButton({
+                DialogAction({
                     confirm = false
                     info = "Waiting for Google…"
                     val req =
@@ -285,6 +285,6 @@ fun MiraPanel(d: Diary, save: (Diary) -> Unit) {
                     Text("Continue")
                 }
             },
-            dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
+            dismissButton = { DialogAction({ confirm = false }) { Text("Cancel") } },
         )
 }
