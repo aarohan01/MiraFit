@@ -357,12 +357,14 @@ fun Detail(
         )
         Hint(f.note)
     }
-    // Large text moves the last choice to a line of its own.
-    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+    // Large text moves the last choice to a line of its own, so they all start at the left then.
+    val large = LocalDensity.current.fontScale > 1.2f
+    FlowRow(Modifier.fillMaxWidth(), if (large) Arrangement.spacedBy(12.dp) else Arrangement.SpaceBetween) {
         TextAction({ edit(true) }) { Text("Copy") }
-        if (choosePicture != null) TextAction(choosePicture, edge = null) { Text("Change picture") }
+        if (choosePicture != null)
+            TextAction(choosePicture, edge = if (large) Edge.START else null) { Text("Change picture") }
         if (remove != null)
-            TextAction(remove, edge = Edge.END) {
+            TextAction(remove, edge = if (large) Edge.START else Edge.END) {
                 Text(if (f.recipe) "Delete recipe" else "Delete ingredient", color = MaterialTheme.colorScheme.error)
             }
     }
