@@ -2,14 +2,22 @@ package dev.mirafit
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -70,12 +78,14 @@ private fun SavedInput(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Settings(
     d: Diary,
     save: (Diary) -> Unit,
     change: ((Diary) -> Diary) -> Unit,
     replaceDiary: (Diary) -> Unit,
+    toBackup: Boolean = false,
     openHealth: () -> Unit,
 ) {
     val c = LocalContext.current
@@ -120,7 +130,20 @@ fun Settings(
         }
         Hint(d.reportDateStyle.explanation)
     }
-    TextAction(openHealth) { Text("Health Connect") }
+    Panel(Modifier.clip(CardShape).clickable(role = Role.Button, onClick = openHealth)) {
+        Liner {
+            Column(Modifier.weight(1f)) {
+                Heading("Health")
+                Hint("Health Connect, and readings you type yourself")
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                null,
+                Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
     Panel {
         Heading("Daily targets")
         @Composable
@@ -219,6 +242,7 @@ fun Settings(
                                     it.write(bytes)
                                 }
                             }
+                            if (kind == "backup") noteBackupSaved(c)
                             "Saved $kind"
                         } catch (e: Exception) {
                             "Save failed. Check destination."
@@ -245,7 +269,14 @@ fun Settings(
                         }
                 }
         }
-    Panel {
+    val backups = remember { BringIntoViewRequester() }
+    LaunchedEffect(toBackup) {
+        if (!toBackup) return@LaunchedEffect
+        // The page needs its size before it can scroll.
+        withFrameNanos {}
+        backups.bringIntoView()
+    }
+    Panel(Modifier.bringIntoViewRequester(backups)) {
         Heading("Backup & recovery")
         Hint(
             "Choose Drive or local storage in the file picker. Keep your passphrase separately. Photos of your foods are included. Health readings remain on this phone. Back up before changing phones or uninstalling."

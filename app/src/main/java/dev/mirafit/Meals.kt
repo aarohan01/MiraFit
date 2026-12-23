@@ -24,7 +24,15 @@ fun Diary.repeat(day: LocalDate, category: Int? = null): Diary {
     val prev = day.minusDays(1).toString()
     val copied = log.filter { it.date == prev && (category == null || it.category == category) }
     require(copied.isNotEmpty())
-    return copy(log = log + copied.map { it.copy(key = id(), date = day.toString()) })
+    return copy(
+        log =
+            log +
+                copied.map { e ->
+                    // A new meal uses a food as it is now, also when it was edited since yesterday.
+                    val p = latest(e.portion)
+                    e.copy(key = id(), date = day.toString(), portion = p, n = if (p == e.portion) e.n else calc(p))
+                }
+    )
 }
 
 fun Diary.quick(
@@ -64,23 +72,29 @@ fun Diary.revise(original: Food?, version: Food): Diary {
 
 /** Foods to offer for the meal [cat], or for a recipe when it is null. */
 fun Diary.suggestions(cat: Int?, query: String, filter: Int): List<Food> {
-    val recent = log.asReversed().map { it.portion.food }.distinct()
+    val replaced = foods.filterNot { it.deleted }.flatMap { it.former.orEmpty() }.toSet()
+    // A USDA food that was edited stands here only as the edited one.
+    val offered = foods.filterNot { it.deleted || it.catalogOnly && it.key in replaced }
+    // Meals logged with an earlier version count for the food as it is now.
+    val now = mutableMapOf<String, String>()
+    offered.forEach { f -> f.former?.forEach { now[it] = f.key } }
+    offered.forEach { now[it.key] = it.key }
     val used =
         if (cat != null) log.filter { it.category == cat }.map { it.portion.food }
         else
             log.map { it.portion.food } +
                 foods.filter { it.recipe && !it.deleted }.flatMap { r -> r.parts.map { it.food } }
-    val counts = used.groupingBy { it }.eachCount()
+    val counts = used.mapNotNull { now[it] }.groupingBy { it }.eachCount()
     val starters =
         if (cat == null) emptyList()
         else if (cat < 2) listOf("cup", "egg", "bowl", "apple", "milk")
         else listOf("gravy", "rice", "plate", "tikka", "bowl")
-    val pool = foods.filterNot { it.deleted }.matched(query)
+    val pool = offered.matched(query)
     if (query.isNotBlank() && filter == 0) return pool
     return when (filter) {
         1 -> {
             val index = pool.associateBy { it.key }
-            recent.mapNotNull { index[it] }
+            log.asReversed().mapNotNull { now[it.portion.food] }.distinct().mapNotNull { index[it] }
         }
         2 -> pool.filter { it.recipe }.asReversed()
         3 -> pool.filter { it.key in favorites }
@@ -122,13 +136,32 @@ fun Diary.breakdown(f: Food, scale: Double) =
         )
     }
 
+/** Marks a food as the one that comes after [earlier], so it keeps that one's place in the lists. */
+private fun Food.after(earlier: Food) = copy(former = (earlier.former.orEmpty() + earlier.key).distinct())
+
+/**
+ * Saves an ingredient that was edited. A new name, picture, or source goes on the saved ingredient itself.
+ * New numbers count from now on: meals of the past keep the old ones.
+ */
+fun Diary.editIngredient(original: Food, version: Food): Diary {
+    require(!original.recipe && !version.recipe && !food(original.key).deleted)
+    val sameNumbers =
+        version.n == original.n && version.units == original.units && version.servings == original.servings
+    // MiraFit names its own starters and the USDA foods, so those become ingredients of one's own.
+    val named = original.key.startsWith("fdc_") || original.note == version.note && original.note == STARTER_NOTE
+    if (!sameNumbers || named) return reviseForFuture(original, version)
+    val changed = original.copy(name = version.name, note = version.note, icon = version.icon)
+    return copy(foods = foods.map { if (it.key == original.key) changed else it }).validate()
+}
+
 /**
  * Refresh active dependent recipes without changing any logged or retained version. An unknown new
  * gram basis cannot be substituted safely; retain that old reference.
  */
-fun Diary.reviseForFuture(original: Food?, version: Food): Diary {
-    if (original == null) return revise(null, version)
-    require(original.recipe && version.recipe)
+fun Diary.reviseForFuture(original: Food?, revised: Food): Diary {
+    if (original == null) return revise(null, revised)
+    require(original.recipe == revised.recipe)
+    val version = revised.after(original)
     val nextVersions = linkedMapOf(original.key to version)
     var next =
         copy(
@@ -146,6 +179,7 @@ fun Diary.reviseForFuture(original: Food?, version: Food): Diary {
                     val unit =
                         when {
                             p.unit in replacement.units -> p.unit
+                            !old.recipe -> return@map p
                             p.unit == old.units.keys.first() -> replacement.units.keys.first()
                             else -> return@map p
                         }
@@ -168,6 +202,7 @@ fun Diary.reviseForFuture(original: Food?, version: Food): Diary {
                             g,
                         )
                         .copy(note = parent.note, icon = parent.icon)
+                        .after(parent)
                 nextVersions[parent.key] = refreshed
                 next =
                     next.copy(
@@ -179,7 +214,7 @@ fun Diary.reviseForFuture(original: Food?, version: Food): Diary {
             }
         }
     nextVersions.keys.reversed().forEach { key ->
-        if (next.foods.any { it.key == key && !it.deleted }) next = next.deleteRecipe(key)
+        if (next.foods.any { it.key == key && !it.deleted }) next = next.deleteFromKitchen(key)
     }
     return next.copy(foods = next.foods.withRecipeWeights()).validate()
 }

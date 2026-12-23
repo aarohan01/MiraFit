@@ -13,111 +13,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
 
+/** Changes a food in the Diary. [food] and [portion] are what it was logged with, or what replaces it. */
 @Composable
-fun Catalog(d: Diary, choose: (Food) -> Unit, create: ((Boolean) -> Unit)? = null) {
-    var search by remember { mutableStateOf("") }
-    var kind by remember { mutableIntStateOf(0) }
-    InlineSearch(search, { search = it }, label = "Find a food or meal")
-    if (search.isBlank())
-        Chips(listOf("All", "Recipes", "Foods", "Favorites", "Recent"), kind) { kind = it }
-    val recent = d.log.asReversed().map { it.portion.food }.distinct()
-    val items =
-        (if (kind == 4) recent.map { d.food(it) } else d.foods.asReversed())
-            .filter {
-                !it.deleted &&
-                    when (kind) {
-                        1 -> it.recipe
-                        2 -> !it.recipe
-                        3 -> it.key in d.favorites
-                        else -> true
-                    }
-            }
-            .matched(search)
-    if (create != null)
-        Liner {
-            TextAction({ create(false) }) { Text("New ingredient") }
-            TextAction({ create(true) }) { Text("Scan label") }
-        }
-    if (search.isNotBlank()) {
-        val groups = sharedFoodSearch(d.foods, search)
-        GroupedFoodResults(groups, search) { f, _ ->
-            CatalogSearchRow(f, { choose(f) }) {
-                EdgeIcon({ choose(f) }, Edge.END, 5.dp) { Icon(Icons.Default.Add, "Choose " + f.name) }
-            }
-        }
-        return
-    }
-    if (items.isEmpty()) Hint("No matches. Try another name or scan the package.")
-    var limit by remember(kind, search) { mutableIntStateOf(60) }
-    val found = items
-    found.take(limit).forEachIndexed { i, f ->
-        Panel {
-            Liner {
-                Column(Modifier.weight(1f).clickable { choose(f) }.padding(vertical = 5.dp)) {
-                    FoodName(f)
-                    val p = f.standard()
-                    val per = p.of(f)
-                    Hint(
-                        p.label() +
-                            "  ·  " +
-                            kcalText(per.kcal) +
-                            "  ·  " +
-                            grams(per.protein) +
-                            " protein"
-                    )
-                }
-                EdgeIcon({ choose(f) }, Edge.END, 5.dp) { Icon(Icons.Default.Add, "Choose " + f.name) }
-            }
-        }
-    }
-    if (found.size > limit) TextAction({ limit += 40 }) { Text("Show more") }
-}
-
-@Composable
-fun Quantity(f: Food, original: Portion?, action: String, submit: (Portion) -> Unit) {
-    PortionEditor(f, original, action, submit)
-}
-
-@Composable
-fun LogForm(
+fun EntryForm(
     d: Diary,
-    date: LocalDate,
-    cat: Int,
-    initial: Food?,
-    defaultPortion: Portion?,
-    edit: Entry?,
-    onSave: (Food, Portion, Int, LocalDate) -> Unit,
+    entry: Entry,
+    food: Food,
+    portion: Portion?,
+    replace: () -> Unit,
+    save: (Food, Portion) -> Unit,
 ) {
-    var food by remember { mutableStateOf(initial) }
-    var category by remember { mutableIntStateOf(cat) }
-    var day by remember { mutableStateOf(date) }
-    if (edit == null) {
-        DateStrip(day) { day = it }
-        Chips(d.categories, category) { category = it }
-    } else {
-        Hint(d.categories[edit.category] + " · " + LocalDate.parse(edit.date).named())
+    Hint(d.categories[entry.category] + " · " + LocalDate.parse(entry.date).named())
+    Panel {
+        PortionEditor(food, portion, "Save entry") { save(food, it) }
+        TextAction(replace) { Text("Replace food") }
     }
-    val f = food
-    if (f == null) Catalog(d, { food = it })
-    else
-        Panel {
-            Quantity(
-                f,
-                (edit?.portion ?: defaultPortion)?.takeIf { it.food == f.key },
-                if (edit == null) "Log portion" else "Save entry",
-            ) {
-                onSave(f, it, category, day)
-            }
-            TextAction({ food = null }) { Text(if (edit == null) "Choose another food" else "Replace food") }
-        }
 }
 
+/**
+ * A new ingredient, a copy of [base], or with [replace] the saved ingredient itself. [submit] receives the
+ * ingredient as it was filled in, under a new key.
+ */
 @Composable
 fun FoodEditor(
     base: Food?,
     scan: Boolean = false,
     existing: List<Food> = emptyList(),
     guard: LeaveGuard? = null,
+    replace: Boolean = false,
     submit: (Food) -> Unit,
 ) {
     val initial = base?.let { parseTitle(it.name) }
@@ -126,18 +49,20 @@ fun FoodEditor(
     var details by remember { mutableStateOf(initial?.traits ?: "") }
     var scanned by remember { mutableStateOf(false) }
     var checked by remember { mutableStateOf(false) }
-    val initialName = initial?.main?.let { it + " copy" }.orEmpty()
+    val initialName = initial?.main?.let { if (replace) it else "$it copy" }.orEmpty()
     var name by remember { mutableStateOf(initialName) }
     var icon by remember { mutableStateOf(base?.icon) }
     var packagePhoto by remember { mutableStateOf<String?>(null) }
-    val forms = remember { ServingForms(base?.servingList().orEmpty()) }
+    val forms = remember { ServingForms(base) }
     val initialForms = remember { forms.all.map { it.content } }
-    var label by remember { mutableStateOf(base?.note ?: "Package label") }
+    val initialLabel = base?.note ?: "Package label"
+    var label by remember { mutableStateOf(initialLabel) }
     guard?.Watch(
         name != initialName ||
             brand != initial?.brand.orEmpty() ||
             details != initial?.traits.orEmpty() ||
             icon != base?.icon ||
+            label != initialLabel ||
             forms.all.map { it.content } != initialForms
     )
     var conflict by remember { mutableStateOf<LabelDraft?>(null) }
@@ -149,11 +74,11 @@ fun FoodEditor(
     }
     // A label is for one amount, so it fills in the one that is open.
     fun newAmount(draft: LabelDraft): UnitAmount? {
-        val open = forms.open
-        return scannedAmount(draft)?.takeIf { !open.known || it != UnitAmount(open.unit, open.amount) }
+        val form = forms.open ?: forms.first
+        return scannedAmount(draft)?.takeIf { !form.known || it != UnitAmount(form.unit, form.amount) }
     }
     fun merge(draft: LabelDraft, replace: Boolean) {
-        val fields = forms.open.fields
+        val fields = forms.forLabel().fields
         val amount = newAmount(draft)
         if (amount != null && replace) {
             forms.scan(amount)
@@ -203,7 +128,8 @@ fun FoodEditor(
             if (draft.title.traits.isNotBlank() && (front || details.isBlank()))
                 details = draft.title.traits
             if (!front) {
-                val fields = forms.open.fields
+                val form = forms.forLabel()
+                val fields = form.fields
                 val hadValues = fields.any { it.isNotBlank() }
                 val differs =
                     draft.nutrients.indices.any { i ->
@@ -211,7 +137,7 @@ fun FoodEditor(
                             fields[i].isNotBlank() &&
                             draft.nutrients[i].toDoubleOrNull() != fields[i].toDoubleOrNull()
                     }
-                if (!hadValues && scannedAmount(draft) == null) forms.open.known = false
+                if (!hadValues && scannedAmount(draft) == null) form.known = false
                 if (hadValues && (newAmount(draft) != null || differs)) conflict = draft else merge(draft, true)
                 scanned = true
                 checked = false
@@ -224,58 +150,57 @@ fun FoodEditor(
         }
         Input("Brand (optional)", brand) { brand = it }
         Input("Details, e.g. raw, skinless", details) { details = it }
+        Input("Source", label) { label = it }
         if (name.isNotBlank()) {
             val t = formatLabel(name, brand, details)
             Text(t.first, fontWeight = FontWeight.Bold)
             if (t.second.isNotBlank()) Hint(t.second)
         }
     }
-    val firstValues = runCatching { forms.first.nutrition(null)?.also { it.check() } }.getOrNull()
-    val closed = forms.all.filter { it !== forms.open }
-    if (closed.isNotEmpty())
+    val firstValues = forms.nutrition(forms.first)
+    val open = forms.open
+    val listed = forms.all.filter { it !== open }
+    if (listed.isNotEmpty())
         Panel {
             Heading("Units")
-            closed.forEachIndexed { i, form ->
+            listed.forEachIndexed { i, form ->
                 if (i > 0) HorizontalDivider()
                 ServingRow(
                     form.label,
                     form.unit,
-                    if (form === forms.first) firstValues else firstValues?.let(form::nutrition),
-                    open = { forms.open = form },
-                    remove = { forms.remove(form) },
+                    forms.nutrition(form),
+                    open = { forms.show(form) },
+                    remove = if (forms.all.size == 1) null else ({ forms.remove(form) }),
                 )
             }
+            if (open == null) TextAction(forms::add) { Text("Add another unit") }
         }
-    Panel {
-        val open = forms.open
-        key(open) {
-            ServingFields(
-                open,
-                forms.free(open),
-                firstValues?.let { Serving(forms.first.unit, forms.first.amount, it) },
-                first = open === forms.first,
-                remove = if (closed.isEmpty()) null else ({ forms.remove(open) }),
-            )
+    if (open != null)
+        Panel {
+            key(open) {
+                ServingFields(
+                    open,
+                    forms.free(open),
+                    firstValues?.let { Serving(forms.first.unit, forms.first.amount, it) },
+                    first = open === forms.first,
+                    follows = if (forms.share(open) == null) null else forms.nutrition(open),
+                    remove = if (listed.isEmpty()) null else ({ forms.remove(open) }),
+                )
+                SecondAction(if (open.added) "Done" else "Add " + open.label, forms.finished, click = forms::done)
+            }
         }
-        Input("Source", label, enter = Enter.CLOSE) { label = it }
-        TextAction(forms::add) { Text("Add another unit") }
-    }
+    val changed = forms.all.map { it.content } != initialForms
     val ready =
         runCatching {
-                require(name.trim().trim('.').isNotBlank() && forms.first.complete)
-                val start =
-                    Food(
-                            name = formatLabel(name, brand, details).stored(),
-                            n = firstValues!!,
-                            units = mapOf(forms.first.unit to forms.first.amount),
-                            note = label,
-                            icon = icon,
-                        )
-                        .withPortions()
-                forms.all
-                    .drop(1)
-                    .fold(start) { food, form -> food.withServing(form.serving(food.n)!!) }
-                    .also { it.check() }
+                require(name.trim().trim('.').isNotBlank())
+                val stored = formatLabel(name, brand, details).stored()
+                // Values that nobody touched stay exactly as they are.
+                if (replace && !changed) base!!.copy(key = id(), name = stored, note = label, icon = icon)
+                else {
+                    // Numbers typed over a USDA food are no longer USDA's.
+                    val edited = replace && label == initialLabel && base!!.key.startsWith("fdc_")
+                    forms.food(stored, if (edited) "$label · edited" else label, icon)
+                }
             }
             .getOrNull()
     if (scanned)
@@ -285,8 +210,9 @@ fun FoodEditor(
         }
     val missing = buildList {
         if (name.trim().trim('.').isBlank()) add("a name")
-        forms.all.forEachIndexed { i, form ->
-            val of = if (forms.all.size == 1) "" else " for " + form.label
+        forms.kept.forEachIndexed { i, form ->
+            if (forms.share(form) != null) return@forEachIndexed
+            val of = if (forms.kept.size == 1) "" else " for " + form.label
             if (form.unit.isEmpty()) add("a name for your own unit")
             else if (!form.complete) add("an amount" + if (of.isEmpty()) "" else " of " + displayUnit(form.unit))
             // The other values of a later amount are worked out from the first.
@@ -299,6 +225,16 @@ fun FoodEditor(
         missing.isNotEmpty() -> Hint("Still needed: " + missing.joinToString() + ".")
         ready == null -> Hint("Check the numbers and units. A unit can be listed only once.")
         scanned && !checked -> Hint("Tick the box once you have checked the label.")
+    }
+    if (replace) {
+        val recipes = existing.filter { r -> !r.deleted && r.parts.any { it.food == base!!.key } }
+        val left = recipes.filter { r -> ready != null && r.parts.any { it.food == base!!.key && it.unit !in ready.units } }
+        Hint(
+            "Meals you already logged keep their numbers." +
+                if (recipes.isEmpty()) "" else " Recipes with this ingredient use the new ones from now on."
+        )
+        if (left.isNotEmpty())
+            Hint("These count it in a unit that is gone now, so they keep the old ones: " + left.joinToString { it.name } + ".")
     }
     var duplicate by remember { mutableStateOf<Food?>(null) }
     duplicate?.let { old ->
@@ -331,7 +267,8 @@ fun FoodEditor(
     Action("Save ingredient", ready != null && (!scanned || checked)) {
         val f = ready!!
         val old =
-            existing.firstOrNull { !it.deleted && !it.recipe && tokens(it.name) == tokens(f.name) }
+            if (replace) null
+            else existing.firstOrNull { !it.deleted && !it.recipe && tokens(it.name) == tokens(f.name) }
         if (old != null) duplicate = old else submit(f)
     }
 }

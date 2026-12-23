@@ -139,6 +139,7 @@ fun CatalogSearchRow(f: Food, choose: (() -> Unit)?, action: @Composable () -> U
                 Liner {
                     Artwork(f)
                     Identity(Modifier.weight(1f))
+                    RecipeMark(f)
                 }
                 Liner {
                     Spacer(Modifier.weight(1f))
@@ -149,6 +150,7 @@ fun CatalogSearchRow(f: Food, choose: (() -> Unit)?, action: @Composable () -> U
             Liner {
                 Artwork(f)
                 Identity(Modifier.weight(1f))
+                RecipeMark(f)
                 action()
             }
     }

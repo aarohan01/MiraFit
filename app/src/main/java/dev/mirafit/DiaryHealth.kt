@@ -50,8 +50,7 @@ internal fun HealthTimeline.forDay(
 ): HealthSample? {
     val live = samples[metric]?.firstOrNull { it.day == day }
     val local = diary.health[day.toString()]?.let { savedHealthSample(it, metric, day) }
-    return if (metric in setOf(HealthMetric.WEIGHT, HealthMetric.SLEEP) && local?.source == "Manual")
-        local else live ?: local
+    return chosenSample(local, live)
 }
 
 internal data class BurnShare(

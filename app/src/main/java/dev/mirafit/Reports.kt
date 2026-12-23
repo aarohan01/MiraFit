@@ -150,34 +150,60 @@ private val nutritionMetrics = setOf(HealthMetric.TOTAL)
 internal fun ReportSections(section: Int, choose: (Int) -> Unit) =
     Chips(listOf("Trends", "Nutrition"), section, flat = true, action = choose)
 
+/** Where Reports was left. It opens there again until the app is closed. */
+@Stable
+class ReportPlace {
+    var section by mutableIntStateOf(0)
+    internal var period by mutableStateOf(ReportPeriod.THREE_MONTHS)
+
+    /** The day whose dates are shown, or null for today, whichever day that is by then. */
+    internal var day by mutableStateOf<LocalDate?>(null)
+    internal var custom by mutableStateOf<Pair<LocalDate, LocalDate>?>(null)
+    internal var macro by mutableIntStateOf(0)
+    internal val switches = ChartSwitches()
+
+    /** The section that the page was last scrolled in. */
+    internal var scrolled = 0
+
+    /** The week of [day] in Trends, for the Diary's Activity card. */
+    fun openWeek(day: LocalDate, today: LocalDate) {
+        section = 0
+        period = ReportPeriod.WEEK
+        this.day = day.takeIf { it < today }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Reports(
     d: Diary,
-    initial: LocalDate,
     today: LocalDate,
     save: (Diary) -> Unit,
     openHealth: () -> Unit,
     scroll: ScrollState,
-    section: Int,
-    fromActivity: Boolean = false,
+    place: ReportPlace,
 ) {
     val style = d.reportDateStyle
-    // The Reports tab opens on today. The Diary's Activity heading opens the day it was showing.
-    var base by remember { mutableStateOf(if (fromActivity) minOf(initial, today) else today) }
+    val section = place.section
+    var base by remember { mutableStateOf(place.day ?: today) }
     var returns by remember { mutableIntStateOf(0) }
-    var period by remember { mutableStateOf(if (fromActivity) ReportPeriod.WEEK else ReportPeriod.THREE_MONTHS) }
-    var custom by remember { mutableStateOf(base.minusDays(29) to base) }
+    var period by place::period
+    var macro by place::macro
+    val custom = place.custom ?: (base.minusDays(29) to base)
     var picking by remember { mutableStateOf(false) }
-    var macro by remember { mutableIntStateOf(0) }
-    val switches = remember { ChartSwitches() }
+    val switches = place.switches
     val weightEdit = remember(section) { mutableStateOf<LocalDate?>(null) }
     val pages = remember(period, style, base, today, custom) { ReportPages(period, style, base, today, custom) }
     val pager = remember(pages, returns) { PagerState(pages.first) { pages.count } }
     val health = rememberHealthPages()
     val scope = rememberCoroutineScope()
     val slide = LocalMotion.current.value == Motion.SUBTLE
-    LaunchedEffect(section) { scroll.scrollTo(0) }
+    LaunchedEffect(section) {
+        if (section != place.scrolled) scroll.scrollTo(0)
+        place.scrolled = section
+    }
+    val shownDay by rememberUpdatedState { pages.day(pager.currentPage).takeIf { it < today } }
+    DisposableEffect(place) { onDispose { if (place.period != ReportPeriod.CUSTOM) place.day = shownDay() } }
     val (start, end) = pages.dates(pager.currentPage)
     val turn: (Boolean) -> Unit = { earlier ->
         val page = pager.targetPage + if (earlier) -1 else 1
@@ -264,7 +290,7 @@ fun Reports(
         }
         if (picking) {
             ReportDateDialog(custom, today, { picking = false }) { first, last ->
-                custom = first to last
+                place.custom = first to last
                 period = ReportPeriod.CUSTOM
                 picking = false
             }
@@ -393,12 +419,9 @@ internal fun reportHealthSeries(
         .filter { it in start..end }
         .sorted()
         .mapNotNull { date ->
-            val local = saved[date]
-            val sample =
-                if (metric in setOf(HealthMetric.WEIGHT, HealthMetric.SLEEP) && local?.source == "Manual") local
-                else live[date] ?: local
-            sample?.let {
-                val running = metric in setOf(HealthMetric.STEPS, HealthMetric.ACTIVE, HealthMetric.TOTAL)
+            chosenSample(saved[date], live[date])?.let {
+                val running =
+                    it.source != TYPED && metric in setOf(HealthMetric.STEPS, HealthMetric.ACTIVE, HealthMetric.TOTAL)
                 ChartValue(date, it.value, it.source, note = SO_FAR.takeIf { running && date == LocalDate.now() })
             }
         }

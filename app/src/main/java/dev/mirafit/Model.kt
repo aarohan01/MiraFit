@@ -145,6 +145,9 @@ data class Serving(val unit: String = "", val amount: Double = 0.0, val n: Nutri
         if (other == unit) amount else equalAmount(mapOf(unit to amount), other) ?: error("Not a unit of one kind")
 }
 
+/** The source of the foods that MiraFit starts with. */
+internal const val STARTER_NOTE = "Estimate • check package"
+
 data class Food(
     val key: String = id(),
     val name: String,
@@ -152,7 +155,7 @@ data class Food(
     // How much of each unit goes with [n]. For the units in [servings] this only leads to a weight.
     val units: Map<String, Double>,
     val parts: List<Portion> = emptyList(),
-    val note: String = "Estimate • check package",
+    val note: String = STARTER_NOTE,
     // Gson maps absent primitive flags in 0.1.0 diaries to false.
     val deleted: Boolean = false,
     // A USDA reference used in the diary or a recipe can exist without a Kitchen listing.
@@ -161,6 +164,8 @@ data class Food(
     val icon: String? = null,
     // Nutrition typed for units that [n] was not given for. Absent on older diaries.
     val servings: List<Serving>? = null,
+    // Keys of the versions before this one, which past meals still use. Absent on foods that were never edited.
+    val former: List<String>? = null,
 ) {
     val recipe
         get() = parts.isNotEmpty()
@@ -250,6 +255,15 @@ data class Diary(
         get() = fiberGoal ?: 30.0
 
     fun food(key: String) = foods.first { it.key == key }
+
+    /** The food that new meals use for [key], which can be a later version of it. */
+    fun latest(key: String): Food? =
+        foods.firstOrNull { it.key == key && !it.deleted && !it.catalogOnly }
+            ?: foods.lastOrNull { !it.deleted && key in it.former.orEmpty() }
+
+    /** The same amount of the food as it is now. A unit that the food no longer has keeps the earlier version. */
+    fun latest(p: Portion): Portion =
+        latest(p.food)?.takeIf { it.key != p.food && p.unit in it.units }?.let { p.copy(food = it.key) } ?: p
 
     fun calc(p: Portion) = p.of(food(p.food))
 

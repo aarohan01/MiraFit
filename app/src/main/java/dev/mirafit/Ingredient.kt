@@ -99,6 +99,21 @@ fun FoodName(f: Food, modifier: Modifier = Modifier, size: Int = 15) {
     }
 }
 
+/** Says at the right end of a row that this food is a recipe. An ingredient has nothing there. */
+@Composable
+fun RecipeMark(f: Food, modifier: Modifier = Modifier) {
+    if (f.recipe)
+        Text(
+            "Recipe",
+            modifier,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
+}
+
 val namedMilk =
     listOf(
         Food(
@@ -130,8 +145,8 @@ fun Diary.catalogUpdate(): Diary {
         foods.map { f ->
             if (f.recipe || f.deleted) f
             // Kept only for the coffee recipe and meals that already use it.
-            else if (f.key == "skim" && f.note == "Estimate • check package") f.copy(deleted = true)
-            else if (f.note == "Estimate • check package")
+            else if (f.key == "skim" && f.note == STARTER_NOTE) f.copy(deleted = true)
+            else if (f.note == STARTER_NOTE)
                 f.copy(name = starterNames[f.key] ?: parseTitle(f.name).stored())
             else if (f.key.startsWith("fdc_") && " • " !in f.name && !f.name.endsWith("."))
                 f.copy(name = usdaTitle(f.name).stored())
@@ -386,6 +401,9 @@ fun List<Food>.matched(q: String) = if (q.isBlank()) this else rankFoods(map(::S
 private object OfflineFoods {
     @Volatile var rows: List<SearchRow>? = null
 
+    /** The last search, so coming back to it finds its results at once. */
+    @Volatile var last: Pair<String, List<Food>>? = null
+
     fun load(c: android.content.Context) =
         rows
             ?: synchronized(this) {
@@ -404,10 +422,12 @@ fun offlineMatches(query: String, active: Boolean): List<Food>? {
     if (!active || tokens(query).isEmpty()) return emptyList()
     val results =
         key(query) {
-            produceState<List<Food>?>(null, query) {
+            produceState(OfflineFoods.last?.takeIf { it.first == query }?.second, query) {
+                if (value != null) return@produceState
                 delay(130)
                 value =
                     withContext(Dispatchers.Default) { rankFoods(OfflineFoods.load(ctx), query) }
+                        .also { OfflineFoods.last = query to it }
             }
         }
     return results.value

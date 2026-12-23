@@ -16,8 +16,51 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlin.math.*
 
+/** Where Kitchen was left. Coming back from a food's page or another tab finds it like that again. */
+@Stable
+class KitchenPlace {
+    var section by mutableIntStateOf(0)
+        private set
+
+    var search by mutableStateOf("")
+    var usda by mutableStateOf("")
+    var limit by mutableIntStateOf(PAGE)
+        private set
+
+    val scroll = ScrollState(0)
+
+    /** The list that [scroll] belongs to. */
+    private var listed: Any = listOf(0, "", "")
+
+    fun open(next: Int) {
+        section = next
+        search = ""
+    }
+
+    fun more() {
+        limit += PAGE
+    }
+
+    /** Another list starts at its top. */
+    @Composable
+    fun Watch() {
+        LaunchedEffect(section, search, usda) {
+            val list = listOf(section, search, usda)
+            if (list == listed) return@LaunchedEffect
+            listed = list
+            limit = PAGE
+            scroll.scrollTo(0)
+        }
+    }
+
+    private companion object {
+        const val PAGE = 40
+    }
+}
+
+/** The three dots of a food in Kitchen, with the same choices for recipes and ingredients. */
 @Composable
-private fun RecipeActions(recipe: Food, edit: (Food, Boolean) -> Unit, delete: () -> Unit) {
+private fun FoodActions(recipe: Food, edit: (Food, Boolean) -> Unit, delete: () -> Unit) {
     var expanded by remember(recipe.key) { mutableStateOf(false) }
     Box {
         IconButton({ expanded = true }, Modifier.size(36.dp, 44.dp)) {
@@ -31,13 +74,12 @@ private fun RecipeActions(recipe: Food, edit: (Food, Boolean) -> Unit, delete: (
     }
 }
 
-/** The heart and the recipe menu. [align] keeps hearts in one column when recipes and foods mix. */
+/** The heart and the menu. */
 @Composable
 private fun KitchenActions(
     d: Diary,
     f: Food,
     save: (Diary) -> Unit,
-    align: Boolean,
     edit: (Food, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -52,8 +94,7 @@ private fun KitchenActions(
                 if (favorite) c.primary else c.onSurfaceVariant,
             )
         }
-        if (f.recipe) RecipeActions(f, edit) { save(d.deleteRecipe(f.key)) }
-        else if (align) Spacer(Modifier.width(36.dp))
+        FoodActions(f, edit) { save(d.deleteFromKitchen(f.key)) }
     }
 }
 
@@ -63,13 +104,14 @@ fun Kitchen(
     save: (Diary) -> Unit,
     view: (Food) -> Unit,
     create: (Boolean) -> Unit,
-    editRecipe: (Food, Boolean) -> Unit,
-    initialSection: Int = 0,
+    edit: (Food, Boolean) -> Unit,
+    place: KitchenPlace,
     keyboardVisible: Boolean = false,
     continueDraft: (UnsavedRecipe) -> Unit = {},
 ) {
-    var section by remember { mutableIntStateOf(initialSection) }
-    var search by remember { mutableStateOf("") }
+    val section = place.section
+    val search = place.search
+    place.Watch()
     val global = search.isNotBlank() && section != 3
     val notice = remember { RemovalNotice() }
     notice.Watch()
@@ -82,35 +124,28 @@ fun Kitchen(
                 listOf("Recipes", "Foods", "Favorites", "USDA search"),
                 if (global) -1 else section,
                 flat = true,
-            ) {
-                section = it
-                search = ""
-            }
+                action = place::open,
+            )
         if (section == 3) {
-            Lookup(d, save, view)
+            Lookup(d, place, save, view)
             return@Column
         }
-        InlineSearch(search, { search = it }, label = "Search your kitchen")
-        val scroll = rememberScrollState()
-        LaunchedEffect(search, section) { scroll.scrollTo(0) }
+        InlineSearch(search, { place.search = it }, label = "Search your kitchen")
         Column(
             Modifier.weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(scroll)
+                .verticalScroll(place.scroll)
                 .semantics { testTag = "kitchen results" }
                 .padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (global) {
                 val groups = sharedFoodSearch(d.foods, search)
-                val mixed = groups.saved.any { it.recipe }
                 GroupedFoodResults(groups, search) { f, saved ->
                     if (saved) {
                         SwipeRow(remove = { save(d.deleteFromKitchen(f.key)) }) {
                             CatalogSearchRow(f, { view(f) }) {
-                                // The dots have more empty space around them than the heart.
-                                val inset = if (mixed) 16.dp else 12.dp
-                                KitchenActions(d, f, save, mixed, editRecipe, Modifier.overhang(Edge.END, inset))
+                                KitchenActions(d, f, save, edit, Modifier.overhang(Edge.END, 16.dp))
                             }
                         }
                     } else {
@@ -135,21 +170,14 @@ fun Kitchen(
                         }
                         .matched(search)
                 }
-            val mixed = results.any { it.recipe }
             if (section == 0) UnsavedRecipes(d, notice, continueDraft)
             if (results.isEmpty()) Hint("No matching items")
-            var limit by remember(section, search) { mutableIntStateOf(40) }
-            results.take(limit).forEach { f ->
+            results.take(place.limit).forEach { f ->
                 key(f.key) {
                     SwipeRow(remove = { save(d.deleteFromKitchen(f.key)) }) {
                         Row(
-                            // The dots have more empty space around them than the heart.
-                            Modifier.padding(
-                                start = 16.dp,
-                                end = if (mixed) 0.dp else 4.dp,
-                                top = 9.dp,
-                                bottom = 9.dp,
-                            ),
+                            // The dots have empty space of their own at the end.
+                            Modifier.padding(start = 16.dp, top = 9.dp, bottom = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(
@@ -185,12 +213,12 @@ fun Kitchen(
                             }
                             // The same gap on both sides of the heart.
                             if (f.recipe) Spacer(Modifier.width(14.dp))
-                            KitchenActions(d, f, save, mixed, editRecipe)
+                            KitchenActions(d, f, save, edit)
                         }
                     }
                 }
             }
-            if (results.size > limit) TextAction({ limit += 40 }) { Text("Show more") }
+            if (results.size > place.limit) TextAction(place::more) { Text("Show more") }
         }
         if (notice.showing) notice.Host()
     }
@@ -297,7 +325,7 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
 fun Detail(
     d: Diary,
     f: Food,
-    log: (Portion) -> Unit,
+    log: () -> Unit,
     edit: (Boolean) -> Unit,
     remove: (() -> Unit)?,
     icon: ((String?) -> Unit)? = null,
@@ -313,14 +341,20 @@ fun Detail(
         Box(Modifier.weight(1f)) { FoodName(f, size = 22) }
     }
     Panel {
-        Hint(
-            "Nutrition for " + p.label() +
-                (p.gramsOf(f)?.takeIf { p.unit != "g" }?.let {
-                    // The weight of a unit with nutrition of its own is worked out from calories.
-                    if (f.servings == null) " · " + it.shown() + " g" else " · about " + whole(it) + " g"
-                } ?: "")
-        )
-        Heading(kcalText(n.kcal))
+        Liner {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Hint(
+                    "Nutrition for " + p.label() +
+                        (p.gramsOf(f)?.takeIf { p.unit != "g" }?.let {
+                            // The weight of a unit with nutrition of its own is worked out from calories.
+                            if (f.servings == null) " · " + it.shown() + " g" else " · about " + whole(it) + " g"
+                        } ?: "")
+                )
+                Heading(kcalText(n.kcal))
+            }
+            // A recipe is edited at its ingredients. Foods that are not in Kitchen can only be copied.
+            if (!f.recipe && remove != null) TextAction({ edit(false) }, edge = Edge.END) { Text("Edit") }
+        }
         val amounts = n.text().amounts.map { (nutrient, amount) -> nutrient.title to amount }
         // Two columns, or one when large text would break them.
         val columns = if (LocalDensity.current.fontScale > 1.2f) 1 else 2
@@ -330,7 +364,7 @@ fun Detail(
             }
         }
     }
-    Action("Log portion") { log(p) }
+    Action("Log portion", click = log)
     if (f.recipe) {
         Liner {
             Column(Modifier.weight(1f)) {

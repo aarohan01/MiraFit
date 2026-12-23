@@ -170,6 +170,7 @@ internal fun Daily(
     removeEntry: (Entry) -> Unit,
     transferEntry: (Entry, Boolean) -> Unit,
     healthSetup: HealthSetup? = null,
+    note: @Composable () -> Unit = {},
     open: (Int, Entry?) -> Unit,
 ) {
     val today = date.toString()
@@ -179,6 +180,7 @@ internal fun Daily(
     repeat?.let { category ->
         RepeatMealsDialog(d, date, category, { repeat = null }, save)
     }
+    if (date == now.toLocalDate()) note()
     Overview(d, entries.map { it.n })
     DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup)
     Liner {
@@ -255,13 +257,14 @@ internal fun Daily(
                                             ) {
                                                 val f = d.food(e.portion.food)
                                                 Artwork(f)
-                                                Column {
+                                                Column(Modifier.weight(1f)) {
                                                     FoodName(f)
                                                     Hint(
                                                         e.portion.label() +
                                                             " · " + kcalText(e.n.kcal)
                                                     )
                                                 }
+                                                RecipeMark(f)
                                             }
                                             Box {
                                                 var menu by remember { mutableStateOf(false) }
@@ -419,6 +422,7 @@ internal fun EntryDestination(
                     FoodName(food)
                     Hint(entry.portion.label() + " · " + kcalText(entry.n.kcal))
                 }
+                RecipeMark(food)
             }
             Column {
                 HorizontalDivider(color = c.outlineVariant)

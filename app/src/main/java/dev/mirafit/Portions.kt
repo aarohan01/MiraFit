@@ -155,11 +155,11 @@ internal fun Food.offered(p: Portion): Portion =
 fun Diary.suggestedPortion(f: Food, category: Int? = null): Portion =
     log.asReversed()
         .firstOrNull {
-            it.portion.food == f.key &&
+            (it.portion.food == f.key || it.portion.food in f.former.orEmpty()) &&
                 (category == null || it.category == category) &&
                 it.portion.unit in f.units
         }
-        ?.let { f.offered(it.portion) } ?: f.standard()
+        ?.let { f.offered(it.portion.copy(food = f.key)) } ?: f.standard()
 
 fun precise(v: Double) = String.format(Locale.US, "%.8f", v).trimEnd('0').trimEnd('.')
 
@@ -384,7 +384,10 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
         p = p.copy(amount = cur.amount)
         editAmount = false
     }
-    FoodName(f, size = 20)
+    Liner {
+        Box(Modifier.weight(1f)) { FoodName(f, size = 20) }
+        RecipeMark(f)
+    }
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -490,6 +493,18 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
     }
 }
 
+/** Puts the word for a recipe right above its amount, in line with the food's name and calories. */
+@Composable
+fun MarkedPortion(f: Food, chip: @Composable () -> Unit) {
+    if (!f.recipe) chip()
+    else
+        Column(horizontalAlignment = Alignment.End) {
+            RecipeMark(f, Modifier.padding(end = 10.dp))
+            // Only the chip's text takes up space. Its touch area reaches over the word and below the row.
+            Box(Modifier.overhang(Edge.END, 0.dp, 12.dp)) { chip() }
+        }
+}
+
 @Composable
 fun FoodSearchRow(
     f: Food,
@@ -537,6 +552,7 @@ fun FoodSearchRow(
                 Liner {
                     Artwork(f)
                     Identity(Modifier.weight(1f))
+                    RecipeMark(f)
                 }
                 Liner {
                     Spacer(Modifier.weight(1f))
@@ -548,7 +564,7 @@ fun FoodSearchRow(
             Liner {
                 Artwork(f)
                 Identity(Modifier.weight(1f))
-                PortionChip(p, f, muted = true, click = choose)
+                MarkedPortion(f) { PortionChip(p, f, muted = true, click = choose) }
                 AddButton()
             }
         }

@@ -282,6 +282,13 @@ internal fun savedHealthSample(
     return HealthSample(value, day, source)
 }
 
+/** The reading of a day: what was typed for it, then what is synced now, then what was imported. */
+internal fun chosenSample(saved: HealthSample?, synced: HealthSample?): HealthSample? =
+    if (saved?.source == TYPED) saved else synced ?: saved
+
+/** The source of readings that were typed by hand. */
+internal const val TYPED = "Manual"
+
 internal fun HealthTimeline.missing(metric: HealthMetric): String =
     when {
         !access.available -> "Health Connect unavailable"
@@ -327,6 +334,7 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
         }
     }
     Panel {
+        Heading("Health Connect")
         Column {
             Text(access.label, fontWeight = FontWeight.Bold)
             recent.checkedAt?.takeIf { it > LocalDateTime.MIN }?.let { Hint("Last synced " + it.shown()) }

@@ -82,18 +82,60 @@ fun MealChoice(d: Diary, cat: Int, select: (Int) -> Unit, modifier: Modifier = M
     }
 }
 
+/** What the lists of foods show while nothing is searched, in the order of [Diary.suggestions]. */
+private val foodLists = listOf("Frequent", "Recent", "Recipes", "Favorites")
+
+@Composable
+private fun SuggestedFoods(foods: List<Food>, list: Any, row: @Composable (Food) -> Unit) {
+    var limit by remember(list) { mutableIntStateOf(30) }
+    if (foods.isEmpty()) return
+    Panel {
+        foods.take(limit).forEachIndexed { i, f ->
+            if (i > 0) HorizontalDivider()
+            key(f.key) { row(f) }
+        }
+    }
+    if (foods.size > limit) TextAction({ limit += 30 }) { Text("Show more") }
+}
+
+/** Chooses another food for a meal in the Diary, with the same lists and search as Add food. */
+@Composable
+fun ReplaceFood(d: Diary, category: Int, current: Food, choose: (Food) -> Unit) {
+    var find by remember { mutableStateOf("") }
+    var kind by remember { mutableIntStateOf(0) }
+    @Composable
+    fun Row(f: Food, related: Boolean = false) =
+        FoodSearchRow(f, d.suggestedPortion(f, category), { choose(f) }, { choose(f) }, related = related)
+    Hint("Instead of " + parseTitle(current.name).main)
+    InlineSearch(find, { find = it }, Modifier.fillMaxWidth())
+    val groups = sharedFoodSearch(d.foods, find)
+    if (find.isNotBlank())
+        GroupedFoodResults(groups, find) { f, _ -> Row(f, SearchRow(f).related(tokens(find))) }
+    else {
+        Chips(foodLists, kind, flat = true) { kind = it }
+        val foods = remember(d, category, kind) { d.suggestions(category, "", kind).filter { it.key != current.key } }
+        SuggestedFoods(foods, kind) { Row(it) }
+    }
+}
+
+/** Logs foods for a day and a meal. It can open with one food already selected, as from its page in Kitchen. */
 @Composable
 fun AddSheet(
     original: Diary,
     date: LocalDate,
+    today: LocalDate,
     initial: Int,
     quickStart: Boolean,
+    start: Food?,
     close: () -> Unit,
     persist: (Food, () -> Unit) -> Unit,
-    repeated: (Diary) -> Unit,
-    done: (Diary) -> Unit,
+    repeated: (Diary, LocalDate) -> Unit,
+    done: (Diary, LocalDate) -> Unit,
 ) {
     var category by remember { mutableIntStateOf(initial) }
+    var day by remember { mutableStateOf(date) }
+    var calendar by remember { mutableStateOf(false) }
+    if (calendar) DayCalendar(day, maxOf(today, date), { calendar = false }) { day = it }
     var quick by remember { mutableStateOf(quickStart) }
     var label by remember { mutableStateOf("") }
     var calories by remember { mutableStateOf("") }
@@ -101,8 +143,13 @@ fun AddSheet(
     var find by remember { mutableStateOf("") }
     var kind by remember { mutableIntStateOf(0) }
     var nested by remember { mutableIntStateOf(0) }
-    val selected = remember { mutableStateMapOf<String, Portion>() }
-    val extras = remember { mutableStateMapOf<String, Food>() }
+    val opened = remember { start?.let { mapOf(it.key to original.suggestedPortion(it, initial)) }.orEmpty() }
+    val selected = remember { mutableStateMapOf<String, Portion>().apply { putAll(opened) } }
+    val extras = remember {
+        mutableStateMapOf<String, Food>().apply {
+            if (start != null && original.foods.none { it.key == start.key }) put(start.key, start)
+        }
+    }
     var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
     val notice = remember { RemovalNotice() }
     notice.Watch()
@@ -113,11 +160,11 @@ fun AddSheet(
     val parts = selected.values.toList()
     val d = original.include(extras.values, parts)
     val total = runCatching { parts.map { d.calc(it) }.total() }.getOrNull()
-    val current = d.log.filter { it.date == date.toString() }.map { it.n }.total()
-    val priorMeals = d.log.filter { it.date == date.minusDays(1).toString() }
+    val current = d.log.filter { it.date == day.toString() }.map { it.n }.total()
+    val priorMeals = d.log.filter { it.date == day.minusDays(1).toString() }
     val prev = priorMeals.filter { it.category == category }
     var repeatAll by remember { mutableStateOf(false) }
-    if (repeatAll) RepeatMealsDialog(original, date, null, { repeatAll = false }, repeated)
+    if (repeatAll) RepeatMealsDialog(original, day, null, { repeatAll = false }) { repeated(it, day) }
     val energy = calories.toDoubleOrNull()
     val pro = protein.toDoubleOrNull()
     val valid =
@@ -129,10 +176,11 @@ fun AddSheet(
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val guard = remember { LeaveGuard() }
     guard.Watch(
-        parts.isNotEmpty() || listOf(label, calories, protein).any { it.isNotBlank() }
+        selected.toMap() != opened || listOf(label, calories, protein).any { it.isNotBlank() }
     )
     guard.Question(
-        if (parts.isEmpty()) "What you typed in Quick add has not been logged."
+        if (listOf(label, calories, protein).any { it.isNotBlank() })
+            "What you typed in Quick add has not been logged."
         else "The selected foods have not been logged."
     )
     val ingredientGuard = remember { LeaveGuard() }
@@ -159,7 +207,7 @@ fun AddSheet(
                     if (nested == 0 && editing == null)
                         if (quick)
                             Action("Add to diary", valid) {
-                                done(d.quick(date, category, label, energy!!, pro))
+                                done(d.quick(day, category, label, energy!!, pro), day)
                             }
                         else {
                             if (parts.isNotEmpty() && total != null)
@@ -188,7 +236,7 @@ fun AddSheet(
                                 },
                                 parts.isNotEmpty() && total != null,
                             ) {
-                                done(d.addMeal(date, category, parts))
+                                done(d.addMeal(day, category, parts), day)
                             }
                             // Keep the selected calories visible beside the action even for one
                             // item.
@@ -199,6 +247,11 @@ fun AddSheet(
             if (nested == 0 && editing == null) {
                 Spacer(Modifier.height(8.dp))
                 if (!keyboardVisible || quick) {
+                    @Composable
+                    fun Day() =
+                        TextAction({ calendar = true }, edge = null, padding = PaddingValues(horizontal = 8.dp)) {
+                            Text(day.format(DateTimeFormatter.ofPattern("MMM d")))
+                        }
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val compact =
                             maxWidth < 310.dp ||
@@ -208,7 +261,7 @@ fun AddSheet(
                             Column {
                                 Liner {
                                     MealChoice(d, category, { category = it }, Modifier.weight(1f))
-                                    Hint(date.format(DateTimeFormatter.ofPattern("MMM d")))
+                                    Day()
                                 }
                                 if (parts.isEmpty())
                                     TextAction({ quick = !quick }) {
@@ -218,7 +271,7 @@ fun AddSheet(
                         } else {
                             Liner {
                                 MealChoice(d, category, { category = it }, Modifier.weight(1f))
-                                Hint(date.format(DateTimeFormatter.ofPattern("MMM d")))
+                                Day()
                                 if (parts.isEmpty())
                                     TextAction({ quick = !quick }, edge = Edge.END) {
                                         Text(if (quick) "Foods" else "Quick add")
@@ -280,14 +333,11 @@ fun AddSheet(
             val groups = sharedFoodSearch(d.foods, find)
             val local = remember(d, category, kind) { d.suggestions(category, "", kind) }
             if (prev.isNotEmpty() && parts.isEmpty() && find.isBlank())
-                TextAction({ repeated(d.repeat(date, category)) }) {
+                TextAction({ repeated(d.repeat(day, category), day) }) {
                     Text("Repeat yesterday’s meal · " + itemCount(prev.size))
                 }
             if (find.isBlank())
-                Chips(listOf("Frequent", "Recent", "Recipes", "Favorites"), kind, flat = true) {
-                    kind = it
-                }
-            var limit by remember(category, find, kind) { mutableIntStateOf(30) }
+                Chips(foodLists, kind, flat = true) { kind = it }
             if (find.isNotBlank() && groups.empty && !groups.loading) {
                 Liner {
                     TextAction({ nested = 1 }) { Text("New ingredient") }
@@ -301,7 +351,7 @@ fun AddSheet(
                         if (i > 0) HorizontalDivider()
                         val f = d.food(p.food)
                         key(f.key) {
-                            SwipeRow(remove = { remove(f) }) {
+                            SwipeRow({ remove(f) }, "Remove") {
                                 FoodSearchRow(f, p, { editing = f to p }, { selected.remove(f.key) }, true)
                             }
                         }
@@ -321,16 +371,10 @@ fun AddSheet(
                     )
                 }
             } else {
-                val available = local.filter { it.key !in selected }
-                if (available.isNotEmpty())
-                    Panel {
-                        available.take(limit).forEachIndexed { i, f ->
-                            if (i > 0) HorizontalDivider()
-                            val p = d.suggestedPortion(f, category)
-                            FoodSearchRow(f, p, { editing = f to p }, { select(f, p) })
-                        }
-                    }
-                if (available.size > limit) TextAction({ limit += 30 }) { Text("Show more") }
+                SuggestedFoods(local.filter { it.key !in selected }, category to kind) { f ->
+                    val p = d.suggestedPortion(f, category)
+                    FoodSearchRow(f, p, { editing = f to p }, { select(f, p) })
+                }
             }
             if (parts.isNotEmpty() && total != null) {
                 Panel {

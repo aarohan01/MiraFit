@@ -33,6 +33,10 @@ data class RecipeDraft(
 fun draftKey(base: Food?, replace: Boolean) =
     (base?.key ?: "new") + if (base != null && !replace) "-copy" else ""
 
+/** Where changes to [base] may wait from before it became this version, newest first. */
+private fun formerDraftKeys(base: Food?, replace: Boolean) =
+    base?.former.orEmpty().asReversed().map { it + if (replace) "" else "-copy" }
+
 fun draftPrefs(c: Context) = c.getSharedPreferences("recipe-drafts", Context.MODE_PRIVATE)
 
 fun readDraft(c: Context, key: String, d: Diary): RecipeDraft? =
@@ -42,7 +46,8 @@ fun readDraft(c: Context, key: String, d: Diary): RecipeDraft? =
                     ?: return null
             val included = d.include(draft.foods, draft.parts)
             draft.parts.forEach { included.calc(it) }
-            draft
+            // An ingredient that was edited since then counts as it is now.
+            draft.copy(parts = draft.parts.map { d.latest(it) })
         }
         .getOrNull()
 
@@ -72,21 +77,23 @@ private fun RecipeDraft.differsFrom(start: RecipeDraft) =
     name != start.name || weight != start.weight || parts != start.parts || icon != start.icon
 
 /** Recipe changes that were left without saving. [base] is null for a new recipe. */
-data class UnsavedRecipe(val base: Food?, val replace: Boolean, val draft: RecipeDraft) {
+data class UnsavedRecipe(
+    val base: Food?,
+    val replace: Boolean,
+    val draft: RecipeDraft,
     /** Where the draft is kept. */
-    val key
-        get() = draftKey(base, replace)
-}
+    val key: String,
+)
 
 fun unsavedRecipes(c: Context, d: Diary): List<UnsavedRecipe> =
     draftPrefs(c).all.keys.sorted().mapNotNull { key ->
         val replace = !key.endsWith("-copy")
         val base =
             if (key == "new") null
-            else d.foods.firstOrNull { it.key == key.removeSuffix("-copy") && !it.deleted } ?: return@mapNotNull null
+            else d.latest(key.removeSuffix("-copy")) ?: return@mapNotNull null
         readDraft(c, key, d)
             ?.takeIf { it.differsFrom(startingDraft(base, replace)) }
-            ?.let { UnsavedRecipe(base, replace && base != null, it) }
+            ?.let { UnsavedRecipe(base, replace && base != null, it, key) }
     }
 
 @Composable
@@ -149,7 +156,8 @@ fun RecipeEditor(
 ) {
     val c = LocalContext.current
     val k = remember(base?.key, replace) { draftKey(base, replace) }
-    val initial = remember(k) { readDraft(c, k, original) }
+    val formerKeys = remember(k) { formerDraftKeys(base, replace) }
+    val initial = remember(k) { (listOf(k) + formerKeys).firstNotNullOfOrNull { readDraft(c, it, original) } }
     val start = remember(k) { startingDraft(base, replace) }
     var name by remember(k) { mutableStateOf((initial ?: start).name) }
     // Recipes used to be split into servings. A saved recipe keeps its own, for the meals logged with it.
@@ -220,7 +228,10 @@ fun RecipeEditor(
     }
     val draft = RecipeDraft(name, count, weight, parts, staged.values.toList(), icon)
     val unsaved = draft.differsFrom(start)
-    LaunchedEffect(draft) { if (unsaved) writeDraft(c, k, draft) else clearDraft(c, k) }
+    LaunchedEffect(draft) {
+        if (unsaved) writeDraft(c, k, draft) else clearDraft(c, k)
+        formerKeys.forEach { clearDraft(c, it) }
+    }
     val guard = remember { LeaveGuard() }
     guard.Question("The new ingredient has not been saved.")
     BackHandler(nested != 0 || editing != null || search) {
@@ -398,7 +409,7 @@ fun RecipeEditor(
                         { kind = it },
                         ::openQuantity,
                         ::add,
-                        ::remove,
+                        { remove(parts.indexOf(it)) },
                         ::openNew,
                     )
                     return@Column
@@ -426,8 +437,8 @@ fun RecipeEditor(
                     parts.forEachIndexed { i, p ->
                         val f = d.food(p.food)
                         if (i > 0) HorizontalDivider()
-                        key(i, p.food) {
-                            SwipeRow(remove = { remove(i) }) {
+                        key(p.food) {
+                            SwipeRow({ remove(parts.indexOf(p)) }, "Remove") {
                                 Liner {
                                     Artwork(f)
                                     Column(
@@ -437,17 +448,20 @@ fun RecipeEditor(
                                         }
                                     ) {
                                         FoodName(f)
-                                        Hint(
-                                            (if (f.recipe) "Recipe · " else "") +
-                                                kcalText(d.calc(p).kcal)
-                                        )
+                                        Hint(kcalText(d.calc(p).kcal))
                                         if (f.recipe)
                                             Hint(
                                                 if (expanded[f.key] == true) "Hide ingredients"
                                                 else "View ingredients"
                                             )
                                     }
-                                    PortionChip(f.offered(p), f) { openQuantity(i, f, p) }
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        RecipeMark(f)
+                                        PortionChip(f.offered(p), f) { openQuantity(i, f, p) }
+                                    }
                                 }
                             }
                         }
@@ -565,7 +579,7 @@ private fun IngredientPicker(
     selectKind: (Int) -> Unit,
     openQuantity: (Int, Food, Portion) -> Unit,
     add: (Food, Portion) -> Unit,
-    remove: (Int) -> Unit,
+    remove: (Portion) -> Unit,
     openNew: (Int) -> Unit,
 ) {
     if (query.isNotBlank()) {
@@ -582,7 +596,7 @@ private fun IngredientPicker(
                 f,
                 p,
                 { openQuantity(i, f, p) },
-                { if (i >= 0) remove(i) else add(f, p) },
+                { if (i >= 0) remove(parts[i]) else add(f, p) },
                 i >= 0,
                 SearchRow(f).related(tokens(query)),
             )
@@ -596,9 +610,9 @@ private fun IngredientPicker(
             parts.forEachIndexed { i, p ->
                 if (i > 0) HorizontalDivider()
                 val f = d.food(p.food)
-                key(i, p.food) {
-                    SwipeRow(remove = { remove(i) }) {
-                        FoodSearchRow(f, f.offered(p), { openQuantity(i, f, p) }, { remove(i) }, true)
+                key(p.food) {
+                    SwipeRow({ remove(p) }, "Remove") {
+                        FoodSearchRow(f, f.offered(p), { openQuantity(i, f, p) }, { remove(p) }, true)
                     }
                 }
             }
