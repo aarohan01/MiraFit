@@ -109,15 +109,19 @@ class ConsistencyTest {
             "Ingredient name", "Brand (optional)", "Details, e.g. raw, skinless", "Calories (kcal)", "Protein (g)",
             "Carbs (g)", "Fat (g)", "Fiber (g, optional)", "Source",
         )
-        tap("Add custom portion")
-        field("Custom unit").assertIsFocused().performTextInput("slice")
-        assertEquals("slice", typed("Custom unit"))
-        // Emptying the field keeps it, and the cursor in it.
-        field("Custom unit").performTextClearance()
-        field("Custom unit").assertIsFocused()
-        ui.onNodeWithText("custom portion’s name", substring = true).assertExists()
-        field("Custom unit").performImeAction()
-        field("How many").assertIsFocused()
+        // A unit of one's own is the last one on the wheel, and its name comes before its nutrition.
+        tap("Add another unit")
+        ui.reveal(ui.onNodeWithTag("Unit wheel"))
+        ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("your own"))
+        ui.onNodeWithText("your own").performClick()
+        val unit = "Name of the unit, e.g. slice"
+        waitFor(unit)
+        ui.onNodeWithText("a name for your own unit", substring = true).assertExists()
+        field(unit).performScrollTo().performClick()
+        field(unit).assertIsFocused().performTextInput("slice")
+        ui.onNodeWithText("Nutrition for 1 slice").assertExists()
+        field(unit).performImeAction()
+        field("Calories (kcal)").assertIsFocused()
     }
 
     @Test

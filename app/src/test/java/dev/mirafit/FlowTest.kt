@@ -980,7 +980,7 @@ class FlowTest {
         text("Protein (g)").assertTextContains("12")
         text("Carbs (g)").assertTextContains("118")
         text("Fat (g)").assertTextContains("18")
-        text("240 g").assertExists()
+        text("Nutrition for 240 g").assertExists()
     }
 
     @Test
@@ -1130,9 +1130,10 @@ class FlowTest {
         tap("Save recipe")
         waitFor("Undo")
         tap("My shake")
+        // Ingredients start at 100 g, also when the label is for 170 g.
         text("Nutrition for 100 g").assertExists()
-        text("59 kcal").assertExists()
-        text("Makes about 170 g · 100 kcal").assertExists()
+        ui.onAllNodesWithText("59 kcal").assertCountEquals(2)
+        text("Makes about 100 g · 59 kcal").assertExists()
         text("My Greek Yogurt.").assertExists()
     }
 }

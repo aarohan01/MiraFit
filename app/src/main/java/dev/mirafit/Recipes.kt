@@ -192,7 +192,7 @@ fun Kitchen(
             }
             if (results.size > limit) TextAction({ limit += 40 }) { Text("Show more") }
         }
-        notice.Host()
+        if (notice.showing) notice.Host()
     }
 }
 
@@ -289,8 +289,8 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
 }
 
 /**
- * [icon] saves a new icon for this food. It is null for foods that were never saved, and [remove] is null for foods
- * that are not in the Kitchen.
+ * [icon] saves a new icon for this food, and [change] saves its units. Both are null for foods that were never
+ * saved, and [remove] is null for foods that are not in the Kitchen.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -301,6 +301,8 @@ fun Detail(
     edit: (Boolean) -> Unit,
     remove: (() -> Unit)?,
     icon: ((String?) -> Unit)? = null,
+    guard: LeaveGuard? = null,
+    change: ((Food) -> Unit)? = null,
 ) {
     val p = f.standard()
     val n = p.of(f)
@@ -313,7 +315,10 @@ fun Detail(
     Panel {
         Hint(
             "Nutrition for " + p.label() +
-                (p.gramsOf(f)?.takeIf { p.unit != "g" }?.let { " · " + it.shown() + " g" } ?: "")
+                (p.gramsOf(f)?.takeIf { p.unit != "g" }?.let {
+                    // The weight of a unit with nutrition of its own is worked out from calories.
+                    if (f.servings == null) " · " + it.shown() + " g" else " · about " + whole(it) + " g"
+                } ?: "")
         )
         Heading(kcalText(n.kcal))
         val amounts = n.text().amounts.map { (nutrient, amount) -> nutrient.title to amount }
@@ -341,7 +346,17 @@ fun Detail(
             TextAction({ edit(false) }, edge = Edge.END) { Text("Edit") }
         }
         Panel { Breakdown(d, f, 1.0) }
-    } else Hint(f.note)
+    } else {
+        val c = LocalContext.current
+        val drafts = remember(d) { unsavedRecipes(c, d).flatMap { it.draft.parts } }
+        FoodUnits(
+            f,
+            { own -> d.uses(f.key, own.unit) || drafts.any { it.food == f.key && sameKind(it.unit, own.unit) } },
+            guard,
+            change,
+        )
+        Hint(f.note)
+    }
     // Large text moves the last choice to a line of its own.
     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         TextAction({ edit(true) }) { Text("Copy") }

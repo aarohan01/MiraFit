@@ -71,8 +71,8 @@ Try egg, eg, eggp, eggplant, raw chicken thighs and carbmaster. Completed common
 - **Recipes:** type a name and press Enter to go to the ingredients. Tap plus to add a food and the tick to take it out. An empty search shows your added ingredients first, then foods you use often. A recipe is logged in grams or ounces, or as a part of it, such as ½. MiraFit adds up its weight from the ingredients, counting 1 mL as 1 g, and marks it with "about". Cooking changes the weight, so weigh the finished food and enter it under **Total weight** for exact calories. The quantity chip changes an amount or unit. Unfinished recipes are kept on this device and listed under **Not saved yet** in Kitchen.
 - **Deleting a recipe or an ingredient:** swipe it left in Kitchen, or choose Delete on its page. Recipes also have Delete in their three-dot menu. It goes at once, and Undo appears for a few seconds. Earlier meals and recipes that use it keep it. A USDA food can be saved to Kitchen again. A recipe under **Not saved yet** is deleted with the same swipe.
 - **Nested recipes:** create your own chicken tikka recipe, then search for it while creating gravy. Edit the saved tikka when its ingredients change. Parents update for future logging; already logged nutrition stays unchanged. Use a fraction or grams when a valid weight is known; optional yield settings allow additional servings or a measured finished weight. The app does not track batches or meal-prep inventory. Older saved recipes retain their original measurements.
-- **Portions:** open a quantity chip, swipe the amount and unit wheels or tap the selected amount to type an exact quantity. Unit changes preserve the equivalent nutrition. Apple and banana have small/medium/large sizes, eggs and cashews have individual counts, and suitable liquids have ml, cups and spoons. For a new ingredient, set the amount the nutrition values are for on the wheels and tap Add. Then add the same amount in other units, such as 1 cup. Custom portion adds a unit of your own. Estimated weights are not measured weights; use grams when accuracy matters. A volume is never converted to grams without a weight reference.
-- **Logging:** choose a meal/date, then tap + on foods or choose a quantity before selecting. Review the total beside Log before submitting. Previously logged amounts are remembered for the same meal category. The search covers both your kitchen and the bundled 7,793-record USDA database. MiraFit preserves the USDA nutrition reference with the recipe or log. Save to kitchen is optional. Manually created and confirmed scanned ingredients are saved independently; they survive leaving an unsaved recipe.
+- **Portions:** open a quantity chip, swipe the amount and unit wheels or tap the selected amount to type an exact quantity. Another unit starts at 1, or at 100 for g and mL, and going back to a unit brings back the amount you set in it. Apple and banana have small/medium/large sizes, eggs and cashews have individual counts, and suitable liquids have ml, cups and spoons. See **Units** below for your own ingredients. Estimated weights are not measured weights; use grams when accuracy matters. A volume is never converted to grams without a weight reference.
+- **Logging:** choose a meal/date, then tap + on foods or choose a quantity before selecting. Review the total beside Log before submitting. Previously logged amounts are remembered for the same meal category. In a recipe, an ingredient starts at 100 g, 100 mL, or 1 of its unit. The search covers both your kitchen and the bundled 7,793-record USDA database. MiraFit preserves the USDA nutrition reference with the recipe or log. Save to kitchen is optional. Manually created and confirmed scanned ingredients are saved independently; they survive leaving an unsaved recipe.
 - **Search:** exact words, literal one-character prefixes, common aliases and curated food concepts/typos are ranked locally. Related results are labeled. This is not a trained embedding model and cannot identify every brand. Check the raw/cooked/skinless details and your package label.
 
 ## Portion references
@@ -81,7 +81,18 @@ Apple sizes (edible weights) follow the [USDA SR apple report](https://resources
 
 ## Units
 
-When you add an ingredient, set the amount its nutrition values are for and tap **Add**. One weight fills in the others (g and oz), and one volume fills in the others (mL, fl oz, cup, tbsp, and tsp). They are listed under the amount you added. Add a cup or a piece as well if you know what it weighs. A weight and a volume never convert into each other, because that depends on the food.
+An ingredient can have several kinds of units, each with nutrition of its own:
+
+- **Weight:** fill in one, such as 100 g, and MiraFit works out the others (g and oz).
+- **Volume:** fill in one, such as 1 cup, and MiraFit works out the others (mL, fl oz, tsp, tbsp, and cup).
+- **Count / unit:** one piece, such as an egg.
+- **Your own:** any unit with a name you type, such as a slice. It is the last choice on the unit wheel.
+
+In New ingredient, set the amount on the wheels, fill in what it holds, and tap **Add another unit** for the next kind. For a second one the calories are enough. MiraFit works out what you leave empty from the first. To add a unit to an ingredient you already saved, open it in Kitchen and tap **Add another unit** under Units. What you logged before stays the same. A unit that no meal or recipe uses can be removed there with its ×.
+
+The unit wheel in recipes and the Diary shows only the units an ingredient has. For cups and pieces the amounts include ¼, ⅓, ½, ⅔, and ¾, and a tap on the amount lets you type any number, such as 0.22.
+
+A recipe's weight needs grams. For an ingredient counted in cups that also has a weight, MiraFit compares the calories of both to tell what a cup weighs.
 
 ## Icons and photos
 

@@ -417,7 +417,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
         Unit
     }
     val guard = remember { LeaveGuard() }
-    guard.Question("The new ingredient has not been saved.")
+    guard.Question(if (page == "Food") "The new unit has not been saved." else "The new ingredient has not been saved.")
     val leavePage = { guard.leave(close) }
     BackHandler(page != "" || tab != 0) { if (page == "") tab = 0 else leavePage() }
     val tabs = listOf("Diary", "Kitchen", "Reports", "Health", "Settings")
@@ -725,6 +725,9 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                         if (saved == null || saved.catalogOnly || saved.deleted) null
                                         else ({ save(d.deleteFromKitchen(f.key)) { close() } }),
                                         if (saved == null) null else ({ icon -> save(d.withIcon(f.key, icon)) }),
+                                        guard,
+                                        if (saved == null) null
+                                        else ({ next -> save(d.copy(foods = d.foods.map { if (it.key == next.key) next else it })) }),
                                     )
                                 }
                                 else ->

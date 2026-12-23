@@ -18,6 +18,8 @@
 14. Leave a new recipe with only a name. Swipe it away under **Not saved yet** in Kitchen and bring it back with Undo.
 15. Swipe an ingredient away in Kitchen → Foods and bring it back. Delete a saved USDA food from its page, then find it under USDA search and save it again.
 16. In New recipe and New ingredient, the picture should be as tall as the name field and line up with it, also with large text. Add a photo with **Take** and with **Choose**, and remove it. Saving should not ask about a photo.
+17. In New ingredient, fill in 100 g, tap **Add another unit**, and give 1 cup only its calories. The 100 g should become a row that says "Also oz", and the rest of the cup should be worked out. Go on with a count and with **your own** on the unit wheel. No line should start with "=".
+18. Open a saved ingredient and add 1 cup to it. Its calories for 100 g should not change. Add it to a recipe. It should start at 100 g, and the unit wheel should show only g, oz, cup, mL, fl oz, tsp, and tbsp. Cup should start at 1, with ¼, ⅓, ½, ⅔, and ¾ above it. Tap the amount and type 0.22.
 
 ## 0.6.14 Review fixes
 
@@ -25,12 +27,12 @@
 2. In Settings, restore a backup. **Previous recovery copy** should appear, and **Go back to this copy** should return the earlier diary.
 3. Quick add calories only. Protein, carbs, fat, and fiber should keep their amounts and say "+ 1 item unknown". In Reports → Nutrition, the average should say how many days it uses.
 4. Select a food in Add food and press Back. The app should ask first. Repeat with a quick entry and a half-filled new ingredient. With nothing filled in, it should not ask.
-5. In Kitchen, tap **+ → New ingredient**. Add 100 g, then 1 cup. Each joins the list and the wheels move below it. Save, then log the food by cup, tablespoon, and ounce, and compare the calories.
+5. In Kitchen, tap **+ → New ingredient**. Add 100 g, then 1 cup, each with its nutrition. Save, then log the food by cup, tablespoon, and ounce, and compare the calories.
 6. Start a recipe, leave it, and find it under **Not saved yet** in Kitchen.
 7. Check the source under each reading in Reports and Health. No package names should show.
 8. Search for **skim milk powder**. Only USDA entries should appear. The coffee recipe should keep its calories.
 9. Open the amount of a chicken drumstick, boneless chicken thighs, and rice. Only the drumstick should ask about bones or peel.
-10. In a food with spoons and cups, change the unit. The wheel should show the converted amount.
+10. In a food with spoons and cups, change the unit. The wheel should start at 1, or at 100 for g and mL, and go back to the earlier amount with the earlier unit.
 11. Set Android's font size to large and check Add food, a recipe page, and the themes.
 
 ## 0.6.14 Recipes in grams, photos, and Health
@@ -38,7 +40,7 @@
 1. Open a recipe that was logged before. Its page should show nutrition for 100 g and what the whole recipe makes. Log 250 g and compare the calories by hand. Earlier entries should keep their numbers.
 2. Edit the same recipe, open **Total weight**, and type the weight of the finished food. The calories per 100 g should follow. Empty it again and check that "About" returns.
 3. Start a new recipe. The keyboard should be open on the name. Press Enter and check that the ingredient search opens.
-4. Add a new ingredient with 100 g, then 1 cup. Ounces should show under the first, and mL, fl oz, tbsp, and tsp under the second. Log it in one of those units.
+4. Add a new ingredient with 100 g, then 1 cup. Its page should name oz under the first, and mL, fl oz, tsp, and tbsp under the second. Log it in one of those units.
 5. Tap the picture of a recipe and of an ingredient. Choose an icon, take a photo, and choose a photo from the phone. The picture should change in Kitchen, the Diary, and Add food.
 6. Save a new ingredient and a new recipe. Saving should not ask about a photo. Scan the front of a package and check that its photo can be used.
 7. Make an encrypted backup with a photo in use, remove the app's data on a spare device, and restore. The photo should return.
@@ -163,7 +165,7 @@
 1. Open Settings and Reports. Compare Off and Day with the longer labels. In Kitchen, open the center + and compare all three action buttons.
 2. Open a one-ingredient recipe and one with many ingredients. Verify Add ingredient stays above the total. Tap it with SwiftKey, scroll the results, add ingredients with + and press Done or Back. Verify the dock returns and the recipe keeps the selected ingredients.
 3. Search for a USDA food you haven't saved. Use it in a recipe and the Diary. Verify both portions after relaunch, and confirm the food only appears in Kitchen Foods if you tap Save to kitchen. Previously saved USDA foods should still be visible.
-4. Open a brewed coffee portion. Swipe both wheels, switch between mL and cup, and verify that the same portion keeps the same nutrition. Tap the centered amount and type 137 mL. Repeat with a food that only supports grams and an item with an edible percentage.
+4. Open a brewed coffee portion. Swipe both wheels, set 240 mL and then 1 cup, and verify that both have the same nutrition. Tap the centered amount and type 137 mL. Repeat with a food that only supports grams and an item with an edible percentage.
 5. Tap the Health icon. Check the state and last-check time. Grant steps only, return, then grant additional permissions and check for updates. Confirm source and date against Health Connect. Deny one permission and verify the corresponding row explains the missing access. Verify that an authorized metric with no available records is described separately.
 
 ## 0.6.3 device checks

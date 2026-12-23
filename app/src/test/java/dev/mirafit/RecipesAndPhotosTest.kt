@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.net.Uri
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.time.LocalDate
@@ -279,7 +280,8 @@ class FoodPicturesTest {
         waitFor("Draft, not saved yet")
         ui.onNodeWithContentDescription("Back").performClick()
         waitFor("Not saved yet")
-        ui.onNodeWithText("Lemon rice").performTouchInput { swipeLeft() }
+        // The words are narrower than the swipe, which counts anywhere on the row.
+        ui.onNodeWithText("Lemon rice").performTouchInput { swipeLeft(250.dp.toPx(), 50.dp.toPx()) }
         waitFor("Unsaved recipe deleted")
         assertFalse(shown("Lemon rice") || shown("Not saved yet"))
         assertTrue(draftPrefs(app).all.isEmpty())

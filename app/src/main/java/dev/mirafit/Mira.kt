@@ -55,6 +55,7 @@ fun rows(d: Diary): Map<String, List<List<Any>>> {
                     "Fiber",
                     "Ingredients",
                     "Source",
+                    "Nutrition for other units",
                 )
             ) +
                 d.foods
@@ -71,6 +72,7 @@ fun rows(d: Diary): Map<String, List<List<Any>>> {
                             it.n.fiber ?: "",
                             gson.toJson(it.parts),
                             it.note,
+                            it.servings?.let { list -> gson.toJson(list) }.orEmpty(),
                         )
                     },
         "Diary" to

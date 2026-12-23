@@ -8,9 +8,8 @@
 - Show food pictures in one size in every list, set dialog titles like card titles, and put Set quantity in a card like Add to diary and Edit entry.
 - Show Remove food and Discard in red, like every other choice that removes something.
 - Make all framed buttons one size, and give every search field the same look, with a clear button.
-- Start typing right away in forms that are all typing: New ingredient, Quick add, Log weight, Total weight, a custom portion, and an exact amount. Enter moves to the next field, and the last one closes the keyboard. Screens for reading or picking keep the keyboard closed until a tap.
+- Start typing right away in forms that are all typing: New ingredient, Quick add, Log weight, Total weight, and an exact amount. Enter moves to the next field, and the last one closes the keyboard. Screens for reading or picking keep the keyboard closed until a tap.
 - Put the cursor behind text that is already there. A number is selected instead, so typing replaces it. A name that is longer than its field shows its beginning until it is tapped.
-- Keep the Custom unit field open when its text is emptied.
 - Write a chosen day the same way in Add to diary, Move to, Copy to, Log weight, and Edit entry, such as "Today · Tue, Dec 22".
 - Open the calendar with a tap on the date wherever one is chosen: the Diary, Add to diary, Move to, Copy to, Log weight, and Manual entries. It has Select and Today. In Add to diary and Manual entries, the tap used to jump to today.
 - Delete a recipe at once and offer Undo, from its page and the three-dot menu as with a swipe. The question before it is gone. Earlier meals and recipes that use it keep it.
@@ -19,6 +18,9 @@
 - Swipe away recipes that were not saved, and ingredients in Kitchen, with Undo. The page of an ingredient has Delete ingredient. Meals and recipes that use it keep it, and a USDA food can be saved again.
 - Make the picture in New recipe and New ingredient as tall as the name field beside it and line the two up. The pen on the picture is gone. Saved recipes and ingredients have Change picture on their page.
 - Put an optional photo right below the name in New recipe and New ingredient. The question after saving and its setting are gone.
+- Give each kind of unit of an ingredient its own nutrition: a weight, a volume, a count, and units with a name of your own. 100 g with its values also gives ounces. **Add another unit** then takes 1 cup with its values, which also gives mL, fl oz, tbsp, and tsp. No "=" amounts are shown or asked for. For a second unit only the calories are needed, and what is left empty is worked out from the first.
+- Add units to an ingredient that is already saved, on its page. A unit that nothing uses can be taken away again, with Undo. Values, meals, and recipes that were saved before stay as they are.
+- Start ingredients in a recipe at 100 g, 100 mL, or 1 of their unit instead of the amount used last. Choosing another unit in Set quantity starts at 100 or 1 too, instead of an odd equal amount, and going back to a unit brings back the amount set in it.
 
 ## 0.6.14
 

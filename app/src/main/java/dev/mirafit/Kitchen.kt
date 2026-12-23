@@ -130,24 +130,15 @@ fun FoodEditor(
     var name by remember { mutableStateOf(initialName) }
     var icon by remember { mutableStateOf(base?.icon) }
     var packagePhoto by remember { mutableStateOf<String?>(null) }
-    val initialUnits = remember { base?.servingUnits().orEmpty() }
-    val serving = remember { ServingUnits(initialUnits) }
-    var custom by remember { mutableStateOf(false) }
-    var extraUnit by remember { mutableStateOf("") }
-    var extraAmount by remember { mutableStateOf("") }
+    val forms = remember { ServingForms(base?.servingList().orEmpty()) }
+    val initialForms = remember { forms.all.map { it.content } }
     var label by remember { mutableStateOf(base?.note ?: "Package label") }
-    val initialFields = remember {
-        listOf(base?.n?.kcal, base?.n?.protein, base?.n?.carbs, base?.n?.fat, base?.n?.fiber)
-            .map { it?.f().orEmpty() }
-    }
-    val fields = remember { mutableStateListOf<String>().apply { addAll(initialFields) } }
     guard?.Watch(
         name != initialName ||
             brand != initial?.brand.orEmpty() ||
             details != initial?.traits.orEmpty() ||
             icon != base?.icon ||
-            fields.toList() != initialFields ||
-            serving.added.toList() != initialUnits
+            forms.all.map { it.content } != initialForms
     )
     var conflict by remember { mutableStateOf<LabelDraft?>(null) }
     fun scannedAmount(draft: LabelDraft): UnitAmount? {
@@ -156,13 +147,18 @@ fun FoodEditor(
         if (unit.isEmpty()) return null
         return UnitAmount(unit.lowercase().takeIf { it in standardUnits } ?: unit, amount)
     }
+    // A label is for one amount, so it fills in the one that is open.
+    fun newAmount(draft: LabelDraft): UnitAmount? {
+        val open = forms.open
+        return scannedAmount(draft)?.takeIf { !open.known || it != UnitAmount(open.unit, open.amount) }
+    }
     fun merge(draft: LabelDraft, replace: Boolean) {
-        val amount = scannedAmount(draft)
-        val changed = amount != null && amount != serving.reference
-        if (changed && replace) {
-            serving.replace(amount!!)
+        val fields = forms.open.fields
+        val amount = newAmount(draft)
+        if (amount != null && replace) {
+            forms.scan(amount)
             draft.nutrients.forEachIndexed { i, v -> fields[i] = v }
-        } else if (!changed)
+        } else if (amount == null)
             draft.nutrients.forEachIndexed { i, v ->
                 if (v.isNotBlank() && (replace || fields[i].isBlank())) fields[i] = v
             }
@@ -207,17 +203,16 @@ fun FoodEditor(
             if (draft.title.traits.isNotBlank() && (front || details.isBlank()))
                 details = draft.title.traits
             if (!front) {
+                val fields = forms.open.fields
                 val hadValues = fields.any { it.isNotBlank() }
-                val amount = scannedAmount(draft)
-                val changed = amount != null && amount != serving.reference
                 val differs =
                     draft.nutrients.indices.any { i ->
                         draft.nutrients[i].isNotBlank() &&
                             fields[i].isNotBlank() &&
                             draft.nutrients[i].toDoubleOrNull() != fields[i].toDoubleOrNull()
                     }
-                if (!hadValues && amount == null) serving.clear()
-                if (hadValues && (changed || differs)) conflict = draft else merge(draft, true)
+                if (!hadValues && scannedAmount(draft) == null) forms.open.known = false
+                if (hadValues && (newAmount(draft) != null || differs)) conflict = draft else merge(draft, true)
                 scanned = true
                 checked = false
                 label = "Package label · reviewed scan"
@@ -235,63 +230,51 @@ fun FoodEditor(
             if (t.second.isNotBlank()) Hint(t.second)
         }
     }
-    val reference = serving.reference
-    Panel {
-        ServingUnitsEditor(serving)
-        val unitField = remember { FocusRequester() }
-        TextAction({
-            custom = !custom
-            extraUnit = if (custom) "portion" else ""
-            extraAmount = ""
-        }) {
-            Text(if (custom) "Remove custom portion" else "Add custom portion")
-        }
-        if (custom) {
-            Liner {
-                Input("Custom unit", extraUnit, m = Modifier.weight(1f).focusRequester(unitField), replace = true) {
-                    extraUnit = it
-                }
-                Input("How many", extraAmount, true, Modifier.weight(1f)) { extraAmount = it }
+    val firstValues = runCatching { forms.first.nutrition(null)?.also { it.check() } }.getOrNull()
+    val closed = forms.all.filter { it !== forms.open }
+    if (closed.isNotEmpty())
+        Panel {
+            Heading("Units")
+            closed.forEachIndexed { i, form ->
+                if (i > 0) HorizontalDivider()
+                ServingRow(
+                    form.label,
+                    form.unit,
+                    if (form === forms.first) firstValues else firstValues?.let(form::nutrition),
+                    open = { forms.open = form },
+                    remove = { forms.remove(form) },
+                )
             }
-            StartTyping(unitField)
-            Hint("How many of the custom unit make " + (reference?.label ?: "the amount above") + ".")
         }
-    }
     Panel {
-        Heading(if (reference == null) "Nutrition" else "Nutrition for " + reference.label)
-        listOf(
-                "Calories (kcal)",
-                "Protein (g)",
-                "Carbs (g)",
-                "Fat (g)",
-                "Fiber (g, optional)",
+        val open = forms.open
+        key(open) {
+            ServingFields(
+                open,
+                forms.free(open),
+                firstValues?.let { Serving(forms.first.unit, forms.first.amount, it) },
+                first = open === forms.first,
+                remove = if (closed.isEmpty()) null else ({ forms.remove(open) }),
             )
-            .forEachIndexed { i, t -> Input(t, fields[i], true) { fields[i] = it } }
+        }
         Input("Source", label, enter = Enter.CLOSE) { label = it }
+        TextAction(forms::add) { Text("Add another unit") }
     }
     val ready =
         runCatching {
-                val units = serving.units()
-                if (custom) {
-                    require(extraUnit.isNotBlank() && extraUnit.trim() !in units)
-                    units[extraUnit.trim()] = extraAmount.toDouble()
-                }
-                require(name.trim().trim('.').isNotBlank())
-                Food(
-                        name = formatLabel(name, brand, details).stored(),
-                        n =
-                            Nutrition(
-                                fields[0].toDouble(),
-                                fields[1].toDouble(),
-                                fields[2].toDouble(),
-                                fields[3].toDouble(),
-                                fields[4].takeIf { it.isNotBlank() }?.toDouble(),
-                            ),
-                        units = units,
-                        note = label,
-                        icon = icon,
-                    )
-                    .withPortions()
+                require(name.trim().trim('.').isNotBlank() && forms.first.complete)
+                val start =
+                    Food(
+                            name = formatLabel(name, brand, details).stored(),
+                            n = firstValues!!,
+                            units = mapOf(forms.first.unit to forms.first.amount),
+                            note = label,
+                            icon = icon,
+                        )
+                        .withPortions()
+                forms.all
+                    .drop(1)
+                    .fold(start) { food, form -> food.withServing(form.serving(food.n)!!) }
                     .also { it.check() }
             }
             .getOrNull()
@@ -302,13 +285,15 @@ fun FoodEditor(
         }
     val missing = buildList {
         if (name.trim().trim('.').isBlank()) add("a name")
-        if (reference == null) add("an amount")
-        listOf("calories", "protein", "carbs", "fat").forEachIndexed { i, nutrient ->
-            if (fields[i].toDoubleOrNull() == null) add(nutrient)
+        forms.all.forEachIndexed { i, form ->
+            val of = if (forms.all.size == 1) "" else " for " + form.label
+            if (form.unit.isEmpty()) add("a name for your own unit")
+            else if (!form.complete) add("an amount" + if (of.isEmpty()) "" else " of " + displayUnit(form.unit))
+            // The other values of a later amount are worked out from the first.
+            listOf("calories", "protein", "carbs", "fat").take(if (i == 0) 4 else 1).forEachIndexed { j, nutrient ->
+                if (form.fields[j].toDoubleOrNull() == null) add(nutrient + of)
+            }
         }
-        if (custom && extraUnit.isBlank()) add("the custom portion’s name")
-        if (custom && extraAmount.toDoubleOrNull()?.positive() != true)
-            add("the custom portion’s number")
     }
     when {
         missing.isNotEmpty() -> Hint("Still needed: " + missing.joinToString() + ".")

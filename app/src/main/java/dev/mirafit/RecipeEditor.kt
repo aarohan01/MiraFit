@@ -262,7 +262,7 @@ fun RecipeEditor(
             ) {
                 FoodEditor(null, nested == 2, original.foods, guard) { f ->
                     persist(f) {
-                        add(f, f.standard())
+                        add(f, f.start())
                         nested = 0
                         // The recipe or the search shows the new ingredient, whichever was open.
                         keyboard?.hide()
@@ -577,7 +577,7 @@ private fun IngredientPicker(
             }
         GroupedFoodResults(groups, query) { f, _ ->
             val i = parts.indexOfFirst { it.food == f.key }
-            val p = parts.getOrNull(i)?.let(f::offered) ?: d.suggestedPortion(f)
+            val p = parts.getOrNull(i)?.let(f::offered) ?: f.start()
             FoodSearchRow(
                 f,
                 p,
@@ -611,7 +611,7 @@ private fun IngredientPicker(
         Panel {
             available.take(limit).forEachIndexed { i, f ->
                 if (i > 0) HorizontalDivider()
-                val p = d.suggestedPortion(f)
+                val p = f.start()
                 key(f.key) { FoodSearchRow(f, p, { openQuantity(-1, f, p) }, { add(f, p) }) }
             }
         }

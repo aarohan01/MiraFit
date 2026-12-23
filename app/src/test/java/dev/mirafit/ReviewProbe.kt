@@ -232,9 +232,11 @@ class ReviewProbe : ReviewBase() {
             icon("Change icon"); tap("Use the automatic icon"); tap("Save recipe"); waitFor("Recipe saved"); snap("$prefix-n-saved")
             ui.waitUntil(5000) { ui.onAllNodesWithText("Save recipe").fetchSemanticsNodes().isEmpty() } }
         step("n-units") { tab("Kitchen"); icon("Add to Kitchen"); tap("New ingredient"); snap("$prefix-n-ingredient")
-            tap("Add 100 g"); ui.reveal(ui.onNodeWithText("Amount & units")); snap("$prefix-n-units-1")
-            ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("cup")); ui.onNodeWithText("cup").performClick(); ui.waitForIdle()
-            tap("Add 1 cup"); ui.reveal(ui.onNodeWithText("Amount & units")); snap("$prefix-n-units-2"); back(); tap("Discard") }
+            val values = listOf("Ingredient name" to "Greek yogurt", "Calories (kcal)" to "60", "Protein (g)" to "10", "Carbs (g)" to "4", "Fat (g)" to "0")
+            for ((label, value) in values) ui.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(value)
+            ui.reveal(ui.onNodeWithText("Nutrition for 100 g")); snap("$prefix-n-units-1"); tap("Add another unit"); snap("$prefix-n-units-2")
+            ui.onNode(hasSetTextAction() and hasText("Calories (kcal)")).performScrollTo().performTextInput("150"); ui.reveal(ui.onNodeWithText("Add another unit")); snap("$prefix-n-units-3")
+            tap("Add another unit"); tap("Add another unit"); snap("$prefix-n-units-4"); back(); tap("Discard") }
         step("n-kitchen-photo") { tab("Kitchen"); ui.waitUntil(5000) { true }; Thread.sleep(500); ui.waitForIdle(); snap("$prefix-n-kitchen-photo") }
     }
 
@@ -253,14 +255,18 @@ class ReviewProbe : ReviewBase() {
         step("t-kitchen") { tab("Kitchen"); tap("Favorites"); snap("$prefix-t-favorites"); field("Search your kitchen").performTextInput("milk"); waitFor("USDA foods"); snap("$prefix-t-kitchen-search")
             field("Search your kitchen").performTextClearance(); tap("USDA search"); snap("$prefix-t-usda"); field("Search USDA foods").performTextInput("rice"); waitFor("USDA foods"); snap("$prefix-t-usda-found") }
         step("t-ingredient") { icon("Add to Kitchen"); snap("$prefix-t-plus"); tap("New ingredient"); snap("$prefix-t-new-1"); tap("Scan nutrition label"); snap("$prefix-t-scan")
-            tap("Paste label text"); snap("$prefix-t-paste"); tap("Close text entry"); to("Add custom portion"); tap("Add custom portion"); snap("$prefix-t-custom"); to("Source"); snap("$prefix-t-new-2"); back(); if (ui.onAllNodesWithText("Discard").fetchSemanticsNodes().isNotEmpty()) tap("Discard") }
+            tap("Paste label text"); snap("$prefix-t-paste"); tap("Close text entry"); to("Source"); snap("$prefix-t-new-2"); back(); if (ui.onAllNodesWithText("Discard").fetchSemanticsNodes().isNotEmpty()) tap("Discard") }
         step("t-weight") { tab("Reports"); tap("Week"); to("Log weight"); snap("$prefix-t-weight-card"); tap("Log weight"); snap("$prefix-t-log-weight"); back() }
         step("t-nutrition") { tap("Nutrition"); to("Period total"); snap("$prefix-t-nutrition-1"); to("By meal"); snap("$prefix-t-nutrition-2"); to("By day"); snap("$prefix-t-nutrition-3"); to("Foods & recipes"); snap("$prefix-t-nutrition-4") }
         step("t-dates") { icon("Custom range"); snap("$prefix-t-dates"); tap("Cancel") }
         step("t-settings") { tab("Settings"); for ((i, s) in listOf("Dark themes", "Report dates", "Daily targets", "Meal categories", "New category", "Mira requests", "Backup & recovery", "Automatic meal backups", "Move health readings").withIndex()) { to(s); snap("$prefix-t-settings-${i + 1}") } }
         step("t-draft") { tab("Kitchen"); icon("Add to Kitchen"); tap("New recipe"); field("Name").performTextInput("Lemon rice"); ui.waitForIdle(); icon("Back"); waitFor("Not saved yet"); snap("$prefix-t-draft")
-            ui.onNodeWithText("Lemon rice").performTouchInput { swipeLeft() }; waitFor("Unsaved recipe deleted"); snap("$prefix-t-draft-gone") }
-        step("t-ingredient-page") { tap("Foods"); snap("$prefix-t-foods"); tap("Whole Wheat Atta."); snap("$prefix-t-food-page"); tap("Change picture"); snap("$prefix-t-picture"); closeSheet(); back() }
+            ui.onNodeWithText("Lemon rice").performTouchInput { swipeLeft(250.dp.toPx(), 50.dp.toPx()) }; waitFor("Unsaved recipe deleted"); snap("$prefix-t-draft-gone") }
+        step("t-ingredient-page") { tap("Foods"); snap("$prefix-t-foods"); tap("Whole Wheat Atta."); snap("$prefix-t-food-page")
+            tap("Add another unit"); snap("$prefix-t-unit-1"); field("Calories (kcal)").performScrollTo().performTextInput("455"); ui.reveal(ui.onNodeWithText("Add 1 cup")); snap("$prefix-t-unit-2"); tap("Add 1 cup"); waitFor("Also mL, fl oz, tsp, tbsp"); to("Units"); snap("$prefix-t-unit-3"); tap("Change picture"); snap("$prefix-t-picture"); closeSheet(); back() }
+        step("t-recipe-cup") { tab("Kitchen"); icon("Add to Kitchen"); tap("New recipe"); field("Name").performTextInput("Roti"); tap("Add ingredient"); field("Add ingredient").performTextInput("atta"); waitFor("Your kitchen"); snap("$prefix-t-cup-1")
+            ui.onAllNodesWithContentDescription("Change Whole Wheat Atta.").onFirst().performScrollTo().performClick(); ui.waitForIdle()
+            ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("cup")); ui.onNodeWithText("cup").performClick(); ui.waitForIdle(); snap("$prefix-t-cup-2"); tap("Add ingredient"); tap("Done"); snap("$prefix-t-cup-3"); tap("Discard"); ui.onAllNodesWithText("Discard").onLast().performClick(); ui.waitForIdle() }
         step("t-taken") { tab("Settings"); field("Meal 1").performScrollTo().performTextReplacement("Lunch"); ui.waitForIdle(); snap("$prefix-t-taken"); field("Meal 1").performImeAction() }
         step("t-compact") { to("Compact row"); tap("Compact row"); tab("Diary"); snap("$prefix-t-compact") }
     }

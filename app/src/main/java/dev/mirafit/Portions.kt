@@ -48,6 +48,16 @@ fun equalAmount(known: Map<String, Double>, unit: String): Double? {
     return amount * sizes.getValue(other) / sizes.getValue(unit)
 }
 
+/** Where an amount starts when its unit is chosen. */
+internal fun startAmount(unit: String): Double = if (unit == "g" || unit == "ml") 100.0 else 1.0
+
+/** The other units that MiraFit works out by itself from [unit]: weights from a weight, volumes from a volume. */
+internal fun unitsLike(unit: String): List<String> = standardUnits.filter { it != unit && sameKind(it, unit) }
+
+/** What a recipe starts with when this food is added to it: 100 g, 100 mL, or 1 of its unit. */
+internal fun Food.start(): Portion =
+    if (recipe) standard() else units.keys.first().let { Portion(key, startAmount(it), it) }
+
 // Every value means quantity of that unit for the existing nutrition reference.
 fun Food.withPortions(): Food {
     val g = units["g"]
@@ -355,6 +365,8 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
     var waste by remember(f.key, original) { mutableStateOf(p.edible < 100) }
     var edible by remember(f.key, original) { mutableStateOf(precise(p.edible)) }
     var showNutrients by remember(f.key, original) { mutableStateOf(false) }
+    // Going back to a unit brings back the amount that was set in it.
+    val amounts = remember(f.key, original) { mutableMapOf<String, Double>() }
     val cur =
         p.copy(
             amount =
@@ -416,13 +428,11 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
             format = ::displayUnit,
         ) { unit ->
             if (unit != p.unit) {
-                val validAmount = cur.amount.positive()
-                val validEdible = cur.edible > 0 && cur.edible <= 100
-                val basis = if (validAmount && validEdible) cur else p
-                val converted = basis.convert(f, unit)
-                p = converted
-                exact = converted.amount
-                if (validAmount) qty = precise(converted.amount)
+                if (cur.amount.positive()) amounts[p.unit] = cur.amount
+                val amount = amounts[unit] ?: startAmount(unit)
+                p = Portion(f.key, amount, unit)
+                exact = amount
+                qty = precise(amount)
                 edible = "100"
                 waste = false
             }

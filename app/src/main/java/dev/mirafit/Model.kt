@@ -130,15 +130,26 @@ data class Portion(
         require(f.key == food && amount.positive() && edible > 0 && edible <= 100) {
             "Invalid amount or edible %"
         }
-        val divisor = f.units[unit] ?: error("Unsupported unit for " + f.name)
-        return (f.n * (amount / divisor * edible / 100)).also { it.check() }
+        require(unit in f.units) { "Unsupported unit for " + f.name }
+        val own = f.servingWith(unit)
+        val n = own?.n ?: f.n
+        val divisor = own?.amountIn(unit) ?: f.units.getValue(unit)
+        return (n * (amount / divisor * edible / 100)).also { it.check() }
     }
+}
+
+/** An amount of a food with nutrition of its own, such as 1 cup of a food whose other values are for 100 g. */
+data class Serving(val unit: String = "", val amount: Double = 0.0, val n: Nutrition = Nutrition()) {
+    /** The same amount in another unit of its kind. */
+    internal fun amountIn(other: String): Double =
+        if (other == unit) amount else equalAmount(mapOf(unit to amount), other) ?: error("Not a unit of one kind")
 }
 
 data class Food(
     val key: String = id(),
     val name: String,
     val n: Nutrition,
+    // How much of each unit goes with [n]. For the units in [servings] this only leads to a weight.
     val units: Map<String, Double>,
     val parts: List<Portion> = emptyList(),
     val note: String = "Estimate • check package",
@@ -148,9 +159,14 @@ data class Food(
     val catalogOnly: Boolean = false,
     // A built-in icon's name or a photo's id. Without one, the name decides.
     val icon: String? = null,
+    // Nutrition typed for units that [n] was not given for. Absent on older diaries.
+    val servings: List<Serving>? = null,
 ) {
     val recipe
         get() = parts.isNotEmpty()
+
+    /** The amount that [unit] gets its nutrition from, when that is not [n]. */
+    internal fun servingWith(unit: String): Serving? = servings?.firstOrNull { sameKind(it.unit, unit) }
 
     fun check() {
         require(
@@ -162,6 +178,17 @@ data class Food(
             "Check name and yield"
         }
         n.check()
+        servings?.forEachIndexed { i, serving ->
+            serving.n.check()
+            require(
+                serving.amount.positive() &&
+                    serving.unit in units &&
+                    !sameKind(serving.unit, units.keys.first()) &&
+                    servings.take(i).none { sameKind(it.unit, serving.unit) }
+            ) {
+                "Check the units"
+            }
+        }
     }
 }
 
