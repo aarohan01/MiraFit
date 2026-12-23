@@ -46,8 +46,9 @@ class ConsistencyTest {
 
     @After
     fun reset() {
-        draftPrefs(ui.activity.applicationContext).edit().clear().commit()
-        runBlocking(Dispatchers.IO) { LocalDb.open(ui.activity.applicationContext).snapshots().clearRows() }
+        val app = ui.activity.applicationContext
+        draftPrefs(app).edit().clear().commit()
+        runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().clearRows() }
     }
 
     private fun shown(s: String) = ui.onAllNodesWithText(s, substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -99,13 +100,9 @@ class ConsistencyTest {
     fun aNewIngredientMovesThroughItsFields() {
         waitFor("Breakfast")
         openNewIngredient()
-        // The amount wheels come next, so Details closes the keyboard.
-        enterThrough("Ingredient name", "Brand (optional)", "Details, e.g. raw, skinless")
-        tap("Add 100 g")
-        field("Details, e.g. raw, skinless").performScrollTo().performClick()
         enterThrough(
-            "Details, e.g. raw, skinless", "Calories (kcal)", "Protein (g)", "Carbs (g)", "Fat (g)",
-            "Fiber (g, optional)", "Source",
+            "Ingredient name", "Brand (optional)", "Details, e.g. raw, skinless", "Calories (kcal)", "Protein (g)",
+            "Carbs (g)", "Fat (g)", "Fiber (g, optional)", "Source",
         )
         tap("Add custom portion")
         field("Custom unit").assertIsFocused().performTextInput("slice")
@@ -155,7 +152,7 @@ class ConsistencyTest {
         val screen = ui.onRoot().fetchSemanticsNode().size.width.toFloat()
         val title = words("Today")
         assertEquals(dp(16), title.left, 2f)
-        for (s in listOf("Calories remaining", "Activity", "Steps")) assertEquals(s, dp(32), words(s).left, 2f)
+        for (s in listOf("Calories remaining", "Activity", "Active calories")) assertEquals(s, dp(32), words(s).left, 2f)
         for (s in listOf("Daily goal", "1,800 kcal")) assertEquals(s, screen - dp(32), words(s).right, 2f)
         assertEquals(words("Calories remaining").top, words("Daily goal").top, 1f)
         val circle = ui.onNodeWithContentDescription("Change theme", useUnmergedTree = true)

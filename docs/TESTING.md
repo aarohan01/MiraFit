@@ -5,7 +5,7 @@
 1. Look at buttons, fields, chips, food pictures, cards, dialogs, menus, and the bottom sheets in a dark and a light theme. Buttons and boxes should have barely rounded corners and cards slightly more.
 2. Open every tab and page. Titles should stand at one height, and the Back arrow, titles, cards, and page-level text buttons should start at the same left edge.
 3. In cards, compare the left edge of headings, text buttons, and fields, and the right edge of numbers, arrows, plus signs, and hearts.
-4. Open New ingredient, Quick add, and Reports → Log weight. The keyboard should open in the first field. Press Enter through each form. The last field should close the keyboard. In New ingredient, Details closes it too while no amount is added, because the amount wheels come next.
+4. Open New ingredient, Quick add, and Reports → Log weight. The keyboard should open in the first field. Press Enter through each form. The last field should close the keyboard. In New ingredient, Details goes on to Calories, past the amount wheels.
 5. Open Kitchen, Add food, Settings, and Health. The keyboard should stay closed until a field is tapped.
 6. In Settings → Daily targets, tap Calories and press Enter. The next number should be selected, so typing replaces it.
 7. In the recipe builder, open Total weight. The keyboard should open on the number, and Enter should close the dialog. The simulated tests cannot open a dialog with a text field.

@@ -231,14 +231,7 @@ fun FoodEditor(
             Input("Ingredient name", name, m = Modifier.weight(1f).focusRequester(nameField)) { name = it }
         }
         Input("Brand (optional)", brand) { brand = it }
-        // The wheels for the amount come next, so the keyboard makes room until an amount is added.
-        Input(
-            "Details, e.g. raw, skinless",
-            details,
-            enter = if (serving.reference == null) Enter.CLOSE else Enter.NEXT,
-        ) {
-            details = it
-        }
+        Input("Details, e.g. raw, skinless", details) { details = it }
         if (name.isNotBlank()) {
             val t = formatLabel(name, brand, details)
             Text(t.first, fontWeight = FontWeight.Bold)
