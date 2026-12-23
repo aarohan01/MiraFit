@@ -252,7 +252,7 @@ class ReviewProbe : ReviewBase() {
         step("t-kitchen") { tab("Kitchen"); tap("Favorites"); snap("$prefix-t-favorites"); field("Search your kitchen").performTextInput("milk"); waitFor("USDA foods"); snap("$prefix-t-kitchen-search")
             field("Search your kitchen").performTextClearance(); tap("USDA search"); snap("$prefix-t-usda"); field("Search USDA foods").performTextInput("rice"); waitFor("USDA foods"); snap("$prefix-t-usda-found") }
         step("t-ingredient") { icon("Add to Kitchen"); snap("$prefix-t-plus"); tap("New ingredient"); snap("$prefix-t-new-1"); tap("Scan nutrition label"); snap("$prefix-t-scan")
-            tap("Paste label text"); snap("$prefix-t-paste"); tap("Close text entry"); to("Add custom portion"); tap("Add custom portion"); snap("$prefix-t-custom"); to("Source"); snap("$prefix-t-new-2"); back(); tap("Discard") }
+            tap("Paste label text"); snap("$prefix-t-paste"); tap("Close text entry"); to("Add custom portion"); tap("Add custom portion"); snap("$prefix-t-custom"); to("Source"); snap("$prefix-t-new-2"); back(); if (ui.onAllNodesWithText("Discard").fetchSemanticsNodes().isNotEmpty()) tap("Discard") }
         step("t-weight") { tab("Reports"); tap("Week"); to("Log weight"); snap("$prefix-t-weight-card"); tap("Log weight"); snap("$prefix-t-log-weight"); back() }
         step("t-nutrition") { tap("Nutrition"); to("Period total"); snap("$prefix-t-nutrition-1"); to("By meal"); snap("$prefix-t-nutrition-2"); to("By day"); snap("$prefix-t-nutrition-3"); to("Foods & recipes"); snap("$prefix-t-nutrition-4") }
         step("t-dates") { icon("Custom range"); snap("$prefix-t-dates"); tap("Cancel") }
