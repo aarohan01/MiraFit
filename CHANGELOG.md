@@ -12,6 +12,9 @@
 - Put the cursor behind text that is already there. A number is selected instead, so typing replaces it. A name that is longer than its field shows its beginning until it is tapped.
 - Keep the Custom unit field open when its text is emptied.
 - Write a chosen day the same way in Add to diary, Move to, Copy to, Log weight, and Edit entry, such as "Today · Tue, Dec 22".
+- Open the calendar with a tap on the date wherever one is chosen: the Diary, Add to diary, Move to, Copy to, Log weight, and Manual entries. It has Select and Today. In Add to diary and Manual entries, the tap used to jump to today.
+- Delete a recipe at once and offer Undo, from its page and the three-dot menu as with a swipe. The question before it is gone. Earlier meals and recipes that use it keep it.
+- Save daily targets and meal names as they are typed, like everything else in Settings. Update goals and Save are gone. A target that isn't a number above 0 and a meal name that is empty or already taken are not saved, and the saved value comes back when the cursor leaves the field.
 
 ## 0.6.14
 

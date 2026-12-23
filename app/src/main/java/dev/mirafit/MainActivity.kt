@@ -154,15 +154,46 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
     }
 }
 
-/** Steps through days. [last] is the latest one that can be chosen. */
+/** Steps through days, or picks one from the calendar behind the date. [last] is the latest one that can be chosen. */
 @Composable
 fun DateStrip(day: LocalDate, last: LocalDate? = null, move: (LocalDate) -> Unit) {
+    var calendar by remember { mutableStateOf(false) }
     Liner {
         StepIcon(false, "Previous day") { move(day.minusDays(1)) }
-        TextAction({ move(LocalDate.now()) }, Modifier.weight(1f), edge = null) {
+        TextAction({ calendar = true }, Modifier.weight(1f), edge = null) {
             Text(day.named(), fontWeight = FontWeight.Bold)
         }
         StepIcon(true, "Next day", last == null || day < last) { move(day.plusDays(1)) }
+    }
+    if (calendar) DayCalendar(day, last, { calendar = false }, move)
+}
+
+/** The calendar behind every single date. [last] is the latest day that can be chosen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DayCalendar(day: LocalDate, last: LocalDate? = null, close: () -> Unit, choose: (LocalDate) -> Unit) {
+    val picker =
+        rememberDatePickerState(
+            initialSelectedDateMillis = day.toEpochDay() * DAY_MS,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    last == null || Math.floorDiv(utcTimeMillis, DAY_MS) <= last.toEpochDay()
+                override fun isSelectableYear(year: Int): Boolean = last == null || year <= last.year
+            },
+        )
+    fun pick(chosen: LocalDate) {
+        choose(chosen)
+        close()
+    }
+    DatePickerDialog(
+        onDismissRequest = close,
+        confirmButton = {
+            val chosen = picker.selectedDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY_MS)) }
+            DialogAction({ pick(chosen!!) }, enabled = chosen != null) { Text("Select") }
+        },
+        dismissButton = { DialogAction({ pick(LocalDate.now()) }) { Text("Today") } },
+    ) {
+        DatePicker(picker)
     }
 }
 
@@ -361,6 +392,14 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
         }
     }
     val commit: (Diary) -> Unit = { save(it.catalogUpdate()) }
+    // Settings save by themselves, so a change waits for the one before it instead of being refused.
+    var changes by remember { mutableStateOf(emptyList<(Diary) -> Diary>()) }
+    LaunchedEffect(busy, changes) {
+        if (busy || changes.isEmpty()) return@LaunchedEffect
+        val next = changes.fold(d) { diary, change -> change(diary) }
+        changes = emptyList()
+        if (next != d) commit(next)
+    }
     val healthSetup = rememberHealthSetup(d, busy) { next, after -> save(next, undo = true, after = after) }
     if (page == "" && sheet == "")
         HealthSetupDialogs(healthSetup, d.health, offer = tab == 0) { change ->
@@ -467,41 +506,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
             }
             return
         }
-        "date" -> {
-            val calendar =
-                rememberDatePickerState(
-                    initialSelectedDateMillis = date.toEpochDay() * 86_400_000L,
-                    initialDisplayedMonthMillis = date.toEpochDay() * 86_400_000L,
-                    selectableDates = object : SelectableDates {
-                        override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-                            Math.floorDiv(utcTimeMillis, 86_400_000L) <= now.toLocalDate().toEpochDay()
-                        override fun isSelectableYear(year: Int): Boolean = year <= now.year
-                    },
-                )
-            DatePickerDialog(
-                onDismissRequest = dismiss,
-                confirmButton = {
-                    DialogAction({
-                        calendar.selectedDateMillis?.let {
-                            selectDate(LocalDate.ofEpochDay(it / 86400000L))
-                        }
-                        dismiss()
-                    }) {
-                        Text("Select")
-                    }
-                },
-                dismissButton = {
-                    DialogAction({
-                        selectDate(LocalDate.now())
-                        dismiss()
-                    }) {
-                        Text("Today")
-                    }
-                },
-            ) {
-                DatePicker(calendar)
-            }
-        }
+        "date" -> DayCalendar(date, now.toLocalDate(), dismiss) { selectDate(it) }
     }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Scaffold(
@@ -767,6 +772,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                         4 -> Settings(
                                             d,
                                             commit,
+                                            change = { changes = changes + it },
                                             replaceDiary = {
                                                 save(it.catalogUpdate(), undoMessage = "Backup restored", keepCopy = true)
                                             },

@@ -84,14 +84,23 @@ class FlowTest {
         val action = ui.onNodeWithContentDescription("Actions for Chicken gravy • example")
         action.performScrollTo().performClick()
         text("Delete").performClick()
-        text("Cancel").performClick()
-        text("Chicken gravy • example").assertExists()
-        action.performScrollTo().performClick()
-        text("Delete").performClick()
-        text("Delete recipe").performClick()
         waitFor("Undo")
         text("Chicken gravy • example").assertDoesNotExist()
         text("Gravy & rice • example").assertExists()
+        text("Undo").performClick()
+        waitFor("Chicken gravy • example")
+    }
+
+    @Test
+    fun deleteOnTheRecipePageAndUndo() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        tap("Chicken gravy • example")
+        tap("Delete recipe")
+        // The page closes, and Kitchen offers Undo.
+        waitFor("Undo")
+        text("Recipe deleted").assertExists()
+        text("Chicken gravy • example").assertDoesNotExist()
         text("Undo").performClick()
         waitFor("Chicken gravy • example")
     }
@@ -844,7 +853,6 @@ class FlowTest {
         waitFor("Breakfast")
         text("Kitchen").performClick()
         text("Chicken gravy • example").performScrollTo().performTouchInput { swipeLeft() }
-        text("Delete recipe?").assertDoesNotExist()
         waitFor("Undo")
         text("Chicken gravy • example").assertDoesNotExist()
         text("Undo").performClick()

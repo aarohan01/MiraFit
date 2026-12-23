@@ -39,7 +39,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
 
-private const val DAY_MS = 86400000L
+internal const val DAY_MS = 86400000L
 
 internal enum class ReportPeriod(val label: String) {
     DAY("Day"), WEEK("Week"), MONTH("Month"), THREE_MONTHS("3 mo"), YEAR("Year"), CUSTOM("Custom");
@@ -741,7 +741,6 @@ private fun WeightReports(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WeightEntry(
     first: LocalDate,
@@ -768,27 +767,7 @@ private fun WeightEntry(
         Action("Save weight", weight != null) { save(day, weight!!) }
         TextAction(close) { Text("Cancel") }
     }
-    if (calendar) {
-        val picker = rememberDatePickerState(initialSelectedDateMillis = day.toEpochDay() * DAY_MS)
-        val date = picker.selectedDateMillis?.let { LocalDate.ofEpochDay(it / DAY_MS) }
-        DatePickerDialog(
-            onDismissRequest = { calendar = false },
-            confirmButton = {
-                DialogAction(
-                    {
-                        day = date!!
-                        calendar = false
-                    },
-                    enabled = date != null && date <= LocalDate.now(),
-                ) {
-                    Text("Select")
-                }
-            },
-            dismissButton = { DialogAction({ calendar = false }) { Text("Cancel") } },
-        ) {
-            DatePicker(picker)
-        }
-    }
+    if (calendar) DayCalendar(day, LocalDate.now(), { calendar = false }) { day = it }
 }
 
 private fun monthlyHealthAverage(points: List<ChartValue>): List<ChartValue> =

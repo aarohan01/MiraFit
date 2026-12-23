@@ -7,28 +7,79 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.*
+
+/** A typed target the way it is saved, or null when it can't be one. */
+internal fun targetText(typed: String): String? = typed.toDoubleOrNull()?.f()?.takeIf { it.toDouble().positive() }
+
+/**
+ * A field that saves what is typed by itself: once typing pauses, when the cursor leaves, and when the page or the app
+ * is left. [tidy] gives the text the way it is saved, or null for something that can't be saved. That stays only while
+ * the cursor is in the field, then the [saved] text comes back.
+ */
+@Composable
+private fun SavedInput(
+    label: String,
+    saved: String,
+    tidy: (String) -> String?,
+    num: Boolean = false,
+    m: Modifier = Modifier.fillMaxWidth(),
+    enter: Enter = Enter.NEXT,
+    typing: (String) -> Unit = {},
+    save: (String) -> Unit,
+) {
+    var text by remember { mutableStateOf(saved) }
+    // Typed since the last time it was handed over to be saved.
+    var fresh by remember { mutableStateOf(false) }
+    val settle by rememberUpdatedState {
+        if (fresh) {
+            fresh = false
+            tidy(text)?.takeIf { it != saved }?.let(save)
+        }
+    }
+    // A value from elsewhere, such as a restored backup, replaces the text. The field's own value leaves it as typed.
+    LaunchedEffect(saved) { if (!fresh && tidy(text) != saved) text = saved }
+    LaunchedEffect(text) {
+        delay(700)
+        settle()
+    }
+    LifecycleResumeEffect(Unit) { onPauseOrDispose { settle() } }
+    Input(
+        label,
+        text,
+        num,
+        m.onFocusChanged {
+            if (it.hasFocus) return@onFocusChanged
+            settle()
+            text = tidy(text) ?: saved
+            typing(text)
+        },
+        enter = enter,
+    ) {
+        text = it
+        fresh = true
+        typing(it)
+    }
+}
 
 @Composable
 fun Settings(
     d: Diary,
     save: (Diary) -> Unit,
-    replaceDiary: (Diary) -> Unit = save,
+    change: ((Diary) -> Diary) -> Unit,
+    replaceDiary: (Diary) -> Unit,
     openHealth: () -> Unit,
 ) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
-    var kcal by remember(d.goal) { mutableStateOf(d.goal.f()) }
-    var pro by remember(d.protein) { mutableStateOf(d.protein.f()) }
-    var carbs by remember(d.carbTarget) { mutableStateOf(d.carbTarget.f()) }
-    var fat by remember(d.fatTarget) { mutableStateOf(d.fatTarget.f()) }
-    var fiber by remember(d.fiberTarget) { mutableStateOf(d.fiberTarget.f()) }
     Panel {
         Heading("Appearance")
         MotionSettings()
@@ -43,8 +94,8 @@ fun Settings(
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Subheading("Activity layout")
-            Chips(DiaryHealthLayout.entries.map { it.label }, d.healthLayout.ordinal) {
-                save(d.copy(diaryHealthLayout = DiaryHealthLayout.entries[it].name))
+            Chips(DiaryHealthLayout.entries.map { it.label }, d.healthLayout.ordinal) { chosen ->
+                change { it.copy(diaryHealthLayout = DiaryHealthLayout.entries[chosen].name) }
             }
         }
         HorizontalDivider()
@@ -52,7 +103,7 @@ fun Settings(
             Text("Show week strip", Modifier.weight(1f))
             Switch(
                 checked = d.hideDiaryWeek != true,
-                onCheckedChange = { save(d.copy(hideDiaryWeek = !it)) },
+                onCheckedChange = { on -> change { it.copy(hideDiaryWeek = !on) } },
                 modifier = Modifier.semantics {
                     testTag = "Diary week strip setting"
                     contentDescription = "Show week strip"
@@ -63,8 +114,8 @@ fun Settings(
     Panel {
         Heading("Report dates")
         Column(Modifier.semantics { testTag = "Report dates setting" }) {
-            Chips(ReportDates.entries.map { it.label }, d.reportDateStyle.ordinal) {
-                save(d.copy(reportDates = ReportDates.entries[it].name))
+            Chips(ReportDates.entries.map { it.label }, d.reportDateStyle.ordinal) { chosen ->
+                change { it.copy(reportDates = ReportDates.entries[chosen].name) }
             }
         }
         Hint(d.reportDateStyle.explanation)
@@ -75,7 +126,7 @@ fun Settings(
             Text("Offer a photo when saving", Modifier.weight(1f))
             Switch(
                 checked = d.skipPhotoOffer != true,
-                onCheckedChange = { save(d.copy(skipPhotoOffer = !it)) },
+                onCheckedChange = { on -> change { it.copy(skipPhotoOffer = !on) } },
                 modifier = Modifier.semantics {
                     testTag = "Photo offer setting"
                     contentDescription = "Offer a photo when saving"
@@ -87,78 +138,69 @@ fun Settings(
     TextAction(openHealth) { Text("Health Connect") }
     Panel {
         Heading("Daily targets")
+        @Composable
+        fun Target(
+            label: String,
+            saved: Double,
+            m: Modifier = Modifier.fillMaxWidth(),
+            enter: Enter = Enter.NEXT,
+            set: Diary.(Double) -> Diary,
+        ) =
+            SavedInput(label, saved.f(), ::targetText, true, m, enter) { typed -> change { it.set(typed.toDouble()) } }
         Liner {
-            Input("Calories", kcal, true, Modifier.weight(1f)) { kcal = it }
-            Input("Protein (g)", pro, true, Modifier.weight(1f)) { pro = it }
+            Target("Calories", d.goal, Modifier.weight(1f)) { copy(goal = it) }
+            Target("Protein (g)", d.protein, Modifier.weight(1f)) { copy(protein = it) }
         }
-        Input("Carbs (g)", carbs, true) { carbs = it }
+        Target("Carbs (g)", d.carbTarget) { copy(carbohydrateGoal = it) }
         Liner {
-            Input("Fat (g)", fat, true, Modifier.weight(1f)) { fat = it }
-            Input("Fiber (g)", fiber, true, Modifier.weight(1f), enter = Enter.CLOSE) { fiber = it }
-        }
-        Action(
-            "Update goals",
-            listOf(kcal, pro, carbs, fat, fiber).all { it.toDoubleOrNull()?.positive() == true },
-        ) {
-            save(
-                d.copy(
-                    goal = kcal.toDouble(),
-                    protein = pro.toDouble(),
-                    carbohydrateGoal = carbs.toDouble(),
-                    fatGoal = fat.toDouble(),
-                    fiberGoal = fiber.toDouble(),
-                )
-            )
+            Target("Fat (g)", d.fatTarget, Modifier.weight(1f)) { copy(fatGoal = it) }
+            Target("Fiber (g)", d.fiberTarget, Modifier.weight(1f), Enter.CLOSE) { copy(fiberGoal = it) }
         }
         Hint(
-            "These are editable tracking targets. Calories, carbs, and fat turn orange at 85% and red above 100%. Protein and fiber turn green when you reach your goal."
+            "Targets save as you type. Calories, carbs, and fat turn orange at 85% and red above 100%. Protein and fiber turn green when you reach your goal."
         )
     }
     Panel {
         Heading("Meal categories")
         d.categories.forEachIndexed { i, n ->
-            var v by remember(i, n) { mutableStateOf(n) }
+            var taken by remember { mutableStateOf(false) }
             Liner {
-                Input("Meal " + (i + 1), v, false, Modifier.weight(1f), enter = Enter.CLOSE) { v = it }
-                // One width for every choice, so all the fields end at the same place.
+                SavedInput(
+                    "Meal " + (i + 1),
+                    n,
+                    { typed -> typed.trim().takeIf { it == n || d.canNameMeal(it) } },
+                    m = Modifier.weight(1f),
+                    enter = Enter.CLOSE,
+                    typing = { typed -> taken = typed.trim().let { it != n && it in d.categories } },
+                ) { typed ->
+                    change { it.withMealName(i, typed) }
+                }
+                // One width for both words, so all the fields end at the same place.
                 Box(
                     Modifier.besideField().width(44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    if (v != n)
-                        TextAction(
-                            {
-                                save(
-                                    d.copy(
-                                        categories =
-                                            d.categories.toMutableList().also { it[i] = v.trim() }
-                                    )
-                                )
-                            },
-                            enabled = v.isNotBlank() && v.trim() !in d.categories,
-                            edge = Edge.END,
-                        ) {
-                            Text("Save")
-                        }
-                    else
-                        TextAction(
-                            { save(d.copy(hidden = d.hidden.toggle(i))) },
-                            enabled = i in d.hidden || d.categories.size - d.hidden.size > 1,
-                            edge = Edge.END,
-                        ) {
-                            Text(if (i in d.hidden) "Show" else "Hide")
-                        }
+                    TextAction(
+                        { change { it.withMealToggled(i) } },
+                        enabled = d.withMealToggled(i) !== d,
+                        edge = Edge.END,
+                    ) {
+                        Text(if (i in d.hidden) "Show" else "Hide")
+                    }
                 }
             }
+            if (taken) Hint("Another meal already has this name.")
         }
+        Hint("Names save as you type.")
         var add by remember { mutableStateOf("") }
         Input("New category", add, enter = Enter.CLOSE) { add = it }
         TextAction(
             {
-                save(d.copy(categories = d.categories + add.trim()))
+                val name = add.trim()
+                change { if (it.canNameMeal(name)) it.copy(categories = it.categories + name) else it }
                 add = ""
             },
-            enabled = add.isNotBlank() && add.trim() !in d.categories,
+            enabled = d.canNameMeal(add.trim()),
         ) {
             Text("Add category")
         }

@@ -384,7 +384,6 @@ internal fun Diary.transferEntry(entry: Entry, date: LocalDate, category: Int, d
     return copy(log = entries)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EntryDestination(
     diary: Diary,
@@ -395,17 +394,10 @@ internal fun EntryDestination(
     val originalDate = LocalDate.parse(entry.date)
     var date by remember { mutableStateOf(originalDate) }
     var category by remember { mutableIntStateOf(entry.category) }
-    var calendar by remember { mutableStateOf(false) }
     Panel {
         FoodName(diary.food(entry.portion.food))
         Hint(entry.portion.label())
-        Liner {
-            StepIcon(false, "Previous date") { date = date.minusDays(1) }
-            TextAction({ calendar = true }, Modifier.weight(1f), edge = null) {
-                Text(date.named(), fontWeight = FontWeight.Bold)
-            }
-            StepIcon(true, "Next date") { date = date.plusDays(1) }
-        }
+        DateStrip(date) { date = it }
         Chips(diary.categories, category) { category = it }
         Action(
             if (duplicate) "Copy food" else "Move food",
@@ -413,18 +405,5 @@ internal fun EntryDestination(
         ) {
             choose(date, category)
         }
-    }
-    if (calendar) {
-        val picker = rememberDatePickerState(initialSelectedDateMillis = date.toEpochDay() * 86400000L)
-        DatePickerDialog(
-            onDismissRequest = { calendar = false },
-            confirmButton = {
-                DialogAction({
-                    picker.selectedDateMillis?.let { date = LocalDate.ofEpochDay(it / 86400000L) }
-                    calendar = false
-                }) { Text("Select date") }
-            },
-            dismissButton = { DialogAction({ calendar = false }) { Text("Cancel") } },
-        ) { DatePicker(picker) }
     }
 }

@@ -17,25 +17,6 @@ import androidx.compose.ui.unit.*
 import kotlin.math.*
 
 @Composable
-fun DeleteDialog(target: Food, close: () -> Unit, yes: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text("Delete recipe?") },
-        text = {
-            Text(
-                "Delete “" +
-                    target.name +
-                    "” from your Kitchen? Earlier meals and recipes using it keep their ingredients and nutrition."
-            )
-        },
-        confirmButton = {
-            DialogAction(yes) { Text("Delete recipe", color = MaterialTheme.colorScheme.error) }
-        },
-        dismissButton = { DialogAction(close) { Text("Cancel") } },
-    )
-}
-
-@Composable
 private fun RecipeActions(recipe: Food, edit: (Food, Boolean) -> Unit, delete: () -> Unit) {
     var expanded by remember(recipe.key) { mutableStateOf(false) }
     Box {
@@ -59,7 +40,6 @@ private fun KitchenActions(
     align: Boolean,
     edit: (Food, Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    delete: () -> Unit,
 ) {
     val favorite = f.key in d.favorites
     val c = MaterialTheme.colorScheme
@@ -72,7 +52,7 @@ private fun KitchenActions(
                 if (favorite) c.primary else c.onSurfaceVariant,
             )
         }
-        if (f.recipe) RecipeActions(f, edit, delete)
+        if (f.recipe) RecipeActions(f, edit) { save(d.deleteRecipe(f.key)) }
         else if (align) Spacer(Modifier.width(36.dp))
     }
 }
@@ -90,13 +70,6 @@ fun Kitchen(
 ) {
     var section by remember { mutableIntStateOf(initialSection) }
     var search by remember { mutableStateOf("") }
-    var pending by remember { mutableStateOf<Food?>(null) }
-    pending?.let { f ->
-        DeleteDialog(f, { pending = null }) {
-            pending = null
-            save(d.deleteRecipe(f.key))
-        }
-    }
     val global = search.isNotBlank() && section != 3
     Column(
         Modifier.fillMaxSize().padding(top = 8.dp),
@@ -135,9 +108,7 @@ fun Kitchen(
                             CatalogSearchRow(f, { view(f) }) {
                                 // The dots have more empty space around them than the heart.
                                 val inset = if (mixed) 16.dp else 12.dp
-                                KitchenActions(d, f, save, mixed, editRecipe, Modifier.overhang(Edge.END, inset)) {
-                                    pending = f
-                                }
+                                KitchenActions(d, f, save, mixed, editRecipe, Modifier.overhang(Edge.END, inset))
                             }
                         }
                     } else {
@@ -212,7 +183,7 @@ fun Kitchen(
                             }
                             // The same gap on both sides of the heart.
                             if (f.recipe) Spacer(Modifier.width(14.dp))
-                            KitchenActions(d, f, save, mixed, editRecipe) { pending = f }
+                            KitchenActions(d, f, save, mixed, editRecipe)
                         }
                     }
                 }
@@ -311,12 +282,6 @@ fun Detail(
     remove: () -> Unit,
     icon: ((String?) -> Unit)? = null,
 ) {
-    var pending by remember { mutableStateOf(false) }
-    if (pending)
-        DeleteDialog(f, { pending = false }) {
-            pending = false
-            remove()
-        }
     val p = f.standard()
     val n = p.of(f)
     Liner {
@@ -358,7 +323,7 @@ fun Detail(
         Liner {
             TextAction({ edit(true) }) { Text("Copy") }
             Spacer(Modifier.weight(1f))
-            TextAction({ pending = true }, edge = Edge.END) {
+            TextAction(remove, edge = Edge.END) {
                 Text("Delete recipe", color = MaterialTheme.colorScheme.error)
             }
         }

@@ -313,6 +313,18 @@ data class Diary(
     }
 }
 
+internal fun Diary.canNameMeal(name: String): Boolean = name.isNotBlank() && name !in categories
+
+internal fun Diary.withMealName(meal: Int, name: String): Diary =
+    if (meal !in categories.indices || !canNameMeal(name)) this
+    else copy(categories = categories.toMutableList().also { it[meal] = name })
+
+/** Hides a meal or shows it again. The last one in sight stays. */
+internal fun Diary.withMealToggled(meal: Int): Diary {
+    val next = hidden.toggle(meal)
+    return if (categories.indices.all { it in next }) this else copy(hidden = next)
+}
+
 internal fun validateHealthHistory(health: Map<String, Reading>) {
     health.forEach { (day, reading) ->
         LocalDate.parse(day)
