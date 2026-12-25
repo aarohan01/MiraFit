@@ -18,16 +18,19 @@ class FlowTest {
     @Test
     fun newControls() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Open Health").reveal().performClick()
+        ui.onNodeWithContentDescription("Open Health Connect").reveal().performClick()
         text("Unavailable on this device").assertIsDisplayed()
         ui.onNodeWithContentDescription("Back").performClick()
-        text("Settings").performClick()
-        text("Open request file").performScrollTo().assertIsDisplayed()
-        text("Choose backup folder").performScrollTo().assertIsNotEnabled()
-        text("Passphrase · 10+ characters").performScrollTo().performTextInput("sample-key-1234")
-        text("Enable Google Drive backups").performScrollTo().assertIsEnabled()
-        text("Choose backup folder").performScrollTo().assertIsEnabled()
-        text("Check health file").performScrollTo().assertIsEnabled()
+        settings("Mira requests")
+        text("Open a request file").assertIsDisplayed()
+        goBack()
+        settings("Backup")
+        text("Turn on automatic backups").assertIsDisplayed().assertIsEnabled()
+        text("Save a backup file").assertIsDisplayed()
+        goBack()
+        settings("Health Connect")
+        text("Load readings from a file").performScrollTo().assertIsEnabled()
+        text("Save readings to a file").performScrollTo().assertIsNotEnabled()
     }
 
     @After
@@ -46,6 +49,15 @@ class FlowTest {
     }
 
     fun tap(s: String) = text(s).reveal().performClick()
+
+    /** Opens a page of Settings from any tab. */
+    fun settings(page: String) {
+        // On the Settings tab, its title says the same.
+        ui.onNode(hasText("Settings") and hasClickAction()).performClick()
+        tap(page)
+    }
+
+    fun goBack() = ui.onNodeWithContentDescription("Back").performClick()
 
     fun SemanticsNodeInteraction.reveal(): SemanticsNodeInteraction = ui.reveal(this)
 
@@ -82,6 +94,7 @@ class FlowTest {
         val action = ui.onNodeWithContentDescription("Actions for Chicken gravy • example")
         action.performScrollTo().performClick()
         text("Delete").performClick()
+        ui.confirmDelete("Chicken gravy • example")
         waitFor("Undo")
         text("Chicken gravy • example").assertDoesNotExist()
         text("Gravy & rice • example").assertExists()
@@ -95,6 +108,7 @@ class FlowTest {
         text("Kitchen").performClick()
         tap("Chicken gravy • example")
         tap("Delete recipe")
+        ui.confirmDelete("Chicken gravy • example")
         // The page closes, and Kitchen offers Undo.
         waitFor("Undo")
         text("Recipe deleted").assertExists()
@@ -109,7 +123,7 @@ class FlowTest {
         ui.onNodeWithContentDescription("Add to Breakfast").reveal().performClick()
         plus("Protein oats")
         ui.waitForIdle()
-        for (n in listOf("Protein", "Carbs", "Fat", "Fiber")) {
+        for (n in listOf("Protein", "Carbs", "of which fiber", "Fat")) {
             ui.onNode(hasText(n) and hasAnyAncestor(hasTestTag("Selected nutrition")))
                 .performScrollTo()
                 .assertIsDisplayed()
@@ -164,13 +178,13 @@ class FlowTest {
         tap("Month")
         tap("Day")
         text("Diary").performClick()
-        ui.onNodeWithContentDescription("Open Health").reveal().performClick()
+        ui.onNodeWithContentDescription("Open Health Connect").reveal().performClick()
         text("Health Connect").assertExists()
         text("Unavailable on this device").assertExists()
         text("Manual entries").assertExists()
         ui.onNodeWithContentDescription("Back").performClick()
         text("Settings").performClick()
-        text("Backup & recovery").performScrollTo().assertIsDisplayed()
+        text("Your data").performScrollTo().assertIsDisplayed()
         text("Diary").performClick()
         text("Undo").assertDoesNotExist()
         text("Protein oats").assertExists()
@@ -291,13 +305,16 @@ class FlowTest {
     @Test
     fun miraReview() {
         waitFor("Breakfast")
-        text("Settings").performClick()
+        settings("Mira requests")
         val r =
             """{"id":"test-log-123","op":"log","date":"2026-12-18","category":"Breakfast","parts":[{"food":"cup","amount":2,"unit":"cup","edible":100}]}"""
-        text("Request JSON").performScrollTo().performTextInput(r)
-        tap("Apply request")
+        tap("Paste a request")
+        text("Request").performScrollTo().performTextInput(r)
+        tap("Add to my diary")
         waitFor("Undo")
-        text("Request JSON").performScrollTo().performTextInput(r)
+        text("Request").assertDoesNotExist()
+        tap("Paste a request")
+        text("Request").performScrollTo().performTextInput(r)
         text("Already applied").assertExists()
         text("Undo").performClick()
         ui.waitUntil(10000) {
@@ -308,7 +325,7 @@ class FlowTest {
     @Test
     fun manualHealth() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Open Health").reveal().performClick()
+        ui.onNodeWithContentDescription("Open Health Connect").reveal().performClick()
         captureSearch("Health-connection")
         ui.onNode(hasSetTextAction() and hasText("Steps"))
             .performScrollTo()
@@ -334,22 +351,24 @@ class FlowTest {
     fun diaryHealthLayoutsAndReportsWeight() {
         waitFor("Breakfast")
         ui.onNodeWithTag("Diary health grid", useUnmergedTree = true).assertExists()
-        text("Settings").performClick()
+        settings("Diary and Reports")
         val off = hasText("Off") and hasAnyAncestor(hasTestTag("Diary health layout settings"))
         ui.onNode(off).performScrollTo().performClick()
         ui.waitUntil(10000) {
             ui.onAllNodes(off and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
+        goBack()
         text("Diary").performClick()
         ui.onNodeWithTag("Diary health grid", useUnmergedTree = true).assertDoesNotExist()
         ui.onNodeWithTag("Diary health compact", useUnmergedTree = true).assertDoesNotExist()
-        text("Settings").performClick()
-        tap("Compact row")
+        settings("Diary and Reports")
+        tap("Row")
         ui.waitUntil(10000) {
-            ui.onAllNodes(hasText("Compact row") and isSelected())
+            ui.onAllNodes(hasText("Row") and isSelected())
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
+        goBack()
         text("Diary").performClick()
         text("Undo").assertDoesNotExist()
         val compact = ui.onNodeWithTag("Diary health compact", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -359,16 +378,16 @@ class FlowTest {
         Assert.assertTrue(compactBar.left - compact.left < compact.width * 0.05f)
         captureSearch("Diary-health-compact")
         tap("Activity")
-        text("Trends").assertIsSelected()
+        text("Health").assertIsSelected()
         text("Week").assertIsSelected()
         text("Calories burned").assertExists()
         tap("Log weight")
         ui.onNode(hasSetTextAction() and hasText("Weight (kg)")).performScrollTo().performTextInput("86.7")
         tap("Save weight")
         waitFor("Undo")
-        ui.onNodeWithContentDescription("Weight trend graph, 1 recorded days").assertExists()
+        ui.onNodeWithContentDescription("Weight graph, 1 recorded days").assertExists()
         captureSearch("Reports-weight")
-        text("Sleep").reveal().assertIsDisplayed()
+        ui.onAllNodesWithText("Sleep").onFirst().reveal().assertIsDisplayed()
     }
 
     @Test
@@ -398,7 +417,7 @@ class FlowTest {
         captureSearch("Diary-activity-grid")
         text("Mark day complete").assertDoesNotExist()
 
-        text("Settings").performClick()
+        settings("Diary and Reports")
         ui.onNodeWithTag("Diary week strip setting").performScrollTo().performClick()
         ui.waitUntil(10000) {
             ui.onAllNodes(hasTestTag("Diary week strip setting") and isOff()).fetchSemanticsNodes().isNotEmpty()
@@ -426,9 +445,16 @@ class FlowTest {
         text("Reports").performClick()
         tap("Nutrition")
         tap("Week")
-        tap("Exclude from averages")
-        waitFor("Include in averages")
-        text(yesterday.shown() + " · excluded").assertExists()
+        // A tap on a day opens its nutrients, and the switch leaves it out of the averages.
+        // The graphs name the same day, but only its row can be tapped.
+        ui.onNode(hasText(yesterday.named()) and hasClickAction()).reveal().performClick()
+        val counts = ui.onNode(hasText("Count in averages") and isToggleable())
+        counts.reveal().assertIsOn().performClick()
+        ui.waitUntil(20000) { ui.onAllNodes(hasText("Count in averages") and isOff()).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(hasText("Not counted", substring = true)).assertExists()
+        // From there it is one tap to the day itself.
+        tap("Open in Diary")
+        text("Yesterday").assertIsDisplayed()
     }
 
     @Test
@@ -448,11 +474,11 @@ class FlowTest {
         val pages = ui.onNodeWithTag("Diary day navigation")
         val corner = pages.fetchSemanticsNode().positionInRoot
         pages.performTouchInput { click(sleep - corner) }
-        text("Trends").assertIsSelected()
+        text("Health").assertIsSelected()
         text("Week").assertIsSelected()
         text("Diary").performClick()
         // The heart leads to Health, where a night can be typed for that day.
-        ui.onNodeWithContentDescription("Open Health").reveal().performClick()
+        ui.onNodeWithContentDescription("Open Health Connect").reveal().performClick()
         ui.onNode(hasSetTextAction() and hasText("Sleep (h)")).performScrollTo().performTextInput("7")
         ui.onNode(hasSetTextAction() and hasText("Sleep (min)")).performScrollTo().performTextInput("15")
         captureSearch("Health-manual-entries")
@@ -491,11 +517,17 @@ class FlowTest {
         text("3 mo").assertIsSelected()
         tap("Month")
         tap("Nutrition")
-        ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days").assertExists()
+        val graph = ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days")
+        // The numbers come first, and the graphs follow them.
+        fun top(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().positionInRoot.y
+        Assert.assertTrue(top(ui.onNodeWithTag("Daily average")) < top(ui.onNodeWithTag("Sources")))
+        Assert.assertTrue(top(ui.onNodeWithTag("Sources")) < top(ui.onNodeWithTag("Days")))
+        Assert.assertTrue(top(ui.onNodeWithTag("Days")) < top(graph))
         captureSearch("Reports-nutrition")
         // Today is unfinished, so five of the six logged days count.
-        fun averages() =
-            ui.onAllNodes(hasText("1,270 kcal") and !hasAnyAncestor(hasTestTag("Average per included day")))
+        // The cards below the graph show the same average.
+        val inGraph = !hasAnyAncestor(hasTestTag("Daily average") or hasTestTag("Sources") or hasTestTag("Days"))
+        fun averages() = ui.onAllNodes(hasText("1,270 kcal") and inGraph)
         averages().onFirst().assertExists()
         // Both are on at first. Either can go off, but never both.
         chartButton("Calorie intake", "Actual").assertIsOn()
@@ -511,25 +543,25 @@ class FlowTest {
         averages().onFirst().assertExists()
         captureSearch("Reports-nutrition-average")
         chartButton("Calorie intake", "Actual").performClick()
-        tap("Trends")
-        val chart = ui.onNodeWithContentDescription("Weight trend graph, 6 recorded days")
+        tap("Health")
+        val chart = ui.onNodeWithContentDescription("Weight graph, 6 recorded days")
         chart.reveal().assertIsDisplayed()
         tap("Year")
         text(reportLabel(ReportPeriod.YEAR)).assertIsDisplayed()
         chart.reveal().assertIsDisplayed()
         // The period and dates stay in view above the charts.
         text(reportLabel(ReportPeriod.YEAR)).assertIsDisplayed()
-        text("Trends").assertIsDisplayed()
+        text("Health").assertIsDisplayed()
         captureSearch("Reports-weight-year")
-        chartButton("Weight trend", "Actual").reveal().performClick()
-        ui.onNodeWithContentDescription("Weight trend graph, 5 recorded days").reveal().assertIsDisplayed()
+        chartButton("Weight", "Actual").reveal().performClick()
+        ui.onNodeWithContentDescription("Weight graph, 5 recorded days").reveal().assertIsDisplayed()
         captureSearch("Reports-weight-year-average")
         // Day has no average, so the choice goes away and the reading stays.
         tap("Day")
-        ui.onNodeWithTag("Weight trend switches").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Weight trend graph, 1 recorded days").assertExists()
+        ui.onNodeWithTag("Weight switches").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Weight graph, 1 recorded days").assertExists()
         tap("Year")
-        chartButton("Weight trend", "Actual").reveal().performClick()
+        chartButton("Weight", "Actual").reveal().performClick()
         ui.onNodeWithContentDescription("Custom range").performClick()
         text("Report dates").assertIsDisplayed()
         text("From").assertIsDisplayed()
@@ -539,7 +571,7 @@ class FlowTest {
     }
 
     private fun chartButton(chart: String, name: String) =
-        ui.onNode(hasText(name) and isToggleable() and hasAnyAncestor(hasTestTag("$chart switches")))
+        ui.onNode(hasText(name) and isToggleable() and hasAnyAncestor(hasTestTag("$chart switches"))).reveal()
 
     @Test
     fun reportsCompareWithTheEarlierPeriodAndShortenTheDayList() {
@@ -566,12 +598,12 @@ class FlowTest {
 
         tap("Month")
         tap("Nutrition")
-        val oldest = hasText(today.minusDays(9).shown(), substring = true)
+        val oldest = hasText(today.minusDays(9).named(today))
         ui.onNode(oldest).assertDoesNotExist()
-        text("By day").reveal().assertIsDisplayed()
+        text("Days").reveal().assertIsDisplayed()
         text(reportLabel(ReportPeriod.MONTH)).assertIsDisplayed()
         captureSearch("Reports-by-day")
-        tap("Show all 14 days")
+        tap("Show all 10 days")
         ui.onNode(oldest).assertExists()
         tap("Show fewer days")
         ui.onNode(oldest).assertDoesNotExist()
@@ -650,11 +682,12 @@ class FlowTest {
         text(reportLabel(ReportPeriod.WEEK, pages = -1)).performScrollTo().performClick()
         text(reportLabel(ReportPeriod.WEEK)).assertIsDisplayed()
 
-        text("Settings").performClick()
+        settings("Diary and Reports")
         val calendar = hasText("Calendar") and hasAnyAncestor(hasTestTag("Report dates setting"))
         ui.onNode(calendar).performScrollTo().performClick()
         ui.waitUntil(10000) { ui.onAllNodes(calendar and isSelected()).fetchSemanticsNodes().isNotEmpty() }
         captureSearch("Settings-report-dates")
+        goBack()
         text("Reports").performClick()
         for (period in listOf(ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.YEAR)) {
             tap(period.label)
@@ -796,7 +829,7 @@ class FlowTest {
             .performClick()
         ui.onNode(hasClickAction() and isSelected() and hasAnyAncestor(hasTestTag("Amount wheel")))
             .performClick()
-        text("Amount (cup)").performTextReplacement("2")
+        ui.onNodeWithContentDescription("Amount (cup)").performTextReplacement("2")
         tap("Apply amount")
         plus("Egg. • Boiled.")
         plus("Apple. • With skin.")
@@ -848,7 +881,8 @@ class FlowTest {
     fun swipeRecipeAndUndo() {
         waitFor("Breakfast")
         text("Kitchen").performClick()
-        text("Chicken gravy • example").performScrollTo().performTouchInput { swipeLeft() }
+        text("Chicken gravy • example").performScrollTo().pull()
+        ui.confirmDelete("Chicken gravy • example")
         waitFor("Undo")
         text("Chicken gravy • example").assertDoesNotExist()
         text("Undo").performClick()
@@ -929,9 +963,12 @@ class FlowTest {
                 "Kroger CARBmaster Chocolate Milk Nonfat\nNutrition Facts\nServing size 8 fl oz (240mL)\nCalories 80\nTotal Fat 0g\nTotal Carbohydrate 7g\nDietary Fiber 1g\nProtein 11g"
             )
         tap("Fill fields")
-        text("Save ingredient").performScrollTo().assertIsNotEnabled()
+        // The label is for a volume, so that unit opens with its numbers. They count once it is saved.
+        waitFor("240 mL")
+        text("Read from the label. Check the amount and every number before you save.").assertExists()
+        text("Save ingredient").assertDoesNotExist()
         text("Ingredient name").performScrollTo().performTextReplacement("My Cocoa")
-        text("My Cocoa. Kroger CARBmaster.").assertExists()
+        text("Brand (optional)").assertTextContains("Kroger CARBmaster")
         tap("Paste label text")
         text("Nutrition facts text")
             .performScrollTo()
@@ -950,14 +987,42 @@ class FlowTest {
         text("Review rescan").assertExists()
         text("Keep edits").performClick()
         text("Protein (g)").assertTextContains("11")
-        text("My Cocoa. Kroger CARBmaster.").assertExists()
-        ui.onNode(isToggleable()).performScrollTo().performClick()
-        tap("Save ingredient")
+        text("Save").performClick()
+        waitFor("80 kcal · 11 g protein")
+        text("Includes 240 mL").assertExists()
+        text("Save ingredient").performClick()
         waitFor("Undo")
         text("Foods").performClick()
         waitFor("My Cocoa. Kroger CARBmaster.")
         tap("My Cocoa. Kroger CARBmaster.")
         text("80 kcal").assertExists()
+    }
+
+    @Test
+    fun aLabelWithoutAnAmountAsksForIt() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        text("New ingredient").performClick()
+        text("Scan label").performClick()
+        tap("Paste label text")
+        text("Nutrition facts text")
+            .performScrollTo()
+            .performTextInput("Nutrition Facts\nCalories 80\nTotal Fat 0g\nTotal Carbohydrate 7g\nProtein 11g")
+        tap("Fill fields")
+        waitFor("The label’s amount could not be read. Fill it in.")
+        // The page moves on to what was read.
+        ui.onNodeWithTag("amount panel").assertIsDisplayed()
+        text("Save").performClick()
+        text("Amount").assertIsFocused().performTextInput("40")
+        waitFor("40 g")
+        text("Save").performClick()
+        waitFor("Includes 40 g")
+        text("Save ingredient").performClick()
+        waitFor("The ingredient needs a name.")
+        text("Ingredient name").assertIsFocused().performTextInput("Oat bar")
+        text("Save ingredient").performClick()
+        waitFor("Undo")
     }
 
     @Test
@@ -981,7 +1046,7 @@ class FlowTest {
         text("Protein (g)").assertTextContains("12")
         text("Carbs (g)").assertTextContains("118")
         text("Fat (g)").assertTextContains("18")
-        text("Nutrition for 240 g").assertExists()
+        text("240 g").assertExists()
     }
 
     @Test
@@ -1012,8 +1077,10 @@ class FlowTest {
     @Test
     fun kitchenBrand() {
         waitFor("Breakfast")
-        text("Settings").performClick()
+        settings("Appearance")
+        tap("Light")
         tap("Daylight")
+        goBack()
         text("Kitchen").performClick()
         text("Search your kitchen").performTextInput("karbmaster")
         waitFor("Chocolate Milk. Kroger CARBmaster.")
@@ -1110,8 +1177,9 @@ class FlowTest {
             )
         tap("Fill fields")
         text("Ingredient name").performScrollTo().performTextReplacement("My Greek yogurt")
-        ui.onNode(isToggleable()).performScrollTo().performClick()
-        tap("Save ingredient")
+        text("Save").performClick()
+        waitFor("Includes 170 g")
+        text("Save ingredient").performClick()
         waitFor("My Greek Yogurt.")
         val c = ui.activity.applicationContext
         // UI idling does not await Room IO; explicitly await the committed ingredient.
@@ -1126,7 +1194,9 @@ class FlowTest {
             }
         }
         // The search stays open with the new ingredient ticked.
-        ui.onNodeWithContentDescription("Deselect My Greek Yogurt.", substring = true).assertExists()
+        ui.waitUntil(20000) {
+            ui.onAllNodesWithContentDescription("Deselect My Greek Yogurt.", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         text("Done").performClick()
         tap("Save recipe")
         waitFor("Undo")

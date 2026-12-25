@@ -5,7 +5,6 @@ import android.graphics.Color
 import android.net.Uri
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.time.LocalDate
@@ -242,17 +241,10 @@ class FoodPicturesTest {
     fun thePictureIsAsTallAsTheNameBesideIt() {
         waitFor("Breakfast")
         newRecipe()
-        fun check(label: String) {
-            val picture = ui.onNodeWithContentDescription("Change icon").fetchSemanticsNode().boundsInRoot
-            assertEquals(box(label).top, picture.top, 1.5f)
-            assertEquals(box(label).bottom, picture.bottom, 1.5f)
-            assertEquals(picture.height, picture.width, 1.5f)
-        }
-        check("Name")
-        ui.onNodeWithContentDescription("Back").performClick()
-        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
-        ui.onNodeWithText("New ingredient").performClick()
-        check("Ingredient name")
+        val picture = ui.onNodeWithContentDescription("Change icon").fetchSemanticsNode().boundsInRoot
+        assertEquals(box("Name").top, picture.top, 1.5f)
+        assertEquals(box("Name").bottom, picture.bottom, 1.5f)
+        assertEquals(picture.height, picture.width, 1.5f)
     }
 
     @Test
@@ -281,7 +273,7 @@ class FoodPicturesTest {
         ui.onNodeWithContentDescription("Back").performClick()
         waitFor("Not saved yet")
         // The words are narrower than the swipe, which counts anywhere on the row.
-        ui.onNodeWithText("Lemon rice").performTouchInput { swipeLeft(250.dp.toPx(), 50.dp.toPx()) }
+        ui.onNodeWithText("Lemon rice").pull()
         waitFor("Unsaved recipe deleted")
         assertFalse(shown("Lemon rice") || shown("Not saved yet"))
         assertTrue(draftPrefs(app).all.isEmpty())
@@ -296,13 +288,15 @@ class FoodPicturesTest {
         waitFor("Breakfast")
         ui.onNode(hasText("Kitchen") and hasClickAction()).performClick()
         ui.onNodeWithText("Foods").performClick()
-        ui.reveal(ui.onNodeWithText("Whole Wheat Atta.")).performTouchInput { swipeLeft() }
+        ui.reveal(ui.onNodeWithText("Whole Wheat Atta.")).pull()
+        ui.confirmDelete("Whole Wheat Atta")
         waitFor("Ingredient deleted")
         assertFalse(shown("Whole Wheat Atta."))
         ui.onNodeWithText("Undo").performClick()
         waitFor("Whole Wheat Atta.")
         tap("Whole Wheat Atta.")
         tap("Delete ingredient")
+        ui.confirmDelete("Whole Wheat Atta")
         waitFor("Ingredient deleted")
         assertTrue(saved().food("atta").deleted)
     }

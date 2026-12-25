@@ -47,6 +47,19 @@ class RequestTest {
     }
 
     @Test
+    fun noDayThatIsStillToCome() {
+        val tomorrow = java.time.LocalDate.now().plusDays(1).toString()
+        val later = request(json).copy(date = tomorrow)
+        assertTrue(runCatching { d.applyRequest(later) }.isFailure)
+        // One that is there already can still be corrected.
+        val old = d.put(tomorrow, 0, Portion("egg", 1.0, "egg"), "there")
+        val correct = later.copy(op = "correct", target = "there", parts = listOf(Portion("egg", 2.0, "egg")))
+        assertEquals(2.0, old.applyRequest(correct).log.single().portion.amount, 0.0)
+        val moved = old.put("2026-12-18", 0, Portion("egg", 1.0, "egg"), "there")
+        assertTrue(runCatching { moved.applyRequest(correct) }.isFailure)
+    }
+
+    @Test
     fun build() {
         val food =
             request(

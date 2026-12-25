@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.*
 
@@ -27,6 +28,7 @@ fun Sheet(
     header: @Composable () -> Unit = {},
     scrollKey: Any? = null,
     innerPage: Boolean = false,
+    whole: (@Composable ColumnScope.() -> Unit)? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollStates = remember { mutableMapOf<String, ScrollState>() }
@@ -42,6 +44,11 @@ fun Sheet(
             .semantics { testTag = "full screen page" }
     ) {
         Spacer(Modifier.height(9.dp))
+        // A page with a header and a button of its own.
+        if (whole != null) {
+            whole()
+            return@Column
+        }
         PageHeader(title, if (innerPage) close else null, "Back to foods") {
             if (!innerPage) EdgeIcon(close, Edge.END, 5.dp) { Icon(Icons.Default.Close, "Close") }
         }
@@ -118,6 +125,9 @@ fun ReplaceFood(d: Diary, category: Int, current: Food, choose: (Food) -> Unit) 
     }
 }
 
+/** What Add food shows first. */
+enum class AddStart { FOODS, SEARCH, SCAN, QUICK }
+
 /** Logs foods for a day and a meal. It can open with one food already selected, as from its page in Kitchen. */
 @Composable
 fun AddSheet(
@@ -125,24 +135,26 @@ fun AddSheet(
     date: LocalDate,
     today: LocalDate,
     initial: Int,
-    quickStart: Boolean,
+    first: AddStart,
     start: Food?,
     close: () -> Unit,
     persist: (Food, () -> Unit) -> Unit,
     repeated: (Diary, LocalDate) -> Unit,
+    guard: LeaveGuard = remember { LeaveGuard() },
+    ingredientGuard: LeaveGuard = remember { LeaveGuard() },
     done: (Diary, LocalDate) -> Unit,
 ) {
     var category by remember { mutableIntStateOf(initial) }
-    var day by remember { mutableStateOf(date) }
+    var day by remember { mutableStateOf(minOf(date, today)) }
     var calendar by remember { mutableStateOf(false) }
-    if (calendar) DayCalendar(day, maxOf(today, date), { calendar = false }) { day = it }
-    var quick by remember { mutableStateOf(quickStart) }
+    if (calendar) DayCalendar(day, today, { calendar = false }) { day = it }
+    var quick by remember { mutableStateOf(first == AddStart.QUICK) }
     var label by remember { mutableStateOf("") }
     var calories by remember { mutableStateOf("") }
     var protein by remember { mutableStateOf("") }
     var find by remember { mutableStateOf("") }
     var kind by remember { mutableIntStateOf(0) }
-    var nested by remember { mutableIntStateOf(0) }
+    var nested by remember { mutableIntStateOf(if (first == AddStart.SCAN) 2 else 0) }
     val opened = remember { start?.let { mapOf(it.key to original.suggestedPortion(it, initial)) }.orEmpty() }
     val selected = remember { mutableStateMapOf<String, Portion>().apply { putAll(opened) } }
     val extras = remember {
@@ -151,6 +163,9 @@ fun AddSheet(
         }
     }
     var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
+    // Only the first time, not after every page that lies over the search.
+    var searchFirst by remember { mutableStateOf(first == AddStart.SEARCH) }
+    LaunchedEffect(nested, editing) { if (nested != 0 || editing != null) searchFirst = false }
     val notice = remember { RemovalNotice() }
     notice.Watch()
     fun remove(f: Food) {
@@ -161,6 +176,7 @@ fun AddSheet(
     val d = original.include(extras.values, parts)
     val total = runCatching { parts.map { d.calc(it) }.total() }.getOrNull()
     val current = d.log.filter { it.date == day.toString() }.map { it.n }.total()
+    val goals = rememberHealthPages().goals(original, day, ZonedDateTime.now())
     val priorMeals = d.log.filter { it.date == day.minusDays(1).toString() }
     val prev = priorMeals.filter { it.category == category }
     var repeatAll by remember { mutableStateOf(false) }
@@ -174,7 +190,6 @@ fun AddSheet(
         selected[f.key] = p
     }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val guard = remember { LeaveGuard() }
     guard.Watch(
         selected.toMap() != opened || listOf(label, calories, protein).any { it.isNotBlank() }
     )
@@ -183,11 +198,9 @@ fun AddSheet(
             "What you typed in Quick add has not been logged."
         else "The selected foods have not been logged."
     )
-    val ingredientGuard = remember { LeaveGuard() }
     ingredientGuard.Question("The new ingredient has not been saved.")
     Sheet(
-        if (editing != null) "Set quantity"
-        else if (nested != 0) "New ingredient" else if (quick) "Quick add" else "Add food",
+        if (editing != null) "Set quantity" else if (quick) "Quick add" else "Add food",
         if (editing != null) {
             { editing = null }
         } else if (nested != 0) {
@@ -196,15 +209,28 @@ fun AddSheet(
             { guard.leave(close) }
         },
         scrollKey = find,
-        innerPage = editing != null || nested != 0,
+        innerPage = editing != null,
+        whole =
+            if (nested == 0 || editing != null) null
+            else ({
+                FoodEditor(
+                    null, { ingredientGuard.leave { nested = 0 } }, nested == 2, original.foods, ingredientGuard,
+                    backLabel = "Back to foods",
+                ) { f ->
+                    persist(f) {
+                        select(f, f.standard())
+                        nested = 0
+                    }
+                }
+            }),
         footer = {
-            if (nested == 0 && editing == null) notice.Host()
-            if (nested == 0 && editing == null && (!keyboardVisible || quick || parts.isNotEmpty()))
+            if (editing == null) notice.Host()
+            if (editing == null && (!keyboardVisible || quick || parts.isNotEmpty()))
                 Column(
                     Modifier.padding(top = 6.dp, bottom = 9.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (nested == 0 && editing == null)
+                    if (editing == null)
                         if (quick)
                             Action("Add to diary", valid) {
                                 done(d.quick(day, category, label, energy!!, pro), day)
@@ -244,7 +270,7 @@ fun AddSheet(
                 }
         },
         header = {
-            if (nested == 0 && editing == null) {
+            if (editing == null) {
                 Spacer(Modifier.height(8.dp))
                 if (!keyboardVisible || quick) {
                     @Composable
@@ -291,6 +317,7 @@ fun AddSheet(
                         { find = it },
                         Modifier.fillMaxWidth(),
                         "Search foods and recipes",
+                        focus = searchFirst,
                         scan = { nested = 2 },
                     )
                 }
@@ -311,15 +338,6 @@ fun AddSheet(
                         Text("Remove food", color = MaterialTheme.colorScheme.error)
                     }
                 TextAction({ editing = null }) { Text("Cancel") }
-            }
-            return@Sheet
-        }
-        if (nested != 0) {
-            FoodEditor(null, nested == 2, original.foods, ingredientGuard) { f ->
-                persist(f) {
-                    select(f, f.standard())
-                    nested = 0
-                }
             }
             return@Sheet
         }
@@ -383,7 +401,7 @@ fun AddSheet(
             if (parts.isNotEmpty() && total != null) {
                 Panel {
                     Nutrients(parts.map { d.calc(it) }.text(), "Selected nutrition", boxed = false)
-                    val left = d.goal - current.kcal - total.kcal
+                    val left = goals.kcal - current.kcal - total.kcal
                     Hint(kcalText(abs(left)) + if (left < 0) " over" else " left")
                 }
             }

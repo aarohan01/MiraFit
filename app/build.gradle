@@ -11,6 +11,11 @@ def personalSigning = [
 def personalSigningReady = personalSigning.values().every { it }
 def installedCertificateSha256 = 'aded13da188bcbf6ea14096f5f4dff60384225c820e903e23f7bb864b0f9dcb5'
 
+// The number of the preview, and the version it belongs to. Raise the number for every preview. After a change of
+// versionName the number no longer counts, so set both again for the next preview, starting at 1.
+def previewOf = '0.6.15'
+def previewNumber = 4
+
 android {
     namespace 'dev.mirafit'
     compileSdk 35
@@ -18,8 +23,8 @@ android {
         applicationId 'dev.mirafit'
         minSdk 34
         targetSdk 35
-        versionCode 23
-        versionName '0.6.15'
+        versionCode 24
+        versionName '0.6.16'
         resValue 'string', 'mirafit_app_name', 'MiraFit'
     }
     buildFeatures { compose true }
@@ -50,6 +55,10 @@ android {
             matchingFallbacks = ['release']
         }
     }
+}
+// Only MiraFit Debug carries it. The standard app always has the plain version.
+if (android.defaultConfig.versionName == previewOf) {
+    android.buildTypes.debug.versionNameSuffix = "-preview.$previewNumber"
 }
 def verifyPersonalSigning = tasks.register('verifyPersonalSigning') {
     group = 'verification'

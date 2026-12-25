@@ -39,4 +39,6 @@ Run `./gradlew assemblePersonal`. The build requires an explicit signer and chec
 
 For the separate Windows signer, build `assembleRelease`, copy `app/build/outputs/apk/release/app-release-unsigned.apk` next to `tools/windows/Sign-MiraFit.cmd` as `MiraFit-unsigned.apk`, then run the command and use that installation’s existing signing identity.
 
+Previews are counted for each version. Before building one, raise `previewNumber` in `app/build.gradle`. When `versionName` has changed since the last preview, set `previewOf` to the new version and `previewNumber` to 1. Until then the old number is left out. Only the Debug variant carries it, as in `0.6.15-preview.1`, and Settings → Version shows it as "0.6.15 · Preview 1".
+
 Increment `versionCode` and `versionName` in `app/build.gradle` for a release. Test upgrade and restore on synthetic data, check APK alignment and signing, record known device gaps in the plan, and tag the verified source. Package every delivered APK in a ZIP archive and verify the extracted APK matches the original signed file. Store the ZIP and test evidence with release artifacts. Keep keys, backups, generated files and health exports out of commits.

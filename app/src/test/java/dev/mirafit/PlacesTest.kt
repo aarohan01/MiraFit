@@ -48,6 +48,21 @@ class BackupReminderTest {
     }
 }
 
+class ReportPlaceTest {
+    @Test
+    fun theWeightOpensBesideItsPlanWhenThereIsOne() {
+        val place = ReportPlace()
+        place.period = ReportPeriod.CUSTOM
+        place.day = LocalDate.of(2026, 11, 1)
+        place.openWeight(goal = true)
+        assertEquals(2, place.section)
+        assertEquals(ReportPeriod.THREE_MONTHS, place.period)
+        assertNull(place.day)
+        place.openWeight(goal = false)
+        assertEquals(0, place.section)
+    }
+}
+
 class TypedReadingsTest {
     private val day = LocalDate.of(2026, 12, 20)
     private val access = HealthAccess(true, HealthMetric.entries.toSet())
@@ -175,7 +190,7 @@ class PlacesTest {
         // The Diary's Activity always opens the week of its day.
         tab("Diary")
         tap("Activity")
-        ui.onNodeWithText("Trends").assertIsSelected()
+        ui.onNodeWithText("Health").assertIsSelected()
         ui.onNodeWithText("Week").assertIsSelected()
         ui.onNodeWithText(reportLabel(ReportPeriod.WEEK)).assertExists()
     }
@@ -183,19 +198,19 @@ class PlacesTest {
     @Test
     fun healthHasAWayBackToWhereItWasOpened() {
         waitFor("Breakfast")
-        icon("Open Health")
-        ui.onNodeWithText("Health").assertExists()
+        icon("Open Health Connect")
         ui.onNodeWithText("Health Connect").assertExists()
+        ui.onNodeWithText("Connection").assertExists()
         ui.onNodeWithText("Kitchen").assertDoesNotExist()
         icon("Back")
         waitFor("Calories remaining")
         tab("Settings")
-        tap("Health Connect, and readings you type yourself")
+        tap("Health Connect")
         waitFor("Manual entries")
         icon("Back")
-        waitFor("Backup & recovery")
+        waitFor("Your data")
         tab("Reports")
-        tap("Open Health")
+        tap("Open Health Connect")
         waitFor("Manual entries")
         icon("Back")
         ui.onNodeWithText("3 mo").assertIsSelected()
@@ -251,9 +266,11 @@ class PlacesTest {
         load((0L..3L).fold(seed()) { d, ago -> d.quick(today.minusDays(ago), 0, "Meal $ago", 500.0, null) })
         waitFor("Your diary is not backed up")
         ui.onNodeWithText("Back up").performClick()
-        waitFor("Backup & recovery")
-        ui.onNodeWithText("Backup & recovery").assertIsDisplayed()
-        tab("Diary")
+        waitFor("Not backing up")
+        ui.onNodeWithText("Turn on automatic backups").assertIsDisplayed()
+        // It goes back to where it was opened.
+        icon("Back")
+        waitFor("Your diary is not backed up")
         ui.onNodeWithContentDescription("Remind me in a week").performClick()
         ui.waitForIdle()
         assertFalse(shown("not backed up"))

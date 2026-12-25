@@ -248,7 +248,7 @@ class DiaryPagesTest {
 
     @Test
     fun theActivityHeartLinesUpWithTheTextOfTheCards() {
-        val heart = ui.onNodeWithContentDescription("Open Health", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val heart = ui.onNodeWithContentDescription("Open Health Connect", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val title = ui.onNodeWithText("Activity", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val edge = ui.onNodeWithText("1,800 kcal", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.right
         val screen = ui.runOnUiThread {

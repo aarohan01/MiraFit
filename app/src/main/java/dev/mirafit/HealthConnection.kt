@@ -307,7 +307,28 @@ internal fun HealthMetric.display(value: Double): String =
     } else if (this == HealthMetric.WEIGHT) value.f() + unit
     else whole(value) + unit
 
+/**
+ * Says that Health Connect has no sleep from last night, although it could be read. A blank reading alone
+ * doesn't tell whether MiraFit or the app of the watch is behind.
+ */
+internal fun HealthTimeline.lateSleep(today: LocalDate): String? {
+    val nights = samples[HealthMetric.SLEEP] ?: return null
+    if (HealthMetric.SLEEP in failed || HealthMetric.SLEEP in pending) return null
+    val newest = nights.maxByOrNull { it.day }
+        ?: return "Health Connect has no sleep from the last $SYNCED_DAYS days. Check in Zepp that it shares sleep."
+    if (newest.day >= today) return null
+    return "Health Connect has no sleep from last night yet. The newest is ${newest.day.named(today)}, " +
+        "from ${newest.source}. Sync the watch with its own app, then press Sync now."
+}
+
 private const val SYNCED_DAYS = 30L
+
+private val syncedMetrics = HealthMetric.entries.toSet() - HealthMetric.WORKOUT
+
+/** When the readings of the last weeks were read, as far as it is known. */
+@Composable
+internal fun HealthPages.syncedAt(today: LocalDate): LocalDateTime? =
+    timeline(today.minusDays(SYNCED_DAYS - 1), today, syncedMetrics).checkedAt?.takeIf { it > LocalDateTime.MIN }
 
 /** The link to Health Connect: its state, syncing, import, and permissions. */
 @Composable
@@ -318,8 +339,7 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
     var syncing by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     val from = today.minusDays(SYNCED_DAYS - 1)
-    val metrics = remember { HealthMetric.entries.toSet() - HealthMetric.WORKOUT }
-    val recent = pages.timeline(from, today, metrics)
+    val recent = pages.timeline(from, today, syncedMetrics)
     val access = setup.access
     val need = setup.need(history)
     val ready = setup.step == null
@@ -327,17 +347,17 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
         scope.launch {
             syncing = true
             try {
-                pages.load(from, today, metrics, force = true)
+                pages.load(from, today, syncedMetrics, force = true)
             } finally {
                 syncing = false
             }
         }
     }
     Panel {
-        Heading("Health Connect")
+        Heading("Connection")
         Column {
             Text(access.label, fontWeight = FontWeight.Bold)
-            recent.checkedAt?.takeIf { it > LocalDateTime.MIN }?.let { Hint("Last synced " + it.shown()) }
+            pages.syncedAt(today)?.let { Hint("Last synced " + it.shown()) }
         }
         if (need == HealthNeed.ACCESS) Hint("Access is off for " + missingNames(setup.missing) + ".")
         if (recent.failed.isNotEmpty())
@@ -345,6 +365,7 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
                 "Could not read " + recent.failed.joinToString { it.title.lowercase() } +
                     ". Check the permissions, then sync again."
             )
+        if (history[today.toString()]?.sleepMinutes == null) recent.lateSleep(today)?.let { Hint(it) }
         if (access.available) {
             val syncText = if (syncing) "Syncing…" else "Sync now"
             if (need == HealthNeed.NONE) {

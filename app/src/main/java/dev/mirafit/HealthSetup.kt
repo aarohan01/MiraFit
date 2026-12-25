@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.health.connect.HealthConnectManager
+import android.net.Uri
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.foundation.layout.*
@@ -26,13 +28,21 @@ internal fun healthSetupPermissions(context: Context): List<String> =
     HealthMetric.entries.map { it.permission } +
         listOfNotNull(HISTORY_PERMISSION.takeIf { healthHistoryAvailable(context) })
 
+/** Opens the start page of Health Connect. Android's own code has this name, but the SDK leaves it out. */
+internal const val HEALTH_CONNECT_HOME = "android.health.connect.action.HEALTH_HOME_SETTINGS"
+
+/**
+ * Opens the place where access to readings is changed. The page about MiraFit in Health Connect is best,
+ * but newer versions of Android keep it to themselves and refuse other apps. The start page of Health
+ * Connect comes next, and then Android's page about MiraFit.
+ */
 internal fun openHealthPermissions(context: Context): Boolean =
-    runCatching {
-        context.startActivity(
-            Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS)
-                .putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName)
-        )
-    }.isSuccess
+    listOf(
+        Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS)
+            .putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName),
+        Intent(HEALTH_CONNECT_HOME),
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+    ).any { runCatching { context.startActivity(it) }.isSuccess }
 
 internal enum class HealthNeed(val action: String) {
     NONE("Import all data again"),
@@ -86,7 +96,9 @@ internal fun healthImportSummary(
         read.samples.isEmpty() && read.unread.isEmpty() ->
             "No earlier readings were found in Health Connect. Sync Zepp and check that it can share to Health Connect."
         read.samples.isEmpty() -> null
-        added.isEmpty() -> "Your saved readings already include everything in Health Connect."
+        added.isEmpty() ->
+            "Your saved readings already include everything in Health Connect up to yesterday. " +
+                "Today isn’t imported, and shows by itself after a sync."
         else -> {
             val days = added.keys.map(LocalDate::parse)
             "Added new readings for ${added.size} ${if (added.size == 1) "day" else "days"}, " +
@@ -211,7 +223,7 @@ internal class HealthSetup(
 
     private fun continueWithAccess() {
         if (access.granted.isEmpty())
-            step = HealthStep.Done("Not connected", "Health Connect access is off, so nothing was imported. You can connect any time from the Diary or the Health screen.")
+            step = HealthStep.Done("Not connected", "Health Connect access is off, so nothing was imported. You can connect any time from the Diary or in Settings, Health Connect.")
         else startImport()
     }
 

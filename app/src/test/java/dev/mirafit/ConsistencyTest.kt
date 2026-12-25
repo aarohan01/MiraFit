@@ -106,53 +106,61 @@ class ConsistencyTest {
         waitFor("Breakfast")
         openNewIngredient()
         enterThrough(
-            "Ingredient name", "Brand (optional)", "Details, e.g. raw, skinless", "Source", "Calories (kcal)",
-            "Protein (g)", "Carbs (g)", "Fat (g)", "Fiber (g, optional)",
+            "Ingredient name", "Calories (kcal)", "Protein (g)", "Carbs (g)", "Fiber (g, optional)", "Fat (g)",
         )
         for (label in listOf("Calories (kcal)", "Protein (g)", "Carbs (g)", "Fat (g)"))
             field(label).performScrollTo().performTextInput("5")
-        tap("Add 100 g")
-        // A unit of one's own is the last one on the wheel, and its name comes before its nutrition.
-        tap("Add another unit")
-        ui.reveal(ui.onNodeWithTag("Unit wheel"))
-        ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("your own"))
-        ui.onNodeWithText("your own").performClick()
-        val unit = "Name of the unit, e.g. slice"
-        waitFor(unit)
-        ui.onNodeWithText("Add your own unit").assertIsNotEnabled()
-        field(unit).performScrollTo().performClick()
+        ui.onNodeWithText("Save").performClick()
+        waitFor("Includes 100 g")
+        nothingFocused()
+        // The extras open with the cursor in the first one.
+        tap("Add brand, details or a photo")
+        field("Brand (optional)").assertIsFocused()
+        for (label in listOf("Brand (optional)", "Details, e.g. raw, skinless")) field(label).assertIsFocused().performImeAction()
+        field("Source").assertIsFocused()
+        // A unit of one's own starts with its name, which comes before its nutrition.
+        ui.onNode(hasText("Your own") and hasClickAction()).performScrollTo().performClick()
+        val unit = "Name of your unit, e.g. slice"
         field(unit).assertIsFocused().performTextInput("slice")
-        ui.onNodeWithText("Nutrition for 1 slice").assertExists()
         field(unit).performImeAction()
-        field("Calories (kcal)").assertIsFocused()
+        field("Calories (kcal)").assertIsFocused().performTextInput("80")
+        // Its calories are enough, so Enter closes the keyboard there.
+        field("Calories (kcal)").performImeAction()
+        nothingFocused()
+        ui.onNodeWithText("Save").assertIsEnabled()
     }
 
     @Test
     fun aSavedAmountIsReplacedByTyping() {
         waitFor("Breakfast")
         tap("Settings")
-        waitFor("Daily targets")
+        tap("Goals")
+        waitFor("What the colors mean")
         nothingFocused()
         field("Calories").performScrollTo().performClick()
         field("Calories").performImeAction()
+        for (label in listOf("Steps", "Sleep hours", "Sleep minutes")) field(label).assertIsFocused().performImeAction()
         field("Protein (g)").assertIsFocused().performTextInput("155")
         assertEquals("155", typed("Protein (g)"))
         field("Protein (g)").performImeAction()
         enterThrough("Carbs (g)", "Fat (g)", "Fiber (g)")
-        // A tap puts the cursor where it lands. Without the cursor, the field shows the beginning of its text.
-        field("Meal 1").performScrollTo().performTouchInput { click(Offset(dp(18), centerY)) }
-        assertEquals(TextRange(0), cursor("Meal 1"))
-        field("Meal 2").performScrollTo().performTouchInput { click(Offset(dp(60), centerY)) }
-        assertTrue(cursor("Meal 2").toString(), cursor("Meal 2").let { it.collapsed && it.start in 1..12 })
-        assertEquals(TextRange(0), cursor("Meal 1"))
         field("Calories").performScrollTo().performTouchInput { click(Offset(dp(18), centerY)) }
         assertEquals(TextRange(0), cursor("Calories"))
         field("Calories").performImeAction()
-        assertEquals(TextRange(0, 3), cursor("Protein (g)"))
         assertEquals(TextRange(0), cursor("Calories"))
+        for (label in listOf("Steps", "Sleep hours", "Sleep minutes")) field(label).assertIsFocused().performImeAction()
+        assertEquals(TextRange(0, 3), cursor("Protein (g)"))
         enterThrough("Protein (g)", "Carbs (g)", "Fat (g)", "Fiber (g)")
+        ui.onNodeWithContentDescription("Back").performClick()
+        tap("Meals")
+        nothingFocused()
+        // A tap puts the cursor where it lands. Without the cursor, the field shows the beginning of its text.
+        field("Meal 1").performTouchInput { click(Offset(dp(10), centerY)) }
+        assertEquals(TextRange(0), cursor("Meal 1"))
+        field("Meal 2").performTouchInput { click(Offset(dp(60), centerY)) }
+        assertTrue(cursor("Meal 2").toString(), cursor("Meal 2").let { it.collapsed && it.start in 1..12 })
+        assertEquals(TextRange(0), cursor("Meal 1"))
         // Every meal's field ends at the same place, whatever stands beside it.
-        ui.onNodeWithText("Meal categories").performScrollTo()
         val ends = (1..6).map { field("Meal $it").fetchSemanticsNode().size.width }
         assertEquals(ends.toString(), 1, ends.toSet().size)
     }
@@ -164,8 +172,16 @@ class ConsistencyTest {
         ui.onNodeWithContentDescription("Change Egg. • Boiled.").performScrollTo().performClick()
         val amount = hasAnyAncestor(hasTestTag("Amount wheel")) and isSelected()
         ui.onNode(amount and hasClickAction()).performClick()
-        field("Amount (egg)").assertIsFocused().performTextInput("7")
-        field("Amount (egg)").performImeAction()
+        val typing = ui.onNodeWithContentDescription("Amount (egg)")
+        // The number stands level with the unit beside it, and typing replaces it.
+        val unit = hasAnyAncestor(hasTestTag("Unit wheel")) and isSelected()
+        assertEquals(
+            ui.onNode(unit).fetchSemanticsNode().boundsInRoot.center.y,
+            typing.fetchSemanticsNode().boundsInRoot.center.y,
+            1f,
+        )
+        typing.assertIsFocused().performTextInput("7")
+        typing.performImeAction()
         ui.onNode(amount and hasText("7")).assertExists()
         nothingFocused()
     }
@@ -194,6 +210,14 @@ class ConsistencyTest {
         }
         openNewIngredient()
         assertEquals(title.top, words("New ingredient").top, 2f)
-        assertEquals(dp(16), words("Scan nutrition label").left, 2f)
+        assertEquals(screen - dp(16), words("Scan label").right, 2f)
+        for (s in listOf("Units and nutrition", "Nutrition for", "Calories", "Volume")) assertEquals(s, dp(32), words(s).left, 2f)
+        assertEquals(screen - dp(32), words("Add").right, 2f)
+        field("Calories (kcal)").performTextInput("5")
+        assertEquals(screen - dp(32), words("Clear").right, 2f)
+        // The extras stand under the name of the ingredient, with their own names at the edge of the page.
+        val name = field("Ingredient name").fetchSemanticsNode().boundsInRoot.left
+        tap("Add brand, details or a photo")
+        for (label in listOf("Brand (optional)", "Source")) assertEquals(label, name, field(label).fetchSemanticsNode().boundsInRoot.left, 2f)
     }
 }

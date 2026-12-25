@@ -1,0 +1,21 @@
+<resources>
+    <string name="widget_today">Today</string>
+    <string name="widget_today_about">Calories left, macros, steps, and sleep</string>
+    <string name="widget_foods">Usual foods</string>
+    <string name="widget_foods_about">The foods you usually eat at this hour, logged with one tap</string>
+    <string name="widget_add">Add food</string>
+    <string name="widget_add_about">Opens Add food, the label scanner, or Quick add</string>
+    <string name="widget_meals">Meals</string>
+    <string name="widget_meals_about">What you ate at each meal</string>
+    <string name="widget_macros">Macros</string>
+    <string name="widget_macros_about">Protein, carbs, fat, and fiber against your goals</string>
+    <string name="widget_activity">Steps and sleep</string>
+    <string name="widget_activity_about">Today’s steps and last night’s sleep</string>
+    <string name="widget_week">Last 7 days</string>
+    <string name="widget_week_about">Each day against its calorie goal</string>
+    <string name="widget_weight">Weight</string>
+    <string name="widget_weight_about">Your weight on the way to its goal</string>
+    <string name="widget_start">Opening…</string>
+    <string name="widget_problem">Open MiraFit to see your diary</string>
+    <string name="widget_not_saved">This could not be saved. Open MiraFit and try again.</string>
+</resources>

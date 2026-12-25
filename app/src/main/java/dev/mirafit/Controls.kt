@@ -1,9 +1,13 @@
 package dev.mirafit
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -12,8 +16,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -21,11 +30,17 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.flow.first
 
@@ -52,7 +67,7 @@ fun Modifier.overhang(edge: Edge, inset: Dp, height: Dp = 0.dp): Modifier =
         }
     }
 
-private val textActionPadding = 12.dp
+internal val textActionPadding = 12.dp
 
 /**
  * A choice in plain words, without a box. The words line up with the text at [edge]. Without an
@@ -109,6 +124,19 @@ fun StepIcon(
         enabled = enabled,
     ) {
         Icon(if (forward) Icons.Default.KeyboardArrowRight else Icons.Default.KeyboardArrowLeft, label)
+    }
+}
+
+/**
+ * Keeps a list or page that comes back at the end where it was left. Its first frame is still as tall as the page
+ * before it, which has no tabs, and that pulls the end up by the height of the tabs, or to the top when all of it fits.
+ */
+@Composable
+fun KeepPlace(scroll: ScrollState) {
+    val left = remember(scroll) { scroll.value }
+    LaunchedEffect(scroll) {
+        withFrameNanos {}
+        if (scroll.value < left) scroll.dispatchRawDelta((left - scroll.value).toFloat())
     }
 }
 
@@ -215,11 +243,36 @@ enum class Enter {
     CLOSE,
 }
 
+/** How a field is drawn. */
+enum class FieldLook {
+    /** A box with its name in the frame. */
+    LABELED,
+
+    /** A small box for an amount. Its name stands beside it. */
+    COMPACT,
+
+    /** Plain text on the page. The box around it shows while it is typed. */
+    IN_PLACE,
+
+    /** Text on a line. Its name stands there while it is empty, or a hint if the name stands beside it. */
+    LINE,
+
+    /** A filled box for a number, with its unit behind it. The name stands beside it. */
+    CELL,
+
+    /** A [CELL] without the box until it is typed in, for a number that is worked out. */
+    QUIET,
+}
+
+/** The space between the words and the box of a field without its name in the frame. */
+val FieldPadding = 10.dp
+
 /**
  * A field of a form. Enter moves on to the next field, and in the last one, with [Enter.CLOSE], it
  * closes the keyboard. [entered] replaces that. A cursor that arrives by itself stands behind the text,
  * or with [replace], as in numbers, selects it so that typing starts over. A tap still puts it anywhere.
- * Without the cursor, a text that is longer than the field shows its beginning.
+ * Without the cursor, a text that is longer than the field shows its beginning. In a cell, [hint] is the number that
+ * counts while it is empty, and [unit] follows the number. A [wrong] field has an orange edge.
  */
 @Composable
 fun Input(
@@ -232,6 +285,10 @@ fun Input(
     enter: Enter = Enter.NEXT,
     entered: (() -> Unit)? = null,
     replace: Boolean = num,
+    look: FieldLook = FieldLook.LABELED,
+    hint: String = "",
+    unit: String = "",
+    wrong: Boolean = false,
     update: (String) -> Unit,
 ) {
     val focus = LocalFocusManager.current
@@ -240,14 +297,13 @@ fun Input(
     var touched by remember { mutableStateOf(false) }
     val shown = if (typed.text == s) typed else TextFieldValue(s, TextRange(if (focused) s.length else 0))
     val current by rememberUpdatedState(shown)
-    OutlinedTextField(
-        shown,
-        { change ->
-            val text = change.text.take(120)
-            val changed = text != typed.text || text != s
-            typed = if (text == change.text) change else TextFieldValue(text, TextRange(text.length))
-            if (changed) update(text)
-        },
+    val change: (TextFieldValue) -> Unit = { next ->
+        val text = next.text.take(120)
+        val changed = text != typed.text || text != s
+        typed = if (text == next.text) next else TextFieldValue(text, TextRange(text.length))
+        if (changed) update(text)
+    }
+    val field =
         m.whileTouched { touched = it }.onFocusChanged {
             // A tap says itself where the cursor goes.
             if (it.isFocused != focused && !(it.isFocused && touched)) {
@@ -255,25 +311,197 @@ fun Input(
                 typed = current.copy(selection = TextRange(if (replace) 0 else end, end))
             }
             focused = it.isFocused
-        },
+        }
+    val keyboard =
+        KeyboardOptions(
+            keyboardType =
+                if (num) KeyboardType.Decimal
+                else if (secret) KeyboardType.Password else KeyboardType.Text,
+            imeAction = if (enter == Enter.NEXT) ImeAction.Next else ImeAction.Done,
+        )
+    val keys =
+        KeyboardActions(
+            onNext = { entered?.invoke() ?: defaultKeyboardAction(ImeAction.Next) },
+            onDone = { entered?.invoke() ?: focus.clearFocus() },
+        )
+    if (look != FieldLook.LABELED) {
+        val interaction = remember { MutableInteractionSource() }
+        if (look in listOf(FieldLook.COMPACT, FieldLook.IN_PLACE))
+            SmallInput(label, shown, change, field, textStyle, keyboard, keys, look, interaction)
+        else PlainInput(label, shown, change, field, textStyle, keyboard, keys, look, hint, unit, wrong, focused, interaction)
+        return
+    }
+    var readable by remember { mutableStateOf(!secret) }
+    OutlinedTextField(
+        shown,
+        change,
+        field,
         label = { Text(label) },
         textStyle = textStyle,
         singleLine = true,
         shape = ControlShape,
-        keyboardOptions =
-            KeyboardOptions(
-                keyboardType =
-                    if (num) KeyboardType.Decimal
-                    else if (secret) KeyboardType.Password else KeyboardType.Text,
-                imeAction = if (enter == Enter.NEXT) ImeAction.Next else ImeAction.Done,
+        keyboardOptions = keyboard,
+        keyboardActions = keys,
+        visualTransformation = if (readable) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon =
+            if (!secret) null
+            else {
+                {
+                    IconButton({ readable = !readable }) {
+                        Glyph(
+                            if (readable) R.drawable.ic_eyeoff else R.drawable.ic_eye,
+                            if (readable) "Hide passphrase" else "Show passphrase",
+                        )
+                    }
+                }
+            },
+    )
+}
+
+/** A field without its name in the frame. Screen readers still hear the [label]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SmallInput(
+    label: String,
+    value: TextFieldValue,
+    change: (TextFieldValue) -> Unit,
+    modifier: Modifier,
+    style: TextStyle,
+    keyboard: KeyboardOptions,
+    keys: KeyboardActions,
+    look: FieldLook,
+    interaction: MutableInteractionSource,
+) {
+    val c = MaterialTheme.colorScheme
+    val colors =
+        if (look == FieldLook.IN_PLACE) OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent)
+        else OutlinedTextFieldDefaults.colors()
+    val written = LocalTextStyle.current.merge(style)
+    BasicTextField(
+        value,
+        change,
+        modifier.defaultMinSize(minHeight = if (look == FieldLook.COMPACT) 44.dp else 48.dp)
+            .semantics(mergeDescendants = true) { text = AnnotatedString(label) },
+        textStyle = written.copy(color = written.color.takeOrElse { c.onSurface }),
+        keyboardOptions = keyboard,
+        keyboardActions = keys,
+        singleLine = true,
+        interactionSource = interaction,
+        cursorBrush = SolidColor(c.primary),
+        decorationBox = { inner ->
+            OutlinedTextFieldDefaults.DecorationBox(
+                value = value.text,
+                innerTextField = inner,
+                enabled = true,
+                singleLine = true,
+                visualTransformation = VisualTransformation.None,
+                interactionSource = interaction,
+                // An amount's name stands beside it already.
+                placeholder =
+                    if (look == FieldLook.COMPACT) null
+                    else ({ Text(label, Modifier.clearAndSetSemantics {}, style = written, color = c.primary) }),
+                colors = colors,
+                contentPadding = PaddingValues(horizontal = FieldPadding, vertical = 6.dp),
+                container = {
+                    OutlinedTextFieldDefaults.Container(
+                        enabled = true,
+                        isError = false,
+                        interactionSource = interaction,
+                        colors = colors,
+                        shape = ControlShape,
+                    )
+                },
+            )
+        },
+    )
+}
+
+/** A field without a frame: text on a line, or a number in a filled cell. Screen readers still hear the [label]. */
+@Composable
+private fun PlainInput(
+    label: String,
+    value: TextFieldValue,
+    change: (TextFieldValue) -> Unit,
+    modifier: Modifier,
+    style: TextStyle,
+    keyboard: KeyboardOptions,
+    keys: KeyboardActions,
+    look: FieldLook,
+    hint: String,
+    unit: String,
+    wrong: Boolean,
+    focused: Boolean,
+    interaction: MutableInteractionSource,
+) {
+    val c = MaterialTheme.colorScheme
+    val warning = intakeColor(Intake.APPROACHING)
+    val written = LocalTextStyle.current.merge(style)
+    val line = look == FieldLook.LINE
+    BasicTextField(
+        value,
+        change,
+        modifier.defaultMinSize(minHeight = if (line) 48.dp else 44.dp).semantics(mergeDescendants = true) {
+            text = AnnotatedString(label)
+            if (!line && value.text.isEmpty() && hint.isNotEmpty()) stateDescription = "$hint $unit, worked out"
+        },
+        textStyle =
+            written.copy(
+                color = written.color.takeOrElse { c.onSurface },
+                textAlign = if (line) TextAlign.Start else TextAlign.End,
             ),
-        keyboardActions =
-            KeyboardActions(
-                onNext = { entered?.invoke() ?: defaultKeyboardAction(ImeAction.Next) },
-                onDone = { entered?.invoke() ?: focus.clearFocus() },
-            ),
-        visualTransformation =
-            if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = keyboard,
+        keyboardActions = keys,
+        singleLine = true,
+        interactionSource = interaction,
+        cursorBrush = SolidColor(c.primary),
+        decorationBox = { inner ->
+            val edge = if (wrong) warning else c.primary
+            val marked = wrong || focused
+            if (line)
+                Box(
+                    Modifier.fillMaxWidth().drawBehind {
+                        val width = (if (marked) 2.dp else 1.dp).toPx()
+                        val y = size.height - width / 2
+                        drawLine(if (marked) edge else c.outline.copy(alpha = .5f), Offset(0f, y), Offset(size.width, y), width)
+                    },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (value.text.isEmpty())
+                        Text(
+                            hint.ifEmpty { label },
+                            Modifier.clearAndSetSemantics {},
+                            style = written,
+                            fontWeight = FontWeight.Normal,
+                            color = c.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    inner()
+                }
+            else
+                Row(
+                    Modifier.background(if (look == FieldLook.QUIET && !focused) Color.Transparent else c.surfaceVariant, ControlShape)
+                        .then(if (marked) Modifier.border(2.dp, edge, ControlShape) else Modifier)
+                        .padding(horizontal = FieldPadding),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        if (value.text.isEmpty() && hint.isNotEmpty())
+                            Text(
+                                hint,
+                                Modifier.clearAndSetSemantics {},
+                                style = written,
+                                fontWeight = FontWeight.Normal,
+                                color = c.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        inner()
+                    }
+                    if (unit.isNotEmpty())
+                        Text(unit, Modifier.clearAndSetSemantics {}, fontSize = 14.sp, color = c.onSurfaceVariant, maxLines = 1)
+                }
+        },
     )
 }
 

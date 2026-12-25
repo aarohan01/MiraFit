@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.google.gson.Gson
+import kotlinx.coroutines.flow.first
 
 data class RecipeDraft(
     val name: String,
@@ -96,6 +97,13 @@ fun unsavedRecipes(c: Context, d: Diary): List<UnsavedRecipe> =
             ?.let { UnsavedRecipe(base, replace && base != null, it, key) }
     }
 
+/** The foods in recipes that are not saved yet, which must not go before those do. */
+internal fun draftFoods(c: Context): Set<String> =
+    draftPrefs(c).all.values.flatMap { draft ->
+        runCatching { Gson().fromJson(draft.toString(), RecipeDraft::class.java).parts.map { it.food } }
+            .getOrDefault(emptyList())
+    }.toSet()
+
 @Composable
 fun InlineSearch(
     value: String,
@@ -107,9 +115,12 @@ fun InlineSearch(
 ) {
     val request = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val window = LocalWindowInfo.current
     BoxWithConstraints(modifier) {
         LaunchedEffect(focus) {
             if (focus) {
+                // After a tap on a widget the app is still coming up.
+                snapshotFlow { window.isWindowFocused }.first { it }
                 request.requestFocus()
                 keyboard?.show()
             }
@@ -152,6 +163,7 @@ fun RecipeEditor(
     replace: Boolean,
     close: () -> Unit,
     persist: (Food, () -> Unit) -> Unit,
+    guard: LeaveGuard = remember { LeaveGuard() },
     submit: (Collection<Food>, Food, () -> Unit) -> Unit,
 ) {
     val c = LocalContext.current
@@ -232,7 +244,6 @@ fun RecipeEditor(
         if (unsaved) writeDraft(c, k, draft) else clearDraft(c, k)
         formerKeys.forEach { clearDraft(c, it) }
     }
-    val guard = remember { LeaveGuard() }
     guard.Question("The new ingredient has not been saved.")
     BackHandler(nested != 0 || editing != null || search) {
         if (editing != null) editing = null
@@ -262,24 +273,17 @@ fun RecipeEditor(
     val scroll = remember(search) { ScrollState(0) }
     LaunchedEffect(query) { if (search) scroll.scrollTo(0) }
     if (nested != 0) {
-        Column(
-            Modifier.fillMaxSize().enterMotion("ingredient"),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            PageHeader("New ingredient", { guard.leave { nested = 0 } }, "Cancel new ingredient")
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                FoodEditor(null, nested == 2, original.foods, guard) { f ->
-                    persist(f) {
-                        add(f, f.start())
-                        nested = 0
-                        // The recipe or the search shows the new ingredient, whichever was open.
-                        keyboard?.hide()
-                        focus.clearFocus(force = true)
-                        query = ""
-                    }
+        Column(Modifier.fillMaxSize().enterMotion("ingredient")) {
+            FoodEditor(
+                null, { guard.leave { nested = 0 } }, nested == 2, original.foods, guard, backLabel = "Cancel new ingredient",
+            ) { f ->
+                persist(f) {
+                    add(f, f.start())
+                    nested = 0
+                    // The recipe or the search shows the new ingredient, whichever was open.
+                    keyboard?.hide()
+                    focus.clearFocus(force = true)
+                    query = ""
                 }
             }
         }

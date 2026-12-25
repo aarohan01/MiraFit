@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -88,7 +89,12 @@ internal data class ChartTrack(
     val bars: Boolean = false,
     val average: ChartAverage? = null,
     val summary: ChartSummary? = null,
+    /** Gives every bar a color of its own, such as one that tells whether its goal was met. */
+    val tint: ((ChartValue) -> Color)? = null,
 )
+
+/** A dashed line that the readings are compared with, such as a goal that is different every day. */
+internal data class ChartGuide(val name: String, val values: List<ChartValue>)
 
 /** The average of a whole period and how it differs from the period before. */
 internal data class ChartSummary(val average: Double, val change: String?)
@@ -222,7 +228,12 @@ private fun ChartSwitchRow(
 
 /** An average wears a stronger shade of its chart's own color. */
 @Composable
-private fun averageTint(color: Color): Color = lerp(color, MaterialTheme.colorScheme.onSurface, .55f)
+private fun averageTint(color: Color): Color = MaterialTheme.colorScheme.averageTint(color)
+
+internal fun ColorScheme.averageTint(color: Color): Color = lerp(color, onSurface, .55f)
+
+/** Blue is none of the goal colors, and it stands apart from the average line in every theme. */
+internal fun ColorScheme.goalLine(): Color = if (surface.luminance() < .5) Color(0xFF6FB4FF) else Color(0xFF1B5FC1)
 
 private data class ChartFigure(val name: String, val value: String, val color: Color, val line: Boolean = false)
 
@@ -303,7 +314,8 @@ internal fun ReportChart(
     tracks: List<ChartTrack>,
     label: (Double) -> String,
     empty: String,
-    target: Double? = null,
+    target: ((LocalDate) -> Double?)? = null,
+    reference: ChartGuide? = null,
     scaleFromZero: Boolean = true,
     monthLabels: Boolean = false,
     monthlyValues: Boolean = false,
@@ -340,8 +352,14 @@ internal fun ReportChart(
     val compare = shown.size > 1
     fun averageName(track: ChartTrack, name: String): String =
         if (compare) track.name + " " + name.replaceFirstChar { it.lowercase() } else name
+    val slots = if (monthlyValues) monthCount else (ChronoUnit.DAYS.between(start, end) + 1).toInt()
+    // The goal of every day, or of every month. Days from before there was one have none.
+    val goals = target?.let { goal ->
+        List(slots) { goal(if (monthlyValues) start.plusMonths(it.toLong()) else start.plusDays(it.toLong())) }
+    }?.takeIf { it.any { goal -> goal != null } }
     // All views share one scale, so the average stays at the same height when the view changes.
-    val minMax = shown.flatMap { it.values }.map { it.value } + listOfNotNull(target) +
+    val minMax = shown.flatMap { it.values }.map { it.value } + goals.orEmpty().filterNotNull() +
+        reference?.values.orEmpty().map { it.value } +
         shown.mapNotNull { it.average }.flatMap { average -> average.line.map { it.value } + listOfNotNull(average.flat) }
     val readable = !onlyAverage || onLine
     Panel {
@@ -375,13 +393,17 @@ internal fun ReportChart(
         val points = if (onlyAverage || day == null) emptyList()
             else shown.mapNotNull { track -> track.values.firstOrNull { it.day == day }?.let { track to it } }
         // What is special about the day stands beside its date, away from the sources below the graph.
+        val beside = if (onlyAverage) null else reference?.values?.firstOrNull { it.day == day }
         val dayName = day?.let { listOf(it.format(format)) + points.mapNotNull { (_, point) -> point.note }.distinct() }
             ?.joinToString(" · ")
         if (dayName != null && (compare || onLine)) Text(dayName, style = MaterialTheme.typography.labelLarge)
         ChartFigures(
             points.map { (track, point) ->
-                ChartFigure(if (compare) track.name else dayName.orEmpty(), label(point.value), track.color)
-            } + averaged.map { track ->
+                ChartFigure(if (compare) track.name else dayName.orEmpty(), label(point.value),
+                    track.tint?.invoke(point) ?: track.color)
+            } + listOfNotNull(
+                beside?.let { ChartFigure(reference!!.name, label(it.value), MaterialTheme.colorScheme.goalLine(), line = true) }
+            ) + averaged.map { track ->
                 val average = track.average!!
                 val color = averageTint(track.color)
                 // A month's bar has no single 7-day average, so it stands beside the mean of the period.
@@ -407,10 +429,9 @@ internal fun ReportChart(
         val upper =
             if (scaleFromZero) high.coerceAtLeast(1.0) * 1.08
             else maxOf(lower + 0.5, ceil((high + 0.15) * 2) / 2)
-        val slots = if (monthlyValues) monthCount else (ChronoUnit.DAYS.between(start, end) + 1).toInt()
         val axis = MaterialTheme.colorScheme.outlineVariant
         val guide = MaterialTheme.colorScheme.onSurfaceVariant
-        val targetColor = MaterialTheme.colorScheme.tertiary
+        val targetColor = MaterialTheme.colorScheme.goalLine()
         val card = MaterialTheme.colorScheme.surface
         val ink = MaterialTheme.colorScheme.onSurface
         val averageColors = averaged.associate { it.name to averageTint(it.color) }
@@ -467,13 +488,18 @@ internal fun ReportChart(
                         listOf(lower, (upper + lower) / 2, upper).forEach { value ->
                             drawLine(axis, Offset(0f, y(value)), Offset(size.width, y(value)), 1.dp.toPx())
                         }
-                        target?.let { value ->
-                            drawLine(
+                        reference?.values.orEmpty().let { line ->
+                            val path = Path()
+                            line.forEachIndexed { i, point ->
+                                if (i == 0) path.moveTo(x(point.day), y(point.value)) else path.lineTo(x(point.day), y(point.value))
+                            }
+                            drawPath(
+                                path,
                                 targetColor,
-                                Offset(0f, y(value)),
-                                Offset(size.width, y(value)),
-                                1.5.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+                                style = Stroke(
+                                    1.5.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+                                ),
                             )
                         }
                         val barCount = if (overlayBars) 1 else shown.count { it.bars }.coerceAtLeast(1)
@@ -521,11 +547,11 @@ internal fun ReportChart(
                                 values.forEach { point ->
                                     // Beside a flat average, brightness tells which days reached it.
                                     val alpha = when {
-                                        flat != null -> if (point.value >= flat) .78f else .4f
+                                        flat != null && track.tint == null -> if (point.value >= flat) .78f else .4f
                                         point.day == selected -> 1f
                                         else -> .78f
                                     }
-                                    val color = track.color.copy(alpha = alpha)
+                                    val color = (track.tint?.invoke(point) ?: track.color).copy(alpha = alpha)
                                     if (point.markerOnly && shown.size > 1) {
                                         drawCircle(color, 3.dp.toPx(), Offset(x(point.day), y(point.value)))
                                     } else {
@@ -554,6 +580,25 @@ internal fun ReportChart(
                                         Offset(x(point.day), y(point.value)),
                                     )
                                 }
+                            }
+                        }
+                        // The goal lies over the bars, so it shows how far each one got.
+                        if (goals != null) {
+                            val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                            var from = 0
+                            goals.forEachIndexed { i, goal ->
+                                if (goal == goals.getOrNull(i + 1) && i < goals.lastIndex) return@forEachIndexed
+                                // A goal of a single day is a mark on its bar. Joining them up would only be a tangle.
+                                val single = from == i && goals.size > 1
+                                val gap = if (single) step * .07f else 0f
+                                if (goal != null) {
+                                    val left = Offset(step * from + gap, y(goal))
+                                    val right = Offset(step * (i + 1) - gap, y(goal))
+                                    // A thin edge in the color of the card keeps it clear on bars of any color.
+                                    drawLine(card, left, right, 3.5.dp.toPx())
+                                    drawLine(targetColor, left, right, 1.5.dp.toPx(), pathEffect = if (single) null else dashes)
+                                }
+                                from = i + 1
                             }
                         }
                         averaged.forEach { track ->
@@ -620,7 +665,12 @@ internal fun ReportChart(
                 }
             }
         }
-        if (target != null) GoalKey("Goal " + label(target), targetColor)
+        if (goals != null) {
+            val own = goals.filterNotNull().distinct().singleOrNull()
+                ?: day?.let { goals.getOrNull((if (monthlyValues) ChronoUnit.MONTHS.between(start, it) else ChronoUnit.DAYS.between(start, it)).toInt()) }
+            GoalKey(if (own == null) "Goal" else "Goal " + label(own), targetColor)
+        }
+        if (reference != null) GoalKey(reference.name, targetColor)
         chartSources(points.map { (track, point) -> track.name to point.source })?.let { Hint(it) }
     }
 }

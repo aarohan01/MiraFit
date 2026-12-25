@@ -1,5 +1,53 @@
 # MiraFit changelog
 
+## 0.6.16
+
+- Add eight widgets for the home screen: **Today**, **Usual foods**, **Add food**, **Meals**, **Macros**, **Steps and sleep**, **Last 7 days**, and **Weight**. Each can be made larger or smaller and shows as much as fits. They have the theme, corners, and goal colors of MiraFit and change together with it.
+- Log a usual food from the home screen with one tap. The widget offers **Undo** for a minute.
+- Give each widget a theme of its own, the corners of the phone, or a see-through background, after a long press on it.
+- Let the widgets read Health Connect while MiraFit is closed. This is off until it is allowed in the settings of a widget. Without it they show the last readings and from when they are.
+- Give the main plus button its round corners from 0.6.14 back.
+- Add **Corners** to Appearance, with a slider for buttons and one for cards, from 1 to 12. The whole app changes while you slide. **Reset** goes back to 3 and 6.
+- Let the calorie goal follow what you burn: rest for the whole day, plus the activity so far, minus a deficit. The Diary uses it in the card it always had. A tap on the daily goal there opens the sum behind it, one number on each line, and another tap closes it. In the calendar of Reports, a tap on today also says about where the goal will be by tonight. A calorie goal typed by hand still works and stays the same every day.
+- Add **Weight goal** to Goals. Type a target weight, pick the date, and the deficit follows. If the deficit is changed instead, the date stays and the target weight follows. It works for losing, keeping, or gaining weight. A pace above 0.9 kg a week, less than 1,200 kcal to eat, or a target below 40 kg gets a warning.
+- Let fat, carbs, and fiber follow the calories. Protein stays as typed. The switch **Macros follow the calories** turns this off.
+- Add goals for steps and sleep, right below the calories in Goals and named on its line in Settings. Goals shows how far both are today, and Reports draws the goals in their graphs. Activity in the Diary names them behind the readings, smaller and lighter, as in "5,200 / 10,000".
+- Open a meal in the Diary with a tap, also when it is empty. **Repeat yesterday's breakfast** can now be reached before anything is logged. Only the plus button opens Add food. The arrow on the meals is gone.
+- Add **Record fast** below the meals of a day without food. The day then counts as 0 kcal eaten in averages and in Reports, where an empty day is left out. **Undo** takes it back, and food logged on that day ends the fast.
+- Add a third tab to Reports, **Goals**. The weight stands beside the plan there, and below it a calendar shows the days that met the goal for calories, steps, or sleep, with the colored lines of the week in the Diary. A day with food missing can be left out there. **Trends** is now called **Health**. The page for the watch and its readings is now **Health Connect**.
+- Ask below the weight for a correction when four weeks of weights don't agree with the meals and the burned calories. Nothing changes without an answer.
+- Keep the goals of earlier days. A new goal counts from the day it is set, in the Diary and in Reports.
+- Rebuild Settings as one list in four groups: Tracking, App, Your data, and About. Each line opens a page of its own and says how things stand, such as the calorie goal, the theme, or the last backup. What needs attention is orange.
+- Show on **Goals** how protein, carbs, and fat share the calories, and whether they add up to a calorie goal typed by hand. The meaning of the colors is drawn instead of described.
+- Change meal names in place on **Meals**, with a switch for each meal and a line that adds one.
+- Let **Follow phone** keep a dark and a light theme of its own. Picking another one no longer stops following the phone. **Appearance** still shows all themes at once.
+- Say why Google refuses access for backups or Google Sheets: an app that isn't registered, no connection, a service that is off, or full storage. **Try again** on Backup asks Google once more when its permission has run out, which used to need backups to be turned off and on.
+- Ask for the passphrase only when a file needs one, and let an eye show what is typed. To restore, the file is chosen first, and a wrong passphrase can be tried again without choosing it once more.
+- Say on **Backup** whether the diary is safe, since when, and where the copies are. Automatic backups can move to another place without being turned off, and **Undo the last restore** goes back to the diary from before.
+- Open Health Connect again from **Manage permissions**. Newer Android versions stopped letting apps open the page that MiraFit used.
+- Say on the Health Connect page when Health Connect has no sleep from last night, and from which day and app the newest is. An import that finds nothing new says that it goes up to yesterday.
+- Move the file with health readings to the Health Connect page, and requests from Mira to a page of their own.
+- Open Backup straight from the line in the Diary, with Back returning there.
+- Add **Version** at the end of Settings. It opens a page with the versions of MiraFit and MiraFit Debug on this phone, such as "0.6.15 · Preview 1". Previews are now counted for each version, starting at 1.
+- Ask before a saved ingredient or recipe is deleted in Kitchen, and name the recipes that use it. Foods in the Diary and ingredients in a recipe being edited still go with a swipe. Undo stays everywhere.
+- Delete with a longer pull. The row has to come about half its width, where the phone vibrates and the bin turns red. A quick flick slides back.
+- Keep what is deleted in **Trash** for 30 days, with the days left. It opens from Kitchen and Settings. A Diary entry goes back to its own day and meal, and a food goes back to Kitchen with its heart, photo, and units. Delete for good and Empty trash ask first. The trash is part of the backup.
+- Keep the amount level with the unit while a number is typed on the wheels. Done stands below the number instead of pushing it up.
+- Show all nutrients right away when a food in the Diary is tapped, below its calories and protein. **Hide nutrients** closes them until the next visit.
+- List nutrients one per line everywhere, with the amounts lined up on the right and fiber indented below carbs. The card at the top of the Diary stays as it was.
+- Fill in an ingredient on one page. **Units and nutrition** lists weight, volume, count, and units of your own. A tap opens one in its place, and its own **Save** puts it in the list with a tick and its calories and protein. Save is gray until something changes, and shows which number is missing. **Save ingredient** comes after that and names the units that are in it.
+- Choose the amount of a unit with taps instead of wheels, so scrolling the page can no longer change it.
+- Work out the numbers of a further unit while you type its calories. They stay worked out after saving and follow a later change of the first unit, until you type them yourself.
+- Give a unit of your own another name, also later. Recipes keep counting with it.
+- Remove a unit that a recipe uses. That recipe keeps its old numbers, and the page names it before you save.
+- Open the other units of a food on its page to see all their nutrients. **Add or change units** opens the page where they are changed.
+- Save the numbers of a scanned label with the Save of their unit, after comparing them. The box to tick is gone.
+- Call one of something a **piece** everywhere. It said count, unit, or 1 unit before.
+- Show every goal in the graphs of **Reports → Nutrition**, now also for carbs, fat, and fiber. The bars take the colors of the Diary: green within the goal, orange close to it, red over it. Protein and fiber turn from orange to green once the goal is reached.
+- Start **Reports → Nutrition** with three cards, and put the graphs below them. The cards replace the long lists that stood under the graphs. **Daily average** stands next to the goal and the period before. **By meal** and **By food** show what brings the calories, protein, carbs, fat, or fiber. **Days** compares each day with its goal, and a tap opens its nutrients, the calories burned, the switch **Count in averages**, and the way to that day in the Diary. Totals for a whole period are gone.
+- Stop at today when a food is moved, copied, or added. Foods that already are on a later day have a line above today in the Diary, which leads to a list where they can be moved or deleted.
+- Come back to the end of a page or list where it was left. Back used to show it a little higher when it was scrolled all the way down.
+
 ## 0.6.15
 
 - Make corners squarer everywhere: 3 dp for buttons, fields, chips, and pictures, and 6 dp for cards, dialogs, and bottom sheets. Progress lines use the 2 dp corners of the Reports bars, and pressing a text button no longer shows a pill.

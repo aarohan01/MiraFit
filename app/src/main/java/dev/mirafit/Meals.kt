@@ -1,6 +1,7 @@
 package dev.mirafit
 
 import java.time.LocalDate
+import kotlin.math.abs
 
 /** The amount to start from: usually 100 g, or one of what people count, such as an egg or a cup. */
 fun Food.standard(): Portion {
@@ -11,6 +12,15 @@ fun Food.standard(): Portion {
         "g" in units -> Portion(key, 100.0, "g")
         else -> Portion(key, 1.0, "batch")
     }
+}
+
+/** The hours at which the next meal of the day begins. */
+internal val mealHours = listOf(10, 12, 16, 18, 22)
+
+/** The meal that goes with an [hour] of the day, or the first one in sight when that is hidden. */
+internal fun Diary.mealAt(hour: Int): Int {
+    val suggested = mealHours.count { hour >= it }
+    return suggested.takeIf { it in categories.indices && it !in hidden } ?: categories.indices.first { it !in hidden }
 }
 
 fun Diary.addMeal(day: LocalDate, category: Int, parts: List<Portion>): Diary {
@@ -139,20 +149,47 @@ fun Diary.breakdown(f: Food, scale: Double) =
 /** Marks a food as the one that comes after [earlier], so it keeps that one's place in the lists. */
 private fun Food.after(earlier: Food) = copy(former = (earlier.former.orEmpty() + earlier.key).distinct())
 
+/** Whether [version] says the same as this food about every unit that this one has. It can have more of them. */
+private fun Food.agreesWith(version: Food): Boolean =
+    version.n == n &&
+        version.units.keys.first() == units.keys.first() &&
+        units.all { (unit, amount) -> version.units[unit]?.let { abs(it - amount) <= 1e-9 * amount } == true } &&
+        version.servings.orEmpty().containsAll(servings.orEmpty())
+
 /**
- * Saves an ingredient that was edited. A new name, picture, or source goes on the saved ingredient itself.
+ * Saves an ingredient that was edited. A new name, picture, source, or unit goes on the saved ingredient itself.
  * New numbers count from now on: meals of the past keep the old ones.
  */
 fun Diary.editIngredient(original: Food, version: Food): Diary {
     require(!original.recipe && !version.recipe && !food(original.key).deleted)
-    val sameNumbers =
-        version.n == original.n && version.units == original.units && version.servings == original.servings
-    // MiraFit names its own starters and the USDA foods, so those become ingredients of one's own.
+    // MiraFit names its own starters and the USDA foods, so those become ingredients of one's own with a new name.
     val named = original.key.startsWith("fdc_") || original.note == version.note && original.note == STARTER_NOTE
-    if (!sameNumbers || named) return reviseForFuture(original, version)
-    val changed = original.copy(name = version.name, note = version.note, icon = version.icon)
+    val sameTitle = version.name == original.name && version.note == original.note && version.icon == original.icon
+    if (!original.agreesWith(version) || named && !sameTitle) return reviseForFuture(original, version)
+    val changed =
+        original.copy(
+            name = version.name,
+            note = version.note,
+            icon = version.icon,
+            units = original.units + version.units.filterKeys { it !in original.units },
+            servings = version.servings,
+        )
     return copy(foods = foods.map { if (it.key == original.key) changed else it }).validate()
 }
+
+/** [recipe] with other [parts], as a food of its own. Everything else about it stays. */
+internal fun Diary.remade(recipe: Food, parts: List<Portion>): Food =
+    recipe(
+        recipe.name,
+        parts,
+        recipe.units.values.first(),
+        recipe.units.keys.first(),
+        if (recipe.weightIsEstimated) estimatedWeight(parts) else recipe.units["g"],
+    ).copy(note = recipe.note, icon = recipe.icon)
+
+/** The recipes in Kitchen that have [key] as an ingredient. */
+internal fun Diary.recipesWith(key: String): List<Food> =
+    foods.filter { r -> r.recipe && !r.deleted && r.parts.any { it.food == key } }
 
 /**
  * Refresh active dependent recipes without changing any logged or retained version. An unknown new
@@ -187,22 +224,7 @@ fun Diary.reviseForFuture(original: Food?, revised: Food): Diary {
                     p.copy(food = replacement.key, unit = unit)
                 }
             if (changed) {
-                val historical = parent.units["g"]
-                val g =
-                    if (parent.weightIsEstimated)
-                        next.estimatedWeight(parts)
-                    else historical
-                val refreshed =
-                    next
-                        .recipe(
-                            parent.name,
-                            parts,
-                            parent.units.values.first(),
-                            parent.units.keys.first(),
-                            g,
-                        )
-                        .copy(note = parent.note, icon = parent.icon)
-                        .after(parent)
+                val refreshed = next.remade(parent, parts).after(parent)
                 nextVersions[parent.key] = refreshed
                 next =
                     next.copy(

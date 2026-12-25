@@ -6,7 +6,7 @@ See [Build and release](BUILD-AND-RELEASE.md) and the [User guide](USER-GUIDE.md
 
 ## Backups
 
-Under Settings, use a dedicated folder with persistent read and write access. The folder can be on your device or supported by a document provider. A local folder alone cannot protect against loss of the phone. If Drive is only available in the single-file picker, save an additional encrypted backup there manually or configure Drive below.
+Under Settings → Backup, use a dedicated folder with persistent read and write access. The folder can be on your device or supported by a document provider. A local folder alone cannot protect against loss of the phone. If Drive is only available in the single-file picker, save an additional encrypted backup there manually or configure Drive below.
 
 The app schedules an encrypted copy about 90 seconds after changes settle. WorkManager also checks twice daily and Android may defer execution. Unchanged meal data is skipped unless you choose Back up now. There is no automatic backup until a diary change has been saved. Verify the timestamp under Automatic meal backups. A successful read-back allows older files created by this configuration to be rotated. It retains the latest snapshot for each of 14 backup days and 6 backup months, with overlap. Manual copies stay separate. Turning the feature off keeps files and clears the saved local configuration. Re-enabling starts a new retention history. Save old recovery passwords with their dates.
 
@@ -14,15 +14,27 @@ Meal files use the existing MF01 format with PBKDF2 and AES-GCM. Automatic backu
 
 ## Optional Google setup
 
-The folder option and private Mira inbox work independently of Google developer registration. To use Drive automation or the private Sheet, configure a Google Cloud project you control. Enable Drive API for Drive and Sheets API for Sheets. Configure Google Auth Platform for personal testing, add your account as a test user if applicable and create an Android OAuth client for the installation you chose. Use the drive.file scope. Do not embed a client secret in the APK. For the stable package dev.mirafit use the OAuth SHA-1 from your own certificate.txt. For the ready-to-try package dev.mirafit.colorcheck the certificate SHA-1 is CE:A4:86:A5:EA:2B:47:FB:62:65:0C:F6:82:F5:1F:58:C0:D4:56:77.
+The folder option and private Mira inbox work independently of Google developer registration. Automatic backups to Google Drive and the private Sheet need it: Google gives access only to an app whose package and signature it knows. Until then it refuses after you pick your account, and MiraFit says that Google doesn't know the app. The setup is done once, in a Google Cloud project you control:
 
-Choose Enable Google Drive backups and approve access. Look for MiraFit .mfit files in My Drive and confirm the Verified time in the app. Reauthorize if prompted. Sync private Sheet is separate and manual. It sends readable meal tables to a private Sheet named MiraFit - Meal sync. Review incoming changes before applying them and sync again for acknowledgment. Neither pathway was connected to your Google account in this build.
+1. Create a [project](https://console.cloud.google.com/projectcreate) with the Google account that keeps the backups.
+2. In the [API library](https://console.cloud.google.com/apis/library), enable the Google Drive API, and the Google Sheets API for the private Sheet.
+3. In [Google Auth Platform](https://console.cloud.google.com/auth/branding), fill in the name of the app and your email, and choose External as the audience. Under Audience, choose **Publish app**. An app that stays in Testing works only for the test users you add, and Google ends its access after 7 days. The drive.file scope that MiraFit uses needs no review by Google.
+4. Under [Clients](https://console.cloud.google.com/auth/clients), create one client of the type Android for each app you use:
+
+| App | Package name | SHA-1 of the signature |
+| --- | --- | --- |
+| MiraFit | dev.mirafit.colorcheck | CE:A4:86:A5:EA:2B:47:FB:62:65:0C:F6:82:F5:1F:58:C0:D4:56:77 |
+| MiraFit Debug | dev.mirafit.debug | 23:7A:75:1C:F8:1B:73:3A:A3:7A:CB:DB:7E:AE:3F:9B:8D:48:45:4A |
+
+An app signed with another key needs the SHA-1 of that key. Nothing has to be put into the app, so an installed version works as soon as Google knows it. Don't embed a client secret in the APK.
+
+In Settings → Backup, choose **Turn on automatic backups** and **Back up to Google Drive**, and approve access. Look for MiraFit .mfit files in My Drive and compare the time under Backup. If Google wants to be asked again later, **Try again** does so. Sync private Sheet is separate and manual. It sends readable meal tables to a private Sheet named MiraFit - Meal sync. Review incoming changes before applying them and sync again for acknowledgment.
 
 [Google Android authorization](https://developers.google.com/identity/authorization/android) · [Drive access](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) · [Android signing](https://developer.android.com/studio/publish/app-signing)
 
 ## Watch and health
 
-MiraFit reads from Android Health Connect. Zepp must publish the relevant data there, directly or through a sharing route you already use. Check each metric in Health Connect first. No Zepp credentials are required by MiraFit. The heart opens the connection overview and Manage permissions. MiraFit checks the last 30 days for recent readings by metric while that screen is open. **Connect and import all data** asks for all access and saves every missing day before today without a review step. You can also preview the selected day or the seven days ending on it and review the import before saving. Daily weight is an average. Steps, active energy and total energy are independent aggregates. The total already includes active energy. Missing metrics retain earlier values during a refresh. Seven-day imports protect manual and mixed days. Review individual days to change those. If a metric is absent, enter it manually or leave it blank. Imports are user-initiated. The connection overview refreshes while the Health screen is open.
+MiraFit reads from Android Health Connect. Zepp must publish the relevant data there, directly or through a sharing route you already use. Check each metric in Health Connect first. No Zepp credentials are required by MiraFit. The heart opens the connection overview and Manage permissions. MiraFit checks the last 30 days for recent readings by metric while that screen is open. **Connect and import all data** asks for all access and saves every missing day before today without a review step. You can also preview the selected day or the seven days ending on it and review the import before saving. Daily weight is an average. Steps, active energy and total energy are independent aggregates. The total already includes active energy. Missing metrics retain earlier values during a refresh. Seven-day imports protect manual and mixed days. Review individual days to change those. If a metric is absent, enter it manually or leave it blank. Imports are user-initiated. The connection overview refreshes while the Health screen is open. The home screen widgets can read steps, sleep, burned calories, and weight while the app is closed, about every half hour, once READ_HEALTH_DATA_IN_BACKGROUND is allowed in the settings of a widget. The readings of today that they last showed stay in a private file outside backups.
 
 ## Mira
 

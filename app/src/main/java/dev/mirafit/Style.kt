@@ -14,14 +14,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlin.math.*
 
-val preferences = listOf("Light", "Dark", "System")
+val preferences = listOf("Light", "Dark", "Follow phone")
 
-/** Buttons, fields, chips, and pictures use 3 dp corners. Cards and dialogs use 6 dp. */
-val ControlShape = RoundedCornerShape(3.dp)
-val CardShape = RoundedCornerShape(6.dp)
+/** Buttons, fields, chips, and pictures: 3 dp, or what Settings says. */
+val ControlShape
+    get() = corners.control
+
+/** Cards and dialogs: 6 dp, or what Settings says. */
+val CardShape
+    get() = corners.card
 
 /** A card that rises from the bottom of the screen. */
-val BottomSheetShape = CardShape.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))
+val BottomSheetShape
+    get() = corners.sheet
+
+/** The main plus button stays this round, whatever Settings says. */
+val PlusShape = RoundedCornerShape(12.dp)
 
 /** Progress lines and underlines, with the same corners as the bars in Reports. */
 val BarShape = RoundedCornerShape(2.dp)
@@ -52,9 +60,15 @@ fun grams(x: Double?) = x?.let { (it * 10).roundToLong().div(10.0).shown() + " g
 
 fun itemCount(count: Int) = if (count == 1) "1 item" else "$count items"
 
+/** An amount as it is shown, with a [note] on what it leaves out. */
+data class Stated(val amount: String, val note: String? = null) {
+    override fun toString() = if (note == null) amount else "$amount $note"
+}
+
 /** The part that is known, and how many foods leave it out. */
-fun KnownAmount.text(): String =
-    if (value == null || complete) grams(value) else grams(amount) + " + " + itemCount(unknown) + " unknown"
+fun KnownAmount.text() =
+    if (value == null || complete) Stated(grams(value))
+    else Stated(grams(amount), "+ " + itemCount(unknown) + " unknown")
 
 /** "26 g protein", "26 g protein + 1 item unknown", or "Protein unknown". */
 fun KnownAmount.proteinText(): String =
@@ -64,13 +78,11 @@ fun KnownAmount.proteinText(): String =
         else -> grams(amount) + " protein + " + itemCount(unknown) + " unknown"
     }
 
-/** Nutrition as it is shown, one text for each nutrient. */
-data class NutritionText(val kcal: Double, val amounts: Map<Nutrient, String>) {
-    fun summary(): String {
-        fun part(x: Nutrient) = x.title + " " + amounts.getValue(x)
-        return kcalText(kcal) + "  ·  " + part(Nutrient.PROTEIN) + "\n" +
-            part(Nutrient.CARBS) + "  ·  " + part(Nutrient.FAT) + "\n" + part(Nutrient.FIBER)
-    }
+/** Nutrition as it is shown, one amount for each nutrient. */
+data class NutritionText(val kcal: Double, val amounts: Map<Nutrient, Stated>) {
+    /** One line for each, for places that can only show plain text. */
+    fun summary(): String =
+        kcalText(kcal) + listedNutrients.joinToString("") { "\n" + it.title + " " + amounts.getValue(it) }
 }
 
 fun Iterable<Nutrition>.text() =
@@ -78,32 +90,58 @@ fun Iterable<Nutrition>.text() =
 
 fun Nutrition.text() = listOf(this).text()
 
-/** Averages use only the days that state the whole amount, and say so when that is not every day. */
-fun Report.averageText(): NutritionText? =
-    average?.let { n ->
-        NutritionText(
-            n.kcal,
-            Nutrient.entries.associateWith { x ->
-                val days = completeDays(x).values
-                if (days.isEmpty()) "Unknown"
-                else grams(days.average()) +
-                    if (days.size < includedDays.size) " (${days.size} of ${includedDays.size} days)" else ""
-            },
-        )
+/** The order of every list of nutrients. Fiber comes right after the carbs, which it is a part of. */
+internal val listedNutrients = listOf(Nutrient.PROTEIN, Nutrient.CARBS, Nutrient.FIBER, Nutrient.FAT)
+
+/** How a list names a nutrient, or the calories when it is null. */
+internal val Nutrient?.listName: String
+    get() = if (this == null) "Calories" else if (this == Nutrient.FIBER) "of which fiber" else title
+
+/** One line of a list, with the amount at the right and its note below. A [part] of the line above is set in. */
+@Composable
+fun NutrientRow(name: String, amount: Stated, part: Boolean = false, highlight: Boolean = false) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .padding(start = if (part) 16.dp else 0.dp, top = 8.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(name, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 20.sp, color = c.onSurfaceVariant)
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                amount.amount,
+                fontWeight = if (part) FontWeight.Normal else FontWeight.SemiBold,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                color = if (highlight) c.primary else c.onSurface,
+            )
+            amount.note?.let { Hint(it) }
+        }
     }
+}
+
+/** All nutrients, one below the other. The [calories] can be left out where they already stand above it. */
+@Composable
+fun NutrientList(n: NutritionText, modifier: Modifier = Modifier, calories: Boolean = true) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    Column(modifier.fillMaxWidth()) {
+        if (calories) NutrientRow(null.listName, Stated(kcalText(n.kcal)), highlight = true)
+        listedNutrients.forEachIndexed { i, x ->
+            if (calories || i > 0) HorizontalDivider(color = line)
+            NutrientRow(x.listName, n.amounts.getValue(x), part = x == Nutrient.FIBER)
+        }
+    }
+}
 
 @Composable
 fun Nutrients(n: NutritionText, title: String = "Nutrition", boxed: Boolean = true) {
     val box =
         if (boxed) Modifier.clip(ControlShape).background(MaterialTheme.colorScheme.background).padding(14.dp)
         else Modifier
-    Column(
-        Modifier.fillMaxWidth().semantics { testTag = title }.then(box),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
+    Column(Modifier.fillMaxWidth().semantics { testTag = title }.then(box)) {
         Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        NameAndValue("Calories", kcalText(n.kcal), true)
-        n.amounts.forEach { (nutrient, amount) -> NameAndValue(nutrient.title, amount) }
+        NutrientList(n)
     }
 }
 
@@ -146,6 +184,10 @@ fun intakeShade(state: Intake, dark: Boolean, bar: Boolean): Color {
     }
 }
 
+/** What is still empty of a bar in this [color]. */
+internal fun intakeTrack(color: Color, onSurface: Color): Color =
+    if (color == Color(0xFFEB6000)) Color(0xFFF4F4F4) else onSurface.copy(alpha = .105f)
+
 @Composable
 fun IntakeLine(
     value: Double?,
@@ -158,9 +200,7 @@ fun IntakeLine(
     val fill = smoothProgress(fraction)
     val state = level(value ?: 0.0, goal, minimum)
     val color = intakeColor(state, bar = true)
-    val track =
-        if (color == Color(0xFFEB6000)) Color(0xFFF4F4F4)
-        else MaterialTheme.colorScheme.onSurface.copy(alpha = .105f)
+    val track = intakeTrack(color, MaterialTheme.colorScheme.onSurface)
     val description =
         when {
             value == null -> "Unknown"
@@ -221,45 +261,70 @@ fun Measure(
     }
 }
 
+/**
+ * What was eaten on a day beside its goals. A tap on the daily goal opens and closes [sum], which says how it comes
+ * about. Without [toggle] there is nothing to say.
+ */
 @Composable
-fun Overview(d: Diary, foods: List<Nutrition>) {
+fun Overview(
+    d: Diary,
+    foods: List<Nutrition>,
+    open: Boolean = false,
+    toggle: (() -> Unit)? = null,
+    sum: @Composable () -> Unit = {},
+) {
     val n = foods.total()
     val left = d.goal - n.kcal
     val state = level(n.kcal, d.goal)
     val tint = intakeColor(state)
     Panel {
-        // Both names share a line, and so do both amounts.
-        Column {
-            Liner {
-                Box(Modifier.weight(1f)) {
-                    Hint(if (left < 0) "Calories over goal" else "Calories remaining")
+        Box {
+            // Both names share a line, and so do both amounts.
+            Column {
+                Liner {
+                    Box(Modifier.weight(1f)) {
+                        Hint(if (left < 0) "Calories over goal" else "Calories remaining")
+                    }
+                    Hint("Daily goal")
                 }
-                Hint("Daily goal")
-            }
-            Row(Modifier.fillMaxWidth()) {
-                Row(Modifier.weight(1f).alignByBaseline()) {
+                Row(Modifier.fillMaxWidth()) {
+                    Row(Modifier.weight(1f).alignByBaseline()) {
+                        Text(
+                            whole(abs(left)),
+                            Modifier.alignByBaseline(),
+                            fontSize = 36.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-1.2).sp,
+                            lineHeight = 41.sp,
+                        )
+                        Text(
+                            " kcal",
+                            Modifier.alignByBaseline(),
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
-                        whole(abs(left)),
+                        kcalText(d.goal),
                         Modifier.alignByBaseline(),
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-1.2).sp,
-                        lineHeight = 41.sp,
-                    )
-                    Text(
-                        " kcal",
-                        Modifier.alignByBaseline(),
-                        fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
-                Text(
-                    kcalText(d.goal),
-                    Modifier.alignByBaseline(),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
             }
+            // The goal and its name are one place to tap, over both lines. Nothing on the card points to it.
+            if (toggle != null)
+                Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.End) {
+                    Box(
+                        Modifier.fillMaxWidth(.45f)
+                            .fillMaxHeight()
+                            .clickable(null, null, role = Role.Button, onClick = toggle)
+                            .semantics {
+                                contentDescription = "How the daily goal adds up"
+                                stateDescription = if (open) "Open" else "Closed"
+                            }
+                    )
+                }
         }
         IntakeLine(n.kcal, d.goal, "Calories", large = true)
         Liner {
@@ -272,6 +337,7 @@ fun Overview(d: Diary, foods: List<Nutrition>) {
             )
             Hint("${(n.kcal/d.goal*100).roundToInt()}%")
         }
+        if (open && toggle != null) sum()
         HorizontalDivider(
             Modifier.padding(vertical = 3.dp),
             color = MaterialTheme.colorScheme.outlineVariant,

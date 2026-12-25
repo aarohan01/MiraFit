@@ -1,39 +1,96 @@
 # MiraFit verification
 
+## 0.6.16 Safer delete, trash, units, and the version page
+
+1. Open **Settings → Version** in MiraFit Debug. This app should come first with its version, and in a preview its number, then MiraFit with the version Android shows under App info. On a phone without the other app, its line should say **Not installed**. Back should return to the end of Settings.
+2. Swipe a food in the Diary slowly. The phone should vibrate and the bin turn red at about half the width of the row. Let go before that and it should slide back. Flick it quickly and it should slide back too.
+3. Delete an ingredient that a recipe uses in Kitchen, with a swipe, from its page, and from its three-dot menu. Each time MiraFit should ask and name the recipe. Cancel should keep it. The recipe should keep its calories.
+4. Open **Trash** with the bin at the top of Kitchen. Restore a Diary entry and a recipe with a heart and a photo. The entry should be back on its day and meal, and the recipe in Kitchen with both. Delete one item for good, then empty the trash. Both should ask first.
+5. Make a backup with something in the trash and restore it. The trash should have the same items and days left.
+6. Tap the amount on a wheel in the Diary and in a recipe. The number should stand level with the unit beside it, with Done below. Repeat with large text.
+7. Tap a food and a recipe in the Diary. All nutrients should show below the calories and protein, one per line. Hide them, go back, and open it again. They should show again.
+8. Open New ingredient. **Save** should be gray. Type only a name and calories and tap Save. It should say that the protein is missing and put the cursor there. Fill in the rest and save. The line should say 100 g with a tick.
+9. Tap **Volume** and type only calories. The other numbers should be worked out in gray. Tap **1 cup**, choose ⅓ and mL, and go back to 1 cup. Scroll the page with a finger on the amount. Nothing should change. Save, then add a **Count** and a unit of **Your own**. With a half-filled one, **Save ingredient** should not be offered before it is saved or canceled.
+10. Tap 1 cup in the list, change it, then remove it and use Undo. Change the calories of 100 g. The worked-out numbers of the cup should follow, the typed ones should not.
+11. On the page of a saved ingredient, open 1 cup to see its nutrients. Tap **Add or change units** and change a unit that a meal and a recipe use. The meal should keep its calories, and the recipe should have new ones. Remove a unit that a recipe uses. The page should name the recipe, which keeps its old numbers.
+12. Scan a label without a readable amount. The amount should be open and asked for. **Save ingredient** should only appear after the numbers are saved.
+13. Move, copy, and add a food. No date after today should be offered. If a food is on a later day, today should start with a line about it. Its page should move and delete it.
+14. Open **Reports → Nutrition → Week**. **Daily average**, meals or foods, and **Days** should come first, and the graphs after them. Compare **Daily average** with the days by hand, leaving out today. Every graph should have a goal line, and the bars should have the colors those days have in the Diary.
+15. Below **Daily average**, switch between **Meals** and **Foods** and pick Protein. The shares should add up to about 100%. A tap should open the nutrients.
+16. Under **Days**, open yesterday, switch **Count in averages** off, and check that the average changes. **Open in Diary** should show that day. Repeat in Day, Month, 3 mo, and Year.
+
+## 0.6.16 Corners
+
+1. Look at the plus button in the bottom bar, in a dark and a light theme. It should be clearly rounder than the other buttons.
+2. In Settings → Appearance, slide **Buttons** and **Cards** slowly from end to end. The page should follow at once, with a light tick at each size, and scrolling the page should not move a slider by accident.
+3. Set both to 12, then both to 1. Each time, open the Diary, Kitchen, Add food, New ingredient, Reports, a menu, and a sheet. No text or icon should be cut off, and the plus button should not change.
+4. Close the app fully and open it again. The sizes should be kept. **Reset** should bring back 3 and 6 and then disappear.
+
+## 0.6.16 Goals that follow what you burn
+
+1. In Settings → Goals, tap **Follow what you burn** and choose **Lose**. Type a target weight, then pick a date. The deficit should follow each time. Change the deficit. The date should stay and the target weight should follow. Try a deficit that is far too high for a date in a year. It should be refused.
+2. Go back to Goals. The first card should show the target, the date, and the deficit, and no sum of today's calories.
+3. Open the Diary. The same goal should stand in the card at the top. Tap **Daily goal** or its number. The sum should open below the calories eaten and add up to the goal. Compare rest and activity with the watch. It should stay open on the day before, and be closed after leaving MiraFit and coming back. With a fixed goal, nothing should happen. Walk for a while, sync the watch, and open the Diary again. The goal should be higher.
+4. Open yesterday and a day from before the change. Yesterday's goal should be the fixed one from before.
+5. Turn **Macros follow the calories** off and on. The numbers you typed should come back.
+6. Set goals for steps and sleep, below the calories in Goals. The Goals line in Settings should name both. Below each field stands how far today is. Reports → Health should show both as a line.
+7. Open Reports → Goals. The weight should stand beside the plan, with how far you are. In the calendar below it, count the days met by hand for one week. Leave a day out and count it again.
+8. Turn off the watch's access to total calories in Health Connect. Goals should say that the goal stays at the last fixed one.
+9. Save a backup, change the plan, and restore the backup. The plan should be back.
+10. On a day without food, tap each meal. It should open and close, and offer yesterday's meal only if there was one. Tap **Record fast**, then **Undo**, then **Record fast** again. The calendar in Reports should count the day as met once it is over. Log a food on that day. The fast should be gone.
+11. Look at Activity as **Grid** and as **Row**, with goals for steps and sleep. The goals should be easy to tell from the readings.
+12. Repeat steps 1, 3, 7, 10, and 11 with large text and in a light theme.
+13. Open Settings → Health Connect and press **Manage permissions**. Health Connect should open. On a day without sleep from last night, the page should name the newest night and its app. Compare it with Data and access → Sleep in Health Connect.
+
+## 0.6.16 Home screen widgets
+
+1. Open the list of widgets on the home screen. MiraFit should have eight, each with a picture and one line about it. Place all of them.
+2. Compare **Today** with the Diary. Calories, goal, macros, steps, and sleep should be the same. Compare **Last 7 days** with Reports and **Weight** with Reports → Health.
+3. Make each widget as small and as large as it goes, also with large text. No words should be cut in the middle of a number, and nothing should overlap.
+4. Tap the plus beside a food on **Usual foods**. It should say **Added** and offer **Undo**, and the calories left should drop on every widget. Open the Diary, where the food should be on today's meal. Go back and tap **Undo**. Log one again and wait for a minute. Undo should be gone.
+5. Do the same while MiraFit is open beside the home screen or in split screen. The Diary should show the food at once.
+6. Tap the search, the scanner, and Quick add on **Add food**, each time with MiraFit closed and with it open on another page. Leave something half typed first. MiraFit should ask before it goes.
+7. Change the theme and the corners in **Settings → Appearance**. Every widget should follow within a second or two. With **Follow phone**, switch the phone between light and dark.
+8. Press and hold a widget and open its settings. Give it another theme, the corners of the phone, and a see-through background. Only that widget should change, and it should stay so after a restart of the phone.
+9. Allow **Readings while MiraFit is closed**, walk for a while without opening MiraFit, and look again after half an hour. Then take the permission back in Health Connect. The widget should say from when its readings are.
+10. Leave the phone over 10 AM, noon, and midnight. **Usual foods** and **Add food** should move on to the next meal, and **Today** should start at zero.
+
+The pictures in the list of widgets are fixed ones, in the look the app starts with. When that look changes, run `WidgetDrawingTest`, look at `app/build/previews/widget_*.png`, and copy them to `app/src/main/res/drawable-nodpi/`.
+
 ## 0.6.15 Units, editing, one look, and kept places
 
 1. Look at buttons, fields, chips, food pictures, cards, dialogs, menus, and the bottom sheets in a dark and a light theme. Buttons and boxes should have barely rounded corners and cards slightly more.
 2. Open every tab and page. Titles should stand at one height, and the Back arrow, titles, cards, and page-level text buttons should start at the same left edge.
 3. In cards, compare the left edge of headings, text buttons, and fields, and the right edge of numbers, arrows, plus signs, and hearts.
-4. Open New ingredient, Quick add, and Reports → Log weight. The keyboard should open in the first field. Press Enter through each form. The last field should close the keyboard. In New ingredient, Details goes on to Source and from there to Calories, past the amount wheels.
+4. Open New ingredient, Quick add, and Reports → Log weight. The keyboard should open in the first field. Press Enter through each form. The last field should close the keyboard. In New ingredient, the name goes on to the calories.
 5. Open Kitchen, Add food, Settings, and Health. The keyboard should stay closed until a field is tapped.
-6. In Settings → Daily targets, tap Calories and press Enter. The next number should be selected, so typing replaces it.
+6. In Settings → Goals, tap Calories and press Enter. The next number should be selected, so typing replaces it.
 7. In the recipe builder, open Total weight. The keyboard should open on the number, and Enter should close the dialog. The simulated tests cannot open a dialog with a text field.
 8. Set Android's font size to large and repeat step 2.
 9. Tap the date in Add food, Move to, Copy to, Log weight, and Manual entries in Health. The calendar should open each time. Pick a day, then use Today. Add food, Log weight, and Manual entries should not offer days in the future.
-10. Delete a recipe from its page, from its three-dot menu, and with a swipe. It should go at once, and Undo should bring it back. A meal that used it should keep its calories.
-11. In Settings, change Calories and leave with the Diary tab before doing anything else. The Diary should use the new number. Empty the field and tap another one. The earlier number should come back.
+10. Delete a recipe from its page, from its three-dot menu, and with a swipe. It should go after the question, and Undo should bring it back. A meal that used it should keep its calories.
+11. In Settings → Goals, change Calories and go back before doing anything else. The Diary should use the new number. Empty the field and tap another one. The earlier number should come back.
 12. Rename a meal, and hide another right after it. Both should stay after a restart. A name that another meal has should show a note and not be saved.
 13. Move a food and copy a food from its three-dot menu. A sheet with the date and the meals should open over the Diary, and a tap on a meal should finish it. The meal the food is in now can only be picked for a copy or on another day.
 14. Leave a new recipe with only a name. Swipe it away under **Not saved yet** in Kitchen and bring it back with Undo.
 15. Swipe an ingredient away in Kitchen → Foods and bring it back. Delete a saved USDA food from its page, then find it under USDA search and save it again.
-16. In New recipe and New ingredient, the picture should be as tall as the name field and line up with it, also with large text. Add a photo with **Take** and with **Choose**, and remove it. Saving should not ask about a photo.
-17. In New ingredient, fill in 100 g and tap **Add 100 g**. It should become a row that says "Also oz". Tap **Add another unit**, give 1 cup only its calories, and add it. The rest of the cup should be worked out. Go on with a count and with **your own** on the unit wheel. No line should start with "=".
-18. Open a saved ingredient and add 1 cup to it. Its calories for 100 g should not change. Add it to a recipe. It should start at 100 g, and the unit wheel should show only g, oz, cup, mL, fl oz, tsp, and tbsp. Cup should start at 1, with ¼, ⅓, ½, ⅔, and ¾ above it. Tap the amount and type 0.22.
+16. In New recipe, the picture should be as tall as the name field and line up with it, also with large text. There and in New ingredient, add a photo with **Take** and with **Choose**, and remove it. Saving should not ask about a photo.
+17. In New ingredient, fill in 100 g. Its line should say "Also in oz". Tap **Volume**, give 1 cup only its calories, and save it. The rest of the cup should be worked out. No line should start with "=".
+18. Open a saved ingredient, tap **Add or change units**, and add 1 cup to it. Its calories for 100 g should not change. Add it to a recipe. It should start at 100 g, and the unit wheel should show only g, oz, cup, mL, fl oz, tsp, and tbsp. Cup should start at 1, with ¼, ⅓, ½, ⅔, and ¾ above it. Tap the amount and type 0.22.
 19. Swipe a food slowly in the Diary. A bin should appear beside the row, gray at first and red once the phone vibrates. Let go before that, and the row should slide back. Let go after it, and the rows below should move up. Repeat with App motion set to Off.
 20. Look at Add food and a day in the Diary. Recipes should say "Recipe" at the right end of the row, and ingredients nothing.
 21. Open an ingredient that a recipe and an earlier meal use, tap **Edit**, and change its calories. The earlier meal should keep its calories, and the recipe should have new ones. Tap Undo, and both should be as before. Then change only its name. The earlier meal should show the new name.
 22. Edit a recipe that is high in Frequent. It should stay there, with its heart and its last amount.
 23. In Health, type steps for a day that also has a synced reading. The Diary and Reports should show the typed number. Empty the field and save. Both should show the synced one again. Compare today's total burned in the Diary and in Reports → Day.
-24. With at least three days of meals and automatic backups off, the Diary should start with a line about the backup. **Back up** should open that part of Settings. The cross should hide the line. After **Save encrypted backup**, the line should stay away for a week of meals.
+24. With at least three days of meals and automatic backups off, the Diary should start with a line about the backup. **Back up** should open the Backup page. The cross should hide the line. After **Save a backup file**, the line should stay away for a week of meals.
 25. In Kitchen, scroll down in Foods, open one, and go back. The list should stand where it was. Do the same with a search, and by switching tabs. In Reports, choose Month and Nutrition, switch tabs, and return. Tap the tab you are in to go to its top.
-26. Open Health from the Diary, from Settings, and from the end of Reports → Trends. Back should return to each.
+26. Open Health Connect from the Diary, from Settings, and from the end of Reports → Health. Back should return to each.
 27. Open a recipe in Kitchen and tap **Log portion**. Add food should open with the recipe selected, your meals without the hidden ones, and a date that opens the calendar. In the Diary, tap a food and **Replace food**. The lists should be those of Add food.
 
 ## 0.6.14 Review fixes
 
 1. Leave the Diary open over midnight, or open the app the next morning without closing it. It should show the new day. An earlier day that was chosen on purpose should stay.
-2. In Settings, restore a backup. **Previous recovery copy** should appear, and **Go back to this copy** should return the earlier diary.
+2. In Settings → Backup, restore a backup. **Undo the last restore** should appear and return the earlier diary.
 3. Quick add calories only. Protein, carbs, fat, and fiber should keep their amounts and say "+ 1 item unknown". In Reports → Nutrition, the average should say how many days it uses.
 4. Select a food in Add food and press Back. The app should ask first. Repeat with a quick entry and a half-filled new ingredient. With nothing filled in, it should not ask.
 5. In Kitchen, tap **+ → New ingredient**. Add 100 g, then 1 cup, each with its nutrition. Save, then log the food by cup, tablespoon, and ounce, and compare the calories.
@@ -53,7 +110,7 @@
 5. Tap the picture of a recipe and of an ingredient. Choose an icon, take a photo, and choose a photo from the phone. The picture should change in Kitchen, the Diary, and Add food.
 6. Save a new ingredient and a new recipe. Saving should not ask about a photo. Scan the front of a package and check that its photo can be used.
 7. Make an encrypted backup with a photo in use, remove the app's data on a spare device, and restore. The photo should return.
-8. Open Health from the heart. Press Sync now, Import, and Manage permissions. Type a weight and a night for an earlier day, save, and check both in Reports. Undo it.
+8. Open Health Connect from the heart. Press Sync now, Import, and Manage permissions. Type a weight and a night for an earlier day, save, and check both in Reports. Undo it.
 9. Look at every Reports chart in Week, Month, 3 mo, and Year. The text below should say only what belongs to that chart.
 10. Compare the icons of MiraFit and MiraFit Debug on the home screen.
 
@@ -64,8 +121,8 @@
 3. Tap Actual and Average inside several charts, in each period and in Nutrition. Both start on, either can go off, the last one stays on, and other charts don't change. Calories burned has Total, Active, and Average. Day has no Average button. Week and Month show a flat average, and 3 mo and Year a 7-day line. In Year, Actual alone shows only the monthly bars.
 4. Compare one Week average with the daily values by hand, leaving out today. Exclude a food day and confirm the calorie average changes.
 5. Compare the change shown under an average with the same days one period earlier. A chart with few earlier readings shows no change.
-6. Scroll down in Trends and Nutrition. The period and dates should stay at the top, and the arrows and swipes should still work there.
-7. In Nutrition → Month, By day should list 7 days, with a button for the rest.
+6. Scroll down in Health and Nutrition. The period and dates should stay at the top, and the arrows and swipes should still work there.
+7. In Nutrition → Month, Days should list 7 days, with a button for the rest.
 
 ## 0.6.13 Adding ingredients to a recipe
 
@@ -118,13 +175,13 @@
 
 ## 0.6.12 Reports
 
-1. In Reports → Trends, open Day, Week, Month, 3 mo, and Year. Each should end today with Later turned off. Go back two periods and return with Later, then with a tap on the dates.
+1. In Reports → Health, open Day, Week, Month, 3 mo, and Year. Each should end today with Later turned off. Go back two periods and return with Later, then with a tap on the dates.
 2. Swipe right for the previous period and left for the next, starting outside a chart. The page should slide without a jump or a flash of empty charts. Swipe left on the current period and confirm it springs back. Vertical scrolling should still work.
 3. Compare **Total** for today with Health Connect in the morning and again in the evening. It should grow through the day and never start at a full day of resting burn. Check that the Diary shows the same total.
 4. Total is selected above Calories burned. Tap Active to leave only the orange bars and rescale. Tap Total to return.
 5. Slide along each chart. The date and value should appear above the finger with a light vibration at each new reading, and the period should not change.
 6. Select an earlier Diary date, then tap the Reports tab. It should open on today. Tap Activity on that same Diary date and confirm the week ends on it.
-7. Switch Settings → Report dates to Calendar, relaunch, and confirm the week starts on Monday and stops at today.
+7. Switch Settings → Diary and Reports → Dates in Reports to Calendar, relaunch, and confirm the week starts on Monday and stops at today.
 
 ## 0.6.10 Diary and Health Connect
 
@@ -136,7 +193,7 @@
 
 ## 0.6.9 Diary on the Galaxy
 
-1. In the two-row layout, check that the burn track lines up with the Total burned value and sits above the second row. In Compact row, check that the track and its caption sit beneath the four readings.
+1. In the two-row layout, check that the burn track lines up with the Total burned value and sits above the second row. In Row, check that the track and its caption sit beneath the four readings.
 2. Swipe right from Today to Yesterday, then left to Today. Swipe left again and confirm the date stays on Today. Repeat with the week strip hidden.
 3. Change a layout preference and verify no Undo appears. Delete a test diary entry and undo it from the notification. Change tabs after another data edit and verify Undo does not follow you.
 
@@ -149,21 +206,21 @@
 
 ## 0.6.7 Diary on the Galaxy
 
-1. Toggle Off, 2×2, and Compact row in **Settings → Diary display**. Check the four values, compact layout, large-text fallback, and activity details in a light and a dark theme.
+1. Toggle Off, Grid, and Row in **Settings → Diary and Reports**. Check the four values, compact layout, large-text fallback, and activity details in a light and a dark theme.
 2. Compare a day with active and total calories in Health Connect. Check the burn split and the remaining time on today. Pick a past day and verify there is no remaining-day segment. Compare the displayed source, ensure missing readings are clear, and confirm the totals against the data the Galaxy receives.
 3. Toggle **Show week strip** off and relaunch. Open the date picker with the calendar button. Swipe left and right over nutrition and meals to move one day. Vertical scrolling and removing an entry with its trash button should still work.
-4. In **Reports → Nutrition**, check automatically included past logged days, an unlogged day and today's log. Exclude and re-include a partial day under **By day**. The totals and meal entries should remain visible, while averages update.
+4. In **Reports → Nutrition**, check automatically included past logged days, an unlogged day and today's log. Take a partial day out of the averages under **Days** and put it back. The day should remain visible, while averages update.
 
 ## 0.6.6 data safety
 
 - Automated tests restore an encrypted meal backup into a fresh Room database, verify startup recovery for malformed data, and check that an archive failure leaves the original diary in place.
 - On Android, install MiraFit Debug beside MiraFit. Open both and verify they have separate diaries. For a standard update, compare the old and new APK package IDs and signer fingerprints before tapping Update. Verify the meals, recipes and goals after the update.
-- On the Galaxy, save an encrypted meal backup to Google Drive and confirm the file is available off the phone. If using automatic Drive backups, check a new backup and its verified time after a diary edit. Restore that file on a clean emulator or spare device with **Settings → Check & restore backup**. Compare meals, recipes, quantities, favorites and goals. Meal backups omit health readings. Use the separate health export if you need local health history.
+- On the Galaxy, save an encrypted meal backup to Google Drive and confirm the file is available off the phone. If using automatic Drive backups, check a new backup and its verified time after a diary edit. Restore that file on a clean emulator or spare device with **Settings → Backup → Restore from a backup**. Compare meals, recipes, quantities, favorites and goals. Meal backups omit health readings. Use the separate health export if you need local health history.
 - In an isolated test installation, verify Retry, the encrypted recovery export, the restore preview, and the previous-copy export after a restore. Keep the real diary on the Galaxy during these tests.
 
 ## 0.6.5 on the Galaxy
 
-1. In Settings → Diary health summary, try **Off**, **2×2**, and **Compact row**. Reopen the app and confirm the choice persists. Test the compact row at large font sizes.
+1. In Settings → Diary and Reports, try **Off**, **Grid**, and **Row**. Reopen the app and confirm the choice persists. Test the row at large font sizes.
 2. Read Steps, Sleep, Workout calories and Total burned on a recent completed day. Tap the heart to check each source. Compare that specific day in Health Connect, Zepp and Google Fit. Grant and revoke one metric permission and check its message. Test overnight sleep and a recorded workout.
 3. Open Reports → Nutrition. Check Day, Week, Month and Custom. Tap a plot to inspect a day. Check that partial food logs remain visible and are excluded from the complete-day averages.
 4. In Reports → Weight, log a weight, edit the same date and confirm there's one reading for it. Enter a second date within seven days and check the average. Existing activity readings should remain intact.
@@ -208,9 +265,9 @@
 4. Save a one-serving test recipe, add it inside another recipe, log the parent, edit the child, and verify the old diary entry is unchanged while the next parent portion reflects the new recipe. Try deleting a recipe and undoing the change.
 5. In Kitchen, try an actual English package label with the camera and gallery. Check the serving basis, all nutrients, bold name and plain details. Edit the name, scan a partial label again, and check the prior values. Confirm and save a new ingredient inside a recipe, then leave the recipe unsaved. The ingredient must remain in Kitchen. Check a duplicate warning. Do not rely on unreviewed OCR.
 6. Log multiple foods in Diary, check their quantity chips, total, date and meal category, repeat a meal and undo. Inspect Reports by meal, day, week and month. Tap through the Daylight and dark themes; colors and navigation should remain unchanged.
-7. Open Health with the heart, tap + for manual readings. Sync Zepp and compare the same dates in Health Connect and MiraFit. Retry an import; the same readings should not double. Live watch access, permissions, camera/OCR accuracy and keyboard rendering require this device check.
+7. Open Health Connect with the heart and type readings under Manual entries. Sync Zepp and compare the same dates in Health Connect and MiraFit. Retry an import; the same readings should not double. Live watch access, permissions, camera/OCR accuracy and keyboard rendering require this device check.
 8. If you use backups, try a test encrypted backup and restore preview. Verify the chosen folder and passphrase before relying on it. Keep another secure copy off your phone. Check optional Google Drive authorization separately.
-9. For Mira, export meal JSON in Settings and share only through your private inbox if you choose. Start with a synthetic test meal request, confirm the date and amounts, apply once and open it again to check replay protection. Upload a fresh export and verify acknowledgment. Live end-to-end exchange, optional Google setup and automatic sync remain open.
+9. For Mira, use **Export all data** in Settings → Backup and share only through your private inbox if you choose. Start with a synthetic test meal request, confirm the date and amounts, apply once and open it again to check replay protection. Upload a fresh export and verify acknowledgment. Live end-to-end exchange, optional Google setup and automatic sync remain open.
 10. If using your own separate package signed on Windows, follow the [build and release guide](BUILD-AND-RELEASE.md#build-variants-and-signing) and reuse your existing key. Do not share the key or passwords.
 
 ## Automated coverage

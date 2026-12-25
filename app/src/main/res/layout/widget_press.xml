@@ -1,0 +1,6 @@
+<!-- Something to press on the picture of a widget. Its place and size come from the drawing. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_press"
+    android:layout_width="48dp"
+    android:layout_height="48dp"
+    android:background="@drawable/widget_press"/>

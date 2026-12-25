@@ -17,9 +17,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -31,8 +36,8 @@ internal val BurnPassiveColor = Color(0xFF0092D9)
 
 internal enum class DiaryHealthLayout(val label: String) {
     OFF("Off"),
-    GRID("2×2"),
-    COMPACT("Compact row"),
+    GRID("Grid"),
+    COMPACT("Row"),
 }
 
 internal val Diary.healthLayout: DiaryHealthLayout
@@ -134,6 +139,7 @@ internal fun DiaryHealth(
             health.load(day, day, metrics)
         }
     }
+    val plan = diary.planFor(date)
     val active = timeline.forDay(diary, date, HealthMetric.ACTIVE)
     val total = timeline.forDay(diary, date, HealthMetric.TOTAL)
     val share = burnShare(active?.value, total?.value, date, now)
@@ -158,7 +164,7 @@ internal fun DiaryHealth(
                 }
                 // The drawn heart, not its larger touch area, ends at the edge of the card's text.
                 IconButton(openHealth, Modifier.overhang(Edge.END, 16.dp, 10.dp).offset(y = (-1).dp)) {
-                    Glyph(R.drawable.ic_health, "Open Health")
+                    Glyph(R.drawable.ic_health, "Open Health Connect")
                 }
             }
             if (timeline.samples.values.any { it.isNotEmpty() }) {
@@ -197,8 +203,13 @@ internal fun DiaryHealth(
                                         whole(it.value)
                                     else metric.display(it.value)
                                 } ?: "—"
+                                val goal = when (metric) {
+                                    HealthMetric.STEPS -> plan.steps
+                                    HealthMetric.SLEEP -> plan.sleep
+                                    else -> null
+                                }.takeIf { reading != null }?.let { "/ " + metric.display(it) }
                                 Text(
-                                    value,
+                                    if (goal == null || compact) AnnotatedString(value) else value.withGoal(goal),
                                     style =
                                         if (compact) MaterialTheme.typography.titleSmall
                                         else MaterialTheme.typography.titleLarge,
@@ -206,6 +217,8 @@ internal fun DiaryHealth(
                                     maxLines = if (compact) 1 else Int.MAX_VALUE,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                // Four in a row leave no space beside the value.
+                                if (goal != null && compact) BurnCaption(goal)
                                 if (metric == HealthMetric.TOTAL && !compact) {
                                     Column(
                                         Modifier.padding(top = 6.dp),
@@ -239,6 +252,15 @@ internal fun DiaryHealth(
                 if (action != null) TextAction(it::connect) { Text(action) }
             }
     }
+}
+
+/** A value with its [goal] behind it, smaller and lighter. The goal stays in one piece when it needs a line of its own. */
+@Composable
+private fun String.withGoal(goal: String): AnnotatedString = buildAnnotatedString {
+    append(this@withGoal)
+    val quiet =
+        SpanStyle(MaterialTheme.colorScheme.onSurfaceVariant, 14.sp, FontWeight.Normal, letterSpacing = 0.sp)
+    withStyle(quiet) { append(" " + goal.replace(' ', '\u00A0')) }
 }
 
 @Composable

@@ -163,6 +163,45 @@ class HealthSetupTest {
     }
 
     @Test
+    fun managingAccessGoesOnWhereAndroidKeepsAPageToItself() {
+        val opened = mutableListOf<String?>()
+        fun phone(vararg refused: String) = object : android.content.ContextWrapper(app) {
+            override fun startActivity(intent: android.content.Intent) {
+                opened += intent.action
+                if (intent.action in refused) throw SecurityException("requires GRANT_RUNTIME_PERMISSIONS")
+            }
+        }
+        val own = android.health.connect.HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS
+        val details = android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+        assertTrue(openHealthPermissions(phone()))
+        assertEquals(listOf<String?>(own), opened)
+        opened.clear()
+        assertTrue(openHealthPermissions(phone(own)))
+        assertEquals(listOf<String?>(own, HEALTH_CONNECT_HOME), opened)
+        opened.clear()
+        assertTrue(openHealthPermissions(phone(own, HEALTH_CONNECT_HOME)))
+        assertEquals(details, opened.last())
+        assertFalse(openHealthPermissions(phone(own, HEALTH_CONNECT_HOME, details)))
+    }
+
+    @Test
+    fun aMissingNightNamesTheNewestOneInHealthConnect() {
+        val today = LocalDate.of(2026, 12, 21)
+        fun read(vararg nights: LocalDate) = HealthTimeline(
+            HealthAccess(true, all),
+            mapOf(HealthMetric.SLEEP to nights.map { HealthSample(420.0, it, "Zepp") }),
+        )
+        val late = read(today.minusDays(3), yesterday).lateSleep(today)!!
+        assertTrue(late, "Sun, Dec 20, from Zepp" in late)
+        assertTrue("last 30 days" in read().lateSleep(today)!!)
+        assertNull(read(yesterday, today).lateSleep(today))
+        // An error or a read that isn't finished has a text of its own.
+        assertNull(read(yesterday).copy(failed = setOf(HealthMetric.SLEEP)).lateSleep(today))
+        assertNull(read(yesterday).copy(pending = setOf(HealthMetric.SLEEP)).lateSleep(today))
+        assertNull(HealthTimeline(HealthAccess(true, emptySet())).lateSleep(today))
+    }
+
+    @Test
     fun notNowLastsUntilAllAccessIsLost() {
         val first = newSetup()
         assertFalse(first.answered)
@@ -269,9 +308,11 @@ class HealthSetupTest {
         val access = HealthAccess(true, all)
         val synced = mutableListOf<HealthMetric>()
         val time = java.time.LocalDateTime.now()
+        val nights = listOf(HealthSample(420.0, LocalDate.now().minusDays(1), "Zepp"))
         val pages = pages(access) { metric ->
             synced += metric
-            HealthTimeline(access, mapOf(metric to emptyList()), checkedAt = time)
+            val samples = if (metric == HealthMetric.SLEEP) nights else emptyList()
+            HealthTimeline(access, mapOf(metric to samples), checkedAt = time)
         }
         val setup = newSetup()
         page("Health-page-connected", setup, pages)
@@ -282,6 +323,7 @@ class HealthSetupTest {
         ui.onNodeWithText("Sync now").performClick()
         ui.waitUntil(20000) { synced.toSet() == all - HealthMetric.WORKOUT }
         ui.onNodeWithText("Last synced", substring = true).assertExists()
+        ui.onNodeWithText("no sleep from last night", substring = true).assertExists()
 
         // One form takes every reading of the day, and Save waits for a change that makes sense.
         fun field(label: String) = ui.onNode(hasSetTextAction() and hasText(label))
