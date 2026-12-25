@@ -21,8 +21,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: tests
-            task: testDebugUnitTest --tests dev.mirafit.CornersTest
+          - name: slider
+            task: testDebugUnitTest --tests dev.mirafit.SliderProbe
     name: ${{ matrix.name }}
     env:
       ANDROID_USER_HOME: /home/runner/.android-preview
@@ -35,12 +35,12 @@ jobs:
           cache: gradle
       # Robolectric downloads Android itself from Maven, which sometimes refuses a busy runner.
       - uses: actions/cache@v4
-        if: matrix.name == 'tests' || matrix.name == 'probes' || matrix.name == 'corners'
+        if: matrix.name == 'slider' || matrix.name == 'tests' || matrix.name == 'probes' || matrix.name == 'corners'
         with:
           path: ~/.m2/repository
           key: robolectric-android-14
       - name: Fetch Android for the tests
-        if: matrix.name == 'tests' || matrix.name == 'probes' || matrix.name == 'corners'
+        if: matrix.name == 'slider' || matrix.name == 'tests' || matrix.name == 'probes' || matrix.name == 'corners'
         run: |
           path=org/robolectric/android-all-instrumented/14-robolectric-10818077-i7
           jar=android-all-instrumented-14-robolectric-10818077-i7.jar
