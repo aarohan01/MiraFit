@@ -78,10 +78,11 @@ class VersionTest {
         val last = ui.onAllNodes(hasContentDescription("Actions for ", substring = true)).fetchSemanticsNodes().last()
         val name = last.config[SemanticsProperties.ContentDescription].single().removePrefix("Actions for ")
         ui.reveal(ui.onNodeWithContentDescription("Actions for $name"))
-        val row = ui.onNodeWithText(name).getUnclippedBoundsInRoot().top.value
-        ui.onNodeWithText(name).performClick()
+        val food = hasText(name.substringBefore(" • ")) and hasClickAction()
+        val row = ui.onAllNodes(food).onLast().getUnclippedBoundsInRoot().top.value
+        ui.onAllNodes(food).onLast().performClick()
         ui.onNodeWithContentDescription("Back").performClick()
-        assertEquals(row, ui.onNodeWithText(name).getUnclippedBoundsInRoot().top.value, 1f)
+        assertEquals(row, ui.onAllNodes(food).onLast().getUnclippedBoundsInRoot().top.value, 1f)
     }
 
     @Test
