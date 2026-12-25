@@ -65,20 +65,36 @@ jobs:
           END
           ./gradlew --no-daemon -Dorg.gradle.internal.repository.max.tentatives=8 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 -I "$RUNNER_TEMP/log.gradle" testDebugUnitTest --tests dev.mirafit.LookProbe
-      - name: Make the pictures smaller
+      # Not every place that keeps uploaded files can be reached afterwards. The log always can.
+      - name: Put the pictures in the log
         run: |
-          pip install --break-system-packages -q pillow
+          pip install --break-system-packages -q pillow numpy
           python3 - <<'END'
-          import glob, os
-          from concurrent.futures import ProcessPoolExecutor
-          from PIL import Image
-          def small(path):
-              Image.open(path).convert("RGB").save(path[:-4] + ".webp", quality=80, method=4)
-              os.remove(path)
-          if __name__ == "__main__":
-              with ProcessPoolExecutor() as pool:
-                  print(len(list(pool.map(small, glob.glob("app/build/previews/*.png"), chunksize=8))))
+          import glob, os, re
+          import numpy as np
+          from PIL import Image, ImageFilter
+          os.makedirs("small")
+          at = "app/build/previews/%s-%s-%s-%s.png"
+          read = lambda *k: np.array(Image.open(at % k).convert("RGB"))
+          for theme in ("oled", "day"):
+              for screen in ("diary", "meals", "kitchen", "log", "ingredient", "sheet", "reports"):
+                  base = read(theme, 8, 6, screen)
+                  clock = (slice(96, 142), slice(44, 300))  # "16h 9m left" changes while the pictures are drawn
+                  for button in range(1, 13):
+                      p = read(theme, button, 6, screen)
+                      if screen == "meals": p[clock] = base[clock]
+                      Image.fromarray(p).save(f"small/{theme}-{screen}-b{button}.webp", quality=80, method=4)
+                  for card in (4, 8, 10, 12):
+                      p = read(theme, 8, card, screen)
+                      if screen == "meals": p[clock] = base[clock]
+                      changed = Image.fromarray(((p != base).any(2) * 255).astype("uint8")).filter(ImageFilter.MaxFilter(5))
+                      print("changed", theme, screen, card, int((p != base).any(2).sum()), changed.getbbox())
+                      p[np.array(changed) == 0] = 0
+                      Image.fromarray(np.dstack([p, np.array(changed)])).save(f"small/{theme}-{screen}-k{card}.webp", lossless=True)
           END
+          ls app/build/previews | grep failed || true
+          tar -cf small.tar small
+          sha256sum small.tar; echo "PICTURES start"; base64 -w 4000 small.tar; echo "PICTURES end"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
