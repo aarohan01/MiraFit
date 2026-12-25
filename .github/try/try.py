@@ -1,0 +1,94 @@
+"""Adds an ingredient with several units from start to finish, the way a person does it."""
+import sys, traceback
+from phone import *
+
+
+def step(f):
+    try:
+        f()
+    except Exception:
+        say("STEP FAILED", f.__name__)
+        traceback.print_exc(file=sys.stdout)
+        shot("failed-" + f.__name__)
+
+
+def opening():
+    start(); shot("start"); texts()
+    tap("Kitchen"); shot("kitchen"); texts()
+    tap("Add to Kitchen"); shot("add-menu"); texts()
+    tap("New ingredient"); shot("new"); texts()
+
+
+def naming():
+    type_("Greek yogurt"); shot("name-typed")
+    enter(); type_("Acme"); enter(); shot("details")
+    enter(); shot("source"); enter(); shot("after-source"); texts()
+
+
+def numbers():
+    for v in ("60", "10", "4", "0"):
+        type_(v); enter()
+    shot("numbers-typed"); texts()
+    enter(); shot("after-fiber")
+    if keyboard(): back()
+    shot("first-done"); texts()
+
+
+def scrolling_over_the_wheels():
+    n = find("Unit"); say("unit wheel", n)
+    swipe_edge(1600); shot("page-top")
+    # A person scrolls in the middle or at the right of the page, not at its edge.
+    swipe(800, 1700, -900); shot("scrolled-at-the-right"); texts()
+    swipe(300, 1700, -900); shot("scrolled-at-the-left"); texts()
+    swipe(800, 900, 900); swipe(300, 900, 900); shot("scrolled-back"); texts()
+
+
+def second_unit():
+    tap("Add another unit", exact=False); shot("sheet"); texts()
+    tap("Calories in 1 cup"); shot("sheet-calories-focused")
+    type_("150"); shot("sheet-calories"); texts()
+    enter(); shot("sheet-after-enter")
+    if keyboard(): back(); shot("sheet-keyboard-closed")
+    texts()
+    tap("Add 1 cup", scroll=False); shot("cup-added"); texts()
+
+
+def own_unit():
+    tap("Add another unit", exact=False); shot("own-sheet"); texts()
+    n = find("Unit")
+    if n:
+        x, y = (n["box"][0] + n["box"][2]) // 2, n["box"][3] + 190
+        swipe(x, y, -500, 200); shot("own-wheel"); texts()
+        tap("your own", scroll=False); shot("own-chosen"); texts()
+    tap("Name of the unit, e.g. slice", scroll=False); type_("tub"); shot("own-named")
+    enter(); type_("90"); shot("own-calories"); texts()
+    if keyboard(): back()
+    shot("own-ready")
+    tap("Add 1 tub", scroll=False); shot("own-added"); texts()
+
+
+def change_unit():
+    tap("1 cup", scroll=False); shot("change-cup"); texts()
+    n = find("Calories in 1 cup", exact=False)
+    tap("Calories in 1 cup", exact=False)
+    sh("input keyevent 123"); [sh("input keyevent 67") for _ in range(6)]
+    type_("200"); shot("change-cup-typed"); texts()
+    if keyboard(): back()
+    shot("change-cup-ready"); tap("Save 1 cup", scroll=False); shot("cup-changed"); texts()
+
+
+def saving():
+    tap("Save ingredient"); time.sleep(1); shot("saved"); texts()
+    tap("Greek yogurt", exact=False); shot("food-page"); texts()
+    swipe_edge(-900); shot("food-page-below"); texts()
+    tap("1 cup", scroll=False); shot("saved-cup"); texts(); back(); back()
+
+
+def editing():
+    texts(); tap("Edit"); shot("edit"); texts()
+    swipe_edge(-1000); shot("edit-below"); texts()
+
+
+for f in (opening, naming, numbers, scrolling_over_the_wheels, second_unit, own_unit, change_unit, saving, editing):
+    step(f)
+finish()

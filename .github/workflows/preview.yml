@@ -5,6 +5,8 @@ name: Preview build
 "on":
   push:
     branches: ["claude/**"]
+    # Trying the app on an emulator has a workflow of its own.
+    paths-ignore: [".github/try/**", ".github/workflows/try.yml"]
 
 permissions:
   contents: read
