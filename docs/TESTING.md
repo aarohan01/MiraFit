@@ -29,6 +29,19 @@
 9. Save a backup, change the plan, and restore the backup. The plan should be back.
 10. Repeat steps 1, 3, and 7 with large text and in a light theme.
 
+## Home screen widgets
+
+1. Open the list of widgets on the home screen. MiraFit should have eight, each with a picture and one line about it. Place all of them.
+2. Compare **Today** with the Diary. Calories, goal, macros, steps, and sleep should be the same. Compare **Last 7 days** with Reports and **Weight** with Progress.
+3. Make each widget as small and as large as it goes, also with large text. No words should be cut in the middle of a number, and nothing should overlap.
+4. Tap the plus beside a food on **Usual foods**. It should say **Added** and offer **Undo**, and the calories left should drop on every widget. Open the Diary, where the food should be on today's meal. Go back and tap **Undo**. Log one again and wait for a minute. Undo should be gone.
+5. Do the same while MiraFit is open beside the home screen or in split screen. The Diary should show the food at once.
+6. Tap the search, the scanner, and Quick add on **Add food**, each time with MiraFit closed and with it open on another page. Leave something half typed first. MiraFit should ask before it goes.
+7. Change the theme and the corners in **Settings → Appearance**. Every widget should follow within a second or two. With **Follow phone**, switch the phone between light and dark.
+8. Press and hold a widget and open its settings. Give it another theme, the corners of the phone, and a see-through background. Only that widget should change, and it should stay so after a restart of the phone.
+9. Allow **Readings while MiraFit is closed**, walk for a while without opening MiraFit, and look again after half an hour. Then take the permission back in Health Connect. The widget should say from when its readings are.
+10. Leave the phone over 10 AM, noon, and midnight. **Usual foods** and **Add food** should move on to the next meal, and **Today** should start at zero.
+
 ## 0.6.15 Units, editing, one look, and kept places
 
 1. Look at buttons, fields, chips, food pictures, cards, dialogs, menus, and the bottom sheets in a dark and a light theme. Buttons and boxes should have barely rounded corners and cards slightly more.

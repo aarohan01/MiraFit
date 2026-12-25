@@ -12,6 +12,7 @@ import android.widget.ImageView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -193,7 +194,7 @@ class WidgetHomeTest {
         waitFor("Protein in grams (optional)")
         ui.onNodeWithText("Dinner").assertExists()
         fun ask(tap: WidgetTap.Open) {
-            scenario!!.onActivity { shadowOf(it).receiveNewIntent(openIntent(app, tap)) }
+            scenario!!.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, openIntent(app, tap)) }
             ui.waitForIdle()
         }
         // What was typed is not dropped without asking.
@@ -224,7 +225,8 @@ class WidgetHomeTest {
         ui.onNodeWithText("Today").assertExists()
         // The app keeps its place when it is opened as usual.
         ui.onNode(hasText("Kitchen") and hasClickAction()).performClick()
-        scenario!!.onActivity { shadowOf(it).receiveNewIntent(Intent(app, MainActivity::class.java).setAction(Intent.ACTION_MAIN)) }
+        val usual = Intent(app, MainActivity::class.java).setAction(Intent.ACTION_MAIN)
+        scenario!!.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, usual) }
         ui.waitForIdle()
         ui.onNode(hasText("Kitchen") and hasClickAction()).assertIsSelected()
     }

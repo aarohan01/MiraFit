@@ -22,6 +22,15 @@ The active tab has a solid icon and a short line under its label. Both use your 
 - If a reading is blank, tap the heart. **Sync now** reads the last 30 days again, and **Manual entries** takes weight, steps, calories, and sleep for the day you were looking at. Change its date for another day. Sleep belongs to the day you woke up. What you type for a day takes the place of the synced reading, in the Diary and in Reports. Empty a field and save to go back to the synced one.
 - Reports automatically include past days with logged meals in averages. To leave out a partial day, open **Reports → Nutrition**, tap the day under **Days**, and switch **Count in averages** off. The day stays visible in the graphs and in the list.
 
+## Widgets
+
+Press and hold an empty place on the home screen, choose **Widgets**, and look for MiraFit. There are eight: **Today** with the calories left, macros, steps, and sleep, **Usual foods** to log with one tap, **Add food**, **Meals**, **Macros**, **Steps and sleep**, **Last 7 days**, and **Weight**. Press and hold a widget to change its size. It shows as much as fits.
+
+- The plus on **Usual foods** logs the amount you usually take, for today and the meal of the hour. **Undo** takes its place for a minute.
+- **Add food** opens the search, the label scanner, or Quick add. A meal on **Meals** opens Add food for that meal. Everywhere else a tap opens the page the numbers come from.
+- Widgets take their theme and corners from **Settings → Appearance** and change together with it. Press and hold a widget and open its settings to give it a theme of its own, the corners of your phone, or a see-through background.
+- Android lets a closed app read Health Connect only if you allow it. Open the settings of a widget and tap **Readings while MiraFit is closed**. It counts for all widgets, which then read about every half hour. Without it they show what MiraFit read when it was last open, and from when that is.
+
 ## Backup reminder
 
 After a few days of meals, the Diary shows a line when they could be lost with the phone: when nothing was ever backed up, when the last automatic backup failed, or when a week of meals is missing from the last copy. **Back up** opens the Backup page of Settings. The cross hides the line for a week. Readings that you type under Manual entries are not part of a meal backup. Use **Save readings to a file** on the Health page for those.
