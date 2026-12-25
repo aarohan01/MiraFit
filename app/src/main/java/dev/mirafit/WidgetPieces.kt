@@ -38,6 +38,8 @@ internal class WidgetInk(
     val shapes: WidgetShapes,
     /** How solid the card is. */
     val surface: Float = 1f,
+    /** The corners of the phone in dp, where the widget has those and not the app's. */
+    private val phoneCorner: Float = 0f,
     val picture: (Int) -> Drawable,
 ) {
     val colors = palette.colors
@@ -50,6 +52,9 @@ internal class WidgetInk(
     fun track(color: Color): Color = intakeTrack(color, colors.onSurface)
 
     fun corner(shape: CornerBasedShape, w: Float, h: Float): Float = shape.topStart.toPx(Size(w, h), Density(density))
+
+    /** The least corner of a box that stands [inset] dp from the edges, so that it doesn't reach over a round one. */
+    fun cornerInside(inset: Float): Float = px((phoneCorner - inset).coerceAtLeast(0f))
 }
 
 /** Something a finger can press, with its place in pixels. */
@@ -233,9 +238,10 @@ internal class Tile(
     height: Float,
     private val inset: Float? = null,
     private val shape: CornerBasedShape = ink.shapes.control,
+    private val leastCorner: Float = 0f,
 ) : Piece(maxOf(width, piece.width + 2 * (inset ?: 0f)), maxOf(height, piece.height + 2 * (inset ?: 0f))) {
     override fun draw(sheet: WidgetSheet, x: Float, y: Float, w: Float, h: Float) {
-        val round = ink.corner(shape, w, h)
+        val round = ink.corner(shape, w, h).coerceIn(minOf(leastCorner, w / 2, h / 2), minOf(w, h) / 2)
         sheet.canvas.drawRoundRect(x, y, x + w, y + h, round, round, fill(color))
         if (inset == null) piece.draw(sheet, x + (w - piece.width) / 2, y + (h - piece.height) / 2, piece.width, piece.height)
         else piece.draw(sheet, x + inset, y + inset, w - 2 * inset, h - 2 * inset)

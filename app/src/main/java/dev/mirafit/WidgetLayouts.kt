@@ -82,7 +82,15 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
 
     private fun phrase(size: Float) = Phrase(listOf(number(left, size), unit("kcal $word")), px(6))
 
-    private fun tile(image: Int, label: String, tap: WidgetTap, primary: Boolean = false, width: Number = 48, height: Number = width) =
+    private fun tile(
+        image: Int,
+        label: String,
+        tap: WidgetTap,
+        primary: Boolean = false,
+        width: Number = 48,
+        height: Number = width,
+        leastCorner: Float = 0f,
+    ) =
         Press(
             Tile(
                 ink,
@@ -91,6 +99,7 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
                 px(width),
                 px(height),
                 shape = if (primary) ink.shapes.plus else ink.shapes.control,
+                leastCorner = leastCorner,
             ),
             label,
             tap,
@@ -262,10 +271,12 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
     private fun add(): List<Piece> {
         val meal = "Add to " + facts.mealName.replaceFirstChar { it.lowercase() }
         val open = WidgetTap.Open(Shortcut.ADD, facts.meal)
-        fun others(height: Number) = listOf(
-            Tall(tile(R.drawable.ic_scan, scan, WidgetTap.Open(Shortcut.SCAN, facts.meal), width = 56, height = height)),
-            Tall(tile(R.drawable.ic_zap, "Quick add", WidgetTap.Open(Shortcut.QUICK, facts.meal), width = 56, height = height)),
-        )
+        fun others(height: Number, corner: Float = 0f) = listOf(
+            Triple(R.drawable.ic_scan, scan, Shortcut.SCAN),
+            Triple(R.drawable.ic_zap, "Quick add", Shortcut.QUICK),
+        ).map { (image, label, page) ->
+            Tall(tile(image, label, WidgetTap.Open(page, facts.meal), width = 56, height = height, leastCorner = corner))
+        }
         fun big(lines: List<String>, least: Float) = Tall(
             Press(
                 Tile(
@@ -281,12 +292,12 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
                 meal, open, px(48),
             )
         )
-        val search = Tall(
+        fun search(words: String, corner: Float) = Tall(
             Press(
                 Tile(
                     ink,
-                    Tall(Beside(listOf(Glyphic(ink, R.drawable.ic_search, 20f, quiet), unitCut(meal)), px(10), setOf(1))),
-                    c.surfaceVariant, px(110), px(48), px(14),
+                    Tall(Beside(listOf(Glyphic(ink, R.drawable.ic_search, 20f, quiet), unit(words)), px(10), setOf(1))),
+                    c.surfaceVariant, px(110), px(48), px(14), leastCorner = corner,
                 ),
                 meal, WidgetTap.Open(Shortcut.SEARCH, facts.meal), px(48),
             )
@@ -295,13 +306,14 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
             // The tiles stand on the wallpaper by themselves.
             Below(listOf(big(listOf(meal), 400f), Beside(others(60), px(4))), px(4)),
             Below(listOf(big(listOf("Add to", meal.removePrefix("Add to ")), 70f), Beside(others(60), px(4))), px(4)),
-            pad(Beside(listOf(search) + others(56), px(8), setOf(0)), 12, 12),
-            pad(search, 8, 8),
+            *listOf(meal, "Add food").map { words ->
+                val corner = ink.cornerInside(12f)
+                pad(Beside(listOf(search(words, corner)) + others(56, corner), px(8), setOf(0)), 12, 12)
+            }.toTypedArray(),
+            *listOf(meal, "Add food").map { pad(search(it, ink.cornerInside(8f)), 8, 8) }.toTypedArray(),
             Tall(Press(Tile(ink, Glyphic(ink, R.drawable.ic_plus, 28f, c.onPrimary), c.primary, px(48), px(48)), meal, open, px(48))),
         )
     }
-
-    private fun unitCut(text: String) = Words.of(ink, text, 15f, 19f, quiet, ink.fonts.regular, cut = true, least = 100f)
 
     private fun picture(food: Food): Piece =
         photo(food)?.let { Photo(ink, it, 28f) }
@@ -392,7 +404,7 @@ private class Middle(private val piece: Piece) : Piece(piece.width, piece.height
 }
 
 /** Whether the tiles of a widget stand on the wallpaper, without a card behind them. */
-private fun bare(kind: WidgetKind, layout: Int) = kind == WidgetKind.ADD && layout in setOf(0, 1, 4)
+private fun bare(kind: WidgetKind, layout: Int) = kind == WidgetKind.ADD && layout !in 2..5
 
 /** What a tap beside the buttons opens. */
 internal val WidgetKind.opens: Shortcut
@@ -444,7 +456,9 @@ internal fun drawWidget(
     val w = width * density
     val h = height * density
     fun layouts(scale: Float): Pair<WidgetInk, WidgetLayouts> {
-        val ink = WidgetInk(palette, fonts, density, scale, shapes, if (look.seeThrough) SEE_THROUGH else 1f, picture)
+        val ink = WidgetInk(
+            palette, fonts, density, scale, shapes, if (look.seeThrough) SEE_THROUGH else 1f, if (look.phoneCorners) phoneCorner else 0f, picture,
+        )
         return ink to WidgetLayouts(ink, facts, photo)
     }
     val steps = listOf(1f, .93f, .86f).map { layouts(fontScale * it) }
