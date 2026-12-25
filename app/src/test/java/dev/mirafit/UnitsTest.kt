@@ -229,6 +229,8 @@ class UnitsTest {
     fun aUnitOfOnesOwnNeedsAName() {
         val forms = yogurt()
         forms.start(null)
+        // It isn't called a piece, which is another unit.
+        assertEquals("1 unit", forms.now().label)
         assertEquals(Missing(Missing.NAME, "Your unit needs a name."), forms.keep())
         assertFalse(forms.now().changed)
         forms.now().rename("slice ")

@@ -305,6 +305,8 @@ class ReviewScreensTest {
         // One of one's own needs a name. A name that MiraFit knows is that unit.
         ui.onNodeWithText("Clear").reveal().performClick()
         line("Your own").performClick()
+        // Until it has one, it isn't called a piece, which is another unit.
+        waitFor("1 unit")
         type("Calories (kcal)", "80")
         ui.onNodeWithText("Save").performClick()
         waitFor("Your unit needs a name.")
