@@ -1,5 +1,6 @@
 package dev.mirafit
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -30,10 +31,19 @@ import kotlin.math.*
 import kotlinx.coroutines.*
 
 class MainActivity : ComponentActivity() {
+    private var asked by mutableStateOf<WidgetTap.Open?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { MiraTheme { Tracker() } }
+        // An app that comes back, for example after a rotation, gets the same intent again.
+        if (savedInstanceState == null) asked = intent.widgetTap()
+        setContent { MiraTheme { Tracker(asked = asked, answered = { asked = null }) } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        asked = intent.widgetTap() ?: asked
     }
 }
 
@@ -254,7 +264,12 @@ private data class EntryTransfer(val entry: Entry, val duplicate: Boolean)
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
+internal fun Tracker(
+    /** What a tap on a widget wants to see. */
+    asked: WidgetTap.Open? = null,
+    answered: () -> Unit = {},
+    clock: () -> ZonedDateTime = { ZonedDateTime.now() },
+) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<Diary?>(null) }
@@ -268,15 +283,21 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
     fun say(t: String) {
         c.mainExecutor.execute { Toast.makeText(c, t, Toast.LENGTH_LONG).show() }
     }
-    LaunchedEffect(loadAttempt) {
+    val elsewhere by DiaryStore.elsewhere.collectAsState()
+    var seen by remember { mutableIntStateOf(elsewhere) }
+    LaunchedEffect(loadAttempt, elsewhere) {
         var raw: String? = null
+        val version = elsewhere
         try {
             // The diary replaces the whole screen, so it is set on the main thread. Tests can resume elsewhere.
             withContext(Dispatchers.Main.immediate) {
-                raw = withContext(Dispatchers.IO) { LocalDb.open(c).snapshots().get()?.json }
+                raw = DiaryStore.json(c)
                 // Read before the Diary opens, so the line about it doesn't push the day down later.
                 backup = withContext(Dispatchers.IO) { backupState(c) }
                 data = withContext(Dispatchers.IO) { (raw?.let(::decode) ?: seed()).catalogUpdate().tidyTrash(clock().toLocalDate(), draftFoods(c)) }
+                // An Undo from before would take back what a widget logged.
+                if (seen != version) pendingUndo = null
+                seen = version
             }
         } catch (e: CancellationException) {
             throw e
@@ -338,7 +359,8 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
     var resumes by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         resumes++
-        onPauseOrDispose {}
+        // The widgets take over what was read while the app was open.
+        onPauseOrDispose { Widgets.changed(c) }
     }
     val now by produceState(clock(), resumes) {
         while (isActive) {
@@ -347,6 +369,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
         }
     }
     LoadGoals(d, date, now, diaryHealth)
+    LaunchedEffect(resumes, now.toLocalDate()) { Widgets.refresh(c, open = true) }
     // The backup itself runs in the background, so its state is read again now and then.
     LaunchedEffect(resumes, tab, page) { backup = withContext(Dispatchers.IO) { backupState(c) } }
     var cat by remember { mutableIntStateOf(0) }
@@ -373,6 +396,9 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
         chosen = null
     }
     var sheet by remember { mutableStateOf("") }
+    var adding by remember { mutableStateOf(AddStart.FOODS) }
+    // Every time Add food opens, it starts anew.
+    var adds by remember { mutableIntStateOf(0) }
     var transfer by remember { mutableStateOf<EntryTransfer?>(null) }
     fun move(entry: Entry, duplicate: Boolean) {
         transfer = EntryTransfer(entry, duplicate)
@@ -403,16 +429,18 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
         val originSheet = sheet
         pendingUndo = null
         busy = true
+        val version = seen
         scope.launch(Dispatchers.Main.immediate) {
             try {
-                withContext(Dispatchers.IO) {
-                    if (keepCopy) keepRecoverySnapshot(recoverySnapshotFile(c), encode(d))
-                    LocalDb.open(c).snapshots().save(Snapshot(json = encode(next.validate())))
-                }
+                if (keepCopy) withContext(Dispatchers.IO) { keepRecoverySnapshot(recoverySnapshotFile(c), encode(d)) }
+                DiaryStore.save(c, next, version)
                 runCatching { scheduleBackup(c) }
+                Widgets.changed(c)
                 val stillInOrigin =
                     tab == originTab && date == originDate && page == originPage && sheet == originSheet
-                data = next
+                // A widget can have changed it again since, and then that is what was read.
+                val latest = seen == version
+                if (latest) data = next
                 after()
                 val message = when {
                     undo -> null
@@ -424,7 +452,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                     else -> null
                 }
                 pendingUndo =
-                    if (message != null && stillInOrigin && page in undoPages && sheet.isEmpty())
+                    if (message != null && latest && stillInOrigin && page in undoPages && sheet.isEmpty())
                         DiaryUndo(d, tab, page, date, message)
                     else null
             } catch (e: Exception) {
@@ -475,6 +503,9 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
     var replacing by remember { mutableStateOf(false) }
     val editing = page == "Food label" && replacing && chosen != null
     val guard = remember { LeaveGuard() }
+    // For Add food, and for a new ingredient that is filled in there or in a recipe.
+    val sheetGuard = remember { LeaveGuard() }
+    val formGuard = remember { LeaveGuard() }
     guard.Question(
         when {
             page == "Food" -> "The new unit has not been saved."
@@ -486,29 +517,42 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
     BackHandler(page != "" || tab != 0) { if (page == "") tab = 0 else leavePage() }
     val tabs = mapOf(0 to "Diary", 1 to "Kitchen", 2 to "Reports", 4 to "Settings")
 
-    fun firstMeal(): Int {
-        val hour = java.time.LocalTime.now().hour
-        val suggested =
-            when {
-                hour < 10 -> 0
-                hour < 12 -> 1
-                hour < 16 -> 2
-                hour < 18 -> 3
-                hour < 22 -> 4
-                else -> 5
-            }
-        return suggested.takeIf { it in d.categories.indices && it !in d.hidden }
-            ?: d.categories.indices.first { it !in d.hidden }
-    }
-    fun add(i: Int = firstMeal(), quick: Boolean = false) {
-        cat = if (i in d.hidden) firstMeal() else i
+    fun firstMeal(): Int = d.mealAt(clock().hour)
+    fun add(i: Int = firstMeal(), start: AddStart = AddStart.FOODS) {
+        cat = if (i in d.categories.indices && i !in d.hidden) i else firstMeal()
         logging = null
-        sheet = if (quick) "quick" else "add"
+        adding = start
+        adds++
+        sheet = "add"
     }
     val dismiss = {
         sheet = ""
         transfer = null
         Unit
+    }
+    // What is still unsaved is asked about first, one after the other.
+    LaunchedEffect(asked) {
+        val tap = asked ?: return@LaunchedEffect
+        answered()
+        formGuard.leave {
+            sheetGuard.leave {
+                guard.leave {
+                    dismiss()
+                    close()
+                    val today = clock().toLocalDate()
+                    if (tap.place == Shortcut.REPORTS) {
+                        reports.openWeek(today, today)
+                        scrolls.remove("" to 2)
+                        tab = 2
+                    } else {
+                        tab = 0
+                        selectDate(today)
+                        if (tap.place == Shortcut.PROGRESS) open(PROGRESS)
+                        tap.place.start?.let { add(tap.meal ?: firstMeal(), it) }
+                    }
+                }
+            }
+        }
     }
     var deleting by remember { mutableStateOf<Food?>(null) }
     deleting?.let { f ->
@@ -560,7 +604,6 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
             }
             return
         }
-        "quick",
         "add" -> {
             fun record(next: Diary, day: LocalDate, message: String?) =
                 save(next, undoMessage = message) {
@@ -569,11 +612,15 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                     selectDate(day)
                     dismiss()
                 }
-            AddSheet(
-                d, date, now.toLocalDate(), cat, sheet == "quick", logging, dismiss, ::persistIngredient,
-                repeated = { next, day -> record(next, day, "Yesterday’s meals added") },
-            ) { next, day ->
-                record(next, day, null)
+            key(adds) {
+                AddSheet(
+                    d, date, now.toLocalDate(), cat, adding, logging, dismiss, ::persistIngredient,
+                    repeated = { next, day -> record(next, day, "Yesterday’s meals added") },
+                    guard = sheetGuard,
+                    ingredientGuard = formGuard,
+                ) { next, day ->
+                    record(next, day, null)
+                }
             }
             return
         }
@@ -616,7 +663,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
         ) {
             Spacer(Modifier.height(9.dp))
             if (page == "Build recipe") {
-                RecipeEditor(d, chosen, replacing, ::back, ::persistIngredient) { items, f, after ->
+                RecipeEditor(d, chosen, replacing, ::back, ::persistIngredient, formGuard) { items, f, after ->
                     save(
                         d.include(items, f.parts)
                             .reviseForFuture(if (replacing) chosen else null, f)
@@ -848,7 +895,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                                 diaryHealth,
                                                 settled,
                                                 { save(it, undoMessage = "Yesterday’s meals added") },
-                                                { add(quick = true) },
+                                                { add(start = AddStart.QUICK) },
                                                 { open(HEALTH) },
                                                 {
                                                     reports.openWeek(day, now.toLocalDate())

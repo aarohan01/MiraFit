@@ -1,6 +1,7 @@
 package dev.mirafit
 
 import android.app.Activity
+import android.content.Context
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -115,6 +116,20 @@ val palettes =
 /** The place of "Follow phone" in [preferences]. */
 internal const val FOLLOW_PHONE = 2
 
+/** The choices of Appearance as they are saved, for the screen and for the widgets, which are drawn without one. */
+internal data class ChosenTheme(val mode: Int, val light: Int, val dark: Int) {
+    fun palette(night: Boolean): Int = if (mode == 0 || mode == FOLLOW_PHONE && !night) light else dark
+}
+
+internal fun chosenTheme(c: Context): ChosenTheme {
+    val prefs = c.getSharedPreferences("appearance", 0)
+    return ChosenTheme(
+        prefs.getInt("theme", 1).coerceIn(0, 2),
+        prefs.getInt("dayPalette", 6).coerceIn(6, 11),
+        prefs.getInt("nightPalette", 0).coerceIn(0, 5),
+    )
+}
+
 /** [light] and [dark] are the themes picked for each side, and [selected] is the one in use now. */
 data class Look(
     val mode: Int,
@@ -159,20 +174,22 @@ private val type =
         )
     }
 
+/** The look of the app for a page. The [background] is that of the theme when it is null. */
 @Composable
-fun MiraTheme(content: @Composable () -> Unit) {
+fun MiraTheme(background: Color? = null, content: @Composable () -> Unit) {
     val c = LocalContext.current
     val prefs = remember(c) { c.getSharedPreferences("appearance", 0) }
-    var mode by remember { mutableIntStateOf(prefs.getInt("theme", 1).coerceIn(0, 2)) }
+    val saved = remember(c) { chosenTheme(c) }
+    var mode by remember { mutableIntStateOf(saved.mode) }
     var motion by remember {
         mutableStateOf(
             Motion.entries[prefs.getInt("motion", 0).coerceIn(0, Motion.entries.lastIndex)]
         )
     }
-    var light by remember { mutableIntStateOf(prefs.getInt("dayPalette", 6).coerceIn(6, 11)) }
-    var dark by remember { mutableIntStateOf(prefs.getInt("nightPalette", 0).coerceIn(0, 5)) }
-    val day = mode == 0 || (mode == FOLLOW_PHONE && !isSystemInDarkTheme())
-    val selected = if (day) light else dark
+    var light by remember { mutableIntStateOf(saved.light) }
+    var dark by remember { mutableIntStateOf(saved.dark) }
+    val selected = ChosenTheme(mode, light, dark).palette(isSystemInDarkTheme())
+    val day = palettes[selected].light
     val colors = palettes[selected].colors
     val view = LocalView.current
     SideEffect {
@@ -185,12 +202,14 @@ fun MiraTheme(content: @Composable () -> Unit) {
     fun change(i: Int) {
         mode = i
         prefs.edit().putInt("theme", i).apply()
+        Widgets.changed(c)
     }
     val look =
         Look(mode, selected, light, dark, ::change) { i ->
             val isLight = palettes[i].light
             if (isLight) light = i else dark = i
             prefs.edit().putInt(if (isLight) "dayPalette" else "nightPalette", i).apply()
+            Widgets.changed(c)
         }
     CompositionLocalProvider(
         LocalLook provides look,
@@ -212,7 +231,9 @@ fun MiraTheme(content: @Composable () -> Unit) {
                     extraLarge = CardShape,
                 ),
         ) {
-            Surface(Modifier.fillMaxSize(), color = colors.background) { content() }
+            Surface(Modifier.fillMaxSize(), color = background ?: colors.background, contentColor = colors.onBackground) {
+                content()
+            }
         }
     }
 }
@@ -225,16 +246,16 @@ fun ThemeGrid() {
     Chips(preferences, look.mode, action = look.change)
     if (look.mode != 1) {
         if (following) Subheading("By day")
-        Themes(6..11, look.light, look.pick)
+        Themes((6..11).toList(), look.light, look.pick)
     }
     if (look.mode != 0) {
         if (following) Subheading("By night")
-        Themes(0..5, look.dark, look.pick)
+        Themes((0..5).toList(), look.dark, look.pick)
     }
 }
 
 @Composable
-private fun Themes(choices: IntRange, selected: Int, pick: (Int) -> Unit) {
+internal fun Themes(choices: List<Int>, selected: Int, pick: (Int) -> Unit) {
     choices.chunked(3).forEach { row ->
         // Previews stay in line when a long name takes two lines.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

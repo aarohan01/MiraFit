@@ -96,31 +96,33 @@ internal fun Modifier.horizontalSwipe(key: Any, swiped: (right: Boolean) -> Unit
         }
     }
 
+/** The picture of a meal, and the goal color it has. Without one it takes the color of the theme. */
+internal class MealLook(val image: Int, val tint: Intake?)
+
+private val mealLooks =
+    listOf(
+        MealLook(R.drawable.ic_sunrise, Intake.APPROACHING),
+        MealLook(R.drawable.ic_apple, Intake.OPEN),
+        MealLook(R.drawable.ic_sun, Intake.OPEN),
+        MealLook(R.drawable.ic_coffee, null),
+        MealLook(R.drawable.ic_sunset, Intake.APPROACHING),
+        MealLook(R.drawable.ic_moonstar, null),
+    )
+
+internal fun mealLook(i: Int): MealLook = mealLooks[i % mealLooks.size]
+
+/** How strong the box behind the picture of a meal is. */
+internal const val MEAL_BOX = .11f
+
 @Composable
 fun MealBadge(i: Int) {
-    val tint =
-        when (i % 6) {
-            0,
-            4 -> intakeColor(Intake.APPROACHING)
-            3,
-            5 -> MaterialTheme.colorScheme.primary
-            else -> intakeColor(Intake.OPEN)
-        }
+    val look = mealLook(i)
+    val tint = look.tint?.let { intakeColor(it) } ?: MaterialTheme.colorScheme.primary
     Box(
-        Modifier.size(38.dp).background(tint.copy(alpha = .11f), ControlShape),
+        Modifier.size(38.dp).background(tint.copy(alpha = MEAL_BOX), ControlShape),
         contentAlignment = Alignment.Center,
     ) {
-        Glyph(
-            listOf(
-                R.drawable.ic_sunrise,
-                R.drawable.ic_apple,
-                R.drawable.ic_sun,
-                R.drawable.ic_coffee,
-                R.drawable.ic_sunset,
-                R.drawable.ic_moonstar,
-            )[i % 6],
-            tint = tint,
-        )
+        Glyph(look.image, tint = tint)
     }
 }
 
