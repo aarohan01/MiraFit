@@ -130,15 +130,12 @@ class FastingTest {
         // The goal is smaller, and moves to a line of its own in one piece.
         waitFor("5,200 /\u00A010,000")
         waitFor("6h 10m /\u00A07h\u00A030m")
-        waitFor(" rest + 320 active − 500 deficit")
-        assertFalse(shown("by tonight"))
         // Without a reading there is nothing to compare, and without goals the readings stand alone.
         load(diary().copy(health = emptyMap()))
         assertFalse(shown("10,000"))
         load(diary().copy(plans = null))
         waitFor("5,200")
         assertFalse(shown("10,000"))
-        assertFalse(shown(" rest + "))
     }
 
     @Test

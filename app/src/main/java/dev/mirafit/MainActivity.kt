@@ -23,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -349,6 +351,9 @@ internal fun Tracker(
     var behind by remember { mutableStateOf(emptyList<Place>()) }
     var date by remember { mutableStateOf(clock().toLocalDate()) }
     var diarySlides by remember { mutableStateOf(false) }
+    // The sum behind the daily goal stays open from day to day, and is closed when MiraFit is opened again.
+    var sumOpen by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { sumOpen = false }
     fun selectDate(day: LocalDate, slide: Boolean = false) {
         if (day == date) return
         diarySlides = slide
@@ -908,6 +913,8 @@ internal fun Tracker(
                                                 ::removeEntry,
                                                 ::move,
                                                 healthSetup,
+                                                sumOpen,
+                                                { sumOpen = !sumOpen },
                                                 note = {
                                                     val today = now.toLocalDate()
                                                     val later = remember(d, today) { d.laterEntries(today).size }

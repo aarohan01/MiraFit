@@ -2,6 +2,7 @@ package dev.mirafit
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -94,7 +95,7 @@ class GoalsFlowTest {
         back()
         waitFor("80 kg by ")
         waitFor("700 kcal deficit a day")
-        waitFor("Rest, the whole day")
+        waitFor("Rest, whole day")
         waitFor("− 700")
         // Carbs, fat and fiber follow. Protein can still be typed.
         for (name in listOf("Carbs (g)", "Fat (g)", "Fiber (g)")) ui.onNode(hasSetTextAction() and hasText(name)).assertDoesNotExist()
@@ -109,15 +110,42 @@ class GoalsFlowTest {
         waitFor("700 kcal deficit, 80 kg by ")
         waitFor("8,000 steps, 7h 30m sleep")
         tap("Diary")
-        // The Diary shows the goal and its sum. Where it is going stays in Goals.
+        // The Diary shows the goal, and its sum only after a tap. Where it is going stays in Goals.
         waitFor("1,100 kcal")
-        waitFor("1,800 rest + 0 active − 700 deficit")
+        assertFalse(shown("Rest"))
+        val goal = ui.onNodeWithContentDescription("How the daily goal adds up")
+        goal.assert(hasStateDescription("Closed")).performClick()
+        waitFor("Rest, whole day")
+        for (s in listOf("1,800", "Active so far", "+ 0", "Deficit", "− 700")) assertTrue(s, shown(s))
         for (s in listOf("Goal now", "by tonight")) assertFalse(s, shown(s))
-        // The days before keep the goal they had.
+        goal.assert(hasStateDescription("Open")).performClick()
+        ui.waitUntil(20000) { !shown("Rest, whole day") }
+        goal.performClick()
+        waitFor("Rest, whole day")
+        // The days before keep the goal they had. It was typed, so there is no sum and nothing to tap.
         ui.onNodeWithContentDescription(today.minusDays(1).toString()).performClick()
-        waitFor("Daily goal")
         waitFor("1,500 kcal eaten")
-        assertTrue(shown("1,800 kcal"))
+        waitFor("1,800 kcal")
+        goal.assertDoesNotExist()
+        assertFalse(shown("Rest"))
+    }
+
+    @Test
+    fun theSumStaysOpenFromDayToDayUntilMiraFitIsLeft() {
+        val plan = saved().withDirection(today.minusDays(3), 85.0, Direction.LOSE)
+        runBlocking(Dispatchers.IO) { db().save(Snapshot(json = encode(plan))) }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        ui.onNodeWithContentDescription("How the daily goal adds up").performClick()
+        waitFor("Active so far")
+        ui.onNodeWithContentDescription(today.minusDays(1).toString()).performClick()
+        waitFor("1,500 kcal eaten")
+        waitFor("+ 300")
+        assertFalse(shown("Active so far"))
+        ui.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        ui.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        waitFor("1,500 kcal eaten")
+        assertFalse(shown("+ 300"))
     }
 
     @Test

@@ -27,7 +27,7 @@
 
 1. In Settings → Goals, tap **Follow what you burn** and choose **Lose**. Type a target weight. The date should follow. Change the deficit, then the date. The other number should follow each time.
 2. Go back to Goals. The lines under **Today's calories** should add up to **Goal now**. Compare rest and activity with the watch.
-3. Open the Diary. The same goal should stand in the card at the top, with its sum in one line below the calories eaten. Walk for a while, sync the watch, and open the Diary again. The goal should be higher.
+3. Open the Diary. The same goal should stand in the card at the top. Tap **Daily goal** or its number. The sum should open below the calories eaten and add up to the goal. It should stay open on the day before, and be closed after leaving MiraFit and coming back. With a fixed goal, nothing should happen. Walk for a while, sync the watch, and open the Diary again. The goal should be higher.
 4. Open yesterday and a day from before the change. Yesterday's goal should be the fixed one from before.
 5. Turn **Macros follow the calories** off and on. The numbers you typed should come back.
 6. Set goals for steps and sleep, below the calories in Goals. The Goals line in Settings should name both. Below each field stands how far today is. Reports → Trends should show both as a line.

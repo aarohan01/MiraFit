@@ -261,46 +261,70 @@ fun Measure(
     }
 }
 
-/** What was eaten on a day beside its goals. [sum] says how a calorie goal that moves comes about. */
+/**
+ * What was eaten on a day beside its goals. A tap on the daily goal opens and closes [sum], which says how it comes
+ * about. Without [toggle] there is nothing to say.
+ */
 @Composable
-fun Overview(d: Diary, foods: List<Nutrition>, sum: String? = null) {
+fun Overview(
+    d: Diary,
+    foods: List<Nutrition>,
+    open: Boolean = false,
+    toggle: (() -> Unit)? = null,
+    sum: @Composable () -> Unit = {},
+) {
     val n = foods.total()
     val left = d.goal - n.kcal
     val state = level(n.kcal, d.goal)
     val tint = intakeColor(state)
     Panel {
-        // Both names share a line, and so do both amounts.
-        Column {
-            Liner {
-                Box(Modifier.weight(1f)) {
-                    Hint(if (left < 0) "Calories over goal" else "Calories remaining")
+        Box {
+            // Both names share a line, and so do both amounts.
+            Column {
+                Liner {
+                    Box(Modifier.weight(1f)) {
+                        Hint(if (left < 0) "Calories over goal" else "Calories remaining")
+                    }
+                    Hint("Daily goal")
                 }
-                Hint("Daily goal")
-            }
-            Row(Modifier.fillMaxWidth()) {
-                Row(Modifier.weight(1f).alignByBaseline()) {
+                Row(Modifier.fillMaxWidth()) {
+                    Row(Modifier.weight(1f).alignByBaseline()) {
+                        Text(
+                            whole(abs(left)),
+                            Modifier.alignByBaseline(),
+                            fontSize = 36.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-1.2).sp,
+                            lineHeight = 41.sp,
+                        )
+                        Text(
+                            " kcal",
+                            Modifier.alignByBaseline(),
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
-                        whole(abs(left)),
+                        kcalText(d.goal),
                         Modifier.alignByBaseline(),
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-1.2).sp,
-                        lineHeight = 41.sp,
-                    )
-                    Text(
-                        " kcal",
-                        Modifier.alignByBaseline(),
-                        fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
-                Text(
-                    kcalText(d.goal),
-                    Modifier.alignByBaseline(),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
             }
+            // The goal and its name are one place to tap, over both lines. Nothing on the card points to it.
+            if (toggle != null)
+                Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.End) {
+                    Box(
+                        Modifier.fillMaxWidth(.45f)
+                            .fillMaxHeight()
+                            .clickable(null, null, role = Role.Button, onClick = toggle)
+                            .semantics {
+                                contentDescription = "How the daily goal adds up"
+                                stateDescription = if (open) "Open" else "Closed"
+                            }
+                    )
+                }
         }
         IntakeLine(n.kcal, d.goal, "Calories", large = true)
         Liner {
@@ -313,7 +337,7 @@ fun Overview(d: Diary, foods: List<Nutrition>, sum: String? = null) {
             )
             Hint("${(n.kcal/d.goal*100).roundToInt()}%")
         }
-        if (sum != null) Hint(sum)
+        if (open && toggle != null) sum()
         HorizontalDivider(
             Modifier.padding(vertical = 3.dp),
             color = MaterialTheme.colorScheme.outlineVariant,

@@ -84,21 +84,16 @@ internal fun HealthMetric.goalText(value: Double, goal: Double): String {
     return display(value) + soFar + ", " + if (left <= 0) "goal met" else display(left) + missing
 }
 
-/** The sum behind the calorie goal of a day, or null when it was typed. */
-internal fun DayGoals.sum(): String? {
+/** How the calorie goal of a day comes about, or null when it was typed. */
+internal fun DayGoals.why(today: Boolean): String? {
+    if (waiting) return "Without readings of what you burn, the goal stays at your last fixed one."
     val l = ledger ?: return null
-    return listOfNotNull(
+    val parts = listOfNotNull(
         if (l.split) whole(l.rest) + " rest + " + whole(l.active) + " active" else whole(l.rest) + " burned",
         if (l.correction != 0.0) signed(l.correction) + " correction" else null,
         if (l.deficit != 0.0) signed(l.deficit) + (if (l.deficit > 0) " deficit" else " extra") else null,
     ).joinToString(" ")
-}
-
-/** How the calorie goal of a day comes about, and where today's is going. */
-internal fun DayGoals.why(today: Boolean): String? {
-    if (waiting) return "Without readings of what you burn, the goal stays at your last fixed one."
-    val l = ledger ?: return null
-    return sum() + when {
+    return parts + when {
         today && l.tonight != null -> "\nAbout " + whole(l.tonight) + " by tonight on a usual day"
         !today && l.usual -> "\nA usual day, because this one has no reading"
         else -> ""
@@ -392,34 +387,42 @@ private fun PlanCard(d: Diary, today: LocalDate, now: Double?, open: () -> Unit)
 /** What a deficit of [kcal] a day comes to in a week. */
 internal fun perWeek(kcal: Double) = (abs(kcal) * 7 / KCAL_PER_KG).shown() + " kg"
 
-/** The sum behind today's goal, one part on each line. */
+/** The parts that add up to the goal of a day, each with its name. */
+internal fun Ledger.parts(today: Boolean): List<Pair<String, String>> {
+    val usualDay = if (usual) ", usual day" else ""
+    return listOfNotNull(
+        if (!split) "Burned" + (if (today) ", usual day" else usualDay) to whole(rest)
+        else "Rest" + (if (today) ", whole day" else usualDay) to whole(rest),
+        if (split) "Active" + (if (today) " so far" else usualDay) to "+ " + whole(active) else null,
+        if (correction != 0.0) "Correction from your weight" to signed(correction) else null,
+        if (deficit != 0.0) (if (deficit > 0) "Deficit" else "Extra") to signed(deficit) else null,
+    )
+}
+
+/** The sum behind the goal of a day, one part on each line. It is smaller [inDiary], where the card names the rest. */
 @Composable
-private fun LedgerLines(l: Ledger) {
+internal fun LedgerLines(l: Ledger, today: Boolean = true, inDiary: Boolean = false) {
     val c = MaterialTheme.colorScheme
+    val size = if (inDiary) 14.sp else 15.sp
     @Composable
     fun Line(name: String, amount: String, sum: Boolean = false) {
         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
             Text(
                 name,
                 Modifier.weight(1f).padding(end = 8.dp),
-                fontSize = 15.sp,
+                fontSize = size,
                 lineHeight = 20.sp,
                 fontWeight = if (sum) FontWeight.Bold else null,
                 color = if (sum) c.onSurface else c.onSurfaceVariant,
             )
-            Text(amount, fontSize = if (sum) 17.sp else 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+            Text(amount, fontSize = if (sum && !inDiary) 17.sp else size, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (l.split) {
-            Line("Rest, the whole day", whole(l.rest))
-            Line("Activity so far", "+ " + whole(l.active))
-        } else Line("Burned on a usual day", whole(l.rest))
-        if (l.correction != 0.0) Line("Correction from your weight", signed(l.correction))
-        if (l.deficit != 0.0) Line(if (l.deficit > 0) "Deficit" else "Extra", signed(l.deficit))
+    Column(verticalArrangement = Arrangement.spacedBy(if (inDiary) 4.dp else 8.dp)) {
+        l.parts(today).forEach { (name, amount) -> Line(name, amount) }
         HorizontalDivider(color = c.outlineVariant)
-        Line("Goal now", kcalText(l.goal), sum = true)
-        Hint(
+        Line(if (inDiary) "Daily goal" else "Goal now", kcalText(l.goal), sum = true)
+        if (!inDiary) Hint(
             when {
                 !l.split -> "Your watch shares no activity on its own, so this stays the same all day."
                 l.tonight == null -> "The day is nearly over, so this hardly changes now."

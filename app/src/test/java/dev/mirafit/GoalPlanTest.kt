@@ -51,6 +51,10 @@ class GoalPlanTest {
         // Three fifths of the usual activity are still to come at 1 PM.
         assertEquals(1650.0, ledger.tonight!!, 0.0)
         assertEquals("1,750 rest + 320 active − 600 deficit\nAbout 1,650 by tonight on a usual day", d.goals().why(true))
+        assertEquals(
+            listOf("Rest, whole day" to "1,750", "Active so far" to "+ 320", "Deficit" to "− 600"),
+            ledger.parts(true),
+        )
         assertNull(d.goals(hour = 21).ledger!!.tonight)
         // Before anything is synced, the whole day at rest already counts.
         val early = d.copy(health = d.health - today.toString()).goals(hour = 6)
@@ -71,12 +75,14 @@ class GoalPlanTest {
         val yesterday = d.goals(today.minusDays(1))
         assertEquals(2000.0 - 600, yesterday.kcal, 0.0)
         assertFalse(yesterday.ledger!!.usual)
+        assertEquals(listOf("Rest" to "1,750", "Active" to "+ 250", "Deficit" to "− 600"), yesterday.ledger!!.parts(false))
         // A day without a reading, or with only a part of it, counts as a usual one.
         for (reading in listOf(Reading(), Reading(burn = 300.0))) {
             val gap = d.copy(health = d.health + (today.minusDays(1).toString() to reading)).goals(today.minusDays(1))
             assertTrue(gap.ledger!!.usual)
             assertEquals(2050.0 - 600, gap.kcal, 5.0)
             assertTrue(gap.why(false)!!.endsWith("A usual day, because this one has no reading"))
+            assertEquals(listOf("Rest, usual day", "Active, usual day", "Deficit"), gap.ledger!!.parts(false).map { it.first })
         }
     }
 
@@ -95,6 +101,11 @@ class GoalPlanTest {
         assertEquals(2050.0 - 600, ledger.goal, 0.0)
         assertNull(ledger.tonight)
         assertEquals("2,050 burned − 600 deficit", d.goals().why(true))
+        assertEquals(listOf("Burned, usual day" to "2,050", "Deficit" to "− 600"), ledger.parts(true))
+        assertEquals("Burned", d.goals(today.minusDays(1)).ledger!!.parts(false).first().first)
+        // To gain weight something is added, and to keep it there is nothing to take away.
+        assertEquals("Extra" to "+ 300", d.losing(-300.0).goals().ledger!!.parts(true).last())
+        assertEquals(listOf("Burned, usual day"), d.losing(0.0).goals().ledger!!.parts(true).map { it.first })
     }
 
     @Test
