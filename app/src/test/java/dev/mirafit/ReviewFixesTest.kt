@@ -388,6 +388,29 @@ class ReviewScreensTest {
     }
 
     @Test
+    fun aLoggedFoodOpensWithAllItsNutrients() {
+        load(seed().put(LocalDate.now().toString(), 0, Portion("egg", 2.0, "egg")))
+        val nutrients = hasTestTag("Nutrients")
+        fun open() = ui.reveal(ui.onNodeWithText("Egg.")).performClick()
+        open()
+        waitFor("156 kcal · 12.6 g protein")
+        // One below the other, with the amounts ending at the same edge.
+        val rows = listOf("Protein", "Carbs", "of which fiber", "Fat").map {
+            ui.onNode(hasText(it) and hasAnyAncestor(nutrients), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        }
+        assertEquals(rows.map { it.top }.distinct().sorted(), rows.map { it.top })
+        tap("Hide nutrients")
+        ui.onNode(nutrients).assertDoesNotExist()
+        ui.onNodeWithText("156 kcal · 12.6 g protein").assertExists()
+        // They are open again on the next visit.
+        ui.onNodeWithContentDescription("Back").performClick()
+        waitFor("Breakfast")
+        open()
+        waitFor("Hide nutrients")
+        ui.onNode(nutrients).assertExists()
+    }
+
+    @Test
     fun repeatingYesterdaysMealCanBeUndone() {
         val today = LocalDate.now()
         load(seed().put(today.minusDays(1).toString(), 0, Portion("egg", 2.0, "egg")))
