@@ -45,8 +45,9 @@ internal data class AverageRow(
     val part: Boolean = false,
 )
 
-/** The average of every nutrient next to its goal and next to the period [before]. */
+/** The average of every nutrient next to its goal and next to the period [before]. Without a finished day there is none. */
 internal fun averageRows(report: Report, before: Report?, goals: GoalDays): List<AverageRow> {
+    if (report.includedDays.isEmpty()) return emptyList()
     fun days(from: Report, nutrient: Nutrient?): Map<String, Double> =
         nutrient?.let(from::completeDays) ?: from.includedDays.associateWith { from.days.getValue(it).kcal }
     return (listOf(null) + listedNutrients).map { nutrient ->
