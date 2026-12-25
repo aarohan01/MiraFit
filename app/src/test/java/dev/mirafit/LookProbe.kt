@@ -151,10 +151,10 @@ class LookProbe {
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { LocalDb.open(c).snapshots().save(Snapshot(json = encode(sample()))) }
         if (original) { fresh(theme); screens("$name-first"); return }
         // Every button size with every card size. "r" is 8 dp with rounder small squares, as in 0.6.12.
-        for (button in listOf("3", "6", "8", "r")) for (card in listOf(6, 8, 10, 12, 14)) for (extra in listOf("", "l", "c", "lc")) {
+        for (button in listOf("3", "4", "5", "6", "8", "r")) for (card in listOf(4, 6, 8, 10, 12)) for (extra in listOf("")) {
             if (button == "r") corners("ControlShape", 8, first) else corners("ControlShape", button.toInt())
             corners("CardShape", card); corners("BottomSheetShape", card)
-            corners("BarShape", if (button == "3") 2 else if (button == "r") 5 else 3)
+            corners("BarShape", if (button in "345") 2 else if (button == "r") 5 else 3)
             colors(theme, "l" in extra, "c" in extra)
             step("$name-$button-$card-$extra") { fresh(theme); screens("$name-$button-$card" + if (extra.isEmpty()) "" else "-$extra") }
         }
