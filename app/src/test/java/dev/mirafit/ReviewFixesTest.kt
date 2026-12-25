@@ -39,9 +39,9 @@ class ReviewFixesTest {
             .quick(day.plusDays(1), 1, "Biscuit", 60.0, null)
         val report = Report(d, day, day.plusDays(1), today)
         assertEquals(mapOf(day.toString() to 6.3), report.completeDays(Nutrient.PROTEIN))
-        val average = report.averageText()!!
-        assertEquals((78.0 * 3 + 60) / 2, average.kcal, 1e-9)
-        assertEquals(Stated("6.3 g", "(1 of 2 days)"), average.amounts[Nutrient.PROTEIN])
+        val average = averageRows(report, null)
+        assertEquals("147 kcal", average[0].amount)
+        assertEquals("6.3 g", average[1].amount)
         assertEquals(12.6, report.known(day.plusDays(1).toString(), Nutrient.PROTEIN)!!.amount, 1e-9)
     }
 

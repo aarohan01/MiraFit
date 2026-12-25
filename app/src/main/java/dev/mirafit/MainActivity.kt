@@ -867,7 +867,11 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                                 }
                                             }
                                         }
-                                        2 -> Reports(d, now.toLocalDate(), commit, { open(HEALTH) }, scroll, reports)
+                                        2 -> Reports(d, now.toLocalDate(), commit, { open(HEALTH) }, { day ->
+                                            selectDate(day)
+                                            scrolls.remove("" to 0)
+                                            tab = 0
+                                        }, scroll, reports)
                                         4 -> Settings(
                                             d,
                                             now.toLocalDate(),

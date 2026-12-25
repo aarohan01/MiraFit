@@ -208,8 +208,14 @@ class ReviewProbe : ReviewBase() {
         }
         step("nutrition") {
             tab("Reports"); tap("Nutrition"); tap("Week"); snap("$prefix-24-report")
-            for (i in 1..3) { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
-                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 640 * ui.density.density) }; snap("$prefix-2${4 + i}-report") }
+            ui.reveal(ui.onAllNodes(hasText("Fat") and hasClickAction()).onFirst()).performClick(); snap("$prefix-25-fat")
+            fun top(tag: String) { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
+                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, ui.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y - 190 * ui.density.density) }; ui.waitForIdle() }
+            top("Daily average"); snap("$prefix-26-average"); targets("Average")
+            top("Sources"); press("Foods"); top("Sources"); ui.onNode(hasText("Protein") and hasAnyAncestor(hasTestTag("Sources")) and hasClickAction()).performClick()
+            ui.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("Sources")) and hasText("%", substring = true)).onFirst().performClick(); snap("$prefix-27-foods"); targets("Foods")
+            top("Days"); snap("$prefix-28-days"); tap(today.minusDays(1).named(today)); top("Days"); snap("$prefix-29-day"); targets("Days")
+            tap("Day"); snap("$prefix-30-one-day"); tap("Year"); top("Days"); snap("$prefix-31-year")
         }
     }
 
