@@ -1,6 +1,8 @@
 package dev.mirafit
 
+import androidx.compose.ui.graphics.luminance
 import java.time.LocalDate
+import kotlin.math.abs
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -130,5 +132,18 @@ class NutritionReportTest {
         assertEquals("On your goal", dayText(1800.2, goals, today = false, counts = true))
         assertEquals("So far", dayText(437.0, goals, today = true, counts = false))
         assertEquals("Not counted", dayText(1688.0, goals, today = false, counts = false))
+    }
+
+    @Test
+    fun theGoalLineStandsOutFromTheCardAndTheAverageInEveryTheme() {
+        for (palette in palettes) {
+            val c = palette.colors
+            val goal = c.goalLine()
+            val average = c.averageTint(c.primary)
+            val light = listOf(goal, c.surface).map { it.luminance() + .05f }.sorted()
+            assertTrue("${palette.name}: card", light[1] / light[0] >= 3f)
+            val apart = listOf(goal.red - average.red, goal.green - average.green, goal.blue - average.blue)
+            assertTrue("${palette.name}: average", apart.maxOf { abs(it) } >= .2f)
+        }
     }
 }

@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -224,7 +225,12 @@ private fun ChartSwitchRow(
 
 /** An average wears a stronger shade of its chart's own color. */
 @Composable
-private fun averageTint(color: Color): Color = lerp(color, MaterialTheme.colorScheme.onSurface, .55f)
+private fun averageTint(color: Color): Color = MaterialTheme.colorScheme.averageTint(color)
+
+internal fun ColorScheme.averageTint(color: Color): Color = lerp(color, onSurface, .55f)
+
+/** Blue is none of the goal colors, and it stands apart from the average line in every theme. */
+internal fun ColorScheme.goalLine(): Color = if (surface.luminance() < .5) Color(0xFF6FB4FF) else Color(0xFF1B5FC1)
 
 private data class ChartFigure(val name: String, val value: String, val color: Color, val line: Boolean = false)
 
@@ -417,7 +423,7 @@ internal fun ReportChart(
             else maxOf(lower + 0.5, ceil((high + 0.15) * 2) / 2)
         val axis = MaterialTheme.colorScheme.outlineVariant
         val guide = MaterialTheme.colorScheme.onSurfaceVariant
-        val targetColor = MaterialTheme.colorScheme.tertiary
+        val targetColor = MaterialTheme.colorScheme.goalLine()
         val card = MaterialTheme.colorScheme.surface
         val ink = MaterialTheme.colorScheme.onSurface
         val averageColors = averaged.associate { it.name to averageTint(it.color) }
@@ -562,6 +568,8 @@ internal fun ReportChart(
                                     if (goal != goals.getOrNull(i + 1)) lineTo(step * (i + 1), y(goal))
                                 }
                             }
+                            // A thin edge in the color of the card keeps it clear on bars of any color.
+                            drawPath(line, card, style = Stroke(3.5.dp.toPx()))
                             drawPath(
                                 line,
                                 targetColor,
