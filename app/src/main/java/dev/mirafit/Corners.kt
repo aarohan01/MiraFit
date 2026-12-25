@@ -34,6 +34,9 @@ data class Corners(val buttons: Int = 3, val cards: Int = 6) {
     /** A card that rises from the bottom of the screen. */
     val sheet = RoundedCornerShape(topStart = cards.dp, topEnd = cards.dp)
 
+    /** A card in the small drawings of the themes, which are about half as large. */
+    val miniature = RoundedCornerShape((cards / 2f).dp)
+
     companion object {
         val sizes = 1..12
     }
@@ -125,7 +128,7 @@ private fun CornerSlider(name: String, chosen: Int, change: (Int) -> Unit) {
                     val first = stop(Corners.sizes.first)
                     drawLine(c.outlineVariant, first, stop(Corners.sizes.last), size.height, StrokeCap.Round)
                     drawLine(c.primary, first, stop(chosen), size.height, StrokeCap.Round)
-                    for (i in Corners.sizes)
+                    for (i in Corners.sizes.first + 1 until Corners.sizes.last)
                         drawCircle(if (i <= chosen) c.onPrimary else c.onSurfaceVariant, 1.dp.toPx(), stop(i))
                 }
             },

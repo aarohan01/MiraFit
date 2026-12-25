@@ -260,7 +260,7 @@ private fun ThemePicture(cs: ColorScheme) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         Box(Modifier.fillMaxWidth(.4f).height(4.dp).background(cs.onSurface, BarShape))
         Column(
-            Modifier.fillMaxWidth().background(cs.surface, ControlShape).padding(6.dp),
+            Modifier.fillMaxWidth().background(cs.surface, corners.miniature).padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Box(Modifier.fillMaxWidth(.45f).height(3.dp).background(cs.onSurfaceVariant, BarShape))
@@ -277,13 +277,13 @@ internal fun ThemeThumbnail(p: Palette) {
     val cs = p.colors
     Column(
         Modifier.size(46.dp, 32.dp)
-            .background(cs.background, ControlShape)
-            .border(1.dp, Color.Gray.copy(alpha = .45f), ControlShape)
+            .background(cs.background, corners.miniature)
+            .border(1.dp, Color.Gray.copy(alpha = .45f), corners.miniature)
             .padding(5.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Box(Modifier.size(14.dp, 3.dp).background(cs.onSurface, BarShape))
-        Box(Modifier.fillMaxWidth().background(cs.surface, ControlShape).padding(horizontal = 4.dp, vertical = 5.dp)) {
+        Box(Modifier.fillMaxWidth().background(cs.surface, corners.miniature).padding(horizontal = 4.dp, vertical = 5.dp)) {
             Box(Modifier.fillMaxWidth().height(3.dp).background(cs.outlineVariant, BarShape)) {
                 Box(Modifier.fillMaxWidth(.65f).fillMaxHeight().background(cs.primary, BarShape))
             }
