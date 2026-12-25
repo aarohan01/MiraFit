@@ -241,17 +241,10 @@ class FoodPicturesTest {
     fun thePictureIsAsTallAsTheNameBesideIt() {
         waitFor("Breakfast")
         newRecipe()
-        fun check(label: String) {
-            val picture = ui.onNodeWithContentDescription("Change icon").fetchSemanticsNode().boundsInRoot
-            assertEquals(box(label).top, picture.top, 1.5f)
-            assertEquals(box(label).bottom, picture.bottom, 1.5f)
-            assertEquals(picture.height, picture.width, 1.5f)
-        }
-        check("Name")
-        ui.onNodeWithContentDescription("Back").performClick()
-        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
-        ui.onNodeWithText("New ingredient").performClick()
-        check("Ingredient name")
+        val picture = ui.onNodeWithContentDescription("Change icon").fetchSemanticsNode().boundsInRoot
+        assertEquals(box("Name").top, picture.top, 1.5f)
+        assertEquals(box("Name").bottom, picture.bottom, 1.5f)
+        assertEquals(picture.height, picture.width, 1.5f)
     }
 
     @Test

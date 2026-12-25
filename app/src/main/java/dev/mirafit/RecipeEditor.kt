@@ -273,24 +273,17 @@ fun RecipeEditor(
     val scroll = remember(search) { ScrollState(0) }
     LaunchedEffect(query) { if (search) scroll.scrollTo(0) }
     if (nested != 0) {
-        Column(
-            Modifier.fillMaxSize().enterMotion("ingredient"),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            PageHeader("New ingredient", { guard.leave { nested = 0 } }, "Cancel new ingredient")
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                FoodEditor(null, nested == 2, original.foods, guard) { f ->
-                    persist(f) {
-                        add(f, f.start())
-                        nested = 0
-                        // The recipe or the search shows the new ingredient, whichever was open.
-                        keyboard?.hide()
-                        focus.clearFocus(force = true)
-                        query = ""
-                    }
+        Column(Modifier.fillMaxSize().enterMotion("ingredient")) {
+            FoodEditor(
+                null, { guard.leave { nested = 0 } }, nested == 2, original.foods, guard, backLabel = "Cancel new ingredient",
+            ) { f ->
+                persist(f) {
+                    add(f, f.start())
+                    nested = 0
+                    // The recipe or the search shows the new ingredient, whichever was open.
+                    keyboard?.hide()
+                    focus.clearFocus(force = true)
+                    query = ""
                 }
             }
         }

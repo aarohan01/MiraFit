@@ -175,6 +175,7 @@ fun displayUnit(u: String) =
     when (u) {
         "batch" -> "recipe"
         "ml" -> "mL"
+        "unit" -> "piece"
         else -> u
     }
 

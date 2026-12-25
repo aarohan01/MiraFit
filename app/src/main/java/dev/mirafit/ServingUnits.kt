@@ -1,39 +1,12 @@
 package dev.mirafit
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.*
+import kotlin.math.abs
 
 data class UnitAmount(val unit: String, val amount: Double) {
     val label
         get() = wheelNumber(amount) + " " + displayUnit(unit)
 }
-
-/** The choice on the wheel for a unit that is not on it, such as a slice. */
-private const val OTHER_UNIT = ""
-
-/** The wheel's choices beside units that are [taken]. A unit takes all units of its kind with it. */
-internal fun freeUnits(taken: Collection<String>): List<String> =
-    standardUnits.filter { unit -> taken.none { sameKind(it, unit) } } + OTHER_UNIT
-
-/** What to offer next: a weight, then a volume, then a count. */
-private fun nextUnit(free: List<String>) = listOf("g", "cup", "unit").firstOrNull { it in free } ?: free.first()
 
 /**
  * One amount for every kind of unit that a food can be logged in: the one its nutrition was given
@@ -71,14 +44,6 @@ internal fun Food.withServing(s: Serving): Food {
         .also { it.check() }
 }
 
-/** Takes such a unit away again. Nothing may use it any more. */
-internal fun Food.withoutServing(s: Serving): Food =
-    copy(
-            units = units.filterKeys { !sameKind(it, s.unit) },
-            servings = servings.orEmpty().filter { it != s }.ifEmpty { null },
-        )
-        .also { it.check() }
-
 /**
  * How much more food [s] is than the amount that [Food.n] is for. Calories tell, so that a cup leads
  * to a weight. Without any, 1 mL counts as 1 g.
@@ -114,546 +79,501 @@ internal fun nutritionFrom(typed: List<Double?>, base: Nutrition): Nutrition? {
     )
 }
 
-/** Meals and recipes, also deleted ones, that count a food in this unit or in one that is worked out from it. */
-internal fun Diary.uses(food: String, unit: String): Boolean =
-    (log.map { it.portion } + trash.orEmpty().mapNotNull { it.entry?.portion } + foods.flatMap { it.parts })
-        .any { it.food == food && sameKind(it.unit, unit) }
+/** The kinds of unit that every ingredient can have, besides one's own. Each has nutrition of its own. */
+enum class UnitKind(val title: String, val examples: String, val units: List<String>) {
+    WEIGHT("Weight", "g, oz", listOf("g", "oz")),
+    VOLUME("Volume", "cup, tbsp, tsp, fl oz, mL", listOf("cup", "tbsp", "tsp", "fl oz", "ml")),
+    COUNT("Count", "pieces, like eggs", listOf("unit"));
 
-/** An amount on the wheels with the nutrition typed for it. */
+    companion object {
+        /** The kind of a unit that MiraFit knows. Older ingredients can have a "piece" that a person named. */
+        fun of(unit: String): UnitKind? = if (unit == "piece") COUNT else entries.firstOrNull { unit in it.units }
+
+        /** The unit that a typed name means. */
+        internal fun named(text: String): String {
+            val typed = text.trim()
+            return if (typed.lowercase() in listOf("piece", "pieces", "count")) "unit"
+            else standardUnits.firstOrNull { it.equals(typed, ignoreCase = true) } ?: typed
+        }
+    }
+}
+
+/** Whether an ingredient can have only one of these units, because one is worked out from the other. */
+private fun sameUnit(a: String, b: String) = sameKind(a, b) || displayUnit(a).equals(displayUnit(b), ignoreCase = true)
+
+private val fractions = listOf(0.25, 1.0 / 3, 0.5, 2.0 / 3, 0.75).associateBy { wheelNumber(it) }
+
+/** The parts of a cup or a spoon that are one tap away. */
+internal val measures: List<Double> = fractions.values + 1.0
+
+/** An amount as its field shows it. */
+private fun shownAmount(amount: Double) = wheelNumber(amount).takeIf { it in fractions } ?: precise(amount)
+
+/** An amount of an ingredient with the nutrition typed for it. */
 @Stable
-class ServingForm(unit: String, start: Double = startAmount(unit), n: Nutrition? = null) {
-    /** What the wheel shows: a unit, or [OTHER_UNIT] for the one that [name] says. */
-    var wheel by mutableStateOf("")
+class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition? = null) {
+    /** Whether the person names this unit. */
+    val own = UnitKind.of(unit) == null
+
+    var unit by mutableStateOf(unit)
         private set
 
-    var name by mutableStateOf("")
-    var amount by mutableDoubleStateOf(start)
-
-    /** Off after a label whose amount could not be read, so that 100 g is not taken for granted. */
-    var known by mutableStateOf(true)
-
-    /** Counts the times that something other than a finger turned the wheels. */
-    var turns by mutableIntStateOf(0)
+    /** What was typed as the name of an [own] unit. */
+    var name by mutableStateOf(unit)
         private set
+
+    /** The amount behind the field, which can't show every number exactly. */
+    private var exactAmount = shownAmount(amount) to amount
+
+    var amountText: String by mutableStateOf(exactAmount.first)
+
+    val amount: Double
+        get() =
+            if (amountText == exactAmount.first) exactAmount.second
+            else fractions[amountText.trim()] ?: amountText.toDoubleOrNull() ?: 0.0
 
     /** The numbers behind the fields, which show two decimals. */
     private var exact: List<Double?> = emptyList()
 
+    /** Calories, protein, carbs, fat, and fiber. What is empty is worked out where that is possible. */
     val fields = mutableStateListOf<String>()
 
+    /** Nutrients that the saved food says nothing about, so they aren't asked for. */
+    private var unknown: Set<Int> = emptySet()
+
+    /** What a saved food says about this amount. */
+    private var saved: Nutrition? = n
+
+    private var savedContent: List<String> = emptyList()
+
+    /** What the person found when this was opened. */
+    private var opened: List<String> = emptyList()
+
+    /** The order of the units that the person named. */
+    internal var place = 0
+
     init {
-        set(UnitAmount(unit, start))
         fill(n)
+        savedContent = content
+        opened = content
     }
 
-    internal fun fill(n: Nutrition?) {
-        exact = listOf(n?.kcal, n?.knownProtein, n?.knownCarbs, n?.knownFat, n?.fiber)
-        fields.clear()
-        fields.addAll(exact.map { it?.f().orEmpty() })
-    }
+    /** Everything that the person can change. */
+    internal val content: List<String>
+        get() = listOf(unit, precise(amount)) + fields
 
-    val unit: String
-        get() {
-            if (wheel != OTHER_UNIT) return wheel
-            val typed = name.trim()
-            return standardUnits.firstOrNull { it.equals(typed, ignoreCase = true) } ?: typed
-        }
+    val changed: Boolean
+        get() = content != opened
+
+    /** Exactly what the saved food says, as long as nothing here is different. */
+    internal val untouched: Nutrition?
+        get() = saved?.takeIf { content == savedContent }
 
     val label: String
-        get() = if (unit.isEmpty()) "your own unit" else UnitAmount(unit, amount).label
+        get() = (if (amount.positive()) wheelNumber(amount) else "…") + " " + unit.ifEmpty { "unit" }.let(::displayUnit)
 
-    val complete: Boolean
-        get() = known && unit.isNotEmpty() && amount.positive()
+    internal fun fill(n: Nutrition?) {
+        exact = values(n)
+        fields.clear()
+        fields.addAll(exact.map { it?.f().orEmpty() })
+        unknown = if (n == null) emptySet() else exact.indices.filter { exact[it] == null }.toSet()
+    }
 
-    /** Whether nothing was typed for it. */
-    val blank: Boolean
-        get() = name.isBlank() && fields.all { it.isBlank() }
+    /** Leaves the values empty that are worked out from [base] anyway, so that they go on following it. */
+    internal fun follow(base: Nutrition) {
+        val kcal = exact[0] ?: return
+        val worked = values(nutritionFrom(listOf(kcal, null, null, null, null), base))
+        exact = exact.mapIndexed { i, own -> own.takeUnless { i > 0 && it != null && worked[i]?.isAbout(it) == true } }
+        exact.forEachIndexed { i, own -> if (own == null) fields[i] = "" }
+        savedContent = content
+        opened = content
+    }
 
-    /** Everything that the person can change, to see whether they did. */
-    internal val content: List<Any>
-        get() = listOf(unit, amount) + fields
+    /** Leaves everything empty, because it all follows from another amount. */
+    internal fun followAll() {
+        exact = exact.map { null }
+        for (i in fields.indices) fields[i] = ""
+        savedContent = content
+        opened = content
+    }
 
-    internal fun copy() =
-        ServingForm("g").also {
-            it.wheel = wheel
+    internal fun copy(): ServingForm =
+        ServingForm(unit).also {
             it.name = name
-            it.amount = amount
-            it.known = known
+            it.exactAmount = exactAmount
+            it.amountText = amountText
             it.exact = exact
             it.fields.clear()
             it.fields.addAll(fields)
+            it.unknown = unknown
+            it.saved = saved
+            it.savedContent = savedContent
+            it.place = place
+            it.opened = it.content
         }
 
-    fun set(to: UnitAmount) {
-        val standard = to.unit in standardUnits
-        wheel = if (standard) to.unit else OTHER_UNIT
-        name = if (standard) "" else to.unit
-        amount = to.amount
-        known = true
-        turns++
+    fun set(amount: Double) {
+        exactAmount = shownAmount(amount) to amount
+        amountText = exactAmount.first
     }
 
+    /** Another unit of the same kind. An amount that nobody chose becomes the usual one of that unit. */
     fun choose(next: String) {
-        if (next == wheel) return
-        wheel = next
-        name = ""
-        amount = startAmount(next)
-        known = true
-        turns++
+        val usual = amount == startAmount(unit)
+        unit = next
+        if (usual) set(startAmount(next))
     }
 
-    /** The typed values. Every one of the first amount is needed, except for fiber. */
-    fun nutrition(base: Nutrition?): Nutrition? {
+    fun rename(text: String) {
+        name = text
+        unit = UnitKind.named(text)
+    }
+
+    /** The first field with something in it that is no number. */
+    internal val wrong: Int?
+        get() = fields.indices.firstOrNull { fields[it].isNotBlank() && fields[it].toDoubleOrNull() == null }
+
+    /** What still has to be typed when nothing leads to it. */
+    internal val empty: List<Int>
+        get() = (0..3).filter { fields[it].isBlank() && it !in unknown }
+
+    /** The typed values, with what is empty worked out from [base]. Without it every one is needed, except for fiber. */
+    internal fun nutrition(base: Nutrition?): Nutrition? {
+        if (wrong != null || base == null && empty.isNotEmpty()) return null
         val typed = fields.mapIndexed { i, text -> exact[i].takeIf { text == it?.f() } ?: text.toDoubleOrNull() }
-        if (base == null && typed.take(4).any { it == null }) return null
-        return nutritionFrom(typed, base ?: Nutrition())
+        return nutritionFrom(typed, base ?: Nutrition(missing = 7))
     }
-
-    fun serving(base: Nutrition): Serving? =
-        nutrition(base)?.takeIf { complete }?.let { Serving(unit, amount, it) }
 }
 
+/** In the order of [ServingForm.fields]. */
+internal fun values(n: Nutrition?): List<Double?> =
+    listOf(n?.kcal, n?.knownProtein, n?.knownCarbs, n?.knownFat, n?.fiber)
+
+private fun Double.isAbout(other: Double) = abs(this - other) <= 1e-9 * maxOf(1.0, abs(this), abs(other))
+
+/** What keeps a unit or an ingredient from being saved, and the [field] it is about. */
+data class Missing(val field: Int, val text: String) {
+    companion object {
+        /** Not about one field. The others are the places in [ServingForm.fields]. */
+        const val NONE = -1
+        const val NAME = -2
+        const val AMOUNT = -3
+    }
+}
+
+enum class RowState {
+    /** Not there yet. */
+    ADD,
+
+    /** Being filled in. */
+    OPEN,
+
+    /** Half filled in. */
+    WAITING,
+
+    SAVED,
+}
+
+/** One line in the list of units. It has a [form] unless it only offers to add one of its [kind], or of one's own. */
+internal data class UnitRow(val state: RowState, val kind: UnitKind?, val form: ServingForm? = null)
+
 /**
- * The amounts of an ingredient, new or like [base]. The first is the one its other amounts are compared with, and it
- * stays on the page. The others are filled in on a [sheet], one at a time, and only [keep] puts them in the list.
+ * The units of an ingredient, new or like [base]. Each is saved on its own with [keep]. The other units are worked
+ * out from the first one, as far as nothing is typed for them.
  */
 @Stable
 class ServingForms(base: Food? = null) {
-    /** Units of [base] that never had nutrition of their own. They follow the first amount. */
-    private val following = base?.units.orEmpty().filterKeys { base?.servingWith(it) == null }
+    /** Something half typed, and the saved unit that it changes. */
+    private class Aside(val form: ServingForm, val changing: ServingForm?)
 
-    val all =
+    /** Units of [base] that never had nutrition of their own. They follow the first amount. */
+    private var following = base?.units.orEmpty().filterKeys { base?.servingWith(it) == null }
+
+    /** The saved units. */
+    val kept =
         mutableStateListOf<ServingForm>().apply {
-            if (base != null)
-                base.servingList().forEachIndexed { i, s ->
-                    val own = i == 0 || base.servingWith(s.unit) != null
-                    add(ServingForm(s.unit, s.amount, if (own) s.n else null))
-                }
-            if (isEmpty()) add(ServingForm("g"))
+            base?.servingList()?.forEachIndexed { i, s ->
+                add(
+                    ServingForm(s.unit, s.amount, s.n).also {
+                        it.place = i
+                        if (i > 0) if (base.servingWith(s.unit) == null) it.followAll() else it.follow(checkNotNull(get(0).untouched))
+                    }
+                )
+            }
         }
 
-    val first: ServingForm
-        get() = all.first()
+    private val before = kept.map { it.content }
 
-    /** The unit on the sheet: a new one, or a copy of [changing]. */
-    var sheet by mutableStateOf<ServingForm?>(null)
+    private var places = kept.size
+
+    private val aside = mutableStateListOf<Aside>()
+
+    /** The unit that is being filled in: a new one, or a copy of [changing]. */
+    var open by mutableStateOf<ServingForm?>(null)
         private set
 
-    /** The unit in the list that the sheet changes. */
+    /** The saved unit that the open one changes. */
     var changing by mutableStateOf<ServingForm?>(null)
         private set
 
-    /** A new unit whose sheet was closed after something was typed. The next [add] goes on with it. */
-    var waiting by mutableStateOf<ServingForm?>(null)
+    /** The unit that was saved last, for a moment to show it. */
+    var latest by mutableStateOf<ServingForm?>(null)
         private set
 
-    /** Whether something was typed that isn't in the list yet. */
+    init {
+        if (kept.isEmpty()) start(UnitKind.WEIGHT)
+    }
+
+    val first: ServingForm
+        get() = kept.first()
+
+    /** Something half typed that isn't open. */
+    val waiting: ServingForm?
+        get() = aside.firstOrNull()?.form
+
+    /** Whether something was typed that isn't saved yet. */
     val unfinished: Boolean
-        get() = waiting != null || changing == null && sheet?.blank == false
+        get() = aside.isNotEmpty() || open?.changed == true
+
+    /** Whether the saved units are others than before. */
+    val changed: Boolean
+        get() = kept.map { it.content } != before
+
+    /** Whether a unit that was there before is gone or has other numbers. */
+    val numbersChanged: Boolean
+        get() = kept.map { it.content }.let { now -> before.any { it !in now } }
+
+    /** The list: a line for each kind, saved or not, and then one's own units. */
+    internal val rows: List<UnitRow>
+        get() {
+            val all =
+                kept.map { form ->
+                    val typed = aside.firstOrNull { it.changing === form }
+                    if (form === changing) UnitRow(RowState.OPEN, UnitKind.of(form.unit), open)
+                    else if (typed != null) UnitRow(RowState.WAITING, UnitKind.of(form.unit), typed.form)
+                    else UnitRow(RowState.SAVED, UnitKind.of(form.unit), form)
+                } +
+                    aside.filter { it.changing == null }.map { UnitRow(RowState.WAITING, it.form.kind, it.form) } +
+                    listOfNotNull(open?.takeIf { changing == null }).map { UnitRow(RowState.OPEN, it.kind, it) }
+            return UnitKind.entries.flatMap { kind -> all.filter { it.kind == kind }.ifEmpty { listOf(UnitRow(RowState.ADD, kind)) } } +
+                all.filter { it.kind == null }.sortedBy { it.form!!.place } +
+                UnitRow(RowState.ADD, null)
+        }
+
+    /** A unit that is being named keeps its line, whatever the name is so far. */
+    private val ServingForm.kind
+        get() = if (own) null else UnitKind.of(unit)
+
+    /** Whether nothing leads to the values of this one. */
+    private fun leads(form: ServingForm) =
+        kept.isEmpty() || form === first || form === open && changing === first
 
     /** How many times the first amount this is, when it follows that one. */
-    fun share(form: ServingForm): Double? {
-        if (form === first || form.fields.any { it.isNotBlank() }) return null
+    private fun share(form: ServingForm): Double? {
+        if (leads(form) || form.fields.any { it.isNotBlank() }) return null
         val reference = following[first.unit] ?: return null
         val amount = following[form.unit] ?: return null
         return form.amount / amount * reference / first.amount
     }
 
-    /** What an amount holds, once the first one does. */
+    /** What an amount holds, as soon as that is known. */
     fun nutrition(form: ServingForm): Nutrition? =
         runCatching {
-                val n = first.nutrition(null)?.also { it.check() } ?: return null
-                if (form === first) n else (share(form)?.let { n * it } ?: form.nutrition(n))?.also { it.check() }
+                if (leads(form)) form.untouched ?: form.nutrition(null)
+                else {
+                    val base = nutrition(first) ?: return null
+                    form.untouched?.takeIf { first.untouched != null }
+                        ?: share(form)?.let { base * it }
+                        ?: form.nutrition(base)
+                }
             }
             .getOrNull()
+            ?.takeIf { n -> runCatching { n.check() }.isSuccess }
 
-    /** The ingredient that these amounts describe. It fails while one of them can't be used. */
+    /** The unit whose numbers lead to the empty ones of [form]. */
+    fun source(form: ServingForm): ServingForm? = if (leads(form)) null else first
+
+    /** Whether even the calories of [form] are worked out, until something is typed. */
+    fun follows(form: ServingForm): Boolean = share(form) != null
+
+    /** The ingredient with the saved units. It fails while there is none. */
     fun food(name: String, note: String, icon: String?): Food {
         val n = checkNotNull(nutrition(first))
-        require(first.complete)
         val units = linkedMapOf(first.unit to first.amount)
-        val (followers, others) = all.drop(1).partition { share(it) != null }
+        val (followers, others) = kept.drop(1).partition { share(it) != null }
         following[first.unit]?.let { reference ->
             for ((unit, amount) in following)
                 if ((followers + first).any { sameKind(it.unit, unit) })
                     units.putIfAbsent(unit, amount * first.amount / reference)
         }
         val start = Food(name = name, n = n, units = units, note = note, icon = icon).withPortions()
-        return others.fold(start) { food, form -> food.withServing(checkNotNull(form.serving(n))) }.also { it.check() }
+        return others
+            .fold(start) { food, form -> food.withServing(Serving(form.unit, form.amount, checkNotNull(nutrition(form)))) }
+            .also { it.check() }
     }
 
-    /** The wheel's choices, without units that another amount already covers. */
-    fun free(form: ServingForm): List<String> {
-        val own = if (form === sheet) changing else form
-        val free = freeUnits(all.filter { it !== own }.map { it.unit })
-        return if (form.wheel in free) free else listOf(form.wheel) + free
-    }
-
-    /** Opens the sheet for another unit. */
-    fun add() {
-        val free = freeUnits(all.map { it.unit })
+    /** Puts the open unit aside when something was typed for it. */
+    private fun close() {
+        open?.takeIf { it.changed }?.let { aside += Aside(it, changing) }
+        open = null
         changing = null
-        sheet = waiting?.takeIf { it.wheel in free } ?: ServingForm(nextUnit(free))
-        waiting = null
+        latest = null
     }
 
-    /** Opens the sheet for a unit in the list. Its changes count once they are kept. */
+    /** Opens a new unit of a [kind], or one that the person names. */
+    fun start(kind: UnitKind?) {
+        close()
+        open = ServingForm(kind?.units?.first().orEmpty()).also { it.place = places++ }
+    }
+
+    /** Opens a saved unit. Its changes count once they are saved. */
     fun change(form: ServingForm) {
+        close()
+        open = form.copy()
         changing = form
-        sheet = form.copy()
     }
 
-    /** Whether another amount already covers the unit on the sheet. */
-    val taken: Boolean
-        get() = sheet?.let { form -> form.unit.isNotEmpty() && all.any { it !== changing && sameKind(it.unit, form.unit) } } == true
+    /** Goes on with something half typed. */
+    fun resume(form: ServingForm) {
+        val typed = aside.firstOrNull { it.form === form } ?: return
+        aside -= typed
+        close()
+        open = typed.form
+        changing = typed.changing
+    }
 
-    /** Whether the unit on the sheet has all it needs. */
-    val ready: Boolean
-        get() = sheet?.let { it.complete && !taken && nutrition(it) != null } == true
-
-    /** Puts the unit on the sheet in the list. */
-    fun keep() {
-        val form = sheet ?: return
-        val i = all.indexOf(changing)
-        if (i < 0) all += form else all[i] = form
-        sheet = null
+    /** Drops what was typed for the open unit. */
+    fun cancel() {
+        val kind = open?.kind ?: UnitKind.WEIGHT
+        open = null
         changing = null
+        if (kept.isEmpty()) start(kind)
     }
 
-    /** Closes the sheet. What was typed for a new unit is still there when the sheet opens again. */
-    fun close() {
-        if (changing == null) waiting = sheet?.takeIf { !it.blank }
-        sheet = null
+    /** What the open unit still needs. */
+    fun missing(): Missing? {
+        val form = open ?: return null
+        val label = form.label
+        val same = (kept.filter { it !== changing } + aside.map { it.form }).firstOrNull { sameUnit(it.unit, form.unit) }
+        return when {
+            form.unit.isEmpty() -> Missing(Missing.NAME, "Your unit needs a name.")
+            same != null ->
+                Missing(
+                    if (form.own) Missing.NAME else Missing.NONE,
+                    "This ingredient already has " + displayUnit(if (form.own && UnitKind.of(form.unit) == null) same.unit else form.unit) + ".",
+                )
+            !form.amount.positive() -> Missing(Missing.AMOUNT, "Fill in the amount.")
+            form.wrong != null -> form.wrong!!.let { Missing(it, "Check " + nutrientNames[it] + " for $label.") }
+            share(form) != null -> null
+            else -> {
+                val field = form.empty.firstOrNull { it == 0 || leads(form) }
+                when {
+                    field == 0 -> Missing(0, "Fill in the calories for $label.")
+                    field != null ->
+                        Missing(field, "Fill in " + nutrientNames[field] + " for $label. Type 0 if there is none.")
+                    nutrition(form) == null -> Missing(Missing.NONE, "Check the numbers for $label.")
+                    else -> null
+                }
+            }
+        }
+    }
+
+    /** Saves the open unit, or says what it still needs. */
+    fun keep(): Missing? {
+        val form = open ?: return null
+        missing()?.let { return it }
+        val old = changing
+        if (old == null) kept += form
+        else {
+            // The units that follow the first one also follow it under its new name.
+            val amount = following[old.unit]
+            if (amount != null && form.unit !in following)
+                following =
+                    if (sameKind(old.unit, form.unit)) following + (form.unit to equalAmount(following, form.unit)!!)
+                    else following.mapKeys { if (it.key == old.unit) form.unit else it.key }
+            kept[kept.indexOfFirst { it === old }] = form
+        }
+        open = null
         changing = null
+        latest = form
+        return null
     }
 
-    fun remove(form: ServingForm) {
-        if (form !== first) all -= form
-        if (changing === form) {
-            sheet = null
-            changing = null
+    /** Takes the saved unit away that is open. What was worked out from it keeps its numbers. The result undoes it. */
+    fun remove(): () -> Unit {
+        val gone = changing ?: return {}
+        val place = kept.indexOfFirst { it === gone }
+        val lead = first
+        val earlier = kept.toList()
+        val followed = following
+        val waiting = aside.toList()
+        fun solid(form: ServingForm) = form.copy().also { it.fill(nutrition(form)) }
+        val spare = solid(gone)
+        val left = if (gone === lead) earlier.drop(1).map(::solid) else earlier.filter { it !== gone }
+        if (gone === lead) following = emptyMap()
+        open = null
+        changing = null
+        latest = null
+        kept.clear()
+        kept += left
+        if (gone === lead) {
+            val now = earlier.drop(1).zip(left)
+            aside.clear()
+            aside += waiting.map { a -> Aside(a.form, now.firstOrNull { it.first === a.changing }?.second) }
+        }
+        if (kept.isEmpty()) start(UnitKind.WEIGHT)
+        return {
+            val same = kept.size == left.size && kept.indices.all { kept[it] === left[it] }
+            if (gone === lead && same && aside.size == waiting.size) {
+                kept.clear()
+                kept += earlier
+                following = followed
+                aside.clear()
+                aside += waiting
+            } else if (kept.none { sameUnit(it.unit, gone.unit) })
+                if (kept.firstOrNull() === lead) kept.add(place.coerceAtMost(kept.size), gone) else kept += spare
+            if (open?.changed == false && changing == null) open = null
         }
     }
 
-    /** Puts a unit back that was removed, unless another one took its place. */
-    fun putBack(form: ServingForm, place: Int) {
-        if (all.none { sameKind(it.unit, form.unit) }) all.add(place.coerceIn(1, all.size), form)
-    }
-
-    /** A scanned label is for one amount, which takes the place of the first. */
-    fun scan(amount: UnitAmount) {
-        all.removeAll { it !== first && sameKind(it.unit, amount.unit) }
-        first.set(amount)
-    }
-}
-
-/** One amount in the list of units, what it holds, and the units that come with it. [open] changes it. */
-@Composable
-private fun ServingRow(label: String, unit: String, n: Nutrition?, open: (() -> Unit)?) {
-    Row(
-        Modifier.fillMaxWidth()
-            .then(if (open == null) Modifier else Modifier.clickable(onClickLabel = "Change $label", onClick = open))
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, fontWeight = FontWeight.Bold)
-            Hint(
-                if (n == null) "Not filled in yet"
-                else kcalText(n.kcal) + (n.knownProtein?.let { " · " + grams(it) + " protein" } ?: "")
-            )
-            val others = unitsLike(unit)
-            if (others.isNotEmpty()) Hint("Also " + others.joinToString { displayUnit(it) })
+    /**
+     * Opens the unit that a label for [amount] is about. It can be saved, half typed, or new. A label without a
+     * readable amount is about the unit in sight.
+     */
+    fun openFor(amount: UnitAmount?): ServingForm {
+        val typed = open
+        if (amount == null) {
+            if (typed == null) waiting?.let(::resume) ?: change(first)
+            return open!!
         }
-        // The arrow, not the space around it, ends where the text of the card ends.
-        if (open != null)
-            Icon(
-                Icons.Default.KeyboardArrowRight,
-                null,
-                Modifier.overhang(Edge.END, 8.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-    }
-}
-
-/**
- * The units of an ingredient, below the nutrition of the first one. Every other one opens in the sheet, and so does
- * a new one. Without [editable] they are only shown.
- */
-@Composable
-internal fun UnitList(forms: ServingForms, notice: RemovalNotice? = null, editable: Boolean = true) {
-    Panel {
-        Heading("Units")
-        forms.all.forEachIndexed { i, form ->
-            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ServingRow(
-                form.label,
-                form.unit,
-                forms.nutrition(form),
-                if (i == 0 || !editable) null else ({ forms.change(form) }),
-            )
-        }
-        if (notice?.showing == true) notice.Host()
-        if (editable)
-            TextAction(forms::add, enabled = forms.nutrition(forms.first) != null && forms.first.complete) {
-                Text("Add another unit")
+        if (typed != null && sameUnit(typed.unit, amount.unit)) return typed
+        val put = aside.firstOrNull { sameUnit(it.form.unit, amount.unit) }?.form
+        val saved = kept.firstOrNull { sameUnit(it.unit, amount.unit) }
+        when {
+            put != null -> resume(put)
+            saved != null -> change(saved)
+            else -> {
+                val kind = UnitKind.of(amount.unit)
+                start(kind)
+                if (kind == null) open!!.rename(amount.unit) else open!!.choose(amount.unit)
+                open!!.set(amount.amount)
             }
-    }
-}
-
-/** Two fields beside each other, or below each other when large text needs the room. */
-@Composable
-private fun FieldPair(first: @Composable () -> Unit, second: @Composable () -> Unit) {
-    if (LocalDensity.current.fontScale > 1.2f) {
-        first()
-        second()
-    } else
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.weight(1f)) { first() }
-            Box(Modifier.weight(1f)) { second() }
         }
-}
+        return open!!
+    }
 
-/** Protein, carbs, fat, and fiber. The keyboard closes after the last one. */
-@Composable
-private fun NutrientFields(form: ServingForm) {
-    val names = listOf("Protein (g)", "Carbs (g)", "Fat (g)", "Fiber (g, optional)")
-    @Composable
-    fun Field(i: Int) =
-        Input(names[i - 1], form.fields[i], true, enter = if (i == names.size) Enter.CLOSE else Enter.NEXT) {
-            form.fields[i] = it
-        }
-    FieldPair({ Field(1) }, { Field(2) })
-    FieldPair({ Field(3) }, { Field(4) })
-}
-
-/** The first amount of an ingredient, with all of its nutrition. It always stands on the page itself. */
-@Composable
-internal fun FirstServing(forms: ServingForms) {
-    val form = forms.first
-    Panel {
-        Heading(if (form.known) "Nutrition for " + form.label else "Nutrition")
-        UnitWheels(form, forms.free(form))
-        if (form.wheel == OTHER_UNIT) UnitName(form)
-        if (!form.known) {
-            Hint("The label’s amount could not be read. Set it on the wheels, or use this one.")
-            SecondAction("Use " + form.label) { form.known = true }
-        }
-        Input("Calories (kcal)", form.fields[0], true) { form.fields[0] = it }
-        NutrientFields(form)
+    /** Takes over the numbers of the first unit, when the open one is the same serving. */
+    fun copyFirst() {
+        open?.fill(nutrition(first))
     }
 }
 
-/** Lets a wheel on a sheet turn to its end without pulling the sheet along. */
-private val stayOnSheet =
-    object : NestedScrollConnection {
-        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = available
+/** How a sentence names the values in [ServingForm.fields]. */
+private val nutrientNames = listOf("the calories", "protein", "carbs", "fat", "fiber")
 
-        override suspend fun onPostFling(consumed: Velocity, available: Velocity) = available
-    }
-
-/**
- * Adds a unit to an ingredient, or changes one. Only its calories are needed. [save] keeps it, and [remove] takes a
- * unit away that is in the list. [note] says why that isn't possible.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun UnitSheet(forms: ServingForms, save: () -> Unit, remove: (() -> Unit)?, note: String? = null) {
-    val form = forms.sheet ?: return
-    val base = forms.nutrition(forms.first)
-    val source = forms.first.label
-    val changing = forms.changing
-    ModalBottomSheet(
-        onDismissRequest = forms::close,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = BottomSheetShape,
-    ) {
-        Column(
-            Modifier.fillMaxWidth()
-                .imePadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                .semantics { testTag = "unit sheet" }
-        ) {
-            Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                Heading(if (changing == null) "Add a unit" else "Change " + changing.label)
-                Box(Modifier.nestedScroll(stayOnSheet)) { UnitWheels(form, forms.free(form)) }
-                if (form.wheel == OTHER_UNIT) UnitName(form)
-                val others = unitsLike(form.unit).map(::displayUnit)
-                if (forms.taken) Hint("This ingredient already has " + displayUnit(form.unit) + ".")
-                else if (others.isNotEmpty())
-                    Hint(listed(others) + (if (others.size == 1) " is" else " are") + " added with it.")
-                var typing by remember(form) { mutableStateOf(form.fields.drop(1).any { it.isNotBlank() }) }
-                Input(
-                    if (form.unit.isEmpty()) "Calories (kcal)" else "Calories in " + form.label,
-                    form.fields[0],
-                    true,
-                    enter = if (typing) Enter.NEXT else Enter.CLOSE,
-                ) {
-                    form.fields[0] = it
-                }
-                val follows = forms.share(form) != null
-                val n = forms.nutrition(form)
-                Liner {
-                    Box(Modifier.weight(1f)) {
-                        Hint(
-                            if (typing) "What you leave empty is worked out from $source."
-                            else if (n == null) "The other nutrients are worked out from $source."
-                            else "Worked out from $source"
-                        )
-                    }
-                    TextAction(
-                        {
-                            if (typing) for (i in 1..form.fields.lastIndex) form.fields[i] = ""
-                            typing = !typing
-                        },
-                        edge = Edge.END,
-                    ) {
-                        Text(if (typing) "Work them out" else "Type them myself")
-                    }
-                }
-                if (typing) {
-                    NutrientFields(form)
-                    val left = Nutrient.entries.filterIndexed { i, _ -> form.fields[i + 1].toDoubleOrNull() == null }
-                    val amounts = left.mapNotNull { x -> n?.let(x.of)?.let { grams(it) + " " + x.title.lowercase() } }
-                    if (base != null && amounts.isNotEmpty()) Hint("Worked out: " + amounts.joinToString() + ".")
-                } else if (n != null) NutrientList(n.text(), calories = follows)
-            }
-            Action((if (changing == null) "Add " else "Save ") + form.label, forms.ready, save)
-            if (remove != null)
-                TextAction(remove, Modifier.align(Alignment.CenterHorizontally), edge = null) {
-                    Text("Remove this unit", color = MaterialTheme.colorScheme.error)
-                }
-            else if (note != null) Box(Modifier.padding(top = 10.dp)) { Hint(note) }
-        }
-    }
-}
-
-/** "mL, fl oz, and cup" */
-private fun listed(names: List<String>): String =
-    if (names.size < 3) names.joinToString(" and ")
-    else names.dropLast(1).joinToString() + ", and " + names.last()
-
-@Composable
-private fun UnitName(form: ServingForm) = Input("Name of the unit, e.g. slice", form.name) { form.name = it }
-
-@Composable
-private fun UnitWheels(form: ServingForm, free: List<String>) {
-    val turn = form to form.turns
-    var typing by remember(turn) { mutableStateOf(false) }
-    var text by remember(turn) { mutableStateOf("") }
-    // The wheel keeps an odd number, such as a label's 55 g, as one of its choices.
-    var exact by remember(turn) { mutableDoubleStateOf(form.amount) }
-    val keyboard = LocalSoftwareKeyboardController.current
-    fun finish() {
-        keyboard?.hide()
-        if (!form.amount.positive()) return
-        exact = form.amount
-        typing = false
-    }
-    Row(
-        Modifier.fillMaxWidth().semantics { testTag = "unit entry" },
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (typing)
-            TypedAmount(form.unit, text, form.amount.positive(), Modifier.weight(1f), ::finish) {
-                text = it
-                form.amount = it.toDoubleOrNull() ?: 0.0
-                form.known = true
-            }
-        else
-            PortionWheel(
-                wheelAmounts(form.wheel, exact),
-                form.amount,
-                "Amount",
-                Modifier.weight(1f),
-                reset = turn,
-                format = ::wheelNumber,
-                onCenterTap = {
-                    text = precise(form.amount)
-                    typing = true
-                },
-            ) {
-                if (it != form.amount) {
-                    form.amount = it
-                    form.known = true
-                }
-            }
-        PortionWheel(
-            free,
-            form.wheel,
-            "Unit",
-            Modifier.weight(1f),
-            reset = form,
-            format = {
-                when (it) {
-                    "unit" -> "count / unit"
-                    OTHER_UNIT -> "your own"
-                    else -> displayUnit(it)
-                }
-            },
-            onChoose = form::choose,
-        )
-    }
-}
-
-/**
- * What a saved food can be logged in. [change] saves it with a unit more or less, and [revise] with other numbers
- * for a unit, which count from now on. Without them the units are only shown.
- */
-@Composable
-internal fun FoodUnits(
-    f: Food,
-    used: (Serving) -> Boolean,
-    guard: LeaveGuard?,
-    change: ((Food) -> Unit)?,
-    revise: ((Food) -> Unit)?,
-) {
-    val forms = remember(f.key, f.units, f.servings) { ServingForms(f) }
-    val notice = remember(f.key) { RemovalNotice() }
-    notice.Watch()
-    // Undo comes after the removal was saved, so it starts from the food and the diary as they are then.
-    val undo by rememberUpdatedState { s: Serving ->
-        runCatching { f.withServing(s) }.onSuccess { change?.invoke(it) }
-        Unit
-    }
-    UnitList(forms, notice, editable = change != null && revise != null)
-    guard?.Watch(forms.unfinished)
-    if (change == null || revise == null) return
-    val own = forms.changing?.let { form -> f.servings.orEmpty().firstOrNull { it.unit == form.unit } }
-    val kept = own != null && used(own)
-    UnitSheet(
-        forms,
-        save = {
-            val form = checkNotNull(forms.sheet)
-            val before = forms.changing
-            if (before == null) form.serving(f.n)?.let { change(f.withServing(it)) }
-            else if (form.content == before.content) forms.close()
-            else {
-                forms.keep()
-                // Numbers typed over a USDA food are no longer USDA's.
-                val note = if (f.key.startsWith("fdc_") && !f.note.endsWith(EDITED)) f.note + EDITED else f.note
-                revise(forms.food(f.name, note, f.icon))
-            }
-        },
-        remove =
-            if (own == null || kept) null
-            else ({
-                forms.close()
-                change(f.withoutServing(own))
-                notice.show(UnitAmount(own.unit, own.amount).label + " removed") { undo(own) }
-            }),
-        note =
-            if (own == null || !kept) null
-            else if (forms.sheet?.let { sameKind(it.unit, own.unit) } == true)
-                "A meal or a recipe uses this unit, so it can’t be removed."
-            else "Meals and recipes that use " + displayUnit(own.unit) + " keep it with its old numbers.",
-    )
-}
+/** "mL, fl oz and cup" */
+internal fun listed(names: List<String>): String =
+    if (names.size < 2) names.joinToString() else names.dropLast(1).joinToString() + " and " + names.last()
 
 /** Marks a source whose numbers were changed by hand. */
 internal const val EDITED = " · edited"

@@ -1,6 +1,8 @@
 package dev.mirafit
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,8 +16,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.takeOrElse
@@ -28,6 +32,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -35,6 +40,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.flow.first
 
@@ -247,6 +253,15 @@ enum class FieldLook {
 
     /** Plain text on the page. The box around it shows while it is typed. */
     IN_PLACE,
+
+    /** Text on a line. Its name stands there while it is empty. */
+    LINE,
+
+    /** A filled box for a number, with its unit behind it. The name stands beside it. */
+    CELL,
+
+    /** A [CELL] without the box until it is typed in, for a number that is worked out. */
+    QUIET,
 }
 
 /** The space between the words and the box of a field without its name in the frame. */
@@ -256,7 +271,8 @@ val FieldPadding = 10.dp
  * A field of a form. Enter moves on to the next field, and in the last one, with [Enter.CLOSE], it
  * closes the keyboard. [entered] replaces that. A cursor that arrives by itself stands behind the text,
  * or with [replace], as in numbers, selects it so that typing starts over. A tap still puts it anywhere.
- * Without the cursor, a text that is longer than the field shows its beginning.
+ * Without the cursor, a text that is longer than the field shows its beginning. In a cell, [hint] is the number that
+ * counts while it is empty, and [unit] follows the number. A [wrong] field has an orange edge.
  */
 @Composable
 fun Input(
@@ -270,6 +286,9 @@ fun Input(
     entered: (() -> Unit)? = null,
     replace: Boolean = num,
     look: FieldLook = FieldLook.LABELED,
+    hint: String = "",
+    unit: String = "",
+    wrong: Boolean = false,
     update: (String) -> Unit,
 ) {
     val focus = LocalFocusManager.current
@@ -306,7 +325,10 @@ fun Input(
             onDone = { entered?.invoke() ?: focus.clearFocus() },
         )
     if (look != FieldLook.LABELED) {
-        SmallInput(label, shown, change, field, textStyle, keyboard, keys, look)
+        val interaction = remember { MutableInteractionSource() }
+        if (look in listOf(FieldLook.COMPACT, FieldLook.IN_PLACE))
+            SmallInput(label, shown, change, field, textStyle, keyboard, keys, look, interaction)
+        else PlainInput(label, shown, change, field, textStyle, keyboard, keys, look, hint, unit, wrong, focused, interaction)
         return
     }
     var readable by remember { mutableStateOf(!secret) }
@@ -348,9 +370,9 @@ private fun SmallInput(
     keyboard: KeyboardOptions,
     keys: KeyboardActions,
     look: FieldLook,
+    interaction: MutableInteractionSource,
 ) {
     val c = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
     val colors =
         if (look == FieldLook.IN_PLACE) OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent)
         else OutlinedTextFieldDefaults.colors()
@@ -390,6 +412,95 @@ private fun SmallInput(
                     )
                 },
             )
+        },
+    )
+}
+
+/** A field without a frame: text on a line, or a number in a filled cell. Screen readers still hear the [label]. */
+@Composable
+private fun PlainInput(
+    label: String,
+    value: TextFieldValue,
+    change: (TextFieldValue) -> Unit,
+    modifier: Modifier,
+    style: TextStyle,
+    keyboard: KeyboardOptions,
+    keys: KeyboardActions,
+    look: FieldLook,
+    hint: String,
+    unit: String,
+    wrong: Boolean,
+    focused: Boolean,
+    interaction: MutableInteractionSource,
+) {
+    val c = MaterialTheme.colorScheme
+    val warning = intakeColor(Intake.APPROACHING)
+    val written = LocalTextStyle.current.merge(style)
+    val line = look == FieldLook.LINE
+    BasicTextField(
+        value,
+        change,
+        modifier.defaultMinSize(minHeight = if (line) 48.dp else 44.dp).semantics(mergeDescendants = true) {
+            text = AnnotatedString(label)
+            if (value.text.isEmpty() && hint.isNotEmpty()) stateDescription = "$hint $unit, worked out"
+        },
+        textStyle =
+            written.copy(
+                color = written.color.takeOrElse { c.onSurface },
+                textAlign = if (line) TextAlign.Start else TextAlign.End,
+            ),
+        keyboardOptions = keyboard,
+        keyboardActions = keys,
+        singleLine = true,
+        interactionSource = interaction,
+        cursorBrush = SolidColor(c.primary),
+        decorationBox = { inner ->
+            val edge = if (wrong) warning else c.primary
+            val marked = wrong || focused
+            if (line)
+                Box(
+                    Modifier.fillMaxWidth().drawBehind {
+                        val width = (if (marked) 2.dp else 1.dp).toPx()
+                        val y = size.height - width / 2
+                        drawLine(if (marked) edge else c.outline.copy(alpha = .5f), Offset(0f, y), Offset(size.width, y), width)
+                    },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (value.text.isEmpty())
+                        Text(
+                            label,
+                            Modifier.clearAndSetSemantics {},
+                            style = written,
+                            fontWeight = FontWeight.Normal,
+                            color = c.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    inner()
+                }
+            else
+                Row(
+                    Modifier.background(if (look == FieldLook.QUIET && !focused) Color.Transparent else c.surfaceVariant, ControlShape)
+                        .then(if (marked) Modifier.border(2.dp, edge, ControlShape) else Modifier)
+                        .padding(horizontal = FieldPadding),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        if (value.text.isEmpty() && hint.isNotEmpty())
+                            Text(
+                                hint,
+                                Modifier.clearAndSetSemantics {},
+                                style = written,
+                                fontWeight = FontWeight.Normal,
+                                color = c.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        inner()
+                    }
+                    if (unit.isNotEmpty())
+                        Text(unit, Modifier.clearAndSetSemantics {}, fontSize = 14.sp, color = c.onSurfaceVariant, maxLines = 1)
+                }
         },
     )
 }

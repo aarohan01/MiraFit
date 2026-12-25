@@ -106,24 +106,28 @@ class ConsistencyTest {
         waitFor("Breakfast")
         openNewIngredient()
         enterThrough(
-            "Ingredient name", "Brand (optional)", "Details, e.g. raw, skinless", "Source", "Calories (kcal)",
-            "Protein (g)", "Carbs (g)", "Fat (g)", "Fiber (g, optional)",
+            "Ingredient name", "Calories (kcal)", "Protein (g)", "Carbs (g)", "Fiber (g, optional)", "Fat (g)",
         )
         for (label in listOf("Calories (kcal)", "Protein (g)", "Carbs (g)", "Fat (g)"))
             field(label).performScrollTo().performTextInput("5")
-        // A unit of one's own is the last one on the wheel, and its name comes before its nutrition.
-        tap("Add another unit")
-        val wheel = hasTestTag("Unit wheel") and hasAnyAncestor(hasTestTag("unit sheet"))
-        ui.onNode(wheel).performScrollToNode(hasText("your own"))
-        ui.onNodeWithText("your own").performClick()
-        val unit = "Name of the unit, e.g. slice"
-        waitFor(unit)
-        ui.onNodeWithText("Add your own unit").assertIsNotEnabled()
-        field(unit).performScrollTo().performClick()
+        ui.onNodeWithText("Save").performClick()
+        waitFor("Includes 100 g")
+        nothingFocused()
+        // The extras open with the cursor in the first one.
+        tap("Add brand, details or a photo")
+        field("Brand (optional)").assertIsFocused()
+        for (label in listOf("Brand (optional)", "Details, e.g. raw, skinless")) field(label).assertIsFocused().performImeAction()
+        field("Source").assertIsFocused()
+        // A unit of one's own starts with its name, which comes before its nutrition.
+        ui.onNode(hasText("Your own") and hasClickAction()).performScrollTo().performClick()
+        val unit = "Name of your unit, e.g. slice"
         field(unit).assertIsFocused().performTextInput("slice")
         field(unit).performImeAction()
-        field("Calories in 1 slice").assertIsFocused().performTextInput("80")
-        ui.onNodeWithText("Add 1 slice").assertIsEnabled()
+        field("Calories (kcal)").assertIsFocused().performTextInput("80")
+        // Its calories are enough, so Enter closes the keyboard there.
+        field("Calories (kcal)").performImeAction()
+        nothingFocused()
+        ui.onNodeWithText("Save").assertIsEnabled()
     }
 
     @Test
@@ -206,6 +210,8 @@ class ConsistencyTest {
         }
         openNewIngredient()
         assertEquals(title.top, words("New ingredient").top, 2f)
-        assertEquals(dp(16), words("Scan nutrition label").left, 2f)
+        assertEquals(screen - dp(16), words("Scan label").right, 2f)
+        for (s in listOf("Units and nutrition", "Nutrition for", "Calories", "Volume")) assertEquals(s, dp(32), words(s).left, 2f)
+        assertEquals(screen - dp(32), words("Add").right, 2f)
     }
 }
