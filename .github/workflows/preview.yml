@@ -75,6 +75,10 @@ jobs:
       - run: |
           # Shows where a stuck test is.
           cat > "$RUNNER_TEMP/log.gradle" <<'END'
+          // Maven Central often refuses busy runners, so ask Google's copy of it first.
+          gradle.beforeSettings { it.dependencyResolutionManagement.repositories {
+            maven { url = "https://maven-central.storage-download.googleapis.com/maven2" }
+          } }
           allprojects { tasks.withType(Test).configureEach {
             testLogging { events "started", "failed", "standardOut" }
             if ("${{ matrix.name }}" == "tests") filter { excludeTestsMatching "dev.mirafit.*Probe" }
