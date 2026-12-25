@@ -89,9 +89,16 @@ class CornersTest {
         // Reset doesn't push the sliders down.
         ui.onNodeWithText("Reset").assertExists()
         assertEquals(below, belowTitle(), .5f)
-        // A tap on the line goes there too.
-        slider("buttons").performTouchInput { click(Offset(1f, centerY)) }
+        // A tap on the line goes there, and a finger takes the size along. The slider sees the press before the release.
+        slider("buttons").performTouchInput { down(Offset(1f, centerY)) }
+        ui.waitForIdle()
+        slider("buttons").performTouchInput { up() }
         ui.runOnIdle { assertEquals(Corners(1, 12), corners) }
+        slider("cards").performTouchInput { swipe(Offset(right - 20f, centerY), Offset(1f, centerY)) }
+        ui.runOnIdle { assertEquals(Corners(1, 1), corners) }
+        // Moving up or down scrolls the page and leaves the size alone.
+        slider("cards").performTouchInput { swipe(center, Offset(centerX, centerY - 200f)) }
+        ui.runOnIdle { assertEquals(Corners(1, 1), corners) }
 
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNode(hasText("Diary") and hasClickAction()).performClick()
