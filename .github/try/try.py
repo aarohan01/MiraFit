@@ -33,13 +33,13 @@ def opening():
 
 def naming():
     type_("Greek yogurt"); shot("name-typed")
-    enter(); type_("Acme"); enter(); shot("details")
-    enter(); shot("source"); enter(); shot("after-source"); texts()
+    enter(); focus(); type_("Acme"); enter(); focus(); shot("details")
+    enter(); focus(); shot("source"); enter(); focus(); shot("after-source"); texts()
 
 
 def numbers():
     for v in ("60", "10", "4", "0"):
-        type_(v); enter()
+        type_(v); enter(); focus()
     shot("numbers-typed"); texts()
     enter(); shot("after-fiber")
     if keyboard(): back()
@@ -59,7 +59,7 @@ def second_unit():
     must("Add another unit", exact=False); shot("sheet"); texts()
     tap("Calories in 1 cup"); shot("sheet-calories-focused")
     type_("150"); shot("sheet-calories"); texts()
-    enter(); shot("sheet-after-enter")
+    enter(); focus(); shot("sheet-after-enter")
     if keyboard(): back(); shot("sheet-keyboard-closed")
     texts()
     tap("Add 1 cup", scroll=False); shot("cup-added"); texts()
@@ -73,7 +73,7 @@ def own_unit():
         swipe(x, y, -500, 200); shot("own-wheel"); texts()
         tap("your own", scroll=False); shot("own-chosen"); texts()
     tap("Name of the unit, e.g. slice", scroll=False); type_("tub"); shot("own-named")
-    enter(); type_("90"); shot("own-calories"); texts()
+    enter(); focus(); type_("90"); shot("own-calories"); texts()
     if keyboard(): back()
     shot("own-ready")
     tap("Add 1 tub", scroll=False); shot("own-added"); texts()

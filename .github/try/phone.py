@@ -73,10 +73,23 @@ def type_(text, wait=0.5):
     time.sleep(wait)
 
 
-def enter(wait=0.6):
-    """The key at the bottom right of the keyboard."""
-    sh("input keyevent 66")
-    time.sleep(wait)
+def enter(wait=0.7):
+    """The key at the bottom right of the keyboard. A hardware Enter would move on to buttons as well."""
+    if keyboard():
+        at(993, 2175, wait)
+    else:
+        say("no keyboard for the enter key")
+
+
+def focus():
+    ns = nodes()
+    f = next((n for n in ns if n["focused"] and "EditText" in (n["cls"] or "")), None)
+    if f is None:
+        return say("no field has the cursor")
+    l, t, r, b = f["box"]
+    inside = [n["text"] or n["desc"] for n in ns if n is not f and n["box"][0] >= l - 5 and n["box"][1] >= t - 40 and
+              n["box"][2] <= r + 5 and n["box"][3] <= b + 5 and (n["text"] or n["desc"])]
+    say("cursor in", repr(f["text"]), f["desc"], inside, f["box"])
 
 
 def back(wait=0.8):
