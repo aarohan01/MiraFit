@@ -303,7 +303,7 @@ class ReviewProbe : ReviewBase() {
             runCatching { tap(LocalDate.parse(losing().weightGoal!!.until).shown()); snap("$prefix-moving-plan-date"); tap("Cancel") }
         }
         step("goals-progress") {
-            back(); back(); tab("Reports"); tap("Month"); snap("$prefix-moving-health"); ui.reveal(line("Weight")).performClick(); ui.reveal(ui.onNodeWithText("Show weigh-ins")); snap("$prefix-moving-progress"); targets("Health"); end(); snap("$prefix-moving-progress-end")
+            back(); back(); tab("Reports"); tap("Month"); snap("$prefix-moving-health"); ui.reveal(ui.onNodeWithText("Show weigh-ins")); snap("$prefix-moving-weight"); tap("Goals"); snap("$prefix-moving-progress"); targets("Health"); end(); snap("$prefix-moving-progress-end")
             icon(today.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("MMMM d")) + ", goal met"); end(); snap("$prefix-moving-progress-day")
             tap("Not all food logged? Leave this day out"); end(); snap("$prefix-moving-progress-out")
             ui.onAllNodes(hasText("Steps") and hasClickAction()).onLast().performClick(); end(); snap("$prefix-moving-progress-steps")
@@ -334,28 +334,15 @@ class ReviewProbe : ReviewBase() {
         })
     }
 
-    private fun line(name: String, card: String = "Readings") = ui.onNode(hasText(name) and hasClickAction() and hasAnyAncestor(hasTestTag(card)))
-
     private fun reports(prefix: String) {
         fun scroll(by: Float) { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }; ui.waitForIdle() }
         step("days-met") {
-            tab("Reports"); tap("Month"); snap("$prefix-moving-days-top"); scroll(9000f); snap("$prefix-moving-days"); targets("Days met")
+            tab("Reports"); tap("Month"); snap("$prefix-moving-tab-health"); scroll(9000f); snap("$prefix-moving-tab-health-end"); scroll(-9000f)
+            tap("Nutrition"); snap("$prefix-moving-tab-nutrition"); tap("Goals"); snap("$prefix-moving-days-top"); scroll(9000f); snap("$prefix-moving-days"); targets("Days met")
             ui.onAllNodes(hasContentDescription(today.minusDays(6).format(java.time.format.DateTimeFormatter.ofPattern("MMMM d")), substring = true)).onFirst().performClick()
             scroll(9000f); snap("$prefix-moving-days-one")
             ui.onAllNodes(hasText("Steps") and hasClickAction()).onLast().performClick(); scroll(9000f); snap("$prefix-moving-days-steps")
-        }
-        step("report-lines") {
-            scroll(-9000f); snap("$prefix-moving-lines-health"); targets("Health lines")
-            for (name in listOf("Steps", "Calories burned", "Sleep", "Weight")) {
-                line(name).performClick(); ui.reveal(line(name)); snap("$prefix-moving-lines-${name.take(5).lowercase()}"); targets(name)
-                if (name == "Weight") { tap("Log weight"); snap("$prefix-moving-lines-log"); targets("Log weight") }
-                line(name).performClick(); scroll(-9000f)
-            }
-            tap("3 mo"); snap("$prefix-moving-lines-quarter"); tap("Day"); snap("$prefix-moving-lines-one"); tap("Month")
-            tap("Nutrition"); snap("$prefix-moving-lines-nutrition"); targets("Nutrition lines")
-            for (name in listOf("Calories", "of which fiber")) { line(name, "Daily average").performClick(); ui.reveal(line(name, "Daily average")); snap("$prefix-moving-lines-${name.takeLast(5)}"); line(name, "Daily average").performClick() }
-            scroll(9000f); snap("$prefix-moving-lines-end")
         }
     }
 
