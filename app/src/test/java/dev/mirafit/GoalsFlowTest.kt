@@ -109,9 +109,10 @@ class GoalsFlowTest {
         waitFor("700 kcal deficit, 80 kg by ")
         waitFor("8,000 steps, 7h 30m sleep")
         tap("Diary")
-        // The Diary shows only the goal, 1,800 at rest minus 700.
+        // The Diary shows the goal and its sum. Where it is going stays in Goals.
         waitFor("1,100 kcal")
-        for (s in listOf("Goal now", " rest + ", "by tonight")) assertFalse(s, shown(s))
+        waitFor("1,800 rest + 0 active − 700 deficit")
+        for (s in listOf("Goal now", "by tonight")) assertFalse(s, shown(s))
         // The days before keep the goal they had.
         ui.onNodeWithContentDescription(today.minusDays(1).toString()).performClick()
         waitFor("Daily goal")

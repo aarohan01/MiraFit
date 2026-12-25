@@ -2,7 +2,7 @@
 
 ## Next version
 
-- Let the calorie goal follow what you burn: rest for the whole day, plus the activity so far, minus a deficit. The Diary uses it in the card it always had. Goals shows the sum, and about where the goal will be by tonight. A calorie goal typed by hand still works and stays the same every day.
+- Let the calorie goal follow what you burn: rest for the whole day, plus the activity so far, minus a deficit. The Diary uses it in the card it always had, with one line for the sum, such as "1,780 rest + 320 active − 600 deficit". Goals also shows about where the goal will be by tonight. A calorie goal typed by hand still works and stays the same every day.
 - Add **Weight goal** to Goals. The target weight, the date, and the deficit follow each other, for losing, keeping, or gaining weight. A pace above 0.9 kg a week, or less than 1,200 kcal to eat, gets a warning.
 - Let fat, carbs, and fiber follow the calories. Protein stays as typed. The switch **Macros follow the calories** turns this off.
 - Add goals for steps and sleep, right below the calories in Goals and named on its line in Settings. Goals shows how far both are today, and Reports draws the goals in their graphs.

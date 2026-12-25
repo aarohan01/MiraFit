@@ -181,7 +181,8 @@ internal fun Daily(
         RepeatMealsDialog(d, date, category, { repeat = null }, save)
     }
     if (date == now.toLocalDate()) note()
-    Overview(d.withGoals(health.goals(d, date, now)), entries.map { it.n })
+    val goals = health.goals(d, date, now)
+    Overview(d.withGoals(goals), entries.map { it.n }, goals.sum())
     DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
