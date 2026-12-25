@@ -1,6 +1,7 @@
 package dev.mirafit
 
 import android.content.pm.PackageInfo
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.*
@@ -59,6 +60,28 @@ class VersionTest {
     fun anAppThatIsNotOnThePhoneIsNamedAsSuch() {
         openVersion()
         ui.onNodeWithText("MiraFit").assertTextContains("Not installed")
+    }
+
+    /** The end of a tab, where the page without tabs in between left less to scroll. */
+    @Test
+    fun backReturnsToTheEndOfSettingsAndKitchen() {
+        openVersion()
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.reveal(ui.onNodeWithText("Version"))
+        val card = ui.onNodeWithText("Version").getUnclippedBoundsInRoot().top.value
+        ui.onNodeWithText("Version").performClick()
+        ui.onNodeWithContentDescription("Back").performClick()
+        assertEquals(card, ui.onNodeWithText("Version").getUnclippedBoundsInRoot().top.value, 1f)
+
+        ui.onNode(hasText("Kitchen") and hasClickAction()).performClick()
+        ui.onNodeWithText("Foods").performClick()
+        val last = ui.onAllNodes(hasContentDescription("Actions for ", substring = true)).fetchSemanticsNodes().last()
+        val name = last.config[SemanticsProperties.ContentDescription].single().removePrefix("Actions for ")
+        ui.reveal(ui.onNodeWithContentDescription("Actions for $name"))
+        val row = ui.onNodeWithText(name).getUnclippedBoundsInRoot().top.value
+        ui.onNodeWithText(name).performClick()
+        ui.onNodeWithContentDescription("Back").performClick()
+        assertEquals(row, ui.onNodeWithText(name).getUnclippedBoundsInRoot().top.value, 1f)
     }
 
     @Test
