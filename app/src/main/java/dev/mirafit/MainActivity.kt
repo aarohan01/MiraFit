@@ -706,6 +706,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                         }
                     }
                 if (page == "" && tab == 1) {
+                    KeepPlace(kitchen.scroll)
                     Kitchen(
                         d,
                         commit,
@@ -722,6 +723,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                 } else
                     key(page, tab) {
                         val scroll = remember { scrolls.getOrPut(if (page == "") "" to tab else page) { ScrollState(0) } }
+                        KeepPlace(scroll)
                         Column(
                             Modifier.fillMaxSize()
                                 .then(

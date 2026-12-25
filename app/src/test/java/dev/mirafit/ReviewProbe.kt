@@ -160,6 +160,32 @@ class ReviewProbe : ReviewBase() {
             tap("Version"); snap("$prefix-version"); targets("Version"); back(); snap("$prefix-settings-back") }
     }
 
+    /** Where Settings stands, to find out why Back sometimes shows it a little higher. */
+    private fun place(name: String): Map<String, Float> {
+        ui.waitForIdle()
+        val scroll = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
+            .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        note("PLACE $name at ${scroll.value()} of ${scroll.maxValue()}")
+        return ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
+            .associate { n -> n.config[SemanticsProperties.Text].joinToString { it.text }.take(24) to n.positionInRoot.y + scroll.value() }
+    }
+
+    private fun places(theme: Int?) {
+        load(sample(), theme)
+        repeat(4) { i ->
+            tab("Settings"); ui.reveal(ui.onNodeWithText("Version"))
+            val before = place("theme $theme round $i before")
+            tap("Version"); back()
+            val after = place("theme $theme round $i after")
+            note("MOVED " + before.filter { (k, y) -> after[k] != y }.map { (k, y) -> "$k ${y.toInt()}>${after[k]?.toInt()}" }.take(6))
+            Thread.sleep(1500); place("theme $theme round $i later")
+            tab("Diary")
+        }
+    }
+
+    @Test fun placesDark() = places(null)
+    @Test fun placesLight() = places(6)
+
     @Test fun dark() { load(sample()); version("dark") }
     @Test fun light() { load(sample(), 6); version("light") }
 

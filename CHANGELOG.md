@@ -3,6 +3,7 @@
 ## Next version
 
 - Add **Version** at the end of Settings. It opens a page with the versions of MiraFit and MiraFit Debug on this phone, such as "0.6.15 · Preview 1". Previews are now counted for each version, starting at 1.
+- Come back to the end of a page or list where it was left. Back used to show it a little higher when it was scrolled all the way down.
 
 ## 0.6.15
 
