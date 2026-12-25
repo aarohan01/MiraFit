@@ -42,6 +42,11 @@ class WidgetHomeTest {
     @After
     fun reset() {
         scenario?.close()
+        // A drawing that is still under way needs the main thread, and the next test would wait for it forever.
+        wait {
+            delay(400)
+            Widgets.draw(app)
+        }
         scope.cancel()
         for (name in listOf("widgets", "appearance")) app.getSharedPreferences(name, 0).edit().clear().commit()
         draftPrefs(app).edit().clear().commit()

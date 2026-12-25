@@ -38,6 +38,9 @@ internal data class WidgetAdded(
 /** How long a widget offers Undo. */
 private const val UNDO_TIME = 60_000L
 
+/** How long Health Connect may take for the readings on widgets. What it sent by then is shown. */
+private const val READ_TIME = 60_000L
+
 /** The widgets on the home screen: what each of them keeps, and when they are drawn again. */
 internal object Widgets {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -89,10 +92,29 @@ internal object Widgets {
 
     /** Reads Health Connect where Android allows it, which is always the case while the app is [open], and draws all widgets. */
     suspend fun refresh(c: Context, open: Boolean = false) =
-        withContext(Dispatchers.Default) { draw(c.applicationContext, read = open || hasHealthBackgroundAccess(c)) }
+        withContext(Dispatchers.Default) {
+            val app = c.applicationContext
+            if (open || hasHealthBackgroundAccess(app)) readFirst(app)
+            draw(app)
+        }
+
+    /**
+     * Health Connect can take long, or not answer at all. So this stands apart from the drawing, and a tap on a widget
+     * doesn't wait for it.
+     */
+    private suspend fun readFirst(c: Context) {
+        try {
+            val kinds = placed(c).values.toSet()
+            if (kinds.isNotEmpty()) withTimeoutOrNull(READ_TIME) { readForWidgets(c, DiaryStore.read(c), kinds) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("MiraFit", "The readings for the widgets are missing", e)
+        }
+    }
 
     /** Draws the widgets, or [only] some of them, from the diary as it is saved now. */
-    suspend fun draw(c: Context, only: Set<Int>? = null, read: Boolean = false) {
+    suspend fun draw(c: Context, only: Set<Int>? = null) {
         drawing.withLock {
             val placed = runCatching { placed(c) }.getOrDefault(emptyMap())
             val due = placed.filterKeys { only == null || it in only }
@@ -101,7 +123,7 @@ internal object Widgets {
             val now = ZonedDateTime.now()
             try {
                 val d = DiaryStore.read(c)
-                val health = widgetReadings(c, d, placed.values.toSet(), read)
+                val health = widgetReadings(c, d, placed.values.toSet())
                 val facts = WidgetFacts(d, health, now)
                 val painter = WidgetPainter(c)
                 due.forEach { (id, kind) ->

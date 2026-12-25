@@ -60,31 +60,44 @@ internal class ReadingsOfToday(private val file: File) {
     }
 }
 
+/** The days and the metrics that the widgets in [kinds] need. */
+private class WidgetNeeds(d: Diary, kinds: Set<WidgetKind>, today: LocalDate) {
+    // Seven days with a goal, and before each of them the days that say what is usual.
+    val start: LocalDate = today.minusDays(USUAL_DAYS + 6)
+    val days = (if (d.goalMoves) burnMetrics else emptySet()) + HealthMetric.STEPS + HealthMetric.SLEEP
+    val weightStart: LocalDate = today.minusDays(WIDGET_WEIGHT_DAYS)
+    val weight = if (WidgetKind.WEIGHT in kinds) setOf(HealthMetric.WEIGHT) else emptySet()
+}
+
 /**
- * The readings that the widgets in [kinds] show, as far as they are known. With [read] they are read from Health Connect
- * first, which Android allows only while the app is open or with [BACKGROUND_PERMISSION].
+ * Reads what the widgets in [kinds] show from Health Connect, which Android allows only while the app is open or with
+ * [BACKGROUND_PERMISSION].
  */
+internal suspend fun readForWidgets(c: Context, d: Diary, kinds: Set<WidgetKind>, today: LocalDate = LocalDate.now()) {
+    val needs = WidgetNeeds(d, kinds, today)
+    withContext(Dispatchers.Main.immediate) {
+        val pages = HealthPages.of(c)
+        pages.load(needs.start, today, needs.days)
+        if (needs.weight.isNotEmpty()) pages.load(needs.weightStart, today, needs.weight)
+    }
+}
+
+/** The readings that the widgets in [kinds] show, as far as they are known. */
 internal suspend fun widgetReadings(
     c: Context,
     d: Diary,
     kinds: Set<WidgetKind>,
-    read: Boolean,
     today: LocalDate = LocalDate.now(),
-    known: HealthPages? = null,
 ): HealthTimeline {
-    // Seven days with a goal, and before each of them the days that say what is usual.
-    val start = today.minusDays(USUAL_DAYS + 6)
-    val first = today.minusDays(WIDGET_WEIGHT_DAYS)
-    val days = (if (d.goalMoves) burnMetrics else emptySet()) + HealthMetric.STEPS + HealthMetric.SLEEP
-    val weight = if (WidgetKind.WEIGHT in kinds) setOf(HealthMetric.WEIGHT) else emptySet()
+    val needs = WidgetNeeds(d, kinds, today)
     val readings =
         withContext(Dispatchers.Main.immediate) {
-            val pages = known ?: HealthPages.of(c)
-            pages.load(start, today, if (read) days else emptySet())
-            if (read && weight.isNotEmpty()) pages.load(first, today, weight)
-            val recent = pages.readings(start, today, days)
-            if (weight.isEmpty()) recent
-            else recent.copy(samples = recent.samples + pages.readings(first, today, weight).samples)
+            val pages = HealthPages.of(c)
+            // Without a metric this only opens what was saved.
+            pages.load(needs.start, today, emptySet())
+            val recent = pages.readings(needs.start, today, needs.days)
+            if (needs.weight.isEmpty()) recent
+            else recent.copy(samples = recent.samples + pages.readings(needs.weightStart, today, needs.weight).samples)
         }
     return withContext(Dispatchers.IO) { ReadingsOfToday(c).complete(readings, today) }
 }

@@ -115,7 +115,7 @@ private fun WidgetPreview(id: Int, kind: WidgetKind, look: WidgetLook) {
             withContext(Dispatchers.Default) {
                 runCatching {
                     val d = DiaryStore.read(c)
-                    WidgetFacts(d, widgetReadings(c, d, setOf(kind), read = false), ZonedDateTime.now())
+                    WidgetFacts(d, widgetReadings(c, d, setOf(kind)), ZonedDateTime.now())
                 }.getOrElse { widgetSample() }
             }
     }
