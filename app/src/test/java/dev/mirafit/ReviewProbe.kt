@@ -208,7 +208,7 @@ class ReviewProbe : ReviewBase() {
         }
         step("nutrition") {
             tab("Reports"); tap("Nutrition"); tap("Week"); snap("$prefix-24-report")
-            ui.reveal(ui.onAllNodes(hasText("Fat") and hasClickAction()).onFirst()).performClick(); snap("$prefix-25-fat")
+            ui.reveal(ui.onNode(hasText("Fat") and hasClickAction() and !hasAnyAncestor(hasTestTag("Sources")))).performClick(); snap("$prefix-25-fat")
             fun top(tag: String) { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
                 .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, ui.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y - 190 * ui.density.density) }; ui.waitForIdle() }
             top("Daily average"); snap("$prefix-26-average"); targets("Average")
