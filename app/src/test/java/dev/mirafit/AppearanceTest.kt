@@ -79,20 +79,23 @@ class AppearanceTest {
         ui.onNodeWithContentDescription("Back").performClick()
         settings("Appearance")
         snap("themes")
-        // Light and dark each offer their own themes, and following the phone offers both.
-        for (side in listOf(1, 0)) {
-            ui.onNodeWithText(preferences[side]).performClick().assertIsSelected()
-            for (p in palettes.filter { it.light != (side == 0) }) ui.onNodeWithText(p.name).assertDoesNotExist()
-            for (p in palettes.filter { it.light == (side == 0) }) {
-                ui.onNodeWithText(p.name).performScrollTo().performClick()
-                ui.onNodeWithText(p.name).assertIsSelected()
-                if (p.light || p.name == palettes[2].name) {
-                    goBack()
-                    ui.onNodeWithText(p.name).assertExists()
-                    ui.onNodeWithText("Diary").performClick()
-                    snap(p.name)
-                    settings("Appearance")
-                }
+        // Every theme is in sight at once, whatever is in use.
+        for (side in preferences) {
+            ui.onNodeWithText(side).performClick().assertIsSelected()
+            for (p in palettes) ui.onNodeWithText(p.name).assertIsDisplayed()
+        }
+        ui.onNodeWithText("Dark").performClick()
+        for (p in palettes) {
+            // A theme of the other side brings that side along, and only the one in use has a check.
+            ui.onNodeWithText(p.name).performClick()
+            for (other in palettes) ui.onNodeWithText(other.name).assert(if (other === p) isSelected() else isNotSelected())
+            ui.onNodeWithText(if (p.light) "Light" else "Dark").assertIsSelected()
+            if (p.light || p.name == palettes[2].name) {
+                goBack()
+                ui.onNodeWithText(p.name).assertExists()
+                ui.onNodeWithText("Diary").performClick()
+                snap(p.name)
+                settings("Appearance")
             }
         }
         val saved = ui.activity.getSharedPreferences("appearance", 0)

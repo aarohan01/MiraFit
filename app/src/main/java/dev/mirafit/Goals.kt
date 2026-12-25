@@ -56,10 +56,18 @@ internal fun LocalDate.ahead(today: LocalDate): String =
 /** An amount that is taken off, or added when it is below zero. */
 private fun signed(less: Double) = (if (less < 0) "+ " else "− ") + whole(abs(less))
 
-/** What the Goals line in Settings says. */
+/** What the Goals line in Settings says: what to eat, and below it steps and sleep. */
 internal fun Diary.goalsText(today: LocalDate): String {
     val plan = planFor(today)
-    return when (plan.direction) {
+    val others = listOfNotNull(
+        plan.steps?.let { whole(it) + " steps" },
+        plan.sleep?.let { HealthMetric.SLEEP.display(it) + " sleep" },
+    )
+    return eatingText(plan, today) + "\n" + others.joinToString().ifEmpty { "No goals for steps and sleep yet" }
+}
+
+private fun Diary.eatingText(plan: GoalPlan, today: LocalDate): String =
+    when (plan.direction) {
         null -> kcalText(goal) + ", " + grams(protein) + " protein"
         Direction.KEEP -> "Eat what you burn, " + grams(protein) + " protein"
         else ->
@@ -67,6 +75,11 @@ internal fun Diary.goalsText(today: LocalDate): String {
                 (weightGoal?.let { kgText(it.target) + " by " + LocalDate.parse(it.until).ahead(today) }
                     ?: (grams(protein) + " protein"))
     }
+
+/** How far a day is from its goal for steps or sleep. */
+internal fun HealthMetric.goalText(value: Double, goal: Double): String {
+    val left = kotlin.math.round(goal) - kotlin.math.round(value)
+    return display(value) + " so far, " + if (left <= 0) "goal met" else display(left) + " to go"
 }
 
 /** How the calorie goal of a day comes about, or null when it was typed. */
@@ -168,31 +181,26 @@ internal fun GoalsPage(
     val primary = MaterialTheme.colorScheme.primary
     val shades = listOf(primary, primary.copy(alpha = .62f), primary.copy(alpha = .36f))
     val macros = goals.macroCalories()
-    if (plan.goal == null) PlanCard(d, today, weight?.kg) { open(PLAN) }
-    else
+    val others = setOf(HealthMetric.STEPS, HealthMetric.SLEEP)
+    LaunchedEffect(today, health.visit) { health.load(today, today, others) }
+    val readings = health.timeline(today, today, others)
+    /** What stands below the name of a goal for [metric]. */
+    fun note(metric: HealthMetric, goal: Double?, every: String): String =
+        if (goal == null) "No goal yet" else readings.forDay(d, today, metric)?.let { metric.goalText(it.value, goal) } ?: every
+    if (plan.goal != null)
         ListCard {
             add {
-                SettingRow("Follow what you burn", "Rest plus activity, minus your deficit") { open(PLAN) }
+                ValueRow("Calories", "The same every day") {
+                    AmountField("Calories", plan.goal.f(), "kcal", ::targetText, 128.dp, 40.dp, large = true) { typed ->
+                        change { it.withPlan(today) { copy(goal = typed.toDouble()) } }
+                    }
+                }
             }
+            add { SettingRow("Follow what you burn", "Rest plus activity, minus your deficit") { open(PLAN) } }
         }
-    Panel {
-        if (plan.goal != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Subheading("Calories") }
-                AmountField("Calories", plan.goal.f(), "kcal", ::targetText, 128.dp, 40.dp, large = true) { typed ->
-                    change { it.withPlan(today) { copy(goal = typed.toDouble()) } }
-                }
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(top = 3.dp).height(8.dp).clip(BarShape),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                macros.forEachIndexed { i, kcal ->
-                    Box(Modifier.weight((kcal / macros.sum()).toFloat().coerceAtLeast(.01f)).fillMaxHeight().background(shades[i]))
-                }
-            }
-            Hint(goals.macroText())
-        } else {
+    else {
+        PlanCard(d, today, weight?.kg) { open(PLAN) }
+        Panel {
             Subheading("Today’s calories")
             if (goals.ledger != null) LedgerLines(goals.ledger)
             else {
@@ -203,10 +211,51 @@ internal fun GoalsPage(
     }
     ListCard {
         add {
+            ValueRow("Steps", note(HealthMetric.STEPS, plan.steps, "Every day")) {
+                AmountField("Steps", plan.steps?.f().orEmpty(), "", { wholeText(it, 100_000) }, 96.dp, 0.dp) { typed ->
+                    change { it.withPlan(today) { copy(steps = typed.toDoubleOrNull()) } }
+                }
+            }
+        }
+        add {
+            ValueRow("Sleep", note(HealthMetric.SLEEP, plan.sleep, "Every night")) {
+                val minutes = plan.sleep?.roundToInt()
+                fun set(hours: Int?, rest: Int?) = change {
+                    it.withPlan(today) {
+                        val old = sleep?.roundToInt() ?: 0
+                        copy(sleep = ((hours ?: (old / 60)) * 60 + (rest ?: (old % 60))).takeIf { all -> all > 0 }?.toDouble())
+                    }
+                }
+                fun part(most: Int) = { typed: String ->
+                    if (typed.isBlank()) "" else typed.toIntOrNull()?.takeIf { it in 0..most }?.toString()
+                }
+                AmountField("Sleep hours", minutes?.div(60)?.toString().orEmpty(), "h", part(23), 48.dp, 16.dp) {
+                    set(it.toIntOrNull() ?: 0, null)
+                }
+                Spacer(Modifier.width(8.dp))
+                AmountField("Sleep minutes", minutes?.rem(60)?.toString().orEmpty(), "min", part(59), 48.dp, 32.dp) {
+                    set(null, it.toIntOrNull() ?: 0)
+                }
+            }
+        }
+    }
+    ListCard {
+        add {
             SwitchRow("Macros follow the calories", "Fat, carbs and fiber set themselves", follow) { on ->
                 change { it.copy(macrosFollow = on) }
             }
         }
+        if (plan.goal != null)
+            add {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().height(8.dp).clip(BarShape), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        macros.forEachIndexed { i, kcal ->
+                            Box(Modifier.weight((kcal / macros.sum()).toFloat().coerceAtLeast(.01f)).fillMaxHeight().background(shades[i]))
+                        }
+                    }
+                    Hint(goals.macroText())
+                }
+            }
         @Composable
         fun Amount(name: String, shade: Int?, note: String?, field: @Composable RowScope.() -> Unit) {
             Row(
@@ -243,36 +292,6 @@ internal fun GoalsPage(
         typed("Carbs", 1, "What is left", goals.carbs) { copy(carbohydrateGoal = it) }
         typed("Fat", 2, "30% of the calories", goals.fat) { copy(fatGoal = it) }
         typed("Fiber", null, "14 g for every 1,000 kcal", goals.fiber, last = true) { copy(fiberGoal = it) }
-    }
-    ListCard {
-        add {
-            ValueRow("Steps", if (plan.steps == null) "No goal yet" else "Every day") {
-                AmountField("Steps", plan.steps?.f().orEmpty(), "", { wholeText(it, 100_000) }, 96.dp, 0.dp) { typed ->
-                    change { it.withPlan(today) { copy(steps = typed.toDoubleOrNull()) } }
-                }
-            }
-        }
-        add {
-            ValueRow("Sleep", if (plan.sleep == null) "No goal yet" else "Every night") {
-                val minutes = plan.sleep?.roundToInt()
-                fun set(hours: Int?, rest: Int?) = change {
-                    it.withPlan(today) {
-                        val old = sleep?.roundToInt() ?: 0
-                        copy(sleep = ((hours ?: (old / 60)) * 60 + (rest ?: (old % 60))).takeIf { all -> all > 0 }?.toDouble())
-                    }
-                }
-                fun part(most: Int) = { typed: String ->
-                    if (typed.isBlank()) "" else typed.toIntOrNull()?.takeIf { it in 0..most }?.toString()
-                }
-                AmountField("Sleep hours", minutes?.div(60)?.toString().orEmpty(), "h", part(23), 48.dp, 16.dp) {
-                    set(it.toIntOrNull() ?: 0, null)
-                }
-                Spacer(Modifier.width(8.dp))
-                AmountField("Sleep minutes", minutes?.rem(60)?.toString().orEmpty(), "min", part(59), 48.dp, 32.dp, last = true) {
-                    set(null, it.toIntOrNull() ?: 0)
-                }
-            }
-        }
     }
     ListCard {
         add {

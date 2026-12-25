@@ -756,7 +756,7 @@ internal fun Tracker(
                         }
                     }
                 if (page == "" && tab == 1) {
-                    KeepPlace(kitchen.scroll)
+                    if (!remember { kitchen.elsewhere() }) KeepPlace(kitchen.scroll)
                     Kitchen(
                         d,
                         commit,

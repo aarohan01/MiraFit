@@ -235,6 +235,8 @@ private fun DaysMet(d: Diary, now: ZonedDateTime, health: HealthPages, change: (
                 fontSize = 15.sp,
                 lineHeight = 20.sp,
             )
+            if (kind == GoalKind.CALORIES)
+                remember(d, timeline, day, now.toEpochSecond() / 60) { d.goalsOn(day, now, timeline).why(day == today) }?.let { Hint(it) }
             // A day that was only half logged would look better than it was.
             if (kind == GoalKind.CALORIES && day < today && (result != null || excluded))
                 TextAction({ change { it.includeDayInReports(key, excluded) } }) {

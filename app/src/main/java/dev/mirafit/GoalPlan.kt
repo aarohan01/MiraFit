@@ -315,6 +315,16 @@ internal fun slope(points: List<Pair<Double, Double>>): Double {
     return points.sumOf { (it.first - x) * (it.second - y) } / points.sumOf { (it.first - x) * (it.first - x) }
 }
 
+/** The diary with [goals] as its own, for what only knows one goal for every day. */
+internal fun Diary.withGoals(goals: DayGoals): Diary =
+    copy(
+        goal = goals.kcal,
+        protein = goals.protein,
+        carbohydrateGoal = goals.carbs,
+        fatGoal = goals.fat,
+        fiberGoal = goals.fiber,
+    )
+
 /** The goals of one [day] at the time [now]. For more than one day, keep a [GoalDays]. */
 internal fun Diary.goalsOn(day: LocalDate, now: ZonedDateTime, health: HealthTimeline): DayGoals =
     GoalDays(this, health, now).on(day)

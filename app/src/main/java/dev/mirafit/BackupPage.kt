@@ -31,7 +31,9 @@ internal fun backupStatus(auto: AutoBackup?, saved: LocalDate?, today: LocalDate
     val last = if (saved == null) "There is no copy of your diary yet." else "The last copy is from ${saved.recent(today)}."
     if (auto == null) return BackupStatus("Not backing up", last)
     if (auto.failed) {
-        val check = if (auto.drive) "Check the connection and Google access." else "Check that ${auto.place} can still be used."
+        val check =
+            auto.reason
+                ?: if (auto.drive) "Check the connection and Google access." else "Check that ${auto.place} can still be used."
         return BackupStatus("The last backup failed", "$check $last")
     }
     val done = auto.last.takeIf { !auto.waiting } ?: return BackupStatus("Waiting to back up", "To ${auto.place}", good = true)
@@ -102,8 +104,9 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
             }
         }
         if (on == null) Action("Turn on automatic backups", !auto.working) { sheet = BackupSheet.TURN_ON }
-        else Action(if (on.failed) "Try again" else "Back up now", !auto.working, auto::backUpNow)
-        if (auto.problem.isNotEmpty() && sheet == null) Problem(auto.problem)
+        else if (on.failed) Action("Try again", !auto.working, auto::tryAgain)
+        else Action("Back up now", !auto.working, auto::backUpNow)
+        if (auto.problem.isNotEmpty() && auto.problem != on?.reason && sheet == null) Problem(auto.problem)
     }
     if (on != null)
         ListCard {

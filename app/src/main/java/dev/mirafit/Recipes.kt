@@ -41,6 +41,9 @@ class KitchenPlace {
         limit += PAGE
     }
 
+    /** Whether another list was opened from elsewhere, which starts at its top. */
+    fun elsewhere() = listOf(section, search, usda) != listed
+
     /** Another list starts at its top. */
     @Composable
     fun Watch() {
