@@ -88,7 +88,6 @@ internal data class ChartTrack(
     val color: Color,
     val bars: Boolean = false,
     val average: ChartAverage? = null,
-    val summary: ChartSummary? = null,
     /** Gives every bar a color of its own, such as one that tells whether its goal was met. */
     val tint: ((ChartValue) -> Color)? = null,
 )
@@ -278,23 +277,6 @@ private fun ChartFigures(figures: List<ChartFigure>) {
     }
 }
 
-/** The average of the whole period stands out a little from the comparison that follows it. */
-@Composable
-private fun PeriodSummary(average: String?, change: String?) {
-    if (average == null && change == null) return
-    val ink = MaterialTheme.colorScheme.onSurface
-    Text(
-        buildAnnotatedString {
-            if (average != null) withStyle(SpanStyle(ink, fontFamily = dmMedium)) { append(average) }
-            if (average != null && change != null) append(" · ")
-            change?.let { append(if (average == null) it.replaceFirstChar(Char::uppercase) else it) }
-        },
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
-    )
-}
-
 /** The chart's dashed goal line, named below the graph. */
 @Composable
 private fun GoalKey(text: String, color: Color) =
@@ -306,6 +288,11 @@ private fun GoalKey(text: String, color: Color) =
         Hint(text)
     }
 
+@Composable
+private fun Framed(card: Boolean, content: @Composable ColumnScope.() -> Unit) =
+    if (card) Panel(body = content) else Column(verticalArrangement = Arrangement.spacedBy(9.dp), content = content)
+
+/** A graph in a [card] of its own, or below the line that opened it. That line has said its name and its average. */
 @Composable
 internal fun ReportChart(
     title: String,
@@ -323,6 +310,7 @@ internal fun ReportChart(
     subtitle: String? = null,
     switches: ChartSwitches,
     loading: Boolean = false,
+    card: Boolean = true,
 ) {
     val off = switches.off(title)
     val chosen = tracks.filter { it.name !in off }
@@ -362,10 +350,9 @@ internal fun ReportChart(
         reference?.values.orEmpty().map { it.value } +
         shown.mapNotNull { it.average }.flatMap { average -> average.line.map { it.value } + listOfNotNull(average.flat) }
     val readable = !onlyAverage || onLine
-    Panel {
+    Framed(card) {
         val index = days.indexOf(selected)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Heading(title) }
+        val steps = @Composable {
             if (readable && index >= 0) {
                 // The arrows are taller than the title, but leave the card's space above it as it is.
                 StepIcon(false, "Previous reading", index > 0, edge = null, height = 10.dp) {
@@ -376,9 +363,14 @@ internal fun ReportChart(
                 }
             }
         }
+        if (card)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Heading(title) }
+                steps()
+            }
         if (tracks.all { it.values.isEmpty() }) {
             Hint(empty)
-            return@Panel
+            return@Framed
         }
         subtitle?.let { Hint(it) }
         if (loading) Hint("Loading earlier readings…")
@@ -387,7 +379,7 @@ internal fun ReportChart(
             switches)
         if (days.isEmpty()) {
             Hint("No " + shown.joinToString(" or ") { it.name.lowercase() } + " readings for these dates.")
-            return@Panel
+            return@Framed
         }
         val day = selected?.takeIf { readable }
         val points = if (onlyAverage || day == null) emptyList()
@@ -397,7 +389,7 @@ internal fun ReportChart(
         val dayName = day?.let { listOf(it.format(format)) + points.mapNotNull { (_, point) -> point.note }.distinct() }
             ?.joinToString(" · ")
         if (dayName != null && (compare || onLine)) Text(dayName, style = MaterialTheme.typography.labelLarge)
-        ChartFigures(
+        val figures =
             points.map { (track, point) ->
                 ChartFigure(if (compare) track.name else dayName.orEmpty(), label(point.value),
                     track.tint?.invoke(point) ?: track.color)
@@ -416,13 +408,12 @@ internal fun ReportChart(
                     line = true,
                 )
             }
-        )
-        averaged.singleOrNull { it.summary != null }?.let { track ->
-            val summary = track.summary!!
-            val period = if (track.average!!.line.isEmpty() || byMonth) null
-                else "Period average " + label(summary.average)
-            PeriodSummary(period, summary.change)
-        }
+        if (card) ChartFigures(figures)
+        else
+            Row {
+                Box(Modifier.weight(1f)) { ChartFigures(figures) }
+                steps()
+            }
         val high = minMax.maxOrNull() ?: 0.0
         val low = minMax.minOrNull() ?: 0.0
         val lower = if (scaleFromZero) 0.0 else floor((low - 0.15).coerceAtLeast(0.0) * 2) / 2

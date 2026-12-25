@@ -166,6 +166,7 @@ class PlacesTest {
         ui.onNodeWithText("3 mo").assertIsSelected()
         tap("Month")
         ui.onNodeWithContentDescription("Earlier").performClick()
+        ui.reveal(ui.onNode(hasText("Sleep") and hasStateDescription("Closed"))).performClick()
         tap("Nutrition")
         tab("Diary")
         tab("Reports")
@@ -178,6 +179,7 @@ class PlacesTest {
         ui.onNodeWithText("Health").assertIsSelected()
         ui.onNodeWithText("Week").assertIsSelected()
         ui.onNodeWithText(reportLabel(ReportPeriod.WEEK)).assertExists()
+        ui.onNode(hasText("Sleep") and hasStateDescription("Open")).assertExists()
     }
 
     @Test

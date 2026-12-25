@@ -15,7 +15,7 @@
 11. On the page of a saved ingredient, open 1 cup to see its nutrients. Tap **Add or change units** and change a unit that a meal and a recipe use. The meal should keep its calories, and the recipe should have new ones. Remove a unit that a recipe uses. The page should name the recipe, which keeps its old numbers.
 12. Scan a label without a readable amount. The amount should be open and asked for. **Save ingredient** should only appear after the numbers are saved.
 13. Move, copy, and add a food. No date after today should be offered. If a food is on a later day, today should start with a line about it. Its page should move and delete it.
-14. Open **Reports → Nutrition → Week**. **Daily average**, meals or foods, and **Days** should come first, and the graphs after them. Compare **Daily average** with the days by hand, leaving out today. Every graph should have a goal line, and the bars should have the colors those days have in the Diary.
+14. Open **Reports → Nutrition → Week**. **Daily average**, meals or foods, and **Days** should stand below each other. Tap a line of **Daily average** to open its graph. Compare **Daily average** with the days by hand, leaving out today. Every graph should have a goal line, and the bars should have the colors those days have in the Diary.
 15. Below **Daily average**, switch between **Meals** and **Foods** and pick Protein. The shares should add up to about 100%. A tap should open the nutrients.
 16. Under **Days**, open yesterday, switch **Count in averages** off, and check that the average changes. **Open in Diary** should show that day. Repeat in Day, Month, 3 mo, and Year.
 
@@ -34,7 +34,7 @@
 4. Open yesterday and a day from before the change. Yesterday's goal should be the fixed one from before.
 5. Turn **Macros follow the calories** off and on. The numbers you typed should come back.
 6. Set goals for steps and sleep, below the calories in Goals. The Goals line in Settings should name both. Below each field stands how far today is. Reports → Health should show both as a line.
-7. Open Reports → Health. The weight should stand beside the plan, with how far you are. In the calendar below it, count the days met by hand for one week. Leave a day out and count it again.
+7. Open Reports → Health. Tap each line. Its graph should open below it and close with another tap, also in Nutrition. The line of the weight should say how far you are and how far the plan would be, and its graph should show the plan. In the calendar below, count the days met by hand for one week. Leave a day out and count it again.
 8. Turn off the watch's access to total calories in Health Connect. Goals should say that the goal stays at the last fixed one.
 9. Save a backup, change the plan, and restore the backup. The plan should be back.
 10. On a day without food, tap each meal. It should open and close, and offer yesterday's meal only if there was one. Tap **Record fast**, then **Undo**, then **Record fast** again. The calendar in Reports should count the day as met once it is over. Log a food on that day. The fast should be gone.

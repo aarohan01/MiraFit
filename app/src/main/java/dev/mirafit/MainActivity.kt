@@ -547,7 +547,7 @@ internal fun Tracker(
                     close()
                     val today = clock().toLocalDate()
                     if (tap.place == Shortcut.REPORTS || tap.place == Shortcut.WEIGHT) {
-                        if (tap.place == Shortcut.REPORTS) reports.openWeek(today, today) else reports.openHealth()
+                        if (tap.place == Shortcut.REPORTS) reports.openWeek(today, today) else reports.openWeight()
                         scrolls.remove("" to 2)
                         tab = 2
                     } else {

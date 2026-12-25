@@ -43,8 +43,8 @@ class NutritionReportTest {
         val rows = averageRows(now, before, goals(d))
         assertEquals(listOf("Calories", "Protein", "Carbs", "of which fiber", "Fat"), rows.map { it.name })
         // Today is unfinished, so three days count.
-        assertEquals(AverageRow("Calories", "1,900 kcal", "Goal 1,800 kcal", "100 less"), rows[0])
-        assertEquals(AverageRow("Protein", "100 g", "Goal 140 g", "10 g more"), rows[1])
+        assertEquals(ReportLine("Calories", "1,900 kcal", "Goal 1,800 kcal", "100 less"), rows[0])
+        assertEquals(ReportLine("Protein", "100 g", "Goal 140 g", "10 g more"), rows[1])
         // Quick entries say nothing about carbs, so there is nothing to compare.
         assertEquals("Unknown", rows[2].amount)
         assertNull(rows[2].change)
@@ -58,9 +58,9 @@ class NutritionReportTest {
     @Test
     fun aPeriodWithoutAFinishedDayHasNoAverage() {
         val onlyToday = seed().quick(today, 0, "Snack", 100.0, 5.0)
-        assertEquals(emptyList<AverageRow>(), averageRows(report(onlyToday), null, goals(onlyToday)))
+        assertEquals(emptyList<ReportLine>(), averageRows(report(onlyToday), null, goals(onlyToday)))
         val empty = report(seed(), today.minusDays(13), today.minusDays(7))
-        assertEquals(emptyList<AverageRow>(), averageRows(empty, report(onlyToday), goals(onlyToday)))
+        assertEquals(emptyList<ReportLine>(), averageRows(empty, report(onlyToday), goals(onlyToday)))
     }
 
     @Test
@@ -70,7 +70,7 @@ class NutritionReportTest {
         d = d.put(today.minusDays(2).toString(), 0, Portion("egg", 2.0, "egg")).quick(today.minusDays(2), 0, "Bar", 200.0, null)
         val protein = averageRows(report(d), null, goals(d))[1]
         assertEquals("12.6 g", protein.amount)
-        assertEquals("Goal 140 g · 1 of 2 days", protein.goal)
+        assertEquals("Goal 140 g · 1 of 2 days", protein.below)
     }
 
     @Test

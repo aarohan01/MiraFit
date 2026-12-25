@@ -36,8 +36,7 @@ internal fun Diary.planText(today: LocalDate, now: Double?): String? {
     val sign = if (goal.losing) 1 else -1
     val done = (goal.kg - now) * sign
     val word = if (goal.losing == done >= 0) "lost" else "gained"
-    return kgText(abs(done)) + " $word since " + start.format(DateTimeFormatter.ofPattern("MMM d")) +
-        ", the plan was " + kgText(abs(goal.kg - planned))
+    return kgText(abs(done)) + " $word, the plan was " + kgText(abs(goal.kg - planned))
 }
 
 /** Asks for a correction when the weight and the burned calories disagree. Nothing changes without an answer. */

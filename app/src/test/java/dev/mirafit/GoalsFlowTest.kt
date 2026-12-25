@@ -212,7 +212,7 @@ class GoalsFlowTest {
         ui.onNodeWithContentDescription("$label, no result").assertExists()
         tap("Count this day again")
         waitFor("1,500 of 1,800 kcal")
-        ui.reveal(ui.onNode(hasText("Steps") and hasClickAction())).performClick()
+        ui.reveal(ui.onNode(hasText("Steps") and isSelectable())).performClick()
         // The calendar goes back in time with the rest of the page.
         fun noGoal(day: LocalDate) =
             "No goal for steps in " +

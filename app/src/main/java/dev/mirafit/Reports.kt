@@ -151,6 +151,8 @@ private val nutritionMetrics = setOf(HealthMetric.TOTAL)
 internal fun ReportSections(section: Int, choose: (Int) -> Unit) =
     Chips(listOf("Health", "Nutrition"), section, flat = true, action = choose)
 
+private const val WEIGHT_LINE = "Weight"
+
 /** Where Reports was left. It opens there again until the app is closed. */
 @Stable
 class ReportPlace {
@@ -160,8 +162,10 @@ class ReportPlace {
     /** The day whose dates are shown, or null for today, whichever day that is by then. */
     internal var day by mutableStateOf<LocalDate?>(null)
     internal var custom by mutableStateOf<Pair<LocalDate, LocalDate>?>(null)
-    internal var macro by mutableIntStateOf(0)
     internal var kind by mutableStateOf(GoalKind.CALORIES)
+
+    /** The lines whose graphs are open, in Health and in Nutrition. */
+    internal val open = List(2) { mutableStateOf(emptySet<String>()) }
     internal val switches = ChartSwitches()
     internal val sources = SourceChoice()
 
@@ -175,9 +179,15 @@ class ReportPlace {
         this.day = day.takeIf { it < today }
     }
 
-    /** Health up to today, for the weight on the home screen. */
-    fun openHealth() {
+    internal fun toggle(line: String) {
+        val lines = open[section]
+        lines.value = if (line in lines.value) lines.value - line else lines.value + line
+    }
+
+    /** The graph of the weight up to today, for the weight on the home screen. */
+    fun openWeight() {
         section = 0
+        open[0].value += WEIGHT_LINE
         if (period == ReportPeriod.CUSTOM) period = ReportPeriod.THREE_MONTHS
         day = null
     }
@@ -201,7 +211,6 @@ fun Reports(
     var base by remember { mutableStateOf(place.day ?: today) }
     var returns by remember { mutableIntStateOf(0) }
     var period by place::period
-    var macro by place::macro
     val custom = place.custom ?: (base.minusDays(29) to base)
     var picking by remember { mutableStateOf(false) }
     val switches = place.switches
@@ -324,14 +333,14 @@ fun Reports(
             val (from, until) = pages.dates(page)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (section == 0) {
-                    HealthReports(d, from, until, today, pages.day(page), period, style, health, switches, weightEdit, save) {
+                    HealthReports(d, from, until, today, pages.day(page), period, style, health, switches, weightEdit, save, place) {
                         if (until == today) WeightQuestion(d, now, health, change)
                     }
                     DaysMet(d, now, until, place.kind, { place.kind = it }, health, change)
                     TextAction(openHealth) { Text("Open Health Connect") }
                 } else {
                     val report = remember(d, from, until, today) { Report(d, from, until, today) }
-                    NutritionReports(report, period, style, health, switches, macro, { macro = it }, place.sources, save, openDay)
+                    NutritionReports(report, period, style, health, switches, place, save, openDay)
                 }
             }
         }
@@ -511,9 +520,7 @@ private fun NutritionReports(
     style: ReportDates,
     health: HealthPages,
     switches: ChartSwitches,
-    macro: Int,
-    chooseMacro: (Int) -> Unit,
-    sources: SourceChoice,
+    place: ReportPlace,
     save: (Diary) -> Unit,
     openDay: (LocalDate) -> Unit,
 ) {
@@ -555,12 +562,6 @@ private fun NutritionReports(
         earlierDates(period, style, start, minOf(end, today.minusDays(1)))
             ?.let { (from, until) -> Report(d, from, until, today) }
     }
-    fun summary(nutrient: Nutrient?): ChartSummary? =
-        if (kind == AverageKind.NONE) null
-        else chartSummary(
-            included(wide, nutrient).filter { it.day >= start },
-            previous?.let { included(it, nutrient) },
-        )
     val burns = health.timeline(start.minusDays(USUAL_DAYS), end, if (d.goalMoves) burnMetrics else emptySet())
     val goals = remember(d, burns, today) { GoalDays(d, burns, ZonedDateTime.now()) }
     val months = remember(report) { report.includedDays.map(LocalDate::parse).groupBy { it.withDayOfMonth(1) } }
@@ -568,25 +569,20 @@ private fun NutritionReports(
     fun goal(day: LocalDate, nutrient: Nutrient?): Double =
         if (monthly) (months[day] ?: listOf(day)).map { goals.on(it)[nutrient] }.average() else goals.on(day)[nutrient]
     @Composable
-    fun FoodChart(
-        title: String,
-        name: String,
-        empty: String,
-        label: (Double) -> String,
-        nutrient: Nutrient? = null,
-    ) = ReportChart(
-        title, start, end,
-        listOf(ChartTrack(name, foodPoints(nutrient), c.primary, bars = true,
-            average = chartAverage(kind, included(wide, nutrient), start, end), summary = summary(nutrient),
+    fun FoodChart(nutrient: Nutrient?) = ReportChart(
+        nutrient?.title ?: "Calorie intake", start, end,
+        listOf(ChartTrack(nutrient?.title ?: "Intake", foodPoints(nutrient), c.primary, bars = true,
+            average = chartAverage(kind, included(wide, nutrient), start, end),
             // The same colors as the bars at the top of the Diary.
             tint = { intakeShade(level(it.value, goal(it.day, nutrient), goals.on(it.day).isLeast(nutrient)), dark, bar = true) })),
-        label,
-        if (monthly && report.days.isNotEmpty()) "Monthly averages use completed, included days." else empty,
+        if (nutrient == null) ::kcalText else ::grams,
+        "No values for these dates.",
         target = { goal(it, nutrient) },
         monthLabels = monthLabels,
         monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
         switches = switches,
+        card = false,
     )
 
     val from = start.minusDays(6)
@@ -594,17 +590,10 @@ private fun NutritionReports(
     val everyBurn = remember(d, timeline.samples, from, end) {
         reportHealthSeries(d, timeline, HealthMetric.TOTAL, from, end)
     }
-    // The numbers come first, and the graphs follow them.
-    NutritionCards(report, previous, goals, everyBurn.associate { it.day to it.value }, sources, save, openDay)
-
-    FoodChart("Calorie intake", "Intake", "Log a meal to see daily calories.", ::kcalText)
-    FoodChart("Protein", "Protein", "No protein data for these dates.", ::grams,
-        Nutrient.PROTEIN)
-    val macros = listOf(Nutrient.CARBS, Nutrient.FAT, Nutrient.FIBER)
-    Chips(macros.map { it.title }, macro, action = chooseMacro)
-    macros[macro].let {
-        FoodChart(it.title + " trend", it.title, "No values for these dates.", ::grams, nutrient = it)
-    }
+    NutritionCards(
+        report, previous, goals, everyBurn.associate { it.day to it.value }, place.sources, save, openDay,
+        place.open[1].value, place::toggle,
+    ) { FoodChart(it) }
 
     val includedWide = wide.includedDays.toSet()
     val burned = everyBurn.filter { it.day.toString() in includedWide }
@@ -638,15 +627,12 @@ private fun WeightReports(
     end: LocalDate,
     today: LocalDate,
     anchor: LocalDate,
-    health: HealthPages,
     timeline: HealthTimeline,
     monthLabels: Boolean,
     period: ReportPeriod,
     switches: ChartSwitches,
-    summary: ChartSummary?,
     editing: MutableState<LocalDate?>,
     save: (Diary) -> Unit,
-    question: @Composable () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val all = remember(d, timeline.samples[HealthMetric.WEIGHT], start, end) {
@@ -660,8 +646,6 @@ private fun WeightReports(
     val plan = remember(d, start, end, today) {
         d.plannedWeights(today).filter { (day) -> day in start..end }.map { (day, kg) -> ChartValue(day, kg) }
     }
-    // How far the plan is speaks of today, so it stands only where today is.
-    val progress = if (end == today) d.planText(today, d.weightNow(today, health.weights(today))?.kg) else null
     edit?.let { chosen ->
         WeightEntry(chosen, all, { edit = null }) { date, kg ->
             save(d.recordWeight(date, kg))
@@ -674,47 +658,44 @@ private fun WeightReports(
         start,
         end,
         listOf(
-            ChartTrack("Weight", readings, c.primary, average = average, summary = summary),
+            ChartTrack("Weight", readings, c.primary, average = average),
         ),
         { it.f() + " kg" },
         "Log a weight or connect a scale through Health Connect.",
         reference = if (plan.isEmpty()) null else ChartGuide("Plan", plan),
         scaleFromZero = false,
         monthLabels = monthLabels,
-        subtitle = progress,
         switches = switches,
         loading = HealthMetric.WEIGHT in timeline.pending,
+        card = false,
     )
-    question()
     val latest = readings.lastOrNull()
-    Panel {
-        Liner {
-            Column(Modifier.weight(1f)) {
-                Text("Latest in this period", style = MaterialTheme.typography.labelMedium)
-                Text(
-                    latest?.let { it.value.f() + " kg" } ?: "—",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                latest?.let { Hint(listOfNotNull(it.day.shown(), it.source).joinToString(" · ")) }
-            }
-            TextAction({ edit = minOf(anchor.coerceIn(start, end), LocalDate.now()) }, edge = Edge.END) {
-                Text("Log weight")
-            }
+    Liner {
+        Column(Modifier.weight(1f)) {
+            Text("Latest in this period", style = MaterialTheme.typography.labelMedium)
+            Text(
+                latest?.let { it.value.f() + " kg" } ?: "—",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            latest?.let { Hint(listOfNotNull(it.day.shown(), it.source).joinToString(" · ")) }
         }
-        if (readings.isNotEmpty()) {
-            TextAction({ expanded = !expanded }) { Text(if (expanded) "Hide weigh-ins" else "Show weigh-ins") }
-            if (expanded)
-                readings.asReversed().forEach { point ->
-                    Liner {
-                        Column(Modifier.weight(1f)) {
-                            NameAndValue(point.day.shown(), point.value.f() + " kg")
-                            point.source?.let { Hint(it) }
-                        }
-                        TextAction({ edit = point.day }, edge = Edge.END) { Text("Edit") }
+        TextAction({ edit = minOf(anchor.coerceIn(start, end), LocalDate.now()) }, edge = Edge.END) {
+            Text("Log weight")
+        }
+    }
+    if (readings.isNotEmpty()) {
+        TextAction({ expanded = !expanded }) { Text(if (expanded) "Hide weigh-ins" else "Show weigh-ins") }
+        if (expanded)
+            readings.asReversed().forEach { point ->
+                Liner {
+                    Column(Modifier.weight(1f)) {
+                        NameAndValue(point.day.shown(), point.value.f() + " kg")
+                        point.source?.let { Hint(it) }
                     }
+                    TextAction({ edit = point.day }, edge = Edge.END) { Text("Edit") }
                 }
-        }
+            }
     }
 }
 
@@ -733,17 +714,14 @@ private fun WeightEntry(
     val weight = text.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 && it <= 1000 }
     var calendar by remember { mutableStateOf(false) }
     BackHandler(!calendar, close)
-    Panel {
-        Heading("Log weight")
-        TextAction({ calendar = true }) { Text(day.named()) }
-        val field = remember { FocusRequester() }
-        Input("Weight (kg)", text, true, Modifier.fillMaxWidth().focusRequester(field), enter = Enter.CLOSE) {
-            text = it
-        }
-        StartTyping(field)
-        Action("Save weight", weight != null) { save(day, weight!!) }
-        TextAction(close) { Text("Cancel") }
+    TextAction({ calendar = true }) { Text(day.named()) }
+    val field = remember { FocusRequester() }
+    Input("Weight (kg)", text, true, Modifier.fillMaxWidth().focusRequester(field), enter = Enter.CLOSE) {
+        text = it
     }
+    StartTyping(field)
+    Action("Save weight", weight != null) { save(day, weight!!) }
+    TextAction(close) { Text("Cancel") }
     if (calendar) DayCalendar(day, LocalDate.now(), { calendar = false }) { day = it }
 }
 
@@ -766,6 +744,7 @@ private fun HealthReports(
     switches: ChartSwitches,
     weightEdit: MutableState<LocalDate?>,
     save: (Diary) -> Unit,
+    place: ReportPlace,
     weightQuestion: @Composable () -> Unit,
 ) {
     val from = start.minusDays(6)
@@ -818,49 +797,104 @@ private fun HealthReports(
     }
     val steps = values(HealthMetric.STEPS)
     fun plan(day: LocalDate) = d.planFor(if (monthly) minOf(day.plusMonths(1).minusDays(1), today) else day)
-    ReportChart(
-        "Steps", start, end,
-        listOf(ChartTrack("Steps", if (monthly) monthlyHealthAverage(steps.filter { it.day < today }) else steps,
-            MaterialTheme.colorScheme.primary, bars = true, average = average(HealthMetric.STEPS),
-            summary = summary(HealthMetric.STEPS))),
-        HealthMetric.STEPS::display, timeline.missing(HealthMetric.STEPS),
-        monthLabels = monthLabels, monthlyValues = monthly,
-        subtitle = if (monthly) "Daily average by month" else null,
-        switches = switches,
-        target = { plan(it).steps },
-        loading = HealthMetric.STEPS in timeline.pending,
-    )
-    ReportChart(
-        "Calories burned", start, end,
-        listOf(
-            ChartTrack("Total", displayedTotal, BurnPassiveColor, bars = true, average = average(HealthMetric.TOTAL),
-                summary = summary(HealthMetric.TOTAL)),
-            ChartTrack("Active", displayedActive, BurnActiveColor, bars = true,
-                average = average(HealthMetric.ACTIVE),
-                summary = summary(HealthMetric.ACTIVE)),
-        ),
-        HealthMetric.TOTAL::display,
-        timeline.missing(HealthMetric.TOTAL),
-        monthLabels = monthLabels,
-        monthlyValues = monthly,
-        overlayBars = true,
-        subtitle = if (monthly) "Daily average by month" else null,
-        switches = switches,
-        loading = HealthMetric.TOTAL in timeline.pending || HealthMetric.ACTIVE in timeline.pending,
-    )
     val sleep = values(HealthMetric.SLEEP)
-    ReportChart(
-        "Sleep", start, end,
-        listOf(ChartTrack("Sleep", if (monthly) monthlyHealthAverage(sleep) else sleep,
-            MaterialTheme.colorScheme.tertiary, bars = true, average = average(HealthMetric.SLEEP),
-            summary = summary(HealthMetric.SLEEP, HealthMetric.SLEEP::display))),
-        HealthMetric.SLEEP::display, timeline.missing(HealthMetric.SLEEP),
-        monthLabels = monthLabels, monthlyValues = monthly,
-        subtitle = if (monthly) "Average sleep by month" else "By the day you woke up",
-        switches = switches,
-        target = { plan(it).sleep },
-        loading = HealthMetric.SLEEP in timeline.pending,
+    val single = kind == AverageKind.NONE
+    fun line(
+        name: String,
+        metric: HealthMetric,
+        below: String,
+        show: (Double) -> String = metric::display,
+        size: ((Double) -> String)? = null,
+    ): ReportLine {
+        val sum = summary(metric, size)
+        val value = sum?.average ?: finished(metric).lastOrNull { it.day >= start }?.value
+        // Before the first day is over, today's reading is all there is.
+        val soFar = if (value == null) values(metric).lastOrNull()?.value else null
+        return ReportLine(
+            name,
+            (value ?: soFar)?.let(show) ?: "—",
+            if (value == null && soFar == null) timeline.missing(metric) else if (soFar != null && !single) "So far today" else below,
+            sum?.short(),
+        )
+    }
+    val goals = d.planFor(minOf(end, today))
+    val moved = if (single) active.lastOrNull()?.value else summary(HealthMetric.ACTIVE)?.average ?: completedActive.lastOrNull()?.value
+    // Today the weight is that of the last days, beside how far the plan is.
+    val weighed = if (end == today && !single) d.weightNow(today, health.weights(today)) else null
+    val lines = listOf(
+        line("Steps", HealthMetric.STEPS, goals.steps?.let { "Goal " + whole(it) } ?: "No goal"),
+        line("Calories burned", HealthMetric.TOTAL, moved?.let { kcalText(it) + " active" } ?: "Rest and activity"),
+        line("Sleep", HealthMetric.SLEEP, goals.sleep?.let { "Goal " + HealthMetric.SLEEP.display(it) } ?: "No goal",
+            size = HealthMetric.SLEEP::display),
+        if (weighed == null) line(WEIGHT_LINE, HealthMetric.WEIGHT, d.weightGoal?.let { "Goal " + kgText(it.target) } ?: "No goal", ::kgText, ::kgText)
+        else ReportLine(
+            WEIGHT_LINE,
+            kgText(weighed.kg),
+            d.planText(today, weighed.kg)
+                ?: if (weighed.day > today.minusDays(7)) "Average of the last 7 days" else "Last weighed on " + weighed.day.shown(),
+            null,
+        ),
     )
-    WeightReports(d, start, end, today, anchor, health, timeline, monthLabels, period, switches,
-        summary(HealthMetric.WEIGHT) { it.f() + " kg" }, weightEdit, save, weightQuestion)
+    Panel(Modifier.semantics { testTag = "Readings" }) {
+        Column {
+            Heading(if (single) "Readings" else "Daily average")
+            if (single) { if (end == today) Hint("So far today") }
+            else if (lines.any { it.change != null }) Hint("Next to the period before")
+        }
+        ReportLines(
+            lines,
+            place.open[0].value,
+            {
+                // A weight that is being typed closes with its line.
+                if (it == WEIGHT_LINE) weightEdit.value = null
+                place.toggle(it)
+            },
+        ) {
+            when (it) {
+                0 -> ReportChart(
+                    "Steps", start, end,
+                    listOf(ChartTrack("Steps", if (monthly) monthlyHealthAverage(steps.filter { it.day < today }) else steps,
+                        MaterialTheme.colorScheme.primary, bars = true, average = average(HealthMetric.STEPS))),
+                    HealthMetric.STEPS::display, timeline.missing(HealthMetric.STEPS),
+                    monthLabels = monthLabels, monthlyValues = monthly,
+                    subtitle = if (monthly) "Daily average by month" else null,
+                    switches = switches,
+                    target = { plan(it).steps },
+                    loading = HealthMetric.STEPS in timeline.pending,
+                    card = false,
+                )
+                1 -> ReportChart(
+                    "Calories burned", start, end,
+                    listOf(
+                        ChartTrack("Total", displayedTotal, BurnPassiveColor, bars = true, average = average(HealthMetric.TOTAL)),
+                        ChartTrack("Active", displayedActive, BurnActiveColor, bars = true,
+                            average = average(HealthMetric.ACTIVE)),
+                    ),
+                    HealthMetric.TOTAL::display,
+                    timeline.missing(HealthMetric.TOTAL),
+                    monthLabels = monthLabels,
+                    monthlyValues = monthly,
+                    overlayBars = true,
+                    subtitle = if (monthly) "Daily average by month" else null,
+                    switches = switches,
+                    loading = HealthMetric.TOTAL in timeline.pending || HealthMetric.ACTIVE in timeline.pending,
+                    card = false,
+                )
+                2 -> ReportChart(
+                    "Sleep", start, end,
+                    listOf(ChartTrack("Sleep", if (monthly) monthlyHealthAverage(sleep) else sleep,
+                        MaterialTheme.colorScheme.tertiary, bars = true, average = average(HealthMetric.SLEEP))),
+                    HealthMetric.SLEEP::display, timeline.missing(HealthMetric.SLEEP),
+                    monthLabels = monthLabels, monthlyValues = monthly,
+                    subtitle = if (monthly) "Average sleep by month" else "By the day you woke up",
+                    switches = switches,
+                    target = { plan(it).sleep },
+                    loading = HealthMetric.SLEEP in timeline.pending,
+                    card = false,
+                )
+                else -> WeightReports(d, start, end, today, anchor, timeline, monthLabels, period, switches, weightEdit, save)
+            }
+        }
+    }
+    weightQuestion()
 }
