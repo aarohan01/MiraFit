@@ -831,7 +831,7 @@ private fun HealthReports(
             WEIGHT_LINE,
             kgText(weighed.kg),
             d.planText(today, weighed.kg)
-                ?: if (weighed.day > today.minusDays(7)) "Average of the last 7 days" else "Last weighed on " + weighed.day.shown(),
+                ?: if (weighed.last > today.minusDays(7)) "Average of the last 7 days" else "Last weighed on " + weighed.last.shown(),
             null,
         ),
     )
