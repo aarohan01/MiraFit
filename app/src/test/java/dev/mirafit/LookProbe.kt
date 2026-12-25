@@ -150,13 +150,13 @@ class LookProbe {
         val c = ui.activity.applicationContext
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { LocalDb.open(c).snapshots().save(Snapshot(json = encode(sample()))) }
         if (original) { fresh(theme); screens("$name-first"); return }
-        val corners = listOf("og" to Triple(8, 12, 5))
-        for ((look, size) in corners) for (extra in listOf("", "l", "c", "lc")) {
-            corners("ControlShape", size.first, first); corners("CardShape", size.second); corners("BottomSheetShape", size.second); corners("BarShape", size.third)
+        // Every button size with every card size. "r" is 8 dp with rounder small squares, as in 0.6.12.
+        for (button in listOf("3", "6", "8", "r")) for (card in listOf(6, 8, 10, 12, 14)) for (extra in listOf("", "l", "c", "lc")) {
+            if (button == "r") corners("ControlShape", 8, first) else corners("ControlShape", button.toInt())
+            corners("CardShape", card); corners("BottomSheetShape", card)
+            corners("BarShape", if (button == "3") 2 else if (button == "r") 5 else 3)
             colors(theme, "l" in extra, "c" in extra)
-            val started = System.currentTimeMillis()
-            step("$name-$look-$extra") { fresh(theme); screens("$name-$look" + if (extra.isEmpty()) "" else "-$extra") }
-            println("PROBE| $name-$look-$extra took ${System.currentTimeMillis() - started} ms")
+            step("$name-$button-$card-$extra") { fresh(theme); screens("$name-$button-$card" + if (extra.isEmpty()) "" else "-$extra") }
         }
         corners("ControlShape", 3); corners("CardShape", 6); corners("BottomSheetShape", 6); corners("BarShape", 2)
         colors(theme, false, false)
