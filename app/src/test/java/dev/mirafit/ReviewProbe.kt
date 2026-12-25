@@ -213,7 +213,9 @@ class ReviewProbe : ReviewBase() {
         fun line(s: String) { ui.onAllNodes(hasText(s) and hasClickAction()).onFirst().performScrollTo().performClick(); ui.waitForIdle() }
         fun save(s: String = "Save") { ui.onNodeWithText(s).performClick(); ui.waitForIdle() }
         step("unit-new") {
-            load(sample(2), theme); tab("Kitchen"); icon("Add to Kitchen"); tap("New ingredient"); snap("$prefix-unit-01-new"); targets("New ingredient")
+            // An apple has sizes with names, which all follow its weight.
+            val apple = Food("sizes", "Apple.", Nutrition(52.0, .3, 13.8, .2, 2.4), mapOf("g" to 100.0, "medium apple" to 100 / 182.0, "large apple" to 100 / 223.0), note = "Package label").withPortions()
+            load(sample(2).let { it.copy(foods = it.foods + apple).validate() }, theme); tab("Kitchen"); icon("Add to Kitchen"); tap("New ingredient"); snap("$prefix-unit-01-new"); targets("New ingredient")
             field("Ingredient name").performTextInput("Greek yogurt"); field("Calories (kcal)").performTextInput("60"); save(); snap("$prefix-unit-02-missing")
             for ((k, v) in listOf("Protein (g)" to "10", "Carbs (g)" to "4", "Fat (g)" to "0.4")) field(k).performTextInput(v)
             save(); snap("$prefix-unit-03-saved"); targets("Units")
@@ -228,8 +230,9 @@ class ReviewProbe : ReviewBase() {
             save("Save ingredient"); waitFor("Ingredient saved"); tap("Greek Yogurt. Acme."); snap("$prefix-unit-13-food"); line("1 cup"); snap("$prefix-unit-14-food-cup")
             tap("Edit"); snap("$prefix-unit-15-edit"); back(); back()
         }
-        step("unit-egg") {
-            ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Egg.")); tap("Egg."); snap("$prefix-unit-16-egg"); tap("Edit"); snap("$prefix-unit-17-egg-edit"); line("100 g"); snap("$prefix-unit-18-egg-weight"); back()
+        step("unit-apple") {
+            ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Apple.")); tap("Apple.")
+            snap("$prefix-unit-16-apple"); tap("Edit"); snap("$prefix-unit-17-apple-edit"); line("1 large apple"); snap("$prefix-unit-18-apple-size"); back()
         }
         step("unit-scan") {
             icon("Add to Kitchen"); tap("Scan nutrition label"); snap("$prefix-unit-19-scan"); tap("Paste label text")

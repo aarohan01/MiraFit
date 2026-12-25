@@ -170,7 +170,7 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
         get() = saved?.takeIf { content == savedContent }
 
     val label: String
-        get() = (if (amount.positive()) wheelNumber(amount) else "…") + " " + unit.ifEmpty { "unit" }.let(::displayUnit)
+        get() = (if (amount.positive()) wheelNumber(amount) else "…") + " " + if (unit.isEmpty()) "unit" else displayUnit(unit)
 
     internal fun fill(n: Nutrition?) {
         exact = values(n)

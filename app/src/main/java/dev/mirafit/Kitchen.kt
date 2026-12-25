@@ -295,13 +295,15 @@ fun FoodEditor(
                 },
             )
         }
+        /** Shows what was saved, without the keyboard over it. */
+        fun stopTyping() {
+            keyboard?.hide()
+            focus.clearFocus()
+        }
         fun saveUnit() {
             val problem = forms.keep()
             asked = problem?.let(::Ask)
-            if (problem != null) return
-            // The list shows the saved unit, without the keyboard over it.
-            keyboard?.hide()
-            focus.clearFocus()
+            if (problem == null) stopTyping()
         }
         fun saveIngredient() {
             val open = forms.waiting
@@ -322,6 +324,7 @@ fun FoodEditor(
             val old =
                 if (replace) null
                 else existing.firstOrNull { !it.deleted && !it.recipe && tokens(it.name) == tokens(f.name) }
+            stopTyping()
             if (old != null) duplicate = old else submit(f)
         }
 
