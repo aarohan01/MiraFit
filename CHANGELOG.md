@@ -12,7 +12,7 @@
 - Add **Weight goal** to Goals. The target weight, the date, and the deficit follow each other, for losing, keeping, or gaining weight. A pace above 0.9 kg a week, or less than 1,200 kcal to eat, gets a warning.
 - Let fat, carbs, and fiber follow the calories. Protein stays as typed. The switch **Macros follow the calories** turns this off.
 - Add goals for steps and sleep, right below the calories in Goals and named on its line in Settings. Goals shows how far both are today, and Reports draws the goals in their graphs. Activity in the Diary names them behind the readings, smaller and lighter, as in "5,200 / 10,000".
-- Open a meal in the Diary with a tap, also when it is empty. **Repeat yesterday's breakfast** can now be reached before anything is logged. Only the plus button opens Add food.
+- Open a meal in the Diary with a tap, also when it is empty. **Repeat yesterday's breakfast** can now be reached before anything is logged. Only the plus button opens Add food. The arrow on the meals is gone.
 - Add **Record fast** below the meals of a day without food. The day then counts as 0 kcal eaten in averages, in Reports, and on Progress, where an empty day is left out. **Undo** takes it back, and food logged on that day ends the fast.
 - Add **Progress** to Goals. It shows the weight beside the plan, and a calendar of the days that met the goal for calories, steps, or sleep. A day with food missing can be left out there.
 - Ask on Progress for a correction when four weeks of weights don't agree with the meals and the burned calories. Nothing changes without an answer.
