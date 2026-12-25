@@ -647,7 +647,11 @@ internal fun FoodUnits(
                 change(f.withoutServing(own))
                 notice.show(UnitAmount(own.unit, own.amount).label + " removed") { undo(own) }
             }),
-        note = if (kept) "A meal or a recipe uses this unit, so it can’t be removed." else null,
+        note =
+            if (own == null || !kept) null
+            else if (forms.sheet?.let { sameKind(it.unit, own.unit) } == true)
+                "A meal or a recipe uses this unit, so it can’t be removed."
+            else "Meals and recipes that use " + displayUnit(own.unit) + " keep it with its old numbers.",
     )
 }
 
