@@ -16,12 +16,20 @@ import kotlin.math.*
 
 val preferences = listOf("Light", "Dark", "Follow phone")
 
-/** Buttons, fields, chips, and pictures use 3 dp corners. Cards and dialogs use 6 dp. */
-val ControlShape = RoundedCornerShape(3.dp)
-val CardShape = RoundedCornerShape(6.dp)
+/** Buttons, fields, chips, and pictures: 3 dp, or what Settings says. */
+val ControlShape
+    get() = corners.control
+
+/** Cards and dialogs: 6 dp, or what Settings says. */
+val CardShape
+    get() = corners.card
 
 /** A card that rises from the bottom of the screen. */
-val BottomSheetShape = CardShape.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))
+val BottomSheetShape
+    get() = corners.sheet
+
+/** The main plus button stays this round, whatever Settings says. */
+val PlusShape = RoundedCornerShape(12.dp)
 
 /** Progress lines and underlines, with the same corners as the bars in Reports. */
 val BarShape = RoundedCornerShape(2.dp)
@@ -176,6 +184,10 @@ fun intakeShade(state: Intake, dark: Boolean, bar: Boolean): Color {
     }
 }
 
+/** What is still empty of a bar in this [color]. */
+internal fun intakeTrack(color: Color, onSurface: Color): Color =
+    if (color == Color(0xFFEB6000)) Color(0xFFF4F4F4) else onSurface.copy(alpha = .105f)
+
 @Composable
 fun IntakeLine(
     value: Double?,
@@ -188,9 +200,7 @@ fun IntakeLine(
     val fill = smoothProgress(fraction)
     val state = level(value ?: 0.0, goal, minimum)
     val color = intakeColor(state, bar = true)
-    val track =
-        if (color == Color(0xFFEB6000)) Color(0xFFF4F4F4)
-        else MaterialTheme.colorScheme.onSurface.copy(alpha = .105f)
+    val track = intakeTrack(color, MaterialTheme.colorScheme.onSurface)
     val description =
         when {
             value == null -> "Unknown"
@@ -251,45 +261,70 @@ fun Measure(
     }
 }
 
+/**
+ * What was eaten on a day beside its goals. A tap on the daily goal opens and closes [sum], which says how it comes
+ * about. Without [toggle] there is nothing to say.
+ */
 @Composable
-fun Overview(d: Diary, foods: List<Nutrition>) {
+fun Overview(
+    d: Diary,
+    foods: List<Nutrition>,
+    open: Boolean = false,
+    toggle: (() -> Unit)? = null,
+    sum: @Composable () -> Unit = {},
+) {
     val n = foods.total()
     val left = d.goal - n.kcal
     val state = level(n.kcal, d.goal)
     val tint = intakeColor(state)
     Panel {
-        // Both names share a line, and so do both amounts.
-        Column {
-            Liner {
-                Box(Modifier.weight(1f)) {
-                    Hint(if (left < 0) "Calories over goal" else "Calories remaining")
+        Box {
+            // Both names share a line, and so do both amounts.
+            Column {
+                Liner {
+                    Box(Modifier.weight(1f)) {
+                        Hint(if (left < 0) "Calories over goal" else "Calories remaining")
+                    }
+                    Hint("Daily goal")
                 }
-                Hint("Daily goal")
-            }
-            Row(Modifier.fillMaxWidth()) {
-                Row(Modifier.weight(1f).alignByBaseline()) {
+                Row(Modifier.fillMaxWidth()) {
+                    Row(Modifier.weight(1f).alignByBaseline()) {
+                        Text(
+                            whole(abs(left)),
+                            Modifier.alignByBaseline(),
+                            fontSize = 36.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-1.2).sp,
+                            lineHeight = 41.sp,
+                        )
+                        Text(
+                            " kcal",
+                            Modifier.alignByBaseline(),
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
-                        whole(abs(left)),
+                        kcalText(d.goal),
                         Modifier.alignByBaseline(),
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-1.2).sp,
-                        lineHeight = 41.sp,
-                    )
-                    Text(
-                        " kcal",
-                        Modifier.alignByBaseline(),
-                        fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
-                Text(
-                    kcalText(d.goal),
-                    Modifier.alignByBaseline(),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
             }
+            // The goal and its name are one place to tap, over both lines. Nothing on the card points to it.
+            if (toggle != null)
+                Row(Modifier.matchParentSize(), horizontalArrangement = Arrangement.End) {
+                    Box(
+                        Modifier.fillMaxWidth(.45f)
+                            .fillMaxHeight()
+                            .clickable(null, null, role = Role.Button, onClick = toggle)
+                            .semantics {
+                                contentDescription = "How the daily goal adds up"
+                                stateDescription = if (open) "Open" else "Closed"
+                            }
+                    )
+                }
         }
         IntakeLine(n.kcal, d.goal, "Calories", large = true)
         Liner {
@@ -302,6 +337,7 @@ fun Overview(d: Diary, foods: List<Nutrition>) {
             )
             Hint("${(n.kcal/d.goal*100).roundToInt()}%")
         }
+        if (open && toggle != null) sum()
         HorizontalDivider(
             Modifier.padding(vertical = 3.dp),
             color = MaterialTheme.colorScheme.outlineVariant,

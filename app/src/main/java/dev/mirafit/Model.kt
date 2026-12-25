@@ -255,6 +255,15 @@ data class Diary(
     val reportDates: String? = null,
     // What was deleted, oldest first. Absent while there is nothing, and on older diaries.
     val trash: List<Trashed>? = null,
+    // The goals of each time, oldest first. Without them [goal] holds for every day.
+    val plans: List<GoalPlan>? = null,
+    val weightGoal: WeightGoal? = null,
+    // Carbs, fat, and fiber follow the calorie goal of the day.
+    val macrosFollow: Boolean? = null,
+    // The day of the last answer to what the weight says about the burned calories.
+    val weightAnswer: String? = null,
+    // Days without food on purpose. See [fastedDays].
+    val fasts: Set<String>? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget
@@ -383,6 +392,11 @@ data class Diary(
         validateHealthHistory(health)
         complete.forEach { LocalDate.parse(it) }
         excludedReportDays.orEmpty().forEach { LocalDate.parse(it) }
+        plans.orEmpty().forEach { it.check() }
+        require(plans.orEmpty().zipWithNext().all { (a, b) -> a.from < b.from }) { "Check the goals" }
+        weightGoal?.check()
+        weightAnswer?.let { LocalDate.parse(it) }
+        fasts.orEmpty().forEach { LocalDate.parse(it) }
         return this
     }
 }
@@ -438,7 +452,7 @@ internal fun Diary.includedReportDay(day: String, today: String): Boolean =
     day < today && day !in excludedReportDays.orEmpty()
 
 internal fun Diary.reportableDays(today: LocalDate): Set<String> =
-    log.map { it.date }.filterTo(sortedSetOf()) { includedReportDay(it, today.toString()) }
+    (log.map { it.date } + fastedDays()).filterTo(sortedSetOf()) { includedReportDay(it, today.toString()) }
 
 internal fun Diary.includeDayInReports(day: String, include: Boolean): Diary {
     val excluded = excludedReportDays.orEmpty()
@@ -454,13 +468,16 @@ class Report(
 ) {
     val entries = d.log.filter { it.date in start.toString()..end.toString() }
     val totals = entries.map { it.n }.total()
-    val days = entries.groupBy { it.date }.mapValues { it.value.map { e -> e.n }.total() }
+    val fasted = d.fastedDays().filterTo(sortedSetOf()) { it in start.toString()..end.toString() }
+    val days =
+        entries.groupBy { it.date }.mapValues { it.value.map { e -> e.n }.total() } +
+            fasted.associateWith { Nutrition(fiber = 0.0) }
     val includedDays = days.keys.filter { d.includedReportDay(it, today.toString()) }
     val average =
         if (includedDays.isEmpty()) null
         else includedDays.map(days::getValue).total() * (1.0 / includedDays.size)
 
-    private val foods = entries.groupBy({ it.date }, { it.n })
+    private val foods = entries.groupBy({ it.date }, { it.n }) + fasted.associateWith { emptyList() }
     private val known = Nutrient.entries.associateWith { x -> foods.mapValues { it.value.known(x) } }
 
     /** The amount the day's foods state. One food without it does not hide the others. */

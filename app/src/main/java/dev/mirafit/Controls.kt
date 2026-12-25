@@ -61,7 +61,7 @@ fun Modifier.overhang(edge: Edge, inset: Dp, height: Dp = 0.dp): Modifier =
         }
     }
 
-private val textActionPadding = 12.dp
+internal val textActionPadding = 12.dp
 
 /**
  * A choice in plain words, without a box. The words line up with the text at [edge]. Without an
@@ -123,14 +123,14 @@ fun StepIcon(
 
 /**
  * Keeps a list or page that comes back at the end where it was left. Its first frame is still as tall as the page
- * before it, which has no tabs, and that pulls the end up by the height of the tabs.
+ * before it, which has no tabs, and that pulls the end up by the height of the tabs, or to the top when all of it fits.
  */
 @Composable
 fun KeepPlace(scroll: ScrollState) {
     val left = remember(scroll) { scroll.value }
     LaunchedEffect(scroll) {
         withFrameNanos {}
-        if (scroll.value in 1 until left) scroll.dispatchRawDelta((left - scroll.value).toFloat())
+        if (scroll.value < left) scroll.dispatchRawDelta((left - scroll.value).toFloat())
     }
 }
 

@@ -25,6 +25,8 @@ import kotlinx.coroutines.*
 
 /** The pages behind the lines of Settings. The names are their titles too. */
 internal const val GOALS = "Goals"
+internal const val PLAN = "Weight goal"
+internal const val PROGRESS = "Progress"
 internal const val MEALS = "Meals"
 internal const val HEALTH = "Health"
 internal const val APPEARANCE = "Appearance"
@@ -144,7 +146,7 @@ internal fun Settings(
     GroupTitle("Tracking")
     ListCard(inset = BesideIcon) {
         add {
-            SettingRow(GOALS, kcalText(d.goal) + ", " + grams(d.protein) + " protein", R.drawable.ic_target) {
+            SettingRow(GOALS, d.goalsText(today), R.drawable.ic_target) {
                 open(GOALS)
             }
         }
@@ -273,6 +275,7 @@ private fun NewMeal(d: Diary, add: (String) -> Unit) {
 @Composable
 internal fun AppearancePage() {
     Panel { ThemeGrid() }
+    Panel { CornerSettings() }
     Panel { MotionSettings() }
 }
 

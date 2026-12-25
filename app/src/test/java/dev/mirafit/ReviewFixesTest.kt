@@ -39,7 +39,7 @@ class ReviewFixesTest {
             .quick(day.plusDays(1), 1, "Biscuit", 60.0, null)
         val report = Report(d, day, day.plusDays(1), today)
         assertEquals(mapOf(day.toString() to 6.3), report.completeDays(Nutrient.PROTEIN))
-        val average = averageRows(report, null)
+        val average = averageRows(report, null, GoalDays(d, NO_HEALTH, today.atStartOfDay(java.time.ZoneId.of("UTC"))))
         assertEquals("147 kcal", average[0].amount)
         assertEquals("6.3 g", average[1].amount)
         assertEquals(12.6, report.known(day.plusDays(1).toString(), Nutrient.PROTEIN)!!.amount, 1e-9)

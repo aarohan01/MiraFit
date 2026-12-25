@@ -170,16 +170,22 @@ private val driveAuth
             .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.file")))
             .build()
 
+/** What goes wrong at Google in [block] is told in words that Settings can show. */
+private inline fun <T> google(block: () -> T): T =
+    try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        throw GoogleTrouble(googleProblem(e))
+    }
+
 private class Drive(c: Context) : BackupStore {
-    val token =
-        checkNotNull(
-            Tasks.await(
-                    Identity.getAuthorizationClient(c).authorize(driveAuth),
-                    45,
-                    TimeUnit.SECONDS,
-                )
-                .accessToken
-        )
+    // Without a token Google wants to ask again, which only a page can do.
+    val token = google {
+        Tasks.await(Identity.getAuthorizationClient(c).authorize(driveAuth), 45, TimeUnit.SECONDS).accessToken
+            ?: throw GoogleTrouble(SIGN_IN_AGAIN)
+    }
 
     fun call(
         path: String,
@@ -187,7 +193,7 @@ private class Drive(c: Context) : BackupStore {
         mime: String = "application/json",
         limit: Int = 65536,
         patch: Boolean = false,
-    ): ByteArray {
+    ): ByteArray = google {
         val h = URL("https://www.googleapis.com/" + path).openConnection() as HttpURLConnection
         try {
             h.instanceFollowRedirects = false
@@ -200,8 +206,8 @@ private class Drive(c: Context) : BackupStore {
                 h.doOutput = true
                 h.outputStream.use { it.write(data) }
             }
-            check(h.responseCode in 200..299)
-            return h.inputStream.use { it.readNBytes(limit) }
+            h.refuseUnlessGood()
+            h.inputStream.use { it.readNBytes(limit) }
         } finally {
             h.disconnect()
         }
@@ -284,6 +290,7 @@ class DiaryWorker(val c: Context, params: WorkerParameters) : CoroutineWorker(c,
                             .putString("hash", hash)
                             .putString("last", time.toString().replace('T', ' '))
                             .putString("status", "Verified")
+                            .remove("reason")
                             .commit()
                     )
                     val keep = retained(history)
@@ -305,13 +312,7 @@ class DiaryWorker(val c: Context, params: WorkerParameters) : CoroutineWorker(c,
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    prefs
-                        .edit()
-                        .putString(
-                            "status",
-                            "$BACKUP_FAILED · check storage, Google access or re-enable backups. Earlier copies kept.",
-                        )
-                        .apply()
+                    prefs.edit().putString("status", BACKUP_FAILED).putString("reason", (e as? GoogleTrouble)?.message).apply()
                     if (runAttemptCount < 3) Result.retry() else Result.failure()
                 }
             }
@@ -325,6 +326,8 @@ internal data class AutoBackup(
     val drive: Boolean,
     val failed: Boolean = false,
     val waiting: Boolean = false,
+    /** Why the last one failed, when Google said so. */
+    val reason: String? = null,
     /** Copies that are old enough to go could not be removed. */
     val leftovers: Boolean = false,
     val last: LocalDateTime? = null,
@@ -339,6 +342,7 @@ internal fun autoBackup(c: Context): AutoBackup? {
         place = if (dest == "drive") "Google Drive" else folderName(Uri.parse(dest)),
         drive = dest == "drive",
         failed = status.startsWith(BACKUP_FAILED),
+        reason = p.getString("reason", null),
         waiting = status.startsWith("Waiting"),
         leftovers = "older copies" in status,
         last = p.getString("last", null)?.let {
@@ -361,6 +365,8 @@ internal class AutoSetup(private val c: Context, private val scope: CoroutineSco
     private val changed =
         SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> now = autoBackup(c) }
     private var pass: String? = null
+    /** What waits for Google's yes. */
+    private var allowed: () -> Unit = { start("drive") }
     var askForFolder: () -> Unit = {}
     var askGoogle: (IntentSenderRequest) -> Unit = {}
 
@@ -395,28 +401,35 @@ internal class AutoSetup(private val c: Context, private val scope: CoroutineSco
 
     fun useDrive(pass: String?) {
         this.pass = pass
+        askGoogleFirst { start("drive") }
+    }
+
+    private fun askGoogleFirst(then: () -> Unit) {
         problem = ""
+        allowed = then
         Identity.getAuthorizationClient(c)
             .authorize(driveAuth)
             .addOnSuccessListener {
                 if (it.hasResolution()) askGoogle(IntentSenderRequest.Builder(it.pendingIntent!!).build())
-                else if (it.accessToken != null) start("drive")
-                else problem = NO_DRIVE
+                else if (it.accessToken != null) then()
+                else problem = NO_ACCESS
             }
-            .addOnFailureListener { problem = NO_DRIVE }
+            .addOnFailureListener { problem = googleProblem(it) }
     }
 
+    /** [answer] is null when the page of Google was closed. */
     fun googleAnswered(answer: Intent?) {
-        val token =
-            runCatching {
-                Identity.getAuthorizationClient(c).getAuthorizationResultFromIntent(answer).accessToken
-            }.getOrNull()
-        if (token != null) start("drive") else problem = "MiraFit did not get access to Google Drive."
+        googleAnswer(c, answer).onSuccess { allowed() }.onFailure { problem = googleProblem(it) }
     }
 
     fun backUpNow() {
         prefs.edit().putString("status", "Waiting").apply()
         scheduleBackup(c, true)
+    }
+
+    /** Google can want to be asked again, so a backup to Google Drive that failed goes past it first. */
+    fun tryAgain() {
+        if (now?.drive == true) askGoogleFirst(::backUpNow) else backUpNow()
     }
 
     private fun start(dest: String) = change {
@@ -469,8 +482,6 @@ internal class AutoSetup(private val c: Context, private val scope: CoroutineSco
         }
     }
 }
-
-private const val NO_DRIVE = "Google Drive can’t be used right now. Choose a folder instead, or try again later."
 
 @Composable
 internal fun rememberAutoSetup(): AutoSetup {

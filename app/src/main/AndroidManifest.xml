@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED"/>
     <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED"/>
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY"/>
+    <!-- Asked for in the settings of a widget, so that the widgets stay up to date while the app is closed. -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"/>
     <queries>
         <!-- MiraFit and MiraFit Debug show each other's version in Settings. -->
         <package android:name="dev.mirafit.colorcheck"/>
@@ -24,7 +26,7 @@
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.labels" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/scan_paths"/>
         </provider>
-        <activity android:name=".MainActivity" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="true">
+        <activity android:name=".MainActivity" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
@@ -34,6 +36,67 @@
             <intent-filter>
                 <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
+            </intent-filter>
+        </activity>
+        <!-- The widgets for the home screen. Their class names must stay, or the ones in use disappear. -->
+        <receiver android:name=".TodayWidget" android:label="@string/widget_today" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today"/>
+        </receiver>
+        <receiver android:name=".FoodsWidget" android:label="@string/widget_foods" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_foods"/>
+        </receiver>
+        <receiver android:name=".AddWidget" android:label="@string/widget_add" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_add"/>
+        </receiver>
+        <receiver android:name=".MealsWidget" android:label="@string/widget_meals" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_meals"/>
+        </receiver>
+        <receiver android:name=".MacrosWidget" android:label="@string/widget_macros" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_macros"/>
+        </receiver>
+        <receiver android:name=".ActivityWidget" android:label="@string/widget_activity" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_activity"/>
+        </receiver>
+        <receiver android:name=".WeekWidget" android:label="@string/widget_week" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_week"/>
+        </receiver>
+        <receiver android:name=".WeightWidget" android:label="@string/widget_weight" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_weight"/>
+        </receiver>
+        <receiver android:name=".WidgetTaps" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+        <!-- The home screen opens it after a long press on a widget. -->
+        <activity android:name=".WidgetSettings" android:theme="@style/OverWallpaper" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
             </intent-filter>
         </activity>
     </application>

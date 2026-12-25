@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
@@ -222,6 +223,7 @@ fun Reports(
             if (page !in 0 until pages.count) continue
             val (from, until) = pages.dates(page)
             health.load(from.minusDays(6), until, if (section == 0) trendMetrics else nutritionMetrics)
+            if (section == 1 && d.goalMoves) health.load(from.minusDays(USUAL_DAYS), until, burnMetrics)
         }
         // Custom dates have no neighbouring page, so read the days they are compared with.
         if (period == ReportPeriod.CUSTOM && section == 0)
@@ -530,6 +532,7 @@ private fun NutritionReports(
                 note = when {
                     date >= todayKey -> SO_FAR
                     date !in includedDays -> "excluded"
+                    date in report.fasted -> "fasted"
                     unknown > 0 -> itemCount(unknown) + " unknown"
                     else -> null
                 },
@@ -545,6 +548,12 @@ private fun NutritionReports(
             included(wide, nutrient).filter { it.day >= start },
             previous?.let { included(it, nutrient) },
         )
+    val burns = health.timeline(start.minusDays(USUAL_DAYS), end, if (d.goalMoves) burnMetrics else emptySet())
+    val goals = remember(d, burns, today) { GoalDays(d, burns, ZonedDateTime.now()) }
+    val months = remember(report) { report.includedDays.map(LocalDate::parse).groupBy { it.withDayOfMonth(1) } }
+    // The bar of a month is an average of its days, and so is the goal beside it.
+    fun goal(day: LocalDate, nutrient: Nutrient?): Double =
+        if (monthly) (months[day] ?: listOf(day)).map { goals.on(it)[nutrient] }.average() else goals.on(day)[nutrient]
     @Composable
     fun FoodChart(
         title: String,
@@ -557,10 +566,10 @@ private fun NutritionReports(
         listOf(ChartTrack(name, foodPoints(nutrient), c.primary, bars = true,
             average = chartAverage(kind, included(wide, nutrient), start, end), summary = summary(nutrient),
             // The same colors as the bars at the top of the Diary.
-            tint = { intakeShade(d.goalsOn(it.day).level(it.value, nutrient), dark, bar = true) })),
+            tint = { intakeShade(level(it.value, goal(it.day, nutrient), goals.on(it.day).isLeast(nutrient)), dark, bar = true) })),
         label,
         if (monthly && report.days.isNotEmpty()) "Monthly averages use completed, included days." else empty,
-        target = { d.goalsOn(it)[nutrient] },
+        target = { goal(it, nutrient) },
         monthLabels = monthLabels,
         monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
@@ -573,7 +582,7 @@ private fun NutritionReports(
         reportHealthSeries(d, timeline, HealthMetric.TOTAL, from, end)
     }
     // The numbers come first, and the graphs follow them.
-    NutritionCards(report, previous, everyBurn.associate { it.day to it.value }, sources, save, openDay)
+    NutritionCards(report, previous, goals, everyBurn.associate { it.day to it.value }, sources, save, openDay)
 
     FoodChart("Calorie intake", "Intake", "Log a meal to see daily calories.", ::kcalText)
     FoodChart("Protein", "Protein", "No protein data for these dates.", ::grams,
@@ -784,6 +793,7 @@ private fun TrendReports(
         else point.copy(markerOnly = true)
     }
     val steps = values(HealthMetric.STEPS)
+    fun plan(day: LocalDate) = d.planFor(if (monthly) minOf(day.plusMonths(1).minusDays(1), today) else day)
     ReportChart(
         "Steps", start, end,
         listOf(ChartTrack("Steps", if (monthly) monthlyHealthAverage(steps.filter { it.day < today }) else steps,
@@ -793,6 +803,7 @@ private fun TrendReports(
         monthLabels = monthLabels, monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
         switches = switches,
+        target = { plan(it).steps },
         loading = HealthMetric.STEPS in timeline.pending,
     )
     ReportChart(
@@ -823,6 +834,7 @@ private fun TrendReports(
         monthLabels = monthLabels, monthlyValues = monthly,
         subtitle = if (monthly) "Average sleep by month" else "By the day you woke up",
         switches = switches,
+        target = { plan(it).sleep },
         loading = HealthMetric.SLEEP in timeline.pending,
     )
     WeightReports(d, start, end, anchor, timeline, monthLabels, period, switches,

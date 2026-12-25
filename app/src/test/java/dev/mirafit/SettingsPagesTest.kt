@@ -9,6 +9,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.*
@@ -87,11 +88,12 @@ class SettingsTextTest {
     @Test
     fun theMacrosAreComparedWithTheCalorieGoal() {
         val d = seed().copy(goal = 1800.0, protein = 140.0, carbohydrateGoal = 175.0, fatGoal = 60.0)
-        assertEquals(listOf(560.0, 700.0, 540.0), d.macroCalories())
-        assertEquals("Protein, carbs and fat add up to 1,800 kcal.", d.macroText())
-        assertEquals("Protein, carbs and fat add up to 1,800 kcal.", d.copy(goal = 1820.0).macroText())
-        assertTrue(d.copy(goal = 1500.0).macroText().endsWith("1,800 kcal, 300 over your calorie goal."))
-        assertTrue(d.copy(goal = 2000.0).macroText().endsWith("1,800 kcal, 200 under your calorie goal."))
+        fun of(goal: Double) = d.copy(goal = goal).goalsOn(today, today.atStartOfDay(ZoneId.of("UTC")), NO_HEALTH)
+        assertEquals(listOf(560.0, 700.0, 540.0), of(1800.0).macroCalories())
+        assertEquals("Protein, carbs and fat add up to 1,800 kcal.", of(1800.0).macroText())
+        assertEquals("Protein, carbs and fat add up to 1,800 kcal.", of(1820.0).macroText())
+        assertTrue(of(1500.0).macroText().endsWith("1,800 kcal, 300 over your calorie goal."))
+        assertTrue(of(2000.0).macroText().endsWith("1,800 kcal, 200 under your calorie goal."))
     }
 
     @Test

@@ -30,31 +30,6 @@ private const val FOODS_SHOWN = 5
 /** How much of a day's bar is left of the goal, when no day is far over it. */
 private const val GOAL_PLACE = .85
 
-/** The goals of one day. Calories go by null, like everywhere in Reports. */
-internal class DayGoals(private val kcal: Double, private val nutrients: Map<Nutrient, Double>) {
-    operator fun get(nutrient: Nutrient?): Double = if (nutrient == null) kcal else nutrients.getValue(nutrient)
-
-    /** How an amount compares with its goal. It takes the colors of the Diary. */
-    fun level(amount: Double, nutrient: Nutrient?): Intake = level(amount, get(nutrient), nutrient.isMinimum)
-}
-
-/** More protein and fiber than the goal is fine. The other goals are not to be passed. */
-private val Nutrient?.isMinimum
-    get() = this == Nutrient.PROTEIN || this == Nutrient.FIBER
-
-/** The goals of [day]. Reports ask for them here and nowhere else, so that they can differ from day to day. */
-@Suppress("UNUSED_PARAMETER")
-internal fun Diary.goalsOn(day: LocalDate): DayGoals =
-    DayGoals(
-        goal,
-        mapOf(
-            Nutrient.PROTEIN to protein,
-            Nutrient.CARBS to carbTarget,
-            Nutrient.FAT to fatTarget,
-            Nutrient.FIBER to fiberTarget,
-        ),
-    )
-
 private fun amountText(amount: Double?, nutrient: Nutrient?) =
     if (nutrient == null) amount?.let(::kcalText) ?: "Unknown" else grams(amount)
 
@@ -72,7 +47,7 @@ internal data class AverageRow(
 )
 
 /** The average of every nutrient next to its goal and next to the period [before]. Without a finished day there is none. */
-internal fun averageRows(report: Report, before: Report?): List<AverageRow> {
+internal fun averageRows(report: Report, before: Report?, goals: GoalDays): List<AverageRow> {
     if (report.includedDays.isEmpty()) return emptyList()
     fun days(from: Report, nutrient: Nutrient?): Map<String, Double> =
         nutrient?.let(from::completeDays) ?: from.includedDays.associateWith { from.days.getValue(it).kcal }
@@ -85,7 +60,7 @@ internal fun averageRows(report: Report, before: Report?): List<AverageRow> {
             if (average == null || earlier == null || days.size < 2 || earlier.size < 2 || earlier.size * 2 < days.size) null
             else average - earlier.average()
         val size = difference?.let { if (nutrient == null) whole(abs(it)) else grams(abs(it)) }
-        val goal = report.includedDays.map { report.d.goalsOn(LocalDate.parse(it))[nutrient] }.average()
+        val goal = report.includedDays.map { goals.on(LocalDate.parse(it))[nutrient] }.average()
         AverageRow(
             nutrient.listName,
             amountText(average, nutrient),
@@ -136,7 +111,7 @@ internal fun Report.sources(nutrient: Nutrient?, foods: Boolean): List<Source> {
 
 /** How a day went against its calorie goal. */
 internal fun dayText(kcal: Double, goals: DayGoals, today: Boolean, counts: Boolean): String {
-    val over = kcal - goals[null]
+    val over = kcal - goals.kcal
     return when {
         today -> "So far"
         !counts -> "Not counted"
@@ -158,15 +133,16 @@ internal class SourceChoice {
 internal fun NutritionCards(
     report: Report,
     before: Report?,
+    goals: GoalDays,
     burned: Map<LocalDate, Double>,
     choice: SourceChoice,
     save: (Diary) -> Unit,
     openDay: (LocalDate) -> Unit,
 ) {
-    AverageCard(report, before)
-    if (report.entries.isEmpty()) return
-    SourcesCard(report, choice)
-    if (report.start != report.end) DaysCard(report, burned, save, openDay)
+    AverageCard(report, before, goals)
+    if (report.days.isEmpty()) return
+    if (report.entries.isNotEmpty()) SourcesCard(report, choice)
+    if (report.start != report.end) DaysCard(report, goals, burned, save, openDay)
     else if (report.start < report.today) Panel { CountSwitch(report, report.start, save) }
 }
 
@@ -197,21 +173,21 @@ private fun AverageLine(row: AverageRow) {
 }
 
 @Composable
-private fun AverageCard(report: Report, before: Report?) {
+private fun AverageCard(report: Report, before: Report?, goals: GoalDays) {
     val day = report.start.takeIf { it == report.end }
     // A single day is no average. It shows what was eaten, also while it is not over.
     val rows =
-        remember(report, before) {
-            if (day == null) averageRows(report, before)
+        remember(report, before, goals) {
+            if (day == null) averageRows(report, before, goals)
             else {
-                val goals = report.d.goalsOn(day)
+                val goal = goals.on(day)
                 val n = report.entries.map { it.n }
                 (listOf(null) + listedNutrients).map { x ->
                     val known = x?.let { n.known(it) }
                     AverageRow(
                         x.listName,
                         amountText(if (known == null) n.sumOf { it.kcal } else known.value, x),
-                        "Goal " + amountText(goals[x], x),
+                        "Goal " + amountText(goal[x], x),
                         known?.text()?.note,
                         part = x == Nutrient.FIBER,
                     )
@@ -233,7 +209,7 @@ private fun AverageCard(report: Report, before: Report?) {
             }
         }
         if (if (day == null) report.includedDays.isEmpty() else report.entries.isEmpty()) {
-            if (day != null) Hint("No food on this day.")
+            if (day != null) Hint(if (report.fasted.isEmpty()) "No food on this day." else "You fasted on this day.")
             return@Panel
         }
         Column {
@@ -375,28 +351,33 @@ private fun CountSwitch(report: Report, day: LocalDate, save: (Diary) -> Unit) {
 }
 
 @Composable
-private fun DaysCard(report: Report, burned: Map<LocalDate, Double>, save: (Diary) -> Unit, openDay: (LocalDate) -> Unit) {
-    val d = report.d
+private fun DaysCard(
+    report: Report,
+    goals: GoalDays,
+    burned: Map<LocalDate, Double>,
+    save: (Diary) -> Unit,
+    openDay: (LocalDate) -> Unit,
+) {
     val days = remember(report) { report.days.keys.sortedDescending().map(LocalDate::parse) }
     var open by remember(report.start, report.end) { mutableStateOf<LocalDate?>(null) }
     var all by remember(report.start, report.end) { mutableStateOf(false) }
     // One scale for all days, so their bars can be compared.
     val scale =
-        remember(report) {
-            days.maxOf { maxOf(d.goalsOn(it)[null] / GOAL_PLACE, report.days.getValue(it.toString()).kcal) }
+        remember(report, goals) {
+            days.maxOf { maxOf(goals.on(it).kcal / GOAL_PLACE, report.days.getValue(it.toString()).kcal) }
         }
-    val goals = remember(report) { days.map { d.goalsOn(it)[null] }.distinct() }
+    val steady = remember(report, goals) { days.map { goals.on(it).kcal }.distinct().singleOrNull() }
     Panel(Modifier.semantics { testTag = "Days" }) {
         Liner {
             Box(Modifier.weight(1f)) { Heading("Days") }
-            Hint("Line = goal" + if (goals.size == 1) ", " + kcalText(goals.single()) else "")
+            Hint("Line = goal" + if (steady != null) ", " + kcalText(steady) else "")
         }
         Column {
             (if (all) days else days.take(DAYS_SHOWN)).forEachIndexed { i, day ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 key(day) {
                     val n = report.days.getValue(day.toString())
-                    val goal = d.goalsOn(day)
+                    val goal = goals.on(day)
                     val today = day == report.today
                     val counts = day.toString() in report.includedDays
                     val foods = remember(report, day) { report.entries.filter { it.date == day.toString() }.map { it.n } }
@@ -409,8 +390,11 @@ private fun DaysCard(report: Report, burned: Map<LocalDate, Double>, save: (Diar
                         toggle = { open = if (open == day) null else day },
                         quiet = !counts && !today,
                     ) {
-                        ShareBar(n.kcal / scale, intakeColor(goal.level(n.kcal, null), bar = true), goal[null] / scale)
-                        Hint(dayText(n.kcal, goal, today, counts) + " · " + foods.known(Nutrient.PROTEIN).proteinText())
+                        ShareBar(n.kcal / scale, intakeColor(goal.level(n.kcal, null), bar = true), goal.kcal / scale)
+                        Hint(
+                            if (day.toString() in report.fasted) if (counts || today) "Fasted" else "Fasted, not counted"
+                            else dayText(n.kcal, goal, today, counts) + " · " + foods.known(Nutrient.PROTEIN).proteinText()
+                        )
                     }
                     if (open == day)
                         Column(Modifier.padding(bottom = 6.dp)) {

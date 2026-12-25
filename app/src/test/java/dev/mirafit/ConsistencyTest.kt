@@ -135,6 +135,7 @@ class ConsistencyTest {
         nothingFocused()
         field("Calories").performScrollTo().performClick()
         field("Calories").performImeAction()
+        for (label in listOf("Steps", "Sleep hours", "Sleep minutes")) field(label).assertIsFocused().performImeAction()
         field("Protein (g)").assertIsFocused().performTextInput("155")
         assertEquals("155", typed("Protein (g)"))
         field("Protein (g)").performImeAction()
@@ -142,8 +143,9 @@ class ConsistencyTest {
         field("Calories").performScrollTo().performTouchInput { click(Offset(dp(18), centerY)) }
         assertEquals(TextRange(0), cursor("Calories"))
         field("Calories").performImeAction()
-        assertEquals(TextRange(0, 3), cursor("Protein (g)"))
         assertEquals(TextRange(0), cursor("Calories"))
+        for (label in listOf("Steps", "Sleep hours", "Sleep minutes")) field(label).assertIsFocused().performImeAction()
+        assertEquals(TextRange(0, 3), cursor("Protein (g)"))
         enterThrough("Protein (g)", "Carbs (g)", "Fat (g)", "Fiber (g)")
         ui.onNodeWithContentDescription("Back").performClick()
         tap("Meals")

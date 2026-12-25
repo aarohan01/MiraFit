@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.google.gson.Gson
+import kotlinx.coroutines.flow.first
 
 data class RecipeDraft(
     val name: String,
@@ -114,9 +115,12 @@ fun InlineSearch(
 ) {
     val request = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val window = LocalWindowInfo.current
     BoxWithConstraints(modifier) {
         LaunchedEffect(focus) {
             if (focus) {
+                // After a tap on a widget the app is still coming up.
+                snapshotFlow { window.isWindowFocused }.first { it }
                 request.requestFocus()
                 keyboard?.show()
             }
@@ -159,6 +163,7 @@ fun RecipeEditor(
     replace: Boolean,
     close: () -> Unit,
     persist: (Food, () -> Unit) -> Unit,
+    guard: LeaveGuard = remember { LeaveGuard() },
     submit: (Collection<Food>, Food, () -> Unit) -> Unit,
 ) {
     val c = LocalContext.current
@@ -239,7 +244,6 @@ fun RecipeEditor(
         if (unsaved) writeDraft(c, k, draft) else clearDraft(c, k)
         formerKeys.forEach { clearDraft(c, it) }
     }
-    val guard = remember { LeaveGuard() }
     guard.Question("The new ingredient has not been saved.")
     BackHandler(nested != 0 || editing != null || search) {
         if (editing != null) editing = null

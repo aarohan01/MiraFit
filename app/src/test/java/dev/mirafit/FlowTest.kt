@@ -1162,7 +1162,9 @@ class FlowTest {
             }
         }
         // The search stays open with the new ingredient ticked.
-        ui.onNodeWithContentDescription("Deselect My Greek Yogurt.", substring = true).assertExists()
+        ui.waitUntil(20000) {
+            ui.onAllNodesWithContentDescription("Deselect My Greek Yogurt.", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         text("Done").performClick()
         tap("Save recipe")
         waitFor("Undo")

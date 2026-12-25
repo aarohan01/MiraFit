@@ -2,10 +2,26 @@
 
 ## Next version
 
+- Add eight widgets for the home screen: **Today**, **Usual foods**, **Add food**, **Meals**, **Macros**, **Steps and sleep**, **Last 7 days**, and **Weight**. Each can be made larger or smaller and shows as much as fits. They have the theme, corners, and goal colors of MiraFit and change together with it.
+- Log a usual food from the home screen with one tap. The widget offers **Undo** for a minute.
+- Give each widget a theme of its own, the corners of the phone, or a see-through background, after a long press on it.
+- Let the widgets read Health Connect while MiraFit is closed. This is off until it is allowed in the settings of a widget. Without it they show the last readings and from when they are.
+- Give the main plus button its round corners from 0.6.14 back.
+- Add **Corners** to Appearance, with a slider for buttons and one for cards, from 1 to 12. The whole app changes while you slide. **Reset** goes back to 3 and 6.
+- Let the calorie goal follow what you burn: rest for the whole day, plus the activity so far, minus a deficit. The Diary uses it in the card it always had. A tap on the daily goal there opens the sum behind it, one number on each line, and another tap closes it. Goals also shows about where the goal will be by tonight. A calorie goal typed by hand still works and stays the same every day.
+- Add **Weight goal** to Goals. The target weight, the date, and the deficit follow each other, for losing, keeping, or gaining weight. A pace above 0.9 kg a week, or less than 1,200 kcal to eat, gets a warning.
+- Let fat, carbs, and fiber follow the calories. Protein stays as typed. The switch **Macros follow the calories** turns this off.
+- Add goals for steps and sleep, right below the calories in Goals and named on its line in Settings. Goals shows how far both are today, and Reports draws the goals in their graphs. Activity in the Diary names them behind the readings, smaller and lighter, as in "5,200 / 10,000".
+- Open a meal in the Diary with a tap, also when it is empty. **Repeat yesterday's breakfast** can now be reached before anything is logged. Only the plus button opens Add food. The arrow on the meals is gone.
+- Add **Record fast** below the meals of a day without food. The day then counts as 0 kcal eaten in averages, in Reports, and on Progress, where an empty day is left out. **Undo** takes it back, and food logged on that day ends the fast.
+- Add **Progress** to Goals. It shows the weight beside the plan, and a calendar of the days that met the goal for calories, steps, or sleep. A day with food missing can be left out there.
+- Ask on Progress for a correction when four weeks of weights don't agree with the meals and the burned calories. Nothing changes without an answer.
+- Keep the goals of earlier days. A new goal counts from the day it is set, in the Diary, in Reports, and on Progress.
 - Rebuild Settings as one list in four groups: Tracking, App, Your data, and About. Each line opens a page of its own and says how things stand, such as the calorie goal, the theme, or the last backup. What needs attention is orange.
-- Show on **Goals** how protein, carbs, and fat share the calories, and whether they add up to the calorie goal. The meaning of the colors is drawn instead of described.
+- Show on **Goals** how protein, carbs, and fat share the calories, and whether they add up to a calorie goal typed by hand. The meaning of the colors is drawn instead of described.
 - Change meal names in place on **Meals**, with a switch for each meal and a line that adds one.
-- Offer only the themes of the chosen side on **Appearance**. **Follow phone** takes a theme for the day and one for the night, and picking one of them no longer stops following the phone.
+- Let **Follow phone** keep a dark and a light theme of its own. Picking another one no longer stops following the phone. **Appearance** still shows all themes at once.
+- Say why Google refuses access for backups or Google Sheets: an app that isn't registered, no connection, a service that is off, or full storage. **Try again** on Backup asks Google once more when its permission has run out, which used to need backups to be turned off and on.
 - Ask for the passphrase only when a file needs one, and let an eye show what is typed. To restore, the file is chosen first, and a wrong passphrase can be tried again without choosing it once more.
 - Say on **Backup** whether the diary is safe, since when, and where the copies are. Automatic backups can move to another place without being turned off, and **Undo the last restore** goes back to the diary from before.
 - Move the file with health readings to the Health page, and requests from Mira to a page of their own.

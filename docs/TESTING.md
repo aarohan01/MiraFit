@@ -16,6 +16,43 @@
 12. Below **Daily average**, switch between **Meals** and **Foods** and pick Protein. The shares should add up to about 100%. A tap should open the nutrients.
 13. Under **Days**, open yesterday, switch **Count in averages** off, and check that the average changes. **Open in Diary** should show that day. Repeat in Day, Month, 3 mo, and Year.
 
+## Corners
+
+1. Look at the plus button in the bottom bar, in a dark and a light theme. It should be clearly rounder than the other buttons.
+2. In Settings → Appearance, slide **Buttons** and **Cards** slowly from end to end. The page should follow at once, with a light tick at each size, and scrolling the page should not move a slider by accident.
+3. Set both to 12, then both to 1. Each time, open the Diary, Kitchen, Add food, New ingredient, Reports, a menu, and a sheet. No text or icon should be cut off, and the plus button should not change.
+4. Close the app fully and open it again. The sizes should be kept. **Reset** should bring back 3 and 6 and then disappear.
+
+## Goals that follow what you burn
+
+1. In Settings → Goals, tap **Follow what you burn** and choose **Lose**. Type a target weight. The date should follow. Change the deficit, then the date. The other number should follow each time.
+2. Go back to Goals. The lines under **Today's calories** should add up to **Goal now**. Compare rest and activity with the watch.
+3. Open the Diary. The same goal should stand in the card at the top. Tap **Daily goal** or its number. The sum should open below the calories eaten and add up to the goal. It should stay open on the day before, and be closed after leaving MiraFit and coming back. With a fixed goal, nothing should happen. Walk for a while, sync the watch, and open the Diary again. The goal should be higher.
+4. Open yesterday and a day from before the change. Yesterday's goal should be the fixed one from before.
+5. Turn **Macros follow the calories** off and on. The numbers you typed should come back.
+6. Set goals for steps and sleep, below the calories in Goals. The Goals line in Settings should name both. Below each field stands how far today is. Reports → Trends should show both as a line.
+7. Open **Progress**. Count the days met in the calendar by hand for one week. Leave a day out and count it again.
+8. Turn off the watch's access to total calories in Health Connect. Goals should say that the goal stays at the last fixed one.
+9. Save a backup, change the plan, and restore the backup. The plan should be back.
+10. On a day without food, tap each meal. It should open and close, and offer yesterday's meal only if there was one. Tap **Record fast**, then **Undo**, then **Record fast** again. Progress should count the day as met once it is over. Log a food on that day. The fast should be gone.
+11. Look at Activity as **Grid** and as **Row**, with goals for steps and sleep. The goals should be easy to tell from the readings.
+12. Repeat steps 1, 3, 7, 10, and 11 with large text and in a light theme.
+
+## Home screen widgets
+
+1. Open the list of widgets on the home screen. MiraFit should have eight, each with a picture and one line about it. Place all of them.
+2. Compare **Today** with the Diary. Calories, goal, macros, steps, and sleep should be the same. Compare **Last 7 days** with Reports and **Weight** with Progress.
+3. Make each widget as small and as large as it goes, also with large text. No words should be cut in the middle of a number, and nothing should overlap.
+4. Tap the plus beside a food on **Usual foods**. It should say **Added** and offer **Undo**, and the calories left should drop on every widget. Open the Diary, where the food should be on today's meal. Go back and tap **Undo**. Log one again and wait for a minute. Undo should be gone.
+5. Do the same while MiraFit is open beside the home screen or in split screen. The Diary should show the food at once.
+6. Tap the search, the scanner, and Quick add on **Add food**, each time with MiraFit closed and with it open on another page. Leave something half typed first. MiraFit should ask before it goes.
+7. Change the theme and the corners in **Settings → Appearance**. Every widget should follow within a second or two. With **Follow phone**, switch the phone between light and dark.
+8. Press and hold a widget and open its settings. Give it another theme, the corners of the phone, and a see-through background. Only that widget should change, and it should stay so after a restart of the phone.
+9. Allow **Readings while MiraFit is closed**, walk for a while without opening MiraFit, and look again after half an hour. Then take the permission back in Health Connect. The widget should say from when its readings are.
+10. Leave the phone over 10 AM, noon, and midnight. **Usual foods** and **Add food** should move on to the next meal, and **Today** should start at zero.
+
+The pictures in the list of widgets are fixed ones, in the look the app starts with. When that look changes, run `WidgetDrawingTest`, look at `app/build/previews/widget_*.png`, and copy them to `app/src/main/res/drawable-nodpi/`.
+
 ## 0.6.15 Units, editing, one look, and kept places
 
 1. Look at buttons, fields, chips, food pictures, cards, dialogs, menus, and the bottom sheets in a dark and a light theme. Buttons and boxes should have barely rounded corners and cards slightly more.

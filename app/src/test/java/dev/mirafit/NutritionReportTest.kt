@@ -2,6 +2,7 @@ package dev.mirafit
 
 import androidx.compose.ui.graphics.luminance
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.abs
 import org.junit.Assert.*
 import org.junit.Test
@@ -12,10 +13,12 @@ class NutritionReportTest {
     private fun report(d: Diary, start: LocalDate = today.minusDays(6), end: LocalDate = today) =
         Report(d, start, end, today)
 
+    private fun goals(d: Diary) = GoalDays(d, NO_HEALTH, today.atStartOfDay(ZoneId.of("UTC")))
+
     @Test
     fun theGoalsOfADayComeFromOnePlace() {
         val d = seed().copy(goal = 1900.0, protein = 150.0)
-        val goals = d.goalsOn(today)
+        val goals = goals(d).on(today)
         assertEquals(1900.0, goals[null], 0.0)
         assertEquals(150.0, goals[Nutrient.PROTEIN], 0.0)
         assertEquals(d.carbTarget, goals[Nutrient.CARBS], 0.0)
@@ -37,7 +40,7 @@ class NutritionReportTest {
         d = d.quick(today, 0, "Snack", 100.0, 5.0)
         val now = report(d)
         val before = report(d, today.minusDays(13), today.minusDays(7))
-        val rows = averageRows(now, before)
+        val rows = averageRows(now, before, goals(d))
         assertEquals(listOf("Calories", "Protein", "Carbs", "of which fiber", "Fat"), rows.map { it.name })
         // Today is unfinished, so three days count.
         assertEquals(AverageRow("Calories", "1,900 kcal", "Goal 1,800 kcal", "100 less"), rows[0])
@@ -46,18 +49,18 @@ class NutritionReportTest {
         assertEquals("Unknown", rows[2].amount)
         assertNull(rows[2].change)
         assertTrue(rows[3].part)
-        assertNull(averageRows(now, null)[0].change)
+        assertNull(averageRows(now, null, goals(d))[0].change)
         // One earlier day is not enough to compare three with.
-        assertNull(averageRows(now, report(d, today.minusDays(9), today.minusDays(9)))[0].change)
-        assertEquals("No change", averageRows(now, now)[0].change)
+        assertNull(averageRows(now, report(d, today.minusDays(9), today.minusDays(9)), goals(d))[0].change)
+        assertEquals("No change", averageRows(now, now, goals(d))[0].change)
     }
 
     @Test
     fun aPeriodWithoutAFinishedDayHasNoAverage() {
         val onlyToday = seed().quick(today, 0, "Snack", 100.0, 5.0)
-        assertEquals(emptyList<AverageRow>(), averageRows(report(onlyToday), null))
+        assertEquals(emptyList<AverageRow>(), averageRows(report(onlyToday), null, goals(onlyToday)))
         val empty = report(seed(), today.minusDays(13), today.minusDays(7))
-        assertEquals(emptyList<AverageRow>(), averageRows(empty, report(onlyToday)))
+        assertEquals(emptyList<AverageRow>(), averageRows(empty, report(onlyToday), goals(onlyToday)))
     }
 
     @Test
@@ -65,7 +68,7 @@ class NutritionReportTest {
         var d = seed()
         d = d.put(today.minusDays(1).toString(), 0, Portion("egg", 2.0, "egg"))
         d = d.put(today.minusDays(2).toString(), 0, Portion("egg", 2.0, "egg")).quick(today.minusDays(2), 0, "Bar", 200.0, null)
-        val protein = averageRows(report(d), null)[1]
+        val protein = averageRows(report(d), null, goals(d))[1]
         assertEquals("12.6 g", protein.amount)
         assertEquals("Goal 140 g · 1 of 2 days", protein.goal)
     }
@@ -126,7 +129,7 @@ class NutritionReportTest {
     @Test
     fun aDaySaysHowItWent() {
         val d = seed().copy(goal = 1800.0)
-        val goals = d.goalsOn(today)
+        val goals = goals(d).on(today)
         assertEquals("46 kcal under", dayText(1754.0, goals, today = false, counts = true))
         assertEquals("254 kcal over", dayText(2054.0, goals, today = false, counts = true))
         assertEquals("On your goal", dayText(1800.2, goals, today = false, counts = true))

@@ -96,31 +96,33 @@ internal fun Modifier.horizontalSwipe(key: Any, swiped: (right: Boolean) -> Unit
         }
     }
 
+/** The picture of a meal, and the goal color it has. Without one it takes the color of the theme. */
+internal class MealLook(val image: Int, val tint: Intake?)
+
+private val mealLooks =
+    listOf(
+        MealLook(R.drawable.ic_sunrise, Intake.APPROACHING),
+        MealLook(R.drawable.ic_apple, Intake.OPEN),
+        MealLook(R.drawable.ic_sun, Intake.OPEN),
+        MealLook(R.drawable.ic_coffee, null),
+        MealLook(R.drawable.ic_sunset, Intake.APPROACHING),
+        MealLook(R.drawable.ic_moonstar, null),
+    )
+
+internal fun mealLook(i: Int): MealLook = mealLooks[i % mealLooks.size]
+
+/** How strong the box behind the picture of a meal is. */
+internal const val MEAL_BOX = .11f
+
 @Composable
 fun MealBadge(i: Int) {
-    val tint =
-        when (i % 6) {
-            0,
-            4 -> intakeColor(Intake.APPROACHING)
-            3,
-            5 -> MaterialTheme.colorScheme.primary
-            else -> intakeColor(Intake.OPEN)
-        }
+    val look = mealLook(i)
+    val tint = look.tint?.let { intakeColor(it) } ?: MaterialTheme.colorScheme.primary
     Box(
-        Modifier.size(38.dp).background(tint.copy(alpha = .11f), ControlShape),
+        Modifier.size(38.dp).background(tint.copy(alpha = MEAL_BOX), ControlShape),
         contentAlignment = Alignment.Center,
     ) {
-        Glyph(
-            listOf(
-                R.drawable.ic_sunrise,
-                R.drawable.ic_apple,
-                R.drawable.ic_sun,
-                R.drawable.ic_coffee,
-                R.drawable.ic_sunset,
-                R.drawable.ic_moonstar,
-            )[i % 6],
-            tint = tint,
-        )
+        Glyph(look.image, tint = tint)
     }
 }
 
@@ -164,12 +166,15 @@ internal fun Daily(
     health: HealthPages,
     settled: Boolean,
     save: (Diary) -> Unit,
+    saveFast: (Diary) -> Unit,
     quick: () -> Unit,
     openHealth: () -> Unit,
     openReports: () -> Unit,
     removeEntry: (Entry) -> Unit,
     transferEntry: (Entry, Boolean) -> Unit,
     healthSetup: HealthSetup? = null,
+    sumOpen: Boolean = false,
+    toggleSum: () -> Unit = {},
     note: @Composable () -> Unit = {},
     open: (Int, Entry?) -> Unit,
 ) {
@@ -181,7 +186,10 @@ internal fun Daily(
         RepeatMealsDialog(d, date, category, { repeat = null }, save)
     }
     if (date == now.toLocalDate()) note()
-    Overview(d, entries.map { it.n })
+    val goals = health.goals(d, date, now)
+    Overview(d.withGoals(goals), entries.map { it.n }, sumOpen, toggleSum.takeIf { goals.ledger != null }) {
+        goals.ledger?.let { LedgerLines(it, date == now.toLocalDate(), inDiary = true) }
+    }
     DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
@@ -204,9 +212,12 @@ internal fun Daily(
                         Liner {
                             Row(
                                 Modifier.weight(1f)
-                                    .clickable {
-                                        if (items.isEmpty()) open(i, null) else expanded = !expanded
-                                    }
+                                    .clickable(
+                                        role = Role.Button,
+                                        onClickLabel = if (expanded) "Close" else "Open",
+                                    ) { expanded = !expanded }
+                                    // Without an arrow, this is how a screen reader knows.
+                                    .semantics { stateDescription = if (expanded) "Open" else "Closed" }
                                     .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -225,13 +236,6 @@ internal fun Daily(
                                         )
                                     }
                                 }
-                                if (items.isNotEmpty())
-                                    Icon(
-                                        if (expanded) Icons.Default.KeyboardArrowUp
-                                        else Icons.Default.KeyboardArrowDown,
-                                        if (expanded) "Collapse $name" else "Expand $name",
-                                        Modifier.size(19.dp),
-                                    )
                             }
                             // The box, not its touch area, ends where the other cards' text ends.
                             FilledTonalIconButton(
@@ -242,8 +246,12 @@ internal fun Daily(
                                 Icon(Icons.Default.Add, "Add to $name")
                             }
                         }
-                        if (expanded && items.isNotEmpty()) {
+                        if (expanded) {
                             HorizontalDivider(color = c.outlineVariant)
+                            if (items.isEmpty())
+                                Box(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
+                                    Hint(if (date == now.toLocalDate()) "Nothing logged yet" else "Nothing logged")
+                                }
                             items.forEach { e ->
                                 key(e.key) {
                                     SwipeRow(remove = { removeEntry(e) }) {
@@ -298,6 +306,8 @@ internal fun Daily(
                 }
             }
         }
+    if (entries.isEmpty() && date <= now.toLocalDate())
+        FastLine(today in d.fastedDays(), date == now.toLocalDate()) { saveFast(d.withFast(date, it)) }
     Hint("Starter nutrition is approximate. Check labels and edible weights.")
 }
 
@@ -338,7 +348,7 @@ fun BottomTabs(tab: Int, go: (Int) -> Unit, add: () -> Unit) {
             FilledIconButton(
                 add,
                 Modifier.size(48.dp).pressMotion(plusInteraction),
-                shape = ControlShape,
+                shape = PlusShape,
                 interactionSource = plusInteraction,
             ) {
                 Icon(Icons.Default.Add, if (tab == 1) "Add to Kitchen" else "Add food")

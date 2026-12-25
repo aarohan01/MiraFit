@@ -246,6 +246,77 @@ class ReviewProbe : ReviewBase() {
             }
     }
 
+    /** Six weeks into losing weight, with goals for steps and sleep. */
+    private fun losing(): Diary {
+        val start = today.minusDays(38)
+        return sample().withDirection(start, 79.6, Direction.LOSE).withDeficit(start, 79.6, 550.0).withTarget(start, 79.6, 74.0)
+            .withPlan(start) { copy(steps = 8000.0, sleep = 420.0) }
+    }
+
+    private fun goals(prefix: String) {
+        fun end() { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 9000f) }; ui.waitForIdle() }
+        step("goals-diary") {
+            snap("$prefix-moving-diary"); icon(today.minusDays(1).toString()); snap("$prefix-moving-yesterday"); icon(today.toString())
+            ui.reveal(ui.onNodeWithText("Activity")); snap("$prefix-moving-activity")
+        }
+        step("goals-page") {
+            tab("Settings"); snap("$prefix-moving-settings"); tap("Goals"); snap("$prefix-moving-goals"); targets("Goals moving")
+            end(); snap("$prefix-moving-goals-end")
+        }
+        step("goals-plan") {
+            ui.reveal(ui.onNodeWithTag("Plan")).performClick(); snap("$prefix-moving-plan"); targets("Plan")
+            tap("Reach it by"); runCatching { tap(LocalDate.parse(losing().weightGoal!!.until).shown()); snap("$prefix-moving-plan-date"); tap("Cancel") }
+        }
+        step("goals-progress") {
+            tap("Progress"); snap("$prefix-moving-progress"); targets("Progress"); end(); snap("$prefix-moving-progress-end")
+            icon(today.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("MMMM d")) + ", goal met"); end(); snap("$prefix-moving-progress-day")
+            tap("Not all food logged? Leave this day out"); end(); snap("$prefix-moving-progress-out")
+            tap("Steps"); end(); snap("$prefix-moving-progress-steps"); back(); back(); back()
+        }
+        step("goals-reports") {
+            tab("Reports"); tap("Nutrition"); tap("Week"); snap("$prefix-moving-week"); tap("Month"); snap("$prefix-moving-report")
+            tap("3 mo"); snap("$prefix-moving-quarter"); tap("Year"); snap("$prefix-moving-year"); tap("Month")
+            tap("Trends"); ui.reveal(ui.onNodeWithText("Steps")); snap("$prefix-moving-trends")
+        }
+    }
+
+    /** A day without food, with goals for steps and sleep. */
+    private fun fasting(prefix: String, theme: Int? = null) {
+        val d = losing().withPlan(today.minusDays(30)) { copy(steps = 10000.0, sleep = 450.0) }.let { it.copy(log = it.log.filter { e -> e.date != today.toString() }) }
+        fun lower(name: String) { ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasTestTag("Diary day navigation")))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 9000f) }; ui.waitForIdle(); snap("$prefix-fast-$name") }
+        step("fast") {
+            load(d, theme); snap("$prefix-fast-1-top"); tap("Breakfast"); lower("2-meal"); targets("Meals")
+            tap("Record fast"); waitFor("Fasted today"); lower("3-fasted")
+        }
+        step("fast-row") {
+            load(d.copy(diaryHealthLayout = DiaryHealthLayout.COMPACT.name), theme); snap("$prefix-fast-4-row")
+        }
+    }
+
+    @Test fun fastingDark() = fasting("dark")
+    @Test fun fastingLight() = fasting("light", 6)
+
+    @Test
+    fun fastingLarge() {
+        waitFor("Breakfast")
+        RuntimeEnvironment.setFontScale(1.5f)
+        fasting("large")
+        RuntimeEnvironment.setFontScale(1f)
+    }
+
+    @Test fun goalsDark() { load(losing()); goals("dark") }
+    @Test fun goalsLight() { load(losing(), 6); goals("light") }
+
+    @Test
+    fun goalsLarge() {
+        waitFor("Breakfast")
+        RuntimeEnvironment.setFontScale(1.5f)
+        load(losing()); goals("large")
+        RuntimeEnvironment.setFontScale(1f)
+    }
+
     @Test fun settingsDark() { load(sample()); settings("dark") }
     @Test fun settingsLight() { load(sample(), 6); settings("light") }
 

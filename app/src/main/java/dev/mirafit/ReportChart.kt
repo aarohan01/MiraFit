@@ -93,6 +93,9 @@ internal data class ChartTrack(
     val tint: ((ChartValue) -> Color)? = null,
 )
 
+/** A dashed line that the readings are compared with, such as a goal that is different every day. */
+internal data class ChartGuide(val name: String, val values: List<ChartValue>)
+
 /** The average of a whole period and how it differs from the period before. */
 internal data class ChartSummary(val average: Double, val change: String?)
 
@@ -311,7 +314,8 @@ internal fun ReportChart(
     tracks: List<ChartTrack>,
     label: (Double) -> String,
     empty: String,
-    target: ((LocalDate) -> Double)? = null,
+    target: ((LocalDate) -> Double?)? = null,
+    reference: ChartGuide? = null,
     scaleFromZero: Boolean = true,
     monthLabels: Boolean = false,
     monthlyValues: Boolean = false,
@@ -349,12 +353,13 @@ internal fun ReportChart(
     fun averageName(track: ChartTrack, name: String): String =
         if (compare) track.name + " " + name.replaceFirstChar { it.lowercase() } else name
     val slots = if (monthlyValues) monthCount else (ChronoUnit.DAYS.between(start, end) + 1).toInt()
-    // The goal of every day, or of every month.
+    // The goal of every day, or of every month. Days from before there was one have none.
     val goals = target?.let { goal ->
         List(slots) { goal(if (monthlyValues) start.plusMonths(it.toLong()) else start.plusDays(it.toLong())) }
-    }
+    }?.takeIf { it.any { goal -> goal != null } }
     // All views share one scale, so the average stays at the same height when the view changes.
-    val minMax = shown.flatMap { it.values }.map { it.value } + goals.orEmpty() +
+    val minMax = shown.flatMap { it.values }.map { it.value } + goals.orEmpty().filterNotNull() +
+        reference?.values.orEmpty().map { it.value } +
         shown.mapNotNull { it.average }.flatMap { average -> average.line.map { it.value } + listOfNotNull(average.flat) }
     val readable = !onlyAverage || onLine
     Panel {
@@ -388,6 +393,7 @@ internal fun ReportChart(
         val points = if (onlyAverage || day == null) emptyList()
             else shown.mapNotNull { track -> track.values.firstOrNull { it.day == day }?.let { track to it } }
         // What is special about the day stands beside its date, away from the sources below the graph.
+        val beside = if (onlyAverage) null else reference?.values?.firstOrNull { it.day == day }
         val dayName = day?.let { listOf(it.format(format)) + points.mapNotNull { (_, point) -> point.note }.distinct() }
             ?.joinToString(" · ")
         if (dayName != null && (compare || onLine)) Text(dayName, style = MaterialTheme.typography.labelLarge)
@@ -395,7 +401,9 @@ internal fun ReportChart(
             points.map { (track, point) ->
                 ChartFigure(if (compare) track.name else dayName.orEmpty(), label(point.value),
                     track.tint?.invoke(point) ?: track.color)
-            } + averaged.map { track ->
+            } + listOfNotNull(
+                beside?.let { ChartFigure(reference!!.name, label(it.value), MaterialTheme.colorScheme.goalLine(), line = true) }
+            ) + averaged.map { track ->
                 val average = track.average!!
                 val color = averageTint(track.color)
                 // A month's bar has no single 7-day average, so it stands beside the mean of the period.
@@ -480,6 +488,20 @@ internal fun ReportChart(
                         listOf(lower, (upper + lower) / 2, upper).forEach { value ->
                             drawLine(axis, Offset(0f, y(value)), Offset(size.width, y(value)), 1.dp.toPx())
                         }
+                        reference?.values.orEmpty().let { line ->
+                            val path = Path()
+                            line.forEachIndexed { i, point ->
+                                if (i == 0) path.moveTo(x(point.day), y(point.value)) else path.lineTo(x(point.day), y(point.value))
+                            }
+                            drawPath(
+                                path,
+                                targetColor,
+                                style = Stroke(
+                                    1.5.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+                                ),
+                            )
+                        }
                         val barCount = if (overlayBars) 1 else shown.count { it.bars }.coerceAtLeast(1)
                         val barWidth = (step * .72f / barCount).coerceAtMost(28.dp.toPx())
                         val corner = CornerRadius(2.dp.toPx())
@@ -560,24 +582,24 @@ internal fun ReportChart(
                                 }
                             }
                         }
-                        // The goal lies over the bars, so it shows how far each one got. It takes a step where it changes.
+                        // The goal lies over the bars, so it shows how far each one got.
                         if (goals != null) {
-                            val line = Path().apply {
-                                goals.forEachIndexed { i, goal ->
-                                    if (i == 0) moveTo(0f, y(goal)) else if (goal != goals[i - 1]) lineTo(step * i, y(goal))
-                                    if (goal != goals.getOrNull(i + 1)) lineTo(step * (i + 1), y(goal))
+                            val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                            var from = 0
+                            goals.forEachIndexed { i, goal ->
+                                if (goal == goals.getOrNull(i + 1) && i < goals.lastIndex) return@forEachIndexed
+                                // A goal of a single day is a mark on its bar. Joining them up would only be a tangle.
+                                val single = from == i && goals.size > 1
+                                val gap = if (single) step * .07f else 0f
+                                if (goal != null) {
+                                    val left = Offset(step * from + gap, y(goal))
+                                    val right = Offset(step * (i + 1) - gap, y(goal))
+                                    // A thin edge in the color of the card keeps it clear on bars of any color.
+                                    drawLine(card, left, right, 3.5.dp.toPx())
+                                    drawLine(targetColor, left, right, 1.5.dp.toPx(), pathEffect = if (single) null else dashes)
                                 }
+                                from = i + 1
                             }
-                            // A thin edge in the color of the card keeps it clear on bars of any color.
-                            drawPath(line, card, style = Stroke(3.5.dp.toPx()))
-                            drawPath(
-                                line,
-                                targetColor,
-                                style = Stroke(
-                                    1.5.dp.toPx(),
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
-                                ),
-                            )
                         }
                         averaged.forEach { track ->
                             val color = averageColors.getValue(track.name)
@@ -643,7 +665,12 @@ internal fun ReportChart(
                 }
             }
         }
-        goals?.distinct()?.let { GoalKey(if (it.size == 1) "Goal " + label(it.single()) else "Goal", targetColor) }
+        if (goals != null) {
+            val own = goals.filterNotNull().distinct().singleOrNull()
+                ?: day?.let { goals.getOrNull((if (monthlyValues) ChronoUnit.MONTHS.between(start, it) else ChronoUnit.DAYS.between(start, it)).toInt()) }
+            GoalKey(if (own == null) "Goal" else "Goal " + label(own), targetColor)
+        }
+        if (reference != null) GoalKey(reference.name, targetColor)
         chartSources(points.map { (track, point) -> track.name to point.source })?.let { Hint(it) }
     }
 }

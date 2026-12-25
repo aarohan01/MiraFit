@@ -39,7 +39,7 @@ private fun sheets(token: String, path: String, body: Any? = null): JsonObject {
             h.setRequestProperty("Content-Type", "application/json")
             h.outputStream.use { it.write(Gson().toJson(body).toByteArray()) }
         }
-        check(h.responseCode in 200..299) { "Sheets returned " + h.responseCode }
+        h.refuseUnlessGood()
         return h.inputStream.bufferedReader().use { JsonParser.parseReader(it).asJsonObject }
     } finally {
         h.disconnect()
@@ -48,6 +48,8 @@ private fun sheets(token: String, path: String, body: Any? = null): JsonObject {
 
 fun rows(d: Diary): Map<String, List<List<Any>>> {
     val gson = Gson()
+    val plan = d.planFor(java.time.LocalDate.now())
+    val less = plan.deficit + plan.correction
     return mapOf(
         "Foods" to
             listOf(
@@ -121,7 +123,8 @@ fun rows(d: Diary): Map<String, List<List<Any>>> {
                 listOf(
                     Instant.now().toString(),
                     gson.toJson(d.categories),
-                    d.goal,
+                    // A goal that follows the burned calories has no number of its own.
+                    plan.goal ?: ("burned calories " + (if (less < 0) "+ " else "- ") + kotlin.math.abs(less).f()),
                     d.protein,
                     gson.toJson(d.reportableDays(java.time.LocalDate.now())),
                 ),
@@ -202,11 +205,7 @@ internal fun MiraPage(d: Diary, save: (Diary) -> Unit) {
     var queue by remember { mutableStateOf(emptyList<String>()) }
     var confirm by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    fun sync(token: String?) {
-        if (token == null) {
-            info = "MiraFit did not get access to Google Sheets."
-            return
-        }
+    fun sync(token: String) {
         scope.launch {
             busy = true
             info = "Syncing meals…"
@@ -214,7 +213,7 @@ internal fun MiraPage(d: Diary, save: (Diary) -> Unit) {
                 queue = withContext(Dispatchers.IO) { exchange(c, d, token) }
                 info = if (queue.size == 1) "Synced. 1 request to review." else "Synced. ${queue.size} requests to review."
             } catch (e: Exception) {
-                info = "Sync failed. Check the connection and the access to Google Sheets."
+                info = "Sync failed. " + googleProblem(e)
             } finally {
                 busy = false
             }
@@ -223,14 +222,7 @@ internal fun MiraPage(d: Diary, save: (Diary) -> Unit) {
     val auth =
         rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r
             ->
-            sync(
-                runCatching {
-                        Identity.getAuthorizationClient(c)
-                            .getAuthorizationResultFromIntent(r.data)
-                            .accessToken
-                    }
-                    .getOrNull()
-            )
+            googleAnswer(c, r.data).onSuccess(::sync).onFailure { info = googleProblem(it) }
         }
     val pick =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -351,11 +343,9 @@ internal fun MiraPage(d: Diary, save: (Diary) -> Unit) {
                                 auth.launch(
                                     IntentSenderRequest.Builder(result.pendingIntent!!).build()
                                 )
-                            else sync(result.accessToken)
+                            else result.accessToken?.let(::sync) ?: run { info = NO_ACCESS }
                         }
-                        .addOnFailureListener {
-                            info = "Google can’t be used right now. Open or paste a request instead."
-                        }
+                        .addOnFailureListener { info = googleProblem(it) }
                 }) {
                     Text("Continue")
                 }
