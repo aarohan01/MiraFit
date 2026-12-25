@@ -1,0 +1,71 @@
+# TESTING ONLY. Draws the app's screens with other corners and colors. Never merge.
+name: Look pictures
+
+"on":
+  push:
+    branches: ["claude/project-thread-154ac4"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: looks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  looks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: today
+            original: "0"
+          - name: first
+            original: "1"
+    name: ${{ matrix.name }}
+    env:
+      LOOK_ORIGINAL: ${{ matrix.original }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-android-14
+      - name: Fetch Android for the tests
+        run: |
+          path=org/robolectric/android-all-instrumented/14-robolectric-10818077-i7
+          jar=android-all-instrumented-14-robolectric-10818077-i7.jar
+          mkdir -p ~/.m2/repository/$path && cd ~/.m2/repository/$path
+          [ -f "$jar" ] && exit 0
+          for repo in https://maven-central.storage-download.googleapis.com/maven2 https://repo.maven.apache.org/maven2; do
+            curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o new.sha512 "$repo/$path/$jar.sha512" &&
+              curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o new.jar "$repo/$path/$jar" &&
+              echo "$(cut -c1-128 new.sha512)  new.jar" | sha512sum -c && mv new.jar "$jar" && exit 0
+          done
+          exit 1
+      - name: Use version 0.6.12
+        if: matrix.original == '1'
+        run: git checkout d61217e9b2cac8ab68d2b6cc8369286f58026081 -- app
+      - name: Draw
+        run: |
+          cat > "$RUNNER_TEMP/log.gradle" <<'END'
+          allprojects { tasks.withType(Test).configureEach { testLogging { events "started", "failed", "standardOut" } } }
+          END
+          ./gradlew --no-daemon -Dorg.gradle.internal.repository.max.tentatives=8 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 -I "$RUNNER_TEMP/log.gradle" testDebugUnitTest --tests dev.mirafit.LookProbe
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            app/build/previews/*
+            app/build/test-results/testDebugUnitTest/*.xml
