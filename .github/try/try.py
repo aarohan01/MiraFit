@@ -3,6 +3,12 @@ import sys, traceback
 from phone import *
 
 
+def must(what, **k):
+    if not tap(what, **k):
+        finish()
+        sys.exit("stopped at " + what)
+
+
 def step(f):
     try:
         f()
@@ -13,10 +19,16 @@ def step(f):
 
 
 def opening():
-    start(); shot("start"); texts()
-    tap("Kitchen"); shot("kitchen"); texts()
-    tap("Add to Kitchen"); shot("add-menu"); texts()
-    tap("New ingredient"); shot("new"); texts()
+    start(); shot("start")
+    for _ in range(3):
+        if find("Not now"):
+            tap("Not now")
+            break
+        time.sleep(2)
+    shot("diary"); texts()
+    must("Kitchen", scroll=False); shot("kitchen"); texts()
+    must("Add to Kitchen", scroll=False); shot("add-menu"); texts()
+    must("New ingredient", scroll=False); shot("new"); texts()
 
 
 def naming():
@@ -44,7 +56,7 @@ def scrolling_over_the_wheels():
 
 
 def second_unit():
-    tap("Add another unit", exact=False); shot("sheet"); texts()
+    must("Add another unit", exact=False); shot("sheet"); texts()
     tap("Calories in 1 cup"); shot("sheet-calories-focused")
     type_("150"); shot("sheet-calories"); texts()
     enter(); shot("sheet-after-enter")
