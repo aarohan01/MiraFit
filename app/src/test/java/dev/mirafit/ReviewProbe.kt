@@ -228,8 +228,11 @@ class ReviewProbe : ReviewBase() {
             save("Save ingredient"); waitFor("Ingredient saved"); tap("Greek Yogurt. Acme."); snap("$prefix-unit-13-food"); line("1 cup"); snap("$prefix-unit-14-food-cup")
             tap("Edit"); snap("$prefix-unit-15-edit"); back(); back()
         }
-        step("unit-egg") {
-            ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Egg.")); tap("Egg."); snap("$prefix-unit-16-egg"); tap("Edit"); snap("$prefix-unit-17-egg-edit"); line("100 g"); snap("$prefix-unit-18-egg-weight"); back()
+        step("unit-apple") {
+            // Its units are sizes with names, and they all follow its weight.
+            val apple = hasText("Apple", substring = true) and hasClickAction()
+            ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(apple); ui.onAllNodes(apple).onFirst().performClick(); ui.waitForIdle()
+            snap("$prefix-unit-16-apple"); tap("Edit"); snap("$prefix-unit-17-apple-edit"); line("1 large apple"); snap("$prefix-unit-18-apple-size"); back()
         }
         step("unit-scan") {
             icon("Add to Kitchen"); tap("Scan nutrition label"); snap("$prefix-unit-19-scan"); tap("Paste label text")
