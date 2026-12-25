@@ -165,20 +165,28 @@ fun DateStrip(day: LocalDate, last: LocalDate? = null, move: (LocalDate) -> Unit
         }
         StepIcon(true, "Next day", last == null || day < last) { move(day.plusDays(1)) }
     }
-    if (calendar) DayCalendar(day, last, { calendar = false }, move)
+    if (calendar) DayCalendar(day, last, { calendar = false }, choose = move)
 }
 
-/** The calendar behind every single date. [last] is the latest day that can be chosen. */
+/** The calendar behind every single date. Only days from [first] to [last] can be chosen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DayCalendar(day: LocalDate, last: LocalDate? = null, close: () -> Unit, choose: (LocalDate) -> Unit) {
+fun DayCalendar(
+    day: LocalDate,
+    last: LocalDate? = null,
+    close: () -> Unit,
+    first: LocalDate? = null,
+    choose: (LocalDate) -> Unit,
+) {
+    fun fits(chosen: LocalDate) = (first == null || chosen >= first) && (last == null || chosen <= last)
     val picker =
         rememberDatePickerState(
             initialSelectedDateMillis = day.toEpochDay() * DAY_MS,
             selectableDates = object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-                    last == null || Math.floorDiv(utcTimeMillis, DAY_MS) <= last.toEpochDay()
-                override fun isSelectableYear(year: Int): Boolean = last == null || year <= last.year
+                    fits(LocalDate.ofEpochDay(Math.floorDiv(utcTimeMillis, DAY_MS)))
+                override fun isSelectableYear(year: Int): Boolean =
+                    (first == null || year >= first.year) && (last == null || year <= last.year)
             },
         )
     fun pick(chosen: LocalDate) {
@@ -191,7 +199,7 @@ fun DayCalendar(day: LocalDate, last: LocalDate? = null, close: () -> Unit, choo
             val chosen = picker.selectedDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY_MS)) }
             DialogAction({ pick(chosen!!) }, enabled = chosen != null) { Text("Select") }
         },
-        dismissButton = { DialogAction({ pick(LocalDate.now()) }) { Text("Today") } },
+        dismissButton = { if (fits(LocalDate.now())) DialogAction({ pick(LocalDate.now()) }) { Text("Today") } },
     ) {
         DatePicker(picker)
     }
@@ -338,6 +346,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
             delay(60_000L - value.toInstant().toEpochMilli() % 60_000L)
         }
     }
+    LoadGoals(d, date, now, diaryHealth)
     // The backup itself runs in the background, so its state is read again now and then.
     LaunchedEffect(resumes, tab, page) { backup = withContext(Dispatchers.IO) { backupState(c) } }
     var cat by remember { mutableIntStateOf(0) }
@@ -801,7 +810,9 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                     ManualReadings(d, date, now.toLocalDate(), commit)
                                     HealthTransfer(d, commit)
                                 }
-                                GOALS -> GoalsPage(d, change)
+                                GOALS -> GoalsPage(d, now, diaryHealth, { open(it) }, change)
+                                PLAN -> PlanPage(d, now, diaryHealth, { open(it) }, change)
+                                PROGRESS -> ProgressPage(d, now, diaryHealth, change)
                                 MEALS -> MealsPage(d, change)
                                 APPEARANCE -> AppearancePage()
                                 DISPLAY -> DisplayPage(d, change)
@@ -826,7 +837,10 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                 LATER -> LaterDays(d, now.toLocalDate(), { move(it, false) }, ::removeEntry)
                                 else ->
                                     when (tab) {
-                                        0 -> DiaryPages(d, date, now.toLocalDate(), diarySlides, ::selectDate) { day, settled ->
+                                        0 -> DiaryPages(
+                                            d, date, now.toLocalDate(), diarySlides, ::selectDate,
+                                            { day -> diaryHealth.goals(d, day, now).kcal },
+                                        ) { day, settled ->
                                             Daily(
                                                 d,
                                                 day,

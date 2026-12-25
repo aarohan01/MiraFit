@@ -197,6 +197,7 @@ fun IntakeLine(
     name: String,
     minimum: Boolean = false,
     large: Boolean = false,
+    height: Dp = if (large) 9.dp else 6.dp,
 ) {
     val fraction = ((value ?: 0.0) / goal).toFloat().coerceIn(0f, 1f)
     val fill = smoothProgress(fraction)
@@ -215,7 +216,7 @@ fun IntakeLine(
         }
     Box(
         Modifier.fillMaxWidth()
-            .height(if (large) 9.dp else 6.dp)
+            .height(height)
             .clip(BarShape)
             .background(track)
             .semantics {
@@ -265,11 +266,12 @@ fun Measure(name: String, known: KnownAmount, target: Double, minimum: Boolean) 
     }
 }
 
+/** What was eaten on a day beside its [goals]. Those of [today] can still change, and say how. */
 @Composable
-fun Overview(d: Diary, foods: List<Nutrition>) {
+internal fun Overview(goals: DayGoals, foods: List<Nutrition>, today: Boolean) {
     val n = foods.total()
-    val left = d.goal - n.kcal
-    val state = level(n.kcal, d.goal)
+    val left = goals.kcal - n.kcal
+    val state = level(n.kcal, goals.kcal)
     val tint = intakeColor(state)
     Panel {
         // Both names share a line, and so do both amounts.
@@ -278,7 +280,7 @@ fun Overview(d: Diary, foods: List<Nutrition>) {
                 Box(Modifier.weight(1f)) {
                     Hint(if (left < 0) "Calories over goal" else "Calories remaining")
                 }
-                Hint("Daily goal")
+                Hint(if (today && goals.ledger != null) "Goal now" else "Daily goal")
             }
             Row(Modifier.fillMaxWidth()) {
                 Row(Modifier.weight(1f).alignByBaseline()) {
@@ -298,14 +300,14 @@ fun Overview(d: Diary, foods: List<Nutrition>) {
                     )
                 }
                 Text(
-                    kcalText(d.goal),
+                    kcalText(goals.kcal),
                     Modifier.alignByBaseline(),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
         }
-        IntakeLine(n.kcal, d.goal, "Calories", large = true)
+        IntakeLine(n.kcal, goals.kcal, "Calories", large = true)
         Liner {
             Text(
                 if (abs(left) < 0.000001) "Goal reached" else kcalText(n.kcal) + " eaten",
@@ -314,15 +316,16 @@ fun Overview(d: Diary, foods: List<Nutrition>) {
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
             )
-            Hint("${(n.kcal/d.goal*100).roundToInt()}%")
+            Hint("${(n.kcal / goals.kcal * 100).roundToInt()}%")
         }
+        goals.why(today)?.let { Hint(it) }
         HorizontalDivider(
             Modifier.padding(vertical = 3.dp),
             color = MaterialTheme.colorScheme.outlineVariant,
         )
-        Measure("Protein", foods.known(Nutrient.PROTEIN), d.protein, true)
-        Measure("Carbs", foods.known(Nutrient.CARBS), d.carbTarget, false)
-        Measure("Fat", foods.known(Nutrient.FAT), d.fatTarget, false)
-        Measure("Fiber", foods.known(Nutrient.FIBER), d.fiberTarget, true)
+        Measure("Protein", foods.known(Nutrient.PROTEIN), goals.protein, true)
+        Measure("Carbs", foods.known(Nutrient.CARBS), goals.carbs, false)
+        Measure("Fat", foods.known(Nutrient.FAT), goals.fat, false)
+        Measure("Fiber", foods.known(Nutrient.FIBER), goals.fiber, true)
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.*
 
@@ -161,6 +162,7 @@ fun AddSheet(
     val d = original.include(extras.values, parts)
     val total = runCatching { parts.map { d.calc(it) }.total() }.getOrNull()
     val current = d.log.filter { it.date == day.toString() }.map { it.n }.total()
+    val goals = rememberHealthPages().goals(original, day, ZonedDateTime.now())
     val priorMeals = d.log.filter { it.date == day.minusDays(1).toString() }
     val prev = priorMeals.filter { it.category == category }
     var repeatAll by remember { mutableStateOf(false) }
@@ -383,7 +385,7 @@ fun AddSheet(
             if (parts.isNotEmpty() && total != null) {
                 Panel {
                     Nutrients(parts.map { d.calc(it) }.text(), "Selected nutrition", boxed = false)
-                    val left = d.goal - current.kcal - total.kcal
+                    val left = goals.kcal - current.kcal - total.kcal
                     Hint(kcalText(abs(left)) + if (left < 0) " over" else " left")
                 }
             }

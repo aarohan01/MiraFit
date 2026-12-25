@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
@@ -220,6 +221,7 @@ fun Reports(
             if (page !in 0 until pages.count) continue
             val (from, until) = pages.dates(page)
             health.load(from.minusDays(6), until, if (section == 0) trendMetrics else nutritionMetrics)
+            if (section == 1 && d.goalMoves) health.load(from.minusDays(USUAL_DAYS), until, burnMetrics)
         }
         // Custom dates have no neighbouring page, so read the days they are compared with.
         if (period == ReportPeriod.CUSTOM && section == 0)
@@ -547,6 +549,7 @@ private fun NutritionReports(
         empty: String,
         label: (Double) -> String,
         target: Double? = null,
+        reference: ChartGuide? = null,
         nutrient: Nutrient? = null,
     ) = ReportChart(
         title, start, end,
@@ -555,16 +558,27 @@ private fun NutritionReports(
         label,
         if (monthly && report.days.isNotEmpty()) "Monthly averages use completed, included days." else empty,
         target = target,
+        reference = reference,
         monthLabels = monthLabels,
         monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
         switches = switches,
     )
 
+    val burns = health.timeline(start.minusDays(USUAL_DAYS), end, if (d.goalMoves) burnMetrics else emptySet())
+    val goals = remember(d, burns, start, end, today) {
+        val known = GoalDays(d, burns, ZonedDateTime.now())
+        generateSequence(start) { it.plusDays(1) }.takeWhile { it <= minOf(end, today) }
+            .map { ChartValue(it, known.on(it).kcal) }.toList()
+    }
+    // One goal for all days is a straight line with its number.
+    val steady = goals.map { it.value }.distinct().singleOrNull()
     FoodChart("Calorie intake", "Intake", "Log a meal to see daily calories.", ::kcalText,
-        d.goal)
+        steady ?: d.goal.takeIf { goals.isEmpty() },
+        if (steady != null || goals.isEmpty()) null
+        else ChartGuide(if (monthly) "Average goal" else "Goal", if (monthly) monthlyHealthAverage(goals) else goals))
     FoodChart("Protein", "Protein", "No protein data for these dates.", ::grams,
-        d.protein, Nutrient.PROTEIN)
+        d.protein, nutrient = Nutrient.PROTEIN)
     val macros = listOf(Nutrient.CARBS, Nutrient.FAT, Nutrient.FIBER)
     Chips(macros.map { it.title }, macro, action = chooseMacro)
     macros[macro].let {
@@ -863,6 +877,7 @@ private fun TrendReports(
         else point.copy(markerOnly = true)
     }
     val steps = values(HealthMetric.STEPS)
+    val plan = d.planFor(minOf(end, today))
     ReportChart(
         "Steps", start, end,
         listOf(ChartTrack("Steps", if (monthly) monthlyHealthAverage(steps.filter { it.day < today }) else steps,
@@ -872,6 +887,7 @@ private fun TrendReports(
         monthLabels = monthLabels, monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
         switches = switches,
+        target = plan.steps,
         loading = HealthMetric.STEPS in timeline.pending,
     )
     ReportChart(
@@ -902,6 +918,7 @@ private fun TrendReports(
         monthLabels = monthLabels, monthlyValues = monthly,
         subtitle = if (monthly) "Average sleep by month" else "By the day you woke up",
         switches = switches,
+        target = plan.sleep,
         loading = HealthMetric.SLEEP in timeline.pending,
     )
     WeightReports(d, start, end, anchor, timeline, monthLabels, period, switches,

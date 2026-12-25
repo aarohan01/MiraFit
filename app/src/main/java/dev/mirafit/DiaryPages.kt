@@ -132,6 +132,7 @@ internal fun DiaryPages(
     today: LocalDate,
     slide: Boolean,
     select: (day: LocalDate, slide: Boolean) -> Unit,
+    goal: @Composable (day: LocalDate) -> Double,
     page: @Composable (day: LocalDate, settled: Boolean) -> Unit,
 ) {
     val days = remember { DiaryDays(date, today) }
@@ -141,7 +142,7 @@ internal fun DiaryPages(
     LaunchedEffect(date) { days.open(date, slide && animated) }
     LaunchedEffect(days) { days.follow { choose(it, true) } }
     LaunchedEffect(days.pager.settledPage) { days.settled() }
-    if (d.hideDiaryWeek != true) Week(d, date, today, days, animated, select)
+    if (d.hideDiaryWeek != true) Week(d, date, today, days, animated, goal, select)
     HorizontalPager(
         days.pager,
         Modifier.fillMaxWidth().semantics { testTag = "Diary day navigation" },
@@ -195,6 +196,7 @@ private fun Week(
     today: LocalDate,
     days: DiaryDays,
     animated: Boolean,
+    goal: @Composable (day: LocalDate) -> Double,
     select: (day: LocalDate, slide: Boolean) -> Unit,
 ) {
     val last = dayPage(today)
@@ -334,7 +336,8 @@ private fun Week(
                 )
                 Text(day.dayOfMonth.toString(), fontWeight = FontWeight.Bold, color = dayColor)
                 val v = eaten[day.toString()] ?: 0.0
-                val progress = intakeColor(level(v, d.goal), bar = true)
+                val most = goal(day)
+                val progress = intakeColor(level(v, most), bar = true)
                 Box(
                     Modifier.padding(top = 4.dp)
                         .width(22.dp)
@@ -345,7 +348,7 @@ private fun Week(
                     if (v > 0)
                         Box(
                             Modifier.fillMaxHeight()
-                                .fillMaxWidth((v / d.goal).coerceIn(.04, 1.0).toFloat())
+                                .fillMaxWidth((v / most).coerceIn(.04, 1.0).toFloat())
                                 .background(progress)
                         )
                 }

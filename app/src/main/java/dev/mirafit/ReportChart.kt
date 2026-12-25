@@ -90,6 +90,9 @@ internal data class ChartTrack(
     val summary: ChartSummary? = null,
 )
 
+/** A dashed line that the readings are compared with, such as a goal that is different every day. */
+internal data class ChartGuide(val name: String, val values: List<ChartValue>)
+
 /** The average of a whole period and how it differs from the period before. */
 internal data class ChartSummary(val average: Double, val change: String?)
 
@@ -304,6 +307,7 @@ internal fun ReportChart(
     label: (Double) -> String,
     empty: String,
     target: Double? = null,
+    reference: ChartGuide? = null,
     scaleFromZero: Boolean = true,
     monthLabels: Boolean = false,
     monthlyValues: Boolean = false,
@@ -342,6 +346,7 @@ internal fun ReportChart(
         if (compare) track.name + " " + name.replaceFirstChar { it.lowercase() } else name
     // All views share one scale, so the average stays at the same height when the view changes.
     val minMax = shown.flatMap { it.values }.map { it.value } + listOfNotNull(target) +
+        reference?.values.orEmpty().map { it.value } +
         shown.mapNotNull { it.average }.flatMap { average -> average.line.map { it.value } + listOfNotNull(average.flat) }
     val readable = !onlyAverage || onLine
     Panel {
@@ -375,13 +380,16 @@ internal fun ReportChart(
         val points = if (onlyAverage || day == null) emptyList()
             else shown.mapNotNull { track -> track.values.firstOrNull { it.day == day }?.let { track to it } }
         // What is special about the day stands beside its date, away from the sources below the graph.
+        val beside = if (onlyAverage) null else reference?.values?.firstOrNull { it.day == day }
         val dayName = day?.let { listOf(it.format(format)) + points.mapNotNull { (_, point) -> point.note }.distinct() }
             ?.joinToString(" · ")
         if (dayName != null && (compare || onLine)) Text(dayName, style = MaterialTheme.typography.labelLarge)
         ChartFigures(
             points.map { (track, point) ->
                 ChartFigure(if (compare) track.name else dayName.orEmpty(), label(point.value), track.color)
-            } + averaged.map { track ->
+            } + listOfNotNull(
+                beside?.let { ChartFigure(reference!!.name, label(it.value), MaterialTheme.colorScheme.tertiary, line = true) }
+            ) + averaged.map { track ->
                 val average = track.average!!
                 val color = averageTint(track.color)
                 // A month's bar has no single 7-day average, so it stands beside the mean of the period.
@@ -474,6 +482,20 @@ internal fun ReportChart(
                                 Offset(size.width, y(value)),
                                 1.5.dp.toPx(),
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+                            )
+                        }
+                        reference?.values.orEmpty().let { line ->
+                            val path = Path()
+                            line.forEachIndexed { i, point ->
+                                if (i == 0) path.moveTo(x(point.day), y(point.value)) else path.lineTo(x(point.day), y(point.value))
+                            }
+                            drawPath(
+                                path,
+                                targetColor,
+                                style = Stroke(
+                                    1.5.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+                                ),
                             )
                         }
                         val barCount = if (overlayBars) 1 else shown.count { it.bars }.coerceAtLeast(1)
@@ -621,6 +643,7 @@ internal fun ReportChart(
             }
         }
         if (target != null) GoalKey("Goal " + label(target), targetColor)
+        if (reference != null) GoalKey(reference.name, targetColor)
         chartSources(points.map { (track, point) -> track.name to point.source })?.let { Hint(it) }
     }
 }

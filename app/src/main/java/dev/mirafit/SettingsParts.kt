@@ -135,6 +135,16 @@ internal fun SwitchRow(
     }
 }
 
+/** A name with its value or a field for it at the right. */
+@Composable
+internal fun ValueRow(title: String, note: String? = null, value: @Composable RowScope.() -> Unit) {
+    Line(Modifier) {
+        Words(title, note)
+        Spacer(Modifier.width(12.dp))
+        value()
+    }
+}
+
 /** One of a few answers below each other. */
 @Composable
 internal fun ChoiceRow(title: String, note: String, on: Boolean, choose: () -> Unit) {

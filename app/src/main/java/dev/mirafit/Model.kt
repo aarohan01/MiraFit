@@ -255,6 +255,13 @@ data class Diary(
     val reportDates: String? = null,
     // What was deleted, oldest first. Absent while there is nothing, and on older diaries.
     val trash: List<Trashed>? = null,
+    // The goals of each time, oldest first. Without them [goal] holds for every day.
+    val plans: List<GoalPlan>? = null,
+    val weightGoal: WeightGoal? = null,
+    // Carbs, fat, and fiber follow the calorie goal of the day.
+    val macrosFollow: Boolean? = null,
+    // The day of the last answer to what the weight says about the burned calories.
+    val weightAnswer: String? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget
@@ -383,6 +390,10 @@ data class Diary(
         validateHealthHistory(health)
         complete.forEach { LocalDate.parse(it) }
         excludedReportDays.orEmpty().forEach { LocalDate.parse(it) }
+        plans.orEmpty().forEach { it.check() }
+        require(plans.orEmpty().zipWithNext().all { (a, b) -> a.from < b.from }) { "Check the goals" }
+        weightGoal?.check()
+        weightAnswer?.let { LocalDate.parse(it) }
         return this
     }
 }

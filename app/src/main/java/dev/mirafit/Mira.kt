@@ -48,6 +48,8 @@ private fun sheets(token: String, path: String, body: Any? = null): JsonObject {
 
 fun rows(d: Diary): Map<String, List<List<Any>>> {
     val gson = Gson()
+    val plan = d.planFor(java.time.LocalDate.now())
+    val less = plan.deficit + plan.correction
     return mapOf(
         "Foods" to
             listOf(
@@ -121,7 +123,8 @@ fun rows(d: Diary): Map<String, List<List<Any>>> {
                 listOf(
                     Instant.now().toString(),
                     gson.toJson(d.categories),
-                    d.goal,
+                    // A goal that follows the burned calories has no number of its own.
+                    plan.goal ?: ("burned calories " + (if (less < 0) "+ " else "- ") + kotlin.math.abs(less).f()),
                     d.protein,
                     gson.toJson(d.reportableDays(java.time.LocalDate.now())),
                 ),
