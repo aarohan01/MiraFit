@@ -21,8 +21,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: slider
-            task: testDebugUnitTest --tests dev.mirafit.SliderProbe
+          - name: tests
+            task: testDebugUnitTest --tests dev.mirafit.CornersTest --tests dev.mirafit.AppearanceTest --tests dev.mirafit.SettingsPagesTest --tests dev.mirafit.Motion62Test --tests dev.mirafit.ConsistencyTest
+          - name: corners
+            task: testDebugUnitTest --tests dev.mirafit.CornersProbe
+          - name: lint
+            task: lintDebug
     name: ${{ matrix.name }}
     env:
       ANDROID_USER_HOME: /home/runner/.android-preview
