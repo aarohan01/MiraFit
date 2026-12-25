@@ -13,8 +13,8 @@ def installedCertificateSha256 = 'aded13da188bcbf6ea14096f5f4dff60384225c820e903
 
 // The number of the preview, and the version it belongs to. Raise the number for every preview. After a change of
 // versionName the number no longer counts, so set both again for the next preview, starting at 1.
-def previewOf = '0.6.15'
-def previewNumber = 4
+def previewOf = '0.6.16'
+def previewNumber = 1
 
 android {
     namespace 'dev.mirafit'
