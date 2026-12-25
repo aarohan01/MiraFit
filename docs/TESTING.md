@@ -1,8 +1,8 @@
 # MiraFit verification
 
-## Next version: safer delete, trash, units, and the version page
+## 0.6.16 Safer delete, trash, units, and the version page
 
-1. Open **Settings → Version** in MiraFit Debug. This app should come first with its version and preview number, then MiraFit with the version Android shows under App info. On a phone without the other app, its line should say **Not installed**. Back should return to the end of Settings.
+1. Open **Settings → Version** in MiraFit Debug. This app should come first with its version, and in a preview its number, then MiraFit with the version Android shows under App info. On a phone without the other app, its line should say **Not installed**. Back should return to the end of Settings.
 2. Swipe a food in the Diary slowly. The phone should vibrate and the bin turn red at about half the width of the row. Let go before that and it should slide back. Flick it quickly and it should slide back too.
 3. Delete an ingredient that a recipe uses in Kitchen, with a swipe, from its page, and from its three-dot menu. Each time MiraFit should ask and name the recipe. Cancel should keep it. The recipe should keep its calories.
 4. Open **Trash** with the bin at the top of Kitchen. Restore a Diary entry and a recipe with a heart and a photo. The entry should be back on its day and meal, and the recipe in Kitchen with both. Delete one item for good, then empty the trash. Both should ask first.
@@ -19,14 +19,14 @@
 15. Below **Daily average**, switch between **Meals** and **Foods** and pick Protein. The shares should add up to about 100%. A tap should open the nutrients.
 16. Under **Days**, open yesterday, switch **Count in averages** off, and check that the average changes. **Open in Diary** should show that day. Repeat in Day, Month, 3 mo, and Year.
 
-## Corners
+## 0.6.16 Corners
 
 1. Look at the plus button in the bottom bar, in a dark and a light theme. It should be clearly rounder than the other buttons.
 2. In Settings → Appearance, slide **Buttons** and **Cards** slowly from end to end. The page should follow at once, with a light tick at each size, and scrolling the page should not move a slider by accident.
 3. Set both to 12, then both to 1. Each time, open the Diary, Kitchen, Add food, New ingredient, Reports, a menu, and a sheet. No text or icon should be cut off, and the plus button should not change.
 4. Close the app fully and open it again. The sizes should be kept. **Reset** should bring back 3 and 6 and then disappear.
 
-## Goals that follow what you burn
+## 0.6.16 Goals that follow what you burn
 
 1. In Settings → Goals, tap **Follow what you burn** and choose **Lose**. Type a target weight, then pick a date. The deficit should follow each time. Change the deficit. The date should stay and the target weight should follow. Try a deficit that is far too high for a date in a year. It should be refused.
 2. Go back to Goals. The first card should show the target, the date, and the deficit, and no sum of today's calories.
@@ -42,7 +42,7 @@
 12. Repeat steps 1, 3, 7, 10, and 11 with large text and in a light theme.
 13. Open Settings → Health Connect and press **Manage permissions**. Health Connect should open. On a day without sleep from last night, the page should name the newest night and its app. Compare it with Data and access → Sleep in Health Connect.
 
-## Home screen widgets
+## 0.6.16 Home screen widgets
 
 1. Open the list of widgets on the home screen. MiraFit should have eight, each with a picture and one line about it. Place all of them.
 2. Compare **Today** with the Diary. Calories, goal, macros, steps, and sleep should be the same. Compare **Last 7 days** with Reports and **Weight** with Reports → Health.

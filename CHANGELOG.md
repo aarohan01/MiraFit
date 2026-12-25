@@ -1,6 +1,6 @@
 # MiraFit changelog
 
-## Next version
+## 0.6.16
 
 - Add eight widgets for the home screen: **Today**, **Usual foods**, **Add food**, **Meals**, **Macros**, **Steps and sleep**, **Last 7 days**, and **Weight**. Each can be made larger or smaller and shows as much as fits. They have the theme, corners, and goal colors of MiraFit and change together with it.
 - Log a usual food from the home screen with one tap. The widget offers **Undo** for a minute.
@@ -26,7 +26,7 @@
 - Say on **Backup** whether the diary is safe, since when, and where the copies are. Automatic backups can move to another place without being turned off, and **Undo the last restore** goes back to the diary from before.
 - Open Health Connect again from **Manage permissions**. Newer Android versions stopped letting apps open the page that MiraFit used.
 - Say on the Health Connect page when Health Connect has no sleep from last night, and from which day and app the newest is. An import that finds nothing new says that it goes up to yesterday.
-- Move the file with health readings to the Health page, and requests from Mira to a page of their own.
+- Move the file with health readings to the Health Connect page, and requests from Mira to a page of their own.
 - Open Backup straight from the line in the Diary, with Back returning there.
 - Add **Version** at the end of Settings. It opens a page with the versions of MiraFit and MiraFit Debug on this phone, such as "0.6.15 · Preview 1". Previews are now counted for each version, starting at 1.
 - Ask before a saved ingredient or recipe is deleted in Kitchen, and name the recipes that use it. Foods in the Diary and ingredients in a recipe being edited still go with a swipe. Undo stays everywhere.
