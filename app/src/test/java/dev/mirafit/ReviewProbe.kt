@@ -216,6 +216,7 @@ class ReviewProbe : ReviewBase() {
             ui.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("Sources")) and hasText("%", substring = true)).onFirst().performClick(); snap("$prefix-27-foods"); targets("Foods")
             top("Days"); snap("$prefix-28-days"); tap(today.minusDays(1).named(today)); top("Days"); snap("$prefix-29-day"); targets("Days")
             tap("Day"); snap("$prefix-30-one-day"); tap("Year"); top("Days"); snap("$prefix-31-year")
+            ui.onNodeWithContentDescription("Earlier").performClick(); snap("$prefix-32-empty")
         }
     }
 
