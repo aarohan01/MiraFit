@@ -16,6 +16,13 @@
 12. Below it, switch between **Meals** and **Foods** and pick Protein. The shares should add up to about 100%. A tap should open the nutrients.
 13. Under **Days**, open yesterday, switch **Count in averages** off, and check that the average changes. **Open in Diary** should show that day. Repeat in Day, Month, 3 mo, and Year.
 
+## Corners
+
+1. Look at the plus button in the bottom bar, in a dark and a light theme. It should be clearly rounder than the other buttons.
+2. In Settings → Appearance, slide **Buttons** and **Cards** slowly from end to end. The page should follow at once, with a light tick at each size, and scrolling the page should not move a slider by accident.
+3. Set both to 12, then both to 1. Each time, open the Diary, Kitchen, Add food, New ingredient, Reports, a menu, and a sheet. No text or icon should be cut off, and the plus button should not change.
+4. Close the app fully and open it again. The sizes should be kept. **Reset** should bring back 3 and 6 and then disappear.
+
 ## Goals that follow what you burn
 
 1. In Settings → Goals, tap **Follow what you burn** and choose **Lose**. Type a target weight. The date should follow. Change the deficit, then the date. The other number should follow each time.

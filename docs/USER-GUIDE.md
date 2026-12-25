@@ -51,7 +51,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 - Add food, quantity, theme selection and manual readings are full-height pages, not rounded floating panels. The close action is on the right of a top-level page; the Back arrow is on the left in a child page. Android Back returns to the parent page and retains your food selections.
 - Kitchen search stays visible while you scroll. The navigation bar, Kitchen heading and browse tabs hide when the keyboard opens, giving results more space. They return after the keyboard closes.
 - Browse filters use flat text tabs with a green underline on the selected tab in Daylight (your accent in other themes). They wrap at large text sizes instead of cutting off. Search fields have clear separation from filters.
-- Main cards, input fields and action buttons use small corner radii. Existing themes and intake colors are unchanged.
+- Main cards, input fields and action buttons use small corner radii, which you can change under Appearance. Existing themes and intake colors are unchanged.
 
 ## 0.6.2 — responsive controls and motion
 
@@ -71,6 +71,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 - **Settings → Meals**: tap a name to change it, and switch a meal off to take it out of the Diary. One meal always stays on.
 - **Settings → Appearance** shows the themes for **Light** or **Dark**. **Follow phone** lets you pick one for the day and one for the night.
 - **Settings → Backup** asks for your passphrase only when a file needs it. To restore, choose the file first and then enter its passphrase. You see what is in it before anything is replaced, and **Undo the last restore** brings your earlier diary back. **Where** moves automatic backups to another place without turning them off.
+- **Settings → Appearance → Corners** has a slider for buttons, fields, and pictures, and one for cards and sheets. The app changes while you slide. **Reset** goes back to 3 and 6. The main plus button keeps its own shape. The choice stays on the device.
 - **Settings → Appearance → Motion**: Subtle (short screen entrance, tap feedback and progress animation), Reduced (short fade only), or Off (no added app motion). The preference stays on the device. Platform sheets/dialogs and ripples may continue to follow Android's system animation settings.
 - See the [UI review](UI-REVIEW.md) for the UI audit and further roadmap items.
 
