@@ -95,17 +95,33 @@ def change_unit():
 
 
 def saving():
-    tap("Save ingredient"); time.sleep(1); shot("saved"); texts()
-    tap("Greek yogurt", exact=False); shot("food-page"); texts()
+    must("Save ingredient"); time.sleep(1); shot("saved")
+    must("Greek Yogurt. Acme.", exact=False, scroll=False); shot("food-page"); texts()
     swipe_edge(-900); shot("food-page-below"); texts()
-    tap("1 cup", scroll=False); shot("saved-cup"); texts(); back(); back()
+    must("1 cup", scroll=False); shot("saved-cup"); texts()
+    tap("Calories in 1 cup", exact=False)
+    sh("input keyevent 123"); [sh("input keyevent 67") for _ in range(6)]
+    type_("300"); shot("saved-cup-typed"); texts()
+    if keyboard(): back()
+    shot("saved-cup-ready"); texts(); tap("Save 1 cup", scroll=False); shot("saved-cup-changed"); texts()
+
+
+def logging():
+    swipe_edge(900); texts(); tap("Log portion", exact=False); shot("log"); texts()
+    n = find("Unit")
+    if n:
+        x, y = (n["box"][0] + n["box"][2]) // 2, n["box"][3] + 190
+        swipe(x, y, -200, 400); shot("log-wheel"); texts()
+        swipe(x, y, -600, 300); shot("log-wheel-far"); texts()
+    back(); shot("after-log"); texts()
 
 
 def editing():
     texts(); tap("Edit"); shot("edit"); texts()
     swipe_edge(-1000); shot("edit-below"); texts()
+    back(); shot("edit-left"); texts()
 
 
-for f in (opening, naming, numbers, scrolling_over_the_wheels, second_unit, own_unit, change_unit, saving, editing):
+for f in (opening, naming, numbers, second_unit, own_unit, saving, logging, editing):
     step(f)
 finish()
