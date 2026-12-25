@@ -55,7 +55,7 @@ internal class WeightPath(
     val start: LocalDate = LocalDate.parse(goal.from)
     val until: LocalDate = LocalDate.parse(goal.until)
     val end: LocalDate = maxOf(until, today)
-    private val planned = parts.flatten().associate { it.day to it.value }
+    val planned = parts.flatten().associate { it.day to it.value }
     private val average = trend.associate { it.day to it.value }
 
     /** Kilograms a day in the last four weeks, or null without enough weights. */
@@ -267,6 +267,8 @@ private fun PathGraph(path: WeightPath, day: LocalDate, days: List<LocalDate>, p
                 drawLine(c.onSurfaceVariant.copy(alpha = .45f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
                 path.parts.forEach { part -> goalLine(plan, part.map { at(it.day, it.value) }) }
                 drawCircle(plan, 3.5.dp.toPx(), at(path.until, goal.target))
+                // A day to come is read on the plan.
+                if (path.trend.none { it.day == day }) path.planned[day]?.let { drawCircle(plan, 4.dp.toPx(), at(day, it)) }
                 path.weighed.forEach { drawCircle(c.primary.copy(alpha = .35f), 1.6.dp.toPx(), at(it.day, it.value)) }
                 val last = path.trend.lastOrNull() ?: return@Canvas
                 path.arrival?.let { arrival ->
