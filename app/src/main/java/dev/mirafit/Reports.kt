@@ -26,7 +26,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onPlaced
@@ -613,11 +612,7 @@ private fun NutritionReports(
         reportHealthSeries(d, timeline, HealthMetric.TOTAL, from, end)
     }
     // The numbers come first, and the graphs follow them.
-    val graphs = { nutrient: Nutrient? ->
-        val small = smallGraph(included(wide, nutrient), start, end, c.primary)
-        val graph: @Composable () -> Unit = { Food(nutrient, card = false) }
-        small to graph
-    }
+    val graphs: @Composable (Nutrient?) -> Unit = { Food(it, card = false) }
     NutritionCards(report, previous, goals, everyBurn.associate { it.day to it.value }, sources, save, openDay,
         graphs.takeIf { Draft.reports == 2 }, place.open[1].value, place::toggle)
 
@@ -718,7 +713,7 @@ private fun WeightReports(
         reference = if (plan.isEmpty()) null else ChartGuide("Plan", plan),
         scaleFromZero = false,
         monthLabels = monthLabels,
-        subtitle = progress,
+        subtitle = progress.takeIf { card },
         switches = switches,
         loading = HealthMetric.WEIGHT in timeline.pending,
         card = card,
@@ -916,16 +911,17 @@ private fun HealthReports(
         weightChart()
         return
     }
-    val c = MaterialTheme.colorScheme
     val single = kind == AverageKind.NONE
     val now = d.weightNow(today, health.weights(today))?.kg
-    fun line(name: String, metric: HealthMetric, goal: String, color: Color, amount: ((Double) -> String)? = null, graph: @Composable () -> Unit): OpeningLine {
+    fun line(name: String, metric: HealthMetric, goal: String, amount: ((Double) -> String)? = null, graph: @Composable () -> Unit): OpeningLine {
         val points = if (single) values(metric) else finished(metric).filter { it.day >= start }
         val period = summary(metric, amount)
-        val value = if (single) points.lastOrNull()?.value else period?.average ?: points.lastOrNull()?.value
+        val value =
+            if (metric == HealthMetric.WEIGHT && end == today && now != null) now
+            else if (single) points.lastOrNull()?.value
+            else period?.average ?: points.lastOrNull()?.value
         return OpeningLine(
             AverageRow(name, value?.let { if (metric == HealthMetric.WEIGHT) kgText(it) else metric.display(it) } ?: "—", goal, period?.short()),
-            smallGraph(points, start, end, color, line = metric == HealthMetric.WEIGHT).takeIf { Draft.reports == 2 && !single },
             graph,
         )
     }
@@ -938,14 +934,14 @@ private fun HealthReports(
         }
         OpeningLines(
             listOf(
-                line("Steps", HealthMetric.STEPS, plan.steps?.let { "Goal " + whole(it) } ?: "No goal", c.primary, graph = stepsChart),
+                line("Steps", HealthMetric.STEPS, plan.steps?.let { "Goal " + whole(it) } ?: "No goal", graph = stepsChart),
                 line("Calories burned", HealthMetric.TOTAL,
                     (summary(HealthMetric.ACTIVE)?.average ?: active.lastOrNull()?.value)?.let { kcalText(it) + " active" } ?: "Total",
-                    BurnPassiveColor, graph = burnChart),
+                    graph = burnChart),
                 line("Sleep", HealthMetric.SLEEP, plan.sleep?.let { "Goal " + HealthMetric.SLEEP.display(it) } ?: "No goal",
-                    c.tertiary, HealthMetric.SLEEP::display, sleepChart),
+                    HealthMetric.SLEEP::display, sleepChart),
                 line("Weight", HealthMetric.WEIGHT, moved?.replace(Regex(" since [^,]*"), "") ?: d.weightGoal?.let { "Goal " + kgText(it.target) } ?: "No goal",
-                    c.primary, { it.f() + " kg" }, weightChart),
+                    ::kgText, weightChart),
             ),
             place.open[0].value,
             place::toggle,

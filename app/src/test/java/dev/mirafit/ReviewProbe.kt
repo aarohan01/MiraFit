@@ -278,9 +278,9 @@ class ReviewProbe : ReviewBase() {
     }
 
     /** Six weeks into losing weight, with goals for steps and sleep. */
-    private fun losing(): Diary {
+    private fun losing(days: Int = 45): Diary {
         val start = today.minusDays(38)
-        return sample().withDirection(start, 79.6, Direction.LOSE).withDeficit(start, 79.6, 550.0).withTarget(start, 79.6, 74.0)
+        return sample(days).withDirection(start, 79.6, Direction.LOSE).withDeficit(start, 79.6, 550.0).withTarget(start, 79.6, 74.0)
             .withPlan(start) { copy(steps = 8000.0, sleep = 420.0) }
     }
 
@@ -314,7 +314,7 @@ class ReviewProbe : ReviewBase() {
 
     /** Most days a little below the goal, weekends mostly above it, and a weight that follows. */
     private fun steady(): Diary {
-        val d = losing()
+        val d = losing(95)
         val health = d.health.mapValues { (day, r) ->
             val ago = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(day), today)
             if (r.kg == null) r else r.copy(kg = 77.0 + ago * .068 + (ago * 7 % 5 - 2) * .08)

@@ -138,7 +138,7 @@ internal fun NutritionCards(
     choice: SourceChoice,
     save: (Diary) -> Unit,
     openDay: (LocalDate) -> Unit,
-    graphs: ((Nutrient?) -> Pair<SmallGraph, @Composable () -> Unit>)? = null,
+    graphs: (@Composable (Nutrient?) -> Unit)? = null,
     open: Set<String> = emptySet(),
     toggle: (String) -> Unit = {},
 ) {
@@ -154,7 +154,7 @@ private fun AverageCard(
     report: Report,
     before: Report?,
     goals: GoalDays,
-    graphs: ((Nutrient?) -> Pair<SmallGraph, @Composable () -> Unit>)?,
+    graphs: (@Composable (Nutrient?) -> Unit)?,
     open: Set<String>,
     toggle: (String) -> Unit,
 ) {
@@ -199,8 +199,7 @@ private fun AverageCard(
         if (graphs != null && day == null)
             OpeningLines(
                 rows.zip(listOf(null) + listedNutrients) { row, nutrient ->
-                    val (small, graph) = graphs(nutrient)
-                    OpeningLine(row, small, graph)
+                    OpeningLine(row) { graphs(nutrient) }
                 },
                 open,
                 toggle,

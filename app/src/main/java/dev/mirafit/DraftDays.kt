@@ -88,6 +88,12 @@ internal fun DraftDays(
             )
         }
         if (weeks) Weeks(first, today, results, picked, pick) else MonthDays(month, today, results, picked, pick)
+        val rule = when (kind) {
+            GoalKind.CALORIES -> "when you ate no more than that day’s goal"
+            GoalKind.STEPS -> d.planFor(until).steps?.let { "at " + whole(it) + " steps or more" }
+            GoalKind.SLEEP -> d.planFor(until).sleep?.let { "at " + HealthMetric.SLEEP.display(it) + " or more" }
+        }
+        if (picked == null && rule != null) Hint("Met $rule.")
         val result = picked?.let(results::get)
         if (picked != null) {
             Text(
