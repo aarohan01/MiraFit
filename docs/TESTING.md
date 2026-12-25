@@ -34,7 +34,9 @@
 7. Open **Progress**. Count the days met in the calendar by hand for one week. Leave a day out and count it again.
 8. Turn off the watch's access to total calories in Health Connect. Goals should say that the goal stays at the last fixed one.
 9. Save a backup, change the plan, and restore the backup. The plan should be back.
-10. Repeat steps 1, 3, and 7 with large text and in a light theme.
+10. On a day without food, tap each meal. It should open and close, and offer yesterday's meal only if there was one. Tap **Record fast**, then **Undo**, then **Record fast** again. Progress should count the day as met once it is over. Log a food on that day. The fast should be gone.
+11. Look at Activity as **Grid** and as **Row**, with goals for steps and sleep. The goals should be easy to tell from the readings.
+12. Repeat steps 1, 3, 7, 10, and 11 with large text and in a light theme.
 
 ## Home screen widgets
 

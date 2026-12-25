@@ -414,7 +414,7 @@ internal fun Tracker(
         openedDay = currentDay
     }
     fun save(
-        next: Diary,
+        changed: Diary,
         undo: Boolean = false,
         undoMessage: String? = null,
         keepCopy: Boolean = false,
@@ -424,6 +424,7 @@ internal fun Tracker(
             say("Diary changed. Please try again.")
             return
         }
+        val next = changed.endBrokenFasts()
         val originTab = tab
         val originDate = date
         val originPage = page
@@ -896,6 +897,7 @@ internal fun Tracker(
                                                 diaryHealth,
                                                 settled,
                                                 { save(it, undoMessage = "Yesterday’s meals added") },
+                                                { save(it) },
                                                 { add(start = AddStart.QUICK) },
                                                 { open(HEALTH) },
                                                 {

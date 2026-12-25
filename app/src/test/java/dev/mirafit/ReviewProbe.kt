@@ -281,6 +281,31 @@ class ReviewProbe : ReviewBase() {
         }
     }
 
+    /** A day without food, with goals for steps and sleep. */
+    private fun fasting(prefix: String, theme: Int? = null) {
+        val d = losing().withPlan(today.minusDays(30)) { copy(steps = 10000.0, sleep = 450.0) }.let { it.copy(log = it.log.filter { e -> e.date != today.toString() }) }
+        fun lower(name: String) { ui.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasTestTag("Diary day navigation")))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 9000f) }; ui.waitForIdle(); snap("$prefix-fast-$name") }
+        step("fast") {
+            load(d, theme); snap("$prefix-fast-1-top"); tap("Breakfast"); lower("2-meal"); targets("Meals")
+            tap("Record fast"); waitFor("Fasted today"); lower("3-fasted")
+        }
+        step("fast-row") {
+            load(d.copy(diaryHealthLayout = DiaryHealthLayout.COMPACT.name), theme); snap("$prefix-fast-4-row")
+        }
+    }
+
+    @Test fun fastingDark() = fasting("dark")
+    @Test fun fastingLight() = fasting("light", 6)
+
+    @Test
+    fun fastingLarge() {
+        waitFor("Breakfast")
+        RuntimeEnvironment.setFontScale(1.5f)
+        fasting("large")
+        RuntimeEnvironment.setFontScale(1f)
+    }
+
     @Test fun goalsDark() { load(losing()); goals("dark") }
     @Test fun goalsLight() { load(losing(), 6); goals("light") }
 

@@ -140,8 +140,8 @@ internal fun NutritionCards(
     openDay: (LocalDate) -> Unit,
 ) {
     AverageCard(report, before, goals)
-    if (report.entries.isEmpty()) return
-    SourcesCard(report, choice)
+    if (report.days.isEmpty()) return
+    if (report.entries.isNotEmpty()) SourcesCard(report, choice)
     if (report.start != report.end) DaysCard(report, goals, burned, save, openDay)
     else if (report.start < report.today) Panel { CountSwitch(report, report.start, save) }
 }
@@ -209,7 +209,7 @@ private fun AverageCard(report: Report, before: Report?, goals: GoalDays) {
             }
         }
         if (if (day == null) report.includedDays.isEmpty() else report.entries.isEmpty()) {
-            if (day != null) Hint("No food on this day.")
+            if (day != null) Hint(if (report.fasted.isEmpty()) "No food on this day." else "You fasted on this day.")
             return@Panel
         }
         Column {
@@ -391,7 +391,10 @@ private fun DaysCard(
                         quiet = !counts && !today,
                     ) {
                         ShareBar(n.kcal / scale, intakeColor(goal.level(n.kcal, null), bar = true), goal.kcal / scale)
-                        Hint(dayText(n.kcal, goal, today, counts) + " · " + foods.known(Nutrient.PROTEIN).proteinText())
+                        Hint(
+                            if (day.toString() in report.fasted) if (counts || today) "Fasted" else "Fasted, not counted"
+                            else dayText(n.kcal, goal, today, counts) + " · " + foods.known(Nutrient.PROTEIN).proteinText()
+                        )
                     }
                     if (open == day)
                         Column(Modifier.padding(bottom = 6.dp)) {

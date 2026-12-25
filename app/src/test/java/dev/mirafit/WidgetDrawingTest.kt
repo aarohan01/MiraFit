@@ -71,6 +71,13 @@ class WidgetDrawingTest {
         assertEquals(Intake.ABOVE, over.calories.level)
         val fresh = WidgetFacts(seed().catalogUpdate(), HealthTimeline(HealthAccess(true, emptySet())), now)
         assertEquals("No finished days yet", fresh.weekText)
+        assertTrue(fresh.week.all { it.share == null })
+        // A fast counts as a day of 0 kcal, as on Progress. Food logged on it later ends it.
+        val fasted = WidgetFacts(fresh.d.withFast(today.minusDays(2), true).withFast(today, true), fresh.health, now)
+        assertEquals("1 of 1 day met", fasted.weekText)
+        assertEquals(listOf(null, null, null, null, 0f, null, 0f), fasted.week.map { it.share })
+        val eaten = WidgetFacts(fasted.d.quick(today.minusDays(2), 4, "Pizza", 5000.0, 90.0), fresh.health, now)
+        assertEquals("0 of 1 day met", eaten.weekText)
         assertNull(fresh.weight)
         assertEquals("Unknown", fresh.steps.text)
         assertEquals("Goal " + whole(fresh.d.goal), fresh.goalText)

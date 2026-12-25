@@ -168,12 +168,14 @@ internal class WidgetFacts(
         }
     }
 
-    val week: List<WidgetDay> =
+    val week: List<WidgetDay> = d.fastedDays().let { fasted ->
         (6L downTo 0L).map { ago ->
             val day = today.minusDays(ago)
             val entries = d.log.filter { it.date == day.toString() }
             val goals = days.on(day)
-            val share = if (entries.isEmpty()) null else (entries.sumOf { it.n.kcal } / goals.kcal).toFloat()
+            // A fast is a day of 0 kcal, and gets the foot of a bar. A day that says nothing gets none.
+            val silent = entries.isEmpty() && day.toString() !in fasted
+            val share = if (silent) null else (entries.sumOf { it.n.kcal } / goals.kcal).toFloat()
             val state =
                 when {
                     goals.waiting || day.toString() in d.excludedReportDays.orEmpty() -> WidgetDay.State.APART
@@ -186,6 +188,7 @@ internal class WidgetFacts(
                 }
             WidgetDay(day, share, state)
         }
+    }
 
     /** "4 of 6 days met". */
     val weekText: String =

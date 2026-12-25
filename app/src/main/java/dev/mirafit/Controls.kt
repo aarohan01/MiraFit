@@ -61,7 +61,7 @@ fun Modifier.overhang(edge: Edge, inset: Dp, height: Dp = 0.dp): Modifier =
         }
     }
 
-private val textActionPadding = 12.dp
+internal val textActionPadding = 12.dp
 
 /**
  * A choice in plain words, without a box. The words line up with the text at [edge]. Without an
