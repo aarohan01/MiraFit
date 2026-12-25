@@ -794,6 +794,11 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                         guard,
                                         if (saved == null) null
                                         else ({ next -> save(d.copy(foods = d.foods.map { if (it.key == next.key) next else it })) }),
+                                        if (saved == null || saved.deleted) null
+                                        else ({ version ->
+                                            val next = d.editIngredient(saved, version)
+                                            save(next) { chosen = next.latest(saved.key) }
+                                        }),
                                     )
                                 }
                                 HEALTH -> {

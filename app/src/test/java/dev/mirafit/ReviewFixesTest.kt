@@ -23,11 +23,12 @@ class ReviewFixesTest {
         val foods = listOf(Nutrition(200.0, 20.0, 10.0, 5.0, 3.0), Nutrition(60.0, missing = 7))
         val protein = foods.known(Nutrient.PROTEIN)
         assertEquals(20.0, protein.value!!, 0.0)
-        assertEquals("20 g + 1 item unknown", protein.text())
+        assertEquals(Stated("20 g", "+ 1 item unknown"), protein.text())
+        assertEquals("20 g + 1 item unknown", protein.text().toString())
         assertEquals("20 g protein + 1 item unknown", protein.proteinText())
-        assertEquals("3 g + 1 item unknown", foods.text().amounts.getValue(Nutrient.FIBER))
-        assertEquals("Unknown", foods.drop(1).text().amounts.getValue(Nutrient.CARBS))
-        assertEquals("0 g", emptyList<Nutrition>().known(Nutrient.FAT).text())
+        assertEquals(Stated("3 g", "+ 1 item unknown"), foods.text().amounts.getValue(Nutrient.FIBER))
+        assertEquals(Stated("Unknown"), foods.drop(1).text().amounts.getValue(Nutrient.CARBS))
+        assertEquals(Stated("0 g"), emptyList<Nutrition>().known(Nutrient.FAT).text())
     }
 
     @Test
@@ -40,7 +41,7 @@ class ReviewFixesTest {
         assertEquals(mapOf(day.toString() to 6.3), report.completeDays(Nutrient.PROTEIN))
         val average = report.averageText()!!
         assertEquals((78.0 * 3 + 60) / 2, average.kcal, 1e-9)
-        assertEquals("6.3 g (1 of 2 days)", average.amounts[Nutrient.PROTEIN])
+        assertEquals(Stated("6.3 g", "(1 of 2 days)"), average.amounts[Nutrient.PROTEIN])
         assertEquals(12.6, report.known(day.plusDays(1).toString(), Nutrient.PROTEIN)!!.amount, 1e-9)
     }
 
@@ -208,41 +209,51 @@ class ReviewScreensTest {
         waitFor("Still needed: a name, calories, protein, carbs, fat.")
         ui.onNodeWithText("Ingredient name").performTextInput("Test yogurt")
         ui.onNodeWithText("Nutrition for 100 g").assertExists()
-        ui.onNodeWithText("MiraFit works out oz from this.").assertExists()
+        ui.onNodeWithText("Also oz").assertExists()
+        // The other units are worked out from the first one, so that comes before them.
+        ui.onNodeWithText("Add another unit").assertIsNotEnabled()
         fun type(label: String, value: String) = ui.onNodeWithText(label).performScrollTo().performTextInput(value)
         for ((label, value) in listOf("Calories (kcal)" to "60", "Protein (g)" to "10", "Carbs (g)" to "4", "Fat (g)" to "0"))
             type(label, value)
         assertFalse(shown("Still needed"))
-        // The button puts it in the list, and only then the next one can be started.
-        ui.onNodeWithText("Add another unit").assertDoesNotExist()
-        tap("Add 100 g")
-        waitFor("Units")
-        ui.onNodeWithText("Calories (kcal)").assertDoesNotExist()
-        // A cup comes next, with nutrition of its own.
+        waitFor("60 kcal · 10 g protein")
+        // A cup comes next, on a sheet with a button of its own.
         tap("Add another unit")
-        waitFor("Nutrition for 1 cup")
-        ui.onNodeWithText("60 kcal · 10 g protein").assertExists()
-        ui.onNodeWithText("Also oz").assertExists()
-        ui.onNodeWithText("MiraFit works out mL, fl oz, tsp, tbsp from this.").assertExists()
+        waitFor("Add a unit")
+        ui.onNodeWithText("mL, fl oz, tsp, and tbsp are added with it.").assertExists()
         assertFalse(shown("= "))
-        // One that was only just started is not needed.
-        assertFalse(shown("Still needed"))
         ui.onNodeWithText("Add 1 cup").assertIsNotEnabled()
-        type("Calories (kcal)", "150")
-        ui.onNodeWithText("Worked out: 25 g protein, 10 g carbs, 0 g fat.").assertExists()
-        type("Protein (g)", "24")
-        ui.onNodeWithText("Worked out: 10 g carbs, 0 g fat.").assertExists()
+        val sheet = hasAnyAncestor(hasTestTag("unit sheet"))
+        ui.onNodeWithText("Calories in 1 cup").performTextInput("150")
+        waitFor("Worked out from 100 g")
+        for (s in listOf("25 g", "10 g", "0 g")) ui.onNode(hasText(s) and sheet).assertExists()
+        ui.onNodeWithText("Type them myself").performScrollTo().performClick()
+        ui.onNode(hasText("Protein (g)") and sheet).performScrollTo().performTextInput("24")
+        waitFor("Worked out: 10 g carbs, 0 g fat.")
+        // Closing the sheet keeps what was typed, and leaving the page asks first.
+        ui.onNodeWithTag("unit sheet").performTouchInput { swipeDown(top, bottom, 200) }
+        ui.waitUntil(20000) { !shown("Add a unit") }
+        waitFor("What you typed for 1 cup is not added yet.")
         ui.onNodeWithContentDescription("Back").performClick()
         waitFor("Leave without saving?")
         ui.onNodeWithText("Keep editing").performClick()
-        tap("Add 1 cup")
-        ui.onNodeWithText("Add another unit").assertExists()
-        // A row opens again with its values.
-        tap("100 g")
-        ui.onNodeWithText("Nutrition for 100 g").assertExists()
-        ui.onNodeWithText("Calories (kcal)").assertTextContains("60")
-        ui.onNodeWithText("150 kcal · 24 g protein").assertExists()
-        tap("Done")
+        tap("Add another unit")
+        ui.onNode(hasText("Protein (g)") and sheet).assertTextContains("24")
+        ui.onNodeWithText("Add 1 cup").performClick()
+        waitFor("150 kcal · 24 g protein")
+        ui.onNodeWithText("Also mL, fl oz, tsp, tbsp").assertExists()
+        assertFalse(shown("is not added yet"))
+        // A row opens again with its values, and closing it changes nothing.
+        tap("1 cup")
+        waitFor("Change 1 cup")
+        ui.onNodeWithText("Calories in 1 cup").assertTextContains("150")
+        ui.onNodeWithText("Save 1 cup").assertIsEnabled()
+        // It can go, and Undo brings it back.
+        ui.onNodeWithText("Remove this unit").performClick()
+        waitFor("1 cup removed")
+        assertFalse(shown("150 kcal"))
+        ui.onNodeWithText("Undo").reveal().performClick()
+        waitFor("150 kcal · 24 g protein")
         tap("Save ingredient")
         waitFor("Ingredient saved")
         val food = saved().foods.last()
@@ -261,14 +272,17 @@ class ReviewScreensTest {
         val before = saved().food("atta")
         ui.onNodeWithText("Also oz").assertExists()
         tap("Add another unit")
-        waitFor("Nutrition for 1 cup")
-        ui.reveal(ui.onNodeWithText("Add 1 cup")).assertIsNotEnabled()
-        ui.onNodeWithText("Calories (kcal)").performScrollTo().performTextInput("455")
+        waitFor("Add a unit")
+        ui.onNodeWithText("Add 1 cup").assertIsNotEnabled()
+        ui.onNodeWithText("Calories in 1 cup").performTextInput("455")
         // Leaving now would lose what was typed.
+        ui.onNodeWithTag("unit sheet").performTouchInput { swipeDown(top, bottom, 200) }
+        ui.waitUntil(20000) { !shown("Add a unit") }
         ui.onNodeWithContentDescription("Back").performClick()
         waitFor("The new unit has not been saved.")
         ui.onNodeWithText("Keep editing").performClick()
-        tap("Add 1 cup")
+        tap("Add another unit")
+        ui.onNodeWithText("Add 1 cup").performClick()
         waitFor("Also mL, fl oz, tsp, tbsp")
         ui.waitUntil(20000) { saved().food("atta").servings?.size == 1 }
         val atta = saved().food("atta")
@@ -276,7 +290,8 @@ class ReviewScreensTest {
         assertEquals(before.units, atta.units.filterKeys { it in before.units })
         assertEquals(455.0, Portion("atta", 1.0, "cup").of(atta).kcal, 1e-9)
         // Nothing uses it yet, so it can go, and Undo brings it back.
-        ui.onNodeWithContentDescription("Remove 1 cup").reveal().performClick()
+        tap("1 cup")
+        ui.onNodeWithText("Remove this unit").performClick()
         waitFor("1 cup removed")
         ui.waitUntil(20000) { saved().food("atta").servings == null }
         assertEquals(before, saved().food("atta"))
@@ -302,7 +317,7 @@ class ReviewScreensTest {
         ui.onNodeWithText("⅓").performClick()
         ui.waitUntil(20000) { shown("152 kcal") }
         ui.onNode(amount and hasClickAction()).performClick()
-        ui.onNodeWithText("Amount (cup)").performTextReplacement("0.22")
+        ui.onNodeWithContentDescription("Amount (cup)").performTextReplacement("0.22")
         ui.onNodeWithText("Done").performClick()
         waitFor("100 kcal")
         tap("Add ingredient")
@@ -315,8 +330,14 @@ class ReviewScreensTest {
         // Now the recipe needs the cup.
         ui.onNodeWithText("Foods").performClick()
         tap("Whole Wheat Atta.")
-        waitFor("Used in a meal or a recipe")
-        assertTrue(ui.onAllNodesWithContentDescription("Remove 1 cup").fetchSemanticsNodes().isEmpty())
+        tap("1 cup")
+        waitFor("A meal or a recipe uses this unit")
+        assertFalse(shown("Remove this unit"))
+        // Other numbers for it count from now on, also in the recipe.
+        ui.onNodeWithText("Calories in 1 cup").performTextReplacement("500")
+        ui.onNodeWithText("Save 1 cup").performClick()
+        ui.waitUntil(20000) { saved().foods.last { it.name == "Roti" }.n.kcal in 109.9..110.1 }
+        waitFor("500 kcal")
     }
 
     @Test

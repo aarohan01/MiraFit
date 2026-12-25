@@ -146,15 +146,17 @@ class SavedAtOnceTest {
     @Test
     fun aTapOnTheDateOpensTheCalendar() {
         val today = LocalDate.now()
-        val other = today.withDayOfMonth(if (today.dayOfMonth == 12) 13 else 12)
+        val other = today.withDayOfMonth(1)
+        // The first of the month has no earlier day in the same calendar page.
+        if (other == today) return
         waitFor("Breakfast")
         // Add food, here from a page in Kitchen. Days that are still to come can't be picked.
         tap("Kitchen")
         tap("Chicken gravy • example")
         tap("Log portion")
         fun short(day: LocalDate) = day.format(DateTimeFormatter.ofPattern("MMM d"))
-        if (other < today) pick(today, other, ::short)
-        ui.onNodeWithText(short(minOf(today, other))).performClick()
+        pick(today, other, ::short)
+        ui.onNodeWithText(short(other)).performClick()
         ui.onNode(hasText("Today") and hasClickAction()).performClick()
         ui.onNodeWithText(short(today)).assertExists()
         ui.onNodeWithText("Log portion").performClick()

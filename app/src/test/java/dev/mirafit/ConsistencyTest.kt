@@ -111,20 +111,19 @@ class ConsistencyTest {
         )
         for (label in listOf("Calories (kcal)", "Protein (g)", "Carbs (g)", "Fat (g)"))
             field(label).performScrollTo().performTextInput("5")
-        tap("Add 100 g")
         // A unit of one's own is the last one on the wheel, and its name comes before its nutrition.
         tap("Add another unit")
-        ui.reveal(ui.onNodeWithTag("Unit wheel"))
-        ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("your own"))
+        val wheel = hasTestTag("Unit wheel") and hasAnyAncestor(hasTestTag("unit sheet"))
+        ui.onNode(wheel).performScrollToNode(hasText("your own"))
         ui.onNodeWithText("your own").performClick()
         val unit = "Name of the unit, e.g. slice"
         waitFor(unit)
         ui.onNodeWithText("Add your own unit").assertIsNotEnabled()
         field(unit).performScrollTo().performClick()
         field(unit).assertIsFocused().performTextInput("slice")
-        ui.onNodeWithText("Nutrition for 1 slice").assertExists()
         field(unit).performImeAction()
-        field("Calories (kcal)").assertIsFocused()
+        field("Calories in 1 slice").assertIsFocused().performTextInput("80")
+        ui.onNodeWithText("Add 1 slice").assertIsEnabled()
     }
 
     @Test
@@ -164,8 +163,16 @@ class ConsistencyTest {
         ui.onNodeWithContentDescription("Change Egg. • Boiled.").performScrollTo().performClick()
         val amount = hasAnyAncestor(hasTestTag("Amount wheel")) and isSelected()
         ui.onNode(amount and hasClickAction()).performClick()
-        field("Amount (egg)").assertIsFocused().performTextInput("7")
-        field("Amount (egg)").performImeAction()
+        val typing = ui.onNodeWithContentDescription("Amount (egg)")
+        // The number stands level with the unit beside it, and typing replaces it.
+        val unit = hasAnyAncestor(hasTestTag("Unit wheel")) and isSelected()
+        assertEquals(
+            ui.onNode(unit).fetchSemanticsNode().boundsInRoot.center.y,
+            typing.fetchSemanticsNode().boundsInRoot.center.y,
+            1f,
+        )
+        typing.assertIsFocused().performTextInput("7")
+        typing.performImeAction()
         ui.onNode(amount and hasText("7")).assertExists()
         nothingFocused()
     }

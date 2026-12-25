@@ -25,7 +25,7 @@ fun EntryForm(
 ) {
     Hint(d.categories[entry.category] + " · " + LocalDate.parse(entry.date).named())
     Panel {
-        PortionEditor(food, portion, "Save entry") { save(food, it) }
+        PortionEditor(food, portion, "Save entry", open = true) { save(food, it) }
         TextAction(replace) { Text("Replace food") }
     }
 }
@@ -63,6 +63,7 @@ fun FoodEditor(
             details != initial?.traits.orEmpty() ||
             icon != base?.icon ||
             label != initialLabel ||
+            forms.unfinished ||
             forms.all.map { it.content } != initialForms
     )
     var conflict by remember { mutableStateOf<LabelDraft?>(null) }
@@ -72,13 +73,13 @@ fun FoodEditor(
         if (unit.isEmpty()) return null
         return UnitAmount(unit.lowercase().takeIf { it in standardUnits } ?: unit, amount)
     }
-    // A label is for one amount, so it fills in the one that is open.
+    // A label is for one amount, which is the first.
     fun newAmount(draft: LabelDraft): UnitAmount? {
-        val form = forms.open ?: forms.first
+        val form = forms.first
         return scannedAmount(draft)?.takeIf { !form.known || it != UnitAmount(form.unit, form.amount) }
     }
     fun merge(draft: LabelDraft, replace: Boolean) {
-        val fields = forms.forLabel().fields
+        val fields = forms.first.fields
         val amount = newAmount(draft)
         if (amount != null && replace) {
             forms.scan(amount)
@@ -128,7 +129,7 @@ fun FoodEditor(
             if (draft.title.traits.isNotBlank() && (front || details.isBlank()))
                 details = draft.title.traits
             if (!front) {
-                val form = forms.forLabel()
+                val form = forms.first
                 val fields = form.fields
                 val hadValues = fields.any { it.isNotBlank() }
                 val differs =
@@ -157,38 +158,22 @@ fun FoodEditor(
             if (t.second.isNotBlank()) Hint(t.second)
         }
     }
-    val firstValues = forms.nutrition(forms.first)
-    val open = forms.open
-    val listed = forms.all.filter { it !== open }
-    if (listed.isNotEmpty())
-        Panel {
-            Heading("Units")
-            listed.forEachIndexed { i, form ->
-                if (i > 0) HorizontalDivider()
-                ServingRow(
-                    form.label,
-                    form.unit,
-                    forms.nutrition(form),
-                    open = { forms.show(form) },
-                    remove = if (forms.all.size == 1) null else ({ forms.remove(form) }),
-                )
-            }
-            if (open == null) TextAction(forms::add) { Text("Add another unit") }
-        }
-    if (open != null)
-        Panel {
-            key(open) {
-                ServingFields(
-                    open,
-                    forms.free(open),
-                    firstValues?.let { Serving(forms.first.unit, forms.first.amount, it) },
-                    first = open === forms.first,
-                    follows = if (forms.share(open) == null) null else forms.nutrition(open),
-                    remove = if (listed.isEmpty()) null else ({ forms.remove(open) }),
-                )
-                SecondAction(if (open.added) "Done" else "Add " + open.label, forms.finished, click = forms::done)
-            }
-        }
+    FirstServing(forms)
+    val removed = remember { RemovalNotice() }
+    removed.Watch()
+    UnitList(forms, removed)
+    UnitSheet(
+        forms,
+        save = forms::keep,
+        remove =
+            forms.changing?.let { form ->
+                {
+                    val place = forms.all.indexOf(form)
+                    forms.remove(form)
+                    removed.show(form.label + " removed") { forms.putBack(form, place) }
+                }
+            },
+    )
     val changed = forms.all.map { it.content } != initialForms
     val ready =
         runCatching {
@@ -199,7 +184,7 @@ fun FoodEditor(
                 else {
                     // Numbers typed over a USDA food are no longer USDA's.
                     val edited = replace && label == initialLabel && base!!.key.startsWith("fdc_")
-                    forms.food(stored, if (edited) "$label · edited" else label, icon)
+                    forms.food(stored, if (edited) label + EDITED else label, icon)
                 }
             }
             .getOrNull()
@@ -210,15 +195,10 @@ fun FoodEditor(
         }
     val missing = buildList {
         if (name.trim().trim('.').isBlank()) add("a name")
-        forms.kept.forEachIndexed { i, form ->
-            if (forms.share(form) != null) return@forEachIndexed
-            val of = if (forms.kept.size == 1) "" else " for " + form.label
-            if (form.unit.isEmpty()) add("a name for your own unit")
-            else if (!form.complete) add("an amount" + if (of.isEmpty()) "" else " of " + displayUnit(form.unit))
-            // The other values of a later amount are worked out from the first.
-            listOf("calories", "protein", "carbs", "fat").take(if (i == 0) 4 else 1).forEachIndexed { j, nutrient ->
-                if (form.fields[j].toDoubleOrNull() == null) add(nutrient + of)
-            }
+        val form = forms.first
+        if (form.unit.isEmpty()) add("a name for your own unit") else if (!form.complete) add("an amount")
+        listOf("calories", "protein", "carbs", "fat").forEachIndexed { j, nutrient ->
+            if (form.fields[j].toDoubleOrNull() == null) add(nutrient)
         }
     }
     when {
@@ -226,6 +206,7 @@ fun FoodEditor(
         ready == null -> Hint("Check the numbers and units. A unit can be listed only once.")
         scanned && !checked -> Hint("Tick the box once you have checked the label.")
     }
+    forms.waiting?.let { Hint("What you typed for " + it.label + " is not added yet. Add another unit goes on with it.") }
     if (replace) {
         val recipes = existing.filter { r -> !r.deleted && r.parts.any { it.food == base!!.key } }
         val left = recipes.filter { r -> ready != null && r.parts.any { it.food == base!!.key && it.unit !in ready.units } }
