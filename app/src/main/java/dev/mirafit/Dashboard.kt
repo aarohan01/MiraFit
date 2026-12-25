@@ -206,7 +206,12 @@ internal fun Daily(
                         Liner {
                             Row(
                                 Modifier.weight(1f)
-                                    .clickable { expanded = !expanded }
+                                    .clickable(
+                                        role = Role.Button,
+                                        onClickLabel = if (expanded) "Close" else "Open",
+                                    ) { expanded = !expanded }
+                                    // Without an arrow, this is how a screen reader knows.
+                                    .semantics { stateDescription = if (expanded) "Open" else "Closed" }
                                     .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -225,12 +230,6 @@ internal fun Daily(
                                         )
                                     }
                                 }
-                                Icon(
-                                    if (expanded) Icons.Default.KeyboardArrowUp
-                                    else Icons.Default.KeyboardArrowDown,
-                                    if (expanded) "Collapse $name" else "Expand $name",
-                                    Modifier.size(19.dp),
-                                )
                             }
                             // The box, not its touch area, ends where the other cards' text ends.
                             FilledTonalIconButton(

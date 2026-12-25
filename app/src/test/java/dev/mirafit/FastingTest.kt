@@ -55,6 +55,11 @@ class FastingTest {
 
     private fun tap(s: String) = ui.reveal(ui.onNodeWithText(s)).performClick()
 
+    /** What a screen reader says about a meal, which has no arrow. */
+    private fun meal(name: String, state: String) {
+        ui.onNode(hasText(name) and hasStateDescription(state)).assertExists()
+    }
+
     private fun waitSaved(check: (Diary) -> Boolean) = ui.waitUntil(20000) {
         ui.waitForIdle()
         check(decode(runBlocking(Dispatchers.IO) { db().get() }!!.json))
@@ -64,8 +69,10 @@ class FastingTest {
     fun anEmptyMealOpensInThePage() {
         load(diary())
         assertFalse(shown("Nothing logged"))
+        meal("Lunch", "Closed")
         tap("Lunch")
         waitFor("Nothing logged yet")
+        meal("Lunch", "Open")
         // There was no lunch yesterday.
         assertFalse(shown("Repeat yesterday"))
         tap("Lunch")
