@@ -158,7 +158,12 @@ class TrashTest {
     fun whatIsInTheTrashStillNeedsItsUnits() {
         val cup = own.withServing(Serving("cup", 1.0, Nutrition(455.0, 15.0, 90.0, 2.0)))
         val logged = d.copy(foods = d.foods + cup).put("2026-12-20", 0, Portion("own", 1.0, "cup"))
-        assertTrue(logged.trashEntry(logged.log.single(), today).uses("own", "cup"))
+        val gone = logged.trashEntry(logged.log.single(), today)
+        // The cup is taken away meanwhile. The meal still comes back with it.
+        val forms = ServingForms(cup).apply { change(kept[1]) }
+        forms.remove()
+        val next = gone.editIngredient(cup, forms.food(cup.name, cup.note, cup.icon))
+        assertEquals(logged.log, next.restore(next.item()).validate().log)
     }
 
     @Test

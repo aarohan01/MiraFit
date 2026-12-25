@@ -115,10 +115,14 @@ An ingredient can have several kinds of units, each with nutrition of its own:
 
 - **Weight:** fill in one, such as 100 g, and MiraFit works out the others (g and oz).
 - **Volume:** fill in one, such as 1 cup, and MiraFit works out the others (mL, fl oz, tsp, tbsp, and cup).
-- **Count / unit:** one piece, such as an egg.
-- **Your own:** any unit with a name you type, such as a slice. It is the last choice on the unit wheel.
+- **Count:** one piece, such as an egg.
+- **Your own:** any unit with a name you type, such as a slice.
 
-In New ingredient, set the first amount on the wheels and fill in what it holds. **Add another unit** opens a sheet for the next kind, with a button such as **Add 1 cup**. The calories are enough there. MiraFit works out the rest from the first amount, and **Type them myself** opens the other fields. Closing the sheet keeps what you typed until you save or leave the ingredient. A tap on a unit in the list changes it or removes it. For an ingredient you already saved, open it in Kitchen and do the same under Units. What you logged before stays the same, and recipes use changed numbers from then on. A unit that a meal or recipe uses can be changed but not removed.
+**New ingredient** lists them under **Units and nutrition**. It starts with 100 g open. A tap on the amount, such as **100 g**, lets you type another one and choose another unit of the same kind. Fill in the numbers and tap **Save**. The unit then stands in the list with a tick. Tap **Volume**, **Count**, or **Your own** to add the next one. Its calories are enough. MiraFit works out the rest from the first unit and shows it in gray, until you tap a number and type your own. When the units are saved, **Save ingredient** at the bottom saves the whole ingredient and names its units.
+
+A tap on a saved unit opens it again, to change or remove it. If you start another unit before saving, the first one stays in the list as **Not saved yet**.
+
+For an ingredient in Kitchen, choose **Edit**, or **Add or change units** below its units. What you logged before stays the same, and recipes use changed numbers from then on. If you remove a unit that a recipe uses, that recipe keeps its old numbers.
 
 The unit wheel in recipes and the Diary shows only the units an ingredient has. For cups and pieces the amounts include ¼, ⅓, ½, ⅔, and ¾, and a tap on the amount lets you type any number, such as 0.22.
 
@@ -126,14 +130,14 @@ A recipe's weight needs grams. For an ingredient counted in cups that also has a
 
 ## Icons and photos
 
-Tap the picture of a recipe or an ingredient to change it, in Kitchen or while you create it. Choose a built-in icon, take a photo, or pick one from your phone. While you create something new, **Photo (optional)** below its name has **Take** and **Choose** for a photo. After a scan with a photo of the front of the package, you can use that one too. On the page of a saved recipe or ingredient, **Change picture** does the same as a tap on the picture.
+Tap the picture of a recipe or an ingredient to change it, in Kitchen or while you create it. Choose a built-in icon, take a photo, or pick one from your phone. While you create something new, **Photo (optional)** below its name has **Take** and **Choose** for a photo. In New ingredient, **Add brand, details or a photo** shows it. After a scan with a photo of the front of the package, you can use that one too. On the page of a saved recipe or ingredient, **Change picture** does the same as a tap on the picture.
 
 ## Scan a package
 
 1. In Kitchen, tap **+** and **Scan nutrition label**. Google's scanner opens directly. It finds the label, and you can drag the corners to crop it. The first use needs internet to download the scanner. Use **Camera** or **Choose photo** to try again. If the scanner is unavailable or you close it, you can use the phone's camera app instead. Choose **Nutrition facts** for the back panel. Frame the serving size, calories, fat, carbohydrate, fiber and protein straight on. Use good light. If the label has several columns, choose the one you want.
-2. Review the detected values and their serving basis. The scanner looks for English labels with grams or milliliters. If a serving size is missing, select the unit and enter the amount yourself. “Less than 1 g” is entered as 0.5 g. The message names the values it could not find and says when the calories do not fit the other values. Check that the quantities use the same serving as the nutrition numbers. Use **Review detected text** for a closer check.
-3. If the panel lacks a product name, choose **Product name** and photograph the front. This updates name suggestions while retaining the nutrition numbers. Edit **Ingredient name**, **Brand** and **Details**. You can also type them directly.
-4. Compare the values to the label, fill required blanks, tick the confirmation box and save. When scanning inside a recipe, the ingredient is saved immediately and added separately to the draft. Adjust its quantity if needed. A partial rescan keeps known fields; conflicting readings prompt a choice.
+2. Review the detected values and their serving basis. The scanner looks for English labels with grams or milliliters. The numbers fill the unit they are for, such as a weight. If the label's amount can't be read, MiraFit asks for it. “Less than 1 g” is entered as 0.5 g. The message names the values it could not find and says when the calories do not fit the other values. Check that the quantities use the same serving as the nutrition numbers. Use **Review detected text** for a closer check.
+3. If the panel lacks a product name, choose **Product name** and photograph the front. This updates name suggestions while retaining the nutrition numbers. Edit **Ingredient name**, **Brand** and **Details**. You can also type them directly. **Add brand, details or a photo** below the name opens the fields.
+4. Compare the values to the label, fill required blanks, tap **Save** for the unit, and then **Save ingredient**. When scanning inside a recipe, the ingredient is saved immediately and added separately to the draft. Adjust its quantity if needed. A partial rescan keeps known fields; conflicting readings prompt a choice.
 5. Search for your new name. Try half the reference quantity and check that the calories and macros halve. If a photo fails, use **Paste label text** or type the data.
 
 Recognition runs on your phone using the bundled Latin text model. MiraFit deletes its temporary camera file after processing. Choosing an existing picture leaves the original in your gallery. Saved ingredients are included in meal exports. A photo you keep as an icon is stored small inside MiraFit and is part of encrypted meal backups only. No images are sent to the Mira inbox by this flow.

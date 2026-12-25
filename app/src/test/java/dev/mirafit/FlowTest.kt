@@ -963,9 +963,12 @@ class FlowTest {
                 "Kroger CARBmaster Chocolate Milk Nonfat\nNutrition Facts\nServing size 8 fl oz (240mL)\nCalories 80\nTotal Fat 0g\nTotal Carbohydrate 7g\nDietary Fiber 1g\nProtein 11g"
             )
         tap("Fill fields")
-        text("Save ingredient").performScrollTo().assertIsNotEnabled()
+        // The label is for a volume, so that unit opens with its numbers. They count once it is saved.
+        waitFor("240 mL")
+        text("Read from the label. Check the amount and every number before you save.").assertExists()
+        text("Save ingredient").assertDoesNotExist()
         text("Ingredient name").performScrollTo().performTextReplacement("My Cocoa")
-        text("My Cocoa. Kroger CARBmaster.").assertExists()
+        text("Brand (optional)").assertTextContains("Kroger CARBmaster")
         tap("Paste label text")
         text("Nutrition facts text")
             .performScrollTo()
@@ -984,14 +987,42 @@ class FlowTest {
         text("Review rescan").assertExists()
         text("Keep edits").performClick()
         text("Protein (g)").assertTextContains("11")
-        text("My Cocoa. Kroger CARBmaster.").assertExists()
-        ui.onNode(isToggleable()).performScrollTo().performClick()
-        tap("Save ingredient")
+        text("Save").performClick()
+        waitFor("80 kcal · 11 g protein")
+        text("Includes 240 mL").assertExists()
+        text("Save ingredient").performClick()
         waitFor("Undo")
         text("Foods").performClick()
         waitFor("My Cocoa. Kroger CARBmaster.")
         tap("My Cocoa. Kroger CARBmaster.")
         text("80 kcal").assertExists()
+    }
+
+    @Test
+    fun aLabelWithoutAnAmountAsksForIt() {
+        waitFor("Breakfast")
+        text("Kitchen").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        text("New ingredient").performClick()
+        text("Scan label").performClick()
+        tap("Paste label text")
+        text("Nutrition facts text")
+            .performScrollTo()
+            .performTextInput("Nutrition Facts\nCalories 80\nTotal Fat 0g\nTotal Carbohydrate 7g\nProtein 11g")
+        tap("Fill fields")
+        waitFor("The label’s amount could not be read. Fill it in.")
+        // The page moves on to what was read.
+        ui.onNodeWithTag("amount panel").assertIsDisplayed()
+        text("Save").performClick()
+        text("Amount").assertIsFocused().performTextInput("40")
+        waitFor("40 g")
+        text("Save").performClick()
+        waitFor("Includes 40 g")
+        text("Save ingredient").performClick()
+        waitFor("The ingredient needs a name.")
+        text("Ingredient name").assertIsFocused().performTextInput("Oat bar")
+        text("Save ingredient").performClick()
+        waitFor("Undo")
     }
 
     @Test
@@ -1015,7 +1046,7 @@ class FlowTest {
         text("Protein (g)").assertTextContains("12")
         text("Carbs (g)").assertTextContains("118")
         text("Fat (g)").assertTextContains("18")
-        text("Nutrition for 240 g").assertExists()
+        text("240 g").assertExists()
     }
 
     @Test
@@ -1146,8 +1177,9 @@ class FlowTest {
             )
         tap("Fill fields")
         text("Ingredient name").performScrollTo().performTextReplacement("My Greek yogurt")
-        ui.onNode(isToggleable()).performScrollTo().performClick()
-        tap("Save ingredient")
+        text("Save").performClick()
+        waitFor("Includes 170 g")
+        text("Save ingredient").performClick()
         waitFor("My Greek Yogurt.")
         val c = ui.activity.applicationContext
         // UI idling does not await Room IO; explicitly await the committed ingredient.

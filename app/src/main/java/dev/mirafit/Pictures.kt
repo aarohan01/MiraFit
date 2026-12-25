@@ -189,13 +189,12 @@ internal fun Modifier.changesPicture(open: () -> Unit): Modifier =
 
 /**
  * The picture of a new food beside the field for its [name], as tall as the box of the field, and below them the
- * choices for a photo. [packagePhoto] is the front of the package from a scan.
+ * choices for a photo.
  */
 @Composable
 internal fun PictureAndName(
     icon: String?,
     automatic: Int,
-    packagePhoto: String? = null,
     change: (String?) -> Unit,
     name: @Composable (Modifier) -> Unit,
 ) {
@@ -212,12 +211,12 @@ internal fun PictureAndName(
         )
         name(Modifier.weight(1f))
     }
-    PhotoLine(icon, packagePhoto, change)
+    PhotoLine(icon, null, change)
 }
 
-/** A photo is an extra, so its choices stay on one quiet line. */
+/** A photo is an extra, so its choices stay on one quiet line. [packagePhoto] is the front of the package from a scan. */
 @Composable
-private fun PhotoLine(icon: String?, packagePhoto: String?, change: (String?) -> Unit) {
+internal fun PhotoLine(icon: String?, packagePhoto: String?, change: (String?) -> Unit) {
     var problem by remember { mutableStateOf("") }
     val photo =
         rememberPhotoSource({ problem = it }) {

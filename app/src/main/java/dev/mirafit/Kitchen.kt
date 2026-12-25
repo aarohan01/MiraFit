@@ -9,6 +9,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
@@ -30,78 +38,94 @@ fun EntryForm(
     }
 }
 
+/** The field for the name of the ingredient itself, in a [Missing]. */
+private const val TITLE = -4
+
+/** Something about an ingredient that can stay empty. It stands under the picture, and its value under the name. */
+@Composable
+private fun Extra(label: String, hint: String, value: String, m: Modifier = Modifier, update: (String) -> Unit) {
+    val scale = (LocalDensity.current.fontScale / 1.4f).coerceAtLeast(1f)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label.substringBefore(" (").substringBefore(","),
+            Modifier.width(86.dp * scale).clearAndSetSemantics {},
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Input(label, value, m = Modifier.weight(1f).then(m), look = FieldLook.LINE, hint = hint, update = update)
+    }
+}
+
 /**
- * A new ingredient, a copy of [base], or with [replace] the saved ingredient itself. [submit] receives the
- * ingredient as it was filled in, under a new key.
+ * The page of a new ingredient, of a copy of [base], or with [replace] of the saved ingredient itself. Every unit is
+ * saved on its own, and then the ingredient with all of them. [submit] receives it under a new key.
  */
 @Composable
 fun FoodEditor(
     base: Food?,
+    back: () -> Unit,
     scan: Boolean = false,
     existing: List<Food> = emptyList(),
     guard: LeaveGuard? = null,
     replace: Boolean = false,
+    backLabel: String = "Back",
+    busy: Boolean = false,
     submit: (Food) -> Unit,
 ) {
     val initial = base?.let { parseTitle(it.name) }
     var showScan by remember { mutableStateOf(scan) }
     var brand by remember { mutableStateOf(initial?.brand ?: "") }
     var details by remember { mutableStateOf(initial?.traits ?: "") }
-    var scanned by remember { mutableStateOf(false) }
-    var checked by remember { mutableStateOf(false) }
     val initialName = initial?.main?.let { if (replace) it else "$it copy" }.orEmpty()
     var name by remember { mutableStateOf(initialName) }
     var icon by remember { mutableStateOf(base?.icon) }
     var packagePhoto by remember { mutableStateOf<String?>(null) }
-    val forms = remember { ServingForms(base) }
-    val initialForms = remember { forms.all.map { it.content } }
     val initialLabel = base?.note ?: "Package label"
     var label by remember { mutableStateOf(initialLabel) }
-    guard?.Watch(
+    // Brand, details, source, and photo are extras. They are in sight as soon as one of them says something.
+    var more by remember { mutableStateOf(brand.isNotBlank() || details.isNotBlank()) }
+    val forms = remember { ServingForms(base) }
+    val titleChanged =
         name != initialName ||
             brand != initial?.brand.orEmpty() ||
             details != initial?.traits.orEmpty() ||
             icon != base?.icon ||
-            label != initialLabel ||
-            forms.unfinished ||
-            forms.all.map { it.content } != initialForms
-    )
-    var conflict by remember { mutableStateOf<LabelDraft?>(null) }
+            label != initialLabel
+    guard?.Watch(titleChanged || forms.changed || forms.unfinished)
+
+    var asked by remember { mutableStateOf<Ask?>(null) }
+    // The unit whose numbers come from a label, and the one that has to be finished before the ingredient is saved.
+    var read by remember { mutableStateOf<ServingForm?>(null) }
+    var blocking by remember { mutableStateOf<ServingForm?>(null) }
+
     fun scannedAmount(draft: LabelDraft): UnitAmount? {
         val unit = draft.unit.trim()
         val amount = draft.amount.toDoubleOrNull()?.takeIf { it.positive() } ?: return null
-        if (unit.isEmpty()) return null
-        return UnitAmount(unit.lowercase().takeIf { it in standardUnits } ?: unit, amount)
+        return if (unit.isEmpty()) null else UnitAmount(UnitKind.named(unit), amount)
     }
-    // A label is for one amount, which is the first.
-    fun newAmount(draft: LabelDraft): UnitAmount? {
-        val form = forms.first
-        return scannedAmount(draft)?.takeIf { !form.known || it != UnitAmount(form.unit, form.amount) }
+    fun ServingForm.isFor(amount: UnitAmount?) = amount == null || amount == UnitAmount(unit, this.amount)
+    fun merge(form: ServingForm, draft: LabelDraft, all: Boolean) {
+        val amount = scannedAmount(draft)
+        if (form.isFor(amount))
+            draft.nutrients.forEachIndexed { i, v -> if (v.isNotBlank() && (all || form.fields[i].isBlank())) form.fields[i] = v }
+        else if (all) {
+            if (!form.own) form.choose(amount!!.unit)
+            form.set(amount!!.amount)
+            draft.nutrients.forEachIndexed { i, v -> form.fields[i] = v }
+        }
     }
-    fun merge(draft: LabelDraft, replace: Boolean) {
-        val fields = forms.first.fields
-        val amount = newAmount(draft)
-        if (amount != null && replace) {
-            forms.scan(amount)
-            draft.nutrients.forEachIndexed { i, v -> fields[i] = v }
-        } else if (amount == null)
-            draft.nutrients.forEachIndexed { i, v ->
-                if (v.isNotBlank() && (replace || fields[i].isBlank())) fields[i] = v
-            }
-        checked = false
-    }
-    conflict?.let { draft ->
+    var conflict by remember { mutableStateOf<Pair<ServingForm, LabelDraft>?>(null) }
+    conflict?.let { (form, draft) ->
         AlertDialog(
             onDismissRequest = { conflict = null },
             title = { Text("Review rescan") },
             text = {
                 Text(
-                    "The new scan differs from your current values or reference amount. Keep your edits, or use the new readings. Missing readings are kept only if the reference amount is unchanged."
+                    "The new scan differs from what is filled in for " + form.label + ". Keep your edits, or use the new readings. Values that the label doesn’t show are kept only if the amount is the same."
                 )
             },
             confirmButton = {
                 DialogAction({
-                    merge(draft, true)
+                    merge(form, draft, true)
                     conflict = null
                 }) {
                     Text("Use new readings")
@@ -109,7 +133,7 @@ fun FoodEditor(
             },
             dismissButton = {
                 DialogAction({
-                    merge(draft, false)
+                    merge(form, draft, false)
                     conflict = null
                 }) {
                     Text("Keep edits")
@@ -117,139 +141,218 @@ fun FoodEditor(
             },
         )
     }
+    /** Puts the numbers of a label in the unit that it is for. They count once that unit is saved. */
+    fun apply(draft: LabelDraft) {
+        val amount = scannedAmount(draft)
+        val form = forms.openFor(amount)
+        val filled = form.fields.any { it.isNotBlank() }
+        val differs =
+            draft.nutrients.indices.any { i ->
+                draft.nutrients[i].isNotBlank() &&
+                    form.fields[i].isNotBlank() &&
+                    draft.nutrients[i].toDoubleOrNull() != form.fields[i].toDoubleOrNull()
+            }
+        if (filled && (differs || !form.isFor(amount))) conflict = form to draft else merge(form, draft, true)
+        // Without an amount, 100 g is not taken for granted.
+        if (amount == null && !filled && form.amount == startAmount(form.unit)) {
+            form.amountText = ""
+            asked = Ask(Missing(Missing.AMOUNT, "The label’s amount could not be read. Fill it in."))
+        }
+        read = form
+        label = "Package label · reviewed scan"
+    }
+
+    val large = LocalDensity.current.fontScale > 1.2f
+    val scroll = rememberScrollState()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
     // A new ingredient starts with its name. A scan or a copy brings one along.
     val nameField = remember { FocusRequester() }
     StartTyping(nameField, !scan && base == null)
-    if (!showScan) TextAction({ showScan = true }) { Text("Scan nutrition label") }
-    if (showScan)
-        LabelScanner(autoOpen = scan, packagePhoto = { packagePhoto = it }) { draft, front ->
-            if (draft.title.main.isNotBlank() && (front || name.isBlank())) name = draft.title.main
-            if (draft.title.brand.isNotBlank() && (front || brand.isBlank()))
-                brand = draft.title.brand
-            if (draft.title.traits.isNotBlank() && (front || details.isBlank()))
-                details = draft.title.traits
-            if (!front) {
-                val form = forms.first
-                val fields = form.fields
-                val hadValues = fields.any { it.isNotBlank() }
-                val differs =
-                    draft.nutrients.indices.any { i ->
-                        draft.nutrients[i].isNotBlank() &&
-                            fields[i].isNotBlank() &&
-                            draft.nutrients[i].toDoubleOrNull() != fields[i].toDoubleOrNull()
-                    }
-                if (!hadValues && scannedAmount(draft) == null) form.known = false
-                if (hadValues && (newAmount(draft) != null || differs)) conflict = draft else merge(draft, true)
-                scanned = true
-                checked = false
-                label = "Package label · reviewed scan"
-            }
-        }
-    Panel {
-        PictureAndName(icon, remember(name) { foodIcon(name, false) }, packagePhoto, { icon = it }) { m ->
-            Input("Ingredient name", name, m = m.focusRequester(nameField)) { name = it }
-        }
-        Input("Brand (optional)", brand) { brand = it }
-        Input("Details, e.g. raw, skinless", details) { details = it }
-        Input("Source", label) { label = it }
-        if (name.isNotBlank()) {
-            val t = formatLabel(name, brand, details)
-            Text(t.first, fontWeight = FontWeight.Bold)
-            if (t.second.isNotBlank()) Hint(t.second)
-        }
-    }
-    FirstServing(forms)
+    LaunchedEffect(asked) { if (asked?.missing?.field == TITLE) nameField.requestFocus() }
     val removed = remember { RemovalNotice() }
     removed.Watch()
-    UnitList(forms, removed)
-    UnitSheet(
-        forms,
-        save = forms::keep,
-        remove =
-            forms.changing?.let { form ->
-                {
-                    val place = forms.all.indexOf(form)
-                    forms.remove(form)
-                    removed.show(form.label + " removed") { forms.putBack(form, place) }
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(if (replace) "Edit ingredient" else "New ingredient", back, backLabel, enabled = !busy) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp))
+            TextAction({ showScan = !showScan }, edge = Edge.END) {
+                if (!large) {
+                    Glyph(R.drawable.ic_scan, null, 19)
+                    Spacer(Modifier.width(6.dp))
                 }
-            },
-    )
-    val changed = forms.all.map { it.content } != initialForms
-    val ready =
-        runCatching {
-                require(name.trim().trim('.').isNotBlank())
-                val stored = formatLabel(name, brand, details).stored()
-                // Values that nobody touched stay exactly as they are.
-                if (replace && !changed) base!!.copy(key = id(), name = stored, note = label, icon = icon)
-                else {
-                    // Numbers typed over a USDA food are no longer USDA's.
-                    val edited = replace && label == initialLabel && base!!.key.startsWith("fdc_")
-                    forms.food(stored, if (edited) label + EDITED else label, icon)
+                Text(if (showScan) "Close scan" else "Scan label")
+            }
+        }
+        Column(
+            Modifier.weight(1f).verticalScroll(scroll).padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (showScan)
+                LabelScanner(
+                    autoOpen = scan,
+                    packagePhoto = {
+                        packagePhoto = it
+                        more = true
+                    },
+                ) { draft, front ->
+                    if (draft.title.main.isNotBlank() && (front || name.isBlank())) name = draft.title.main
+                    if (draft.title.brand.isNotBlank() && (front || brand.isBlank())) brand = draft.title.brand
+                    if (draft.title.traits.isNotBlank() && (front || details.isBlank())) details = draft.title.traits
+                    if (brand.isNotBlank() || details.isNotBlank()) more = true
+                    if (!front) apply(draft)
+                }
+            val automatic = remember(name) { foodIcon(name, false) }
+            val choosePicture = rememberIconSheet(icon, automatic) { icon = it }
+            val brandField = remember { FocusRequester() }
+            var opened by remember { mutableStateOf(false) }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Picture(icon, automatic, 72, Modifier.size(72.dp).changesPicture(choosePicture))
+                Column(Modifier.weight(1f)) {
+                    Input(
+                        "Ingredient name",
+                        name,
+                        m = Modifier.fillMaxWidth().focusRequester(nameField),
+                        textStyle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp),
+                        look = FieldLook.LINE,
+                        wrong = asked?.missing?.field == TITLE && noName(name),
+                    ) {
+                        name = it
+                    }
+                    if (!more)
+                        TextAction({
+                            more = true
+                            opened = true
+                        }) {
+                            Text("Add brand, details or a photo")
+                        }
                 }
             }
-            .getOrNull()
-    if (scanned)
-        Liner {
-            Checkbox(checked, { checked = it }, Modifier.overhang(Edge.START, 14.dp))
-            Text("I checked the amount and nutrients against the package.")
-        }
-    val missing = buildList {
-        if (name.trim().trim('.').isBlank()) add("a name")
-        val form = forms.first
-        if (form.unit.isEmpty()) add("a name for your own unit") else if (!form.complete) add("an amount")
-        listOf("calories", "protein", "carbs", "fat").forEachIndexed { j, nutrient ->
-            if (form.fields[j].toDoubleOrNull() == null) add(nutrient)
-        }
-    }
-    when {
-        missing.isNotEmpty() -> Hint("Still needed: " + missing.joinToString() + ".")
-        ready == null -> Hint("Check the numbers and units. A unit can be listed only once.")
-        scanned && !checked -> Hint("Tick the box once you have checked the label.")
-    }
-    forms.waiting?.let { Hint("What you typed for " + it.label + " is not added yet. Add another unit goes on with it.") }
-    if (replace) {
-        val recipes = existing.filter { r -> !r.deleted && r.parts.any { it.food == base!!.key } }
-        val left = recipes.filter { r -> ready != null && r.parts.any { it.food == base!!.key && it.unit !in ready.units } }
-        Hint(
-            "Meals you already logged keep their numbers." +
-                if (recipes.isEmpty()) "" else " Recipes with this ingredient use the new ones from now on."
-        )
-        if (left.isNotEmpty())
-            Hint("These count it in a unit that is gone now, so they keep the old ones: " + left.joinToString { it.name } + ".")
-    }
-    var duplicate by remember { mutableStateOf<Food?>(null) }
-    duplicate?.let { old ->
-        AlertDialog(
-            onDismissRequest = { duplicate = null },
-            title = { Text("Ingredient already exists") },
-            text = {
-                Text(
-                    "Use the saved ingredient or save this label as a separate ingredient. Existing recipes and logs will not be overwritten."
+            if (more)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Extra("Brand (optional)", "optional", brand, Modifier.focusRequester(brandField)) { brand = it }
+                    StartTyping(brandField, opened)
+                    Extra("Details, e.g. raw, skinless", "e.g. raw, skinless", details) { details = it }
+                    Extra("Source", "optional", label) { label = it }
+                    PhotoLine(icon, packagePhoto) { icon = it }
+                }
+            UnitsCard(forms, asked, read) {
+                val name = checkNotNull(forms.changing).label
+                removed.show("$name removed", forms.remove())
+            }
+            if (replace) {
+                val recipes = existing.filter { r -> !r.deleted && r.parts.any { it.food == base!!.key } }
+                val units = runCatching { forms.food("x", "", null).units.keys }.getOrNull()
+                val left = recipes.filter { r -> units != null && r.parts.any { it.food == base!!.key && it.unit !in units } }
+                Hint(
+                    "Meals you already logged keep their numbers." +
+                        if (recipes.isEmpty()) "" else " Recipes with this ingredient use the new ones from now on."
                 )
-            },
-            confirmButton = {
-                DialogAction({
-                    duplicate = null
-                    submit(old)
-                }) {
-                    Text("Use existing")
+                if (left.isNotEmpty())
+                    Hint("These count it in a unit that is gone now, so they keep the old ones: " + left.joinToString { it.name } + ".")
+            }
+        }
+
+        /** The ingredient as it is filled in, once every unit is saved and it has a name. */
+        fun made(): Food? =
+            runCatching {
+                    val stored = formatLabel(name, brand, details).stored()
+                    // Values that nobody touched stay exactly as they are.
+                    if (replace && !forms.changed) base!!.copy(key = id(), name = stored, note = label, icon = icon)
+                    else {
+                        // Numbers typed over a USDA food are no longer USDA's.
+                        val edited =
+                            replace && forms.numbersChanged && label == initialLabel &&
+                                base!!.key.startsWith("fdc_") && !label.endsWith(EDITED)
+                        forms.food(stored, if (edited) label + EDITED else label, icon)
+                    }
                 }
-            },
-            dismissButton = {
-                DialogAction({
-                    duplicate = null
-                    ready?.let(submit)
-                }) {
-                    Text("Save a copy")
+                .getOrNull()
+        var duplicate by remember { mutableStateOf<Food?>(null) }
+        duplicate?.let { old ->
+            AlertDialog(
+                onDismissRequest = { duplicate = null },
+                title = { Text("Ingredient already exists") },
+                text = {
+                    Text(
+                        "Use the saved ingredient or save this label as a separate ingredient. Existing recipes and logs will not be overwritten."
+                    )
+                },
+                confirmButton = {
+                    DialogAction({
+                        duplicate = null
+                        submit(old)
+                    }) {
+                        Text("Use existing")
+                    }
+                },
+                dismissButton = {
+                    DialogAction({
+                        duplicate = null
+                        made()?.let(submit)
+                    }) {
+                        Text("Save a copy")
+                    }
+                },
+            )
+        }
+        fun saveUnit() {
+            val problem = forms.keep()
+            asked = problem?.let(::Ask)
+            if (problem != null) return
+            // The list shows the saved unit, without the keyboard over it.
+            keyboard?.hide()
+            focus.clearFocus()
+        }
+        fun saveIngredient() {
+            val open = forms.waiting
+            blocking = open
+            if (open != null) {
+                forms.resume(open)
+                return
+            }
+            if (noName(name)) {
+                asked = Ask(Missing(TITLE, "The ingredient needs a name."))
+                return
+            }
+            val f = made()
+            if (f == null) {
+                asked = Ask(Missing(Missing.NONE, "Check the numbers of the units."))
+                return
+            }
+            val old =
+                if (replace) null
+                else existing.firstOrNull { !it.deleted && !it.recipe && tokens(it.name) == tokens(f.name) }
+            if (old != null) duplicate = old else submit(f)
+        }
+
+        // One button at a time: for the open unit, or for the ingredient with all of its units.
+        val form = forms.open
+        val problem =
+            when {
+                form != null && form === blocking -> "Save or cancel " + form.label + " first."
+                asked?.missing?.field == TITLE -> asked!!.missing.text.takeIf { noName(name) }
+                form != null -> asked?.missing?.takeIf { forms.missing()?.field == it.field }?.text
+                else -> asked?.missing?.text?.takeIf { made() == null }
+            }
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            removed.Host()
+            if (problem != null)
+                Text(
+                    problem,
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = intakeColor(Intake.APPROACHING),
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                )
+            else if (form == null)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Hint("Includes " + listed(forms.kept.map { it.label }))
                 }
-            },
-        )
-    }
-    Action("Save ingredient", ready != null && (!scanned || checked)) {
-        val f = ready!!
-        val old =
-            if (replace) null
-            else existing.firstOrNull { !it.deleted && !it.recipe && tokens(it.name) == tokens(f.name) }
-        if (old != null) duplicate = old else submit(f)
+            if (form != null) Action("Save", form.changed && !busy, ::saveUnit)
+            else Action("Save ingredient", !busy && (!replace || titleChanged || forms.changed), ::saveIngredient)
+        }
     }
 }
+
+private fun noName(name: String) = name.trim().trim('.').isBlank()

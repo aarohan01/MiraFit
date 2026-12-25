@@ -515,7 +515,6 @@ internal fun Tracker(
     val formGuard = remember { LeaveGuard() }
     guard.Question(
         when {
-            page == "Food" -> "The new unit has not been saved."
             editing -> "The changes have not been saved."
             else -> "The new ingredient has not been saved."
         }
@@ -681,6 +680,22 @@ internal fun Tracker(
                         after()
                     }
                 }
+            } else if (page == "Food label") {
+                FoodEditor(
+                    chosen, leavePage, scanning && chosen == null, d.foods, guard, replace = editing, busy = busy,
+                ) { f ->
+                    if (editing) {
+                        val next = d.editIngredient(chosen!!, f)
+                        save(next, undoMessage = editMessage(d, next), after = ::close)
+                    } else {
+                        if (d.foods.any { it.key == f.key }) say("Already in your Kitchen")
+                        persistIngredient(f) {
+                            tab = 1
+                            kitchen.open(1)
+                            close()
+                        }
+                    }
+                }
             } else {
                 val diary = page == "" && tab == 0
                 val charts = page == "" && tab == 2
@@ -733,8 +748,7 @@ internal fun Tracker(
                                     LocalDensity.current.fontScale > 1.2f)
                         Column {
                             val title =
-                                if (page == "Food label") { if (editing) "Edit ingredient" else "New ingredient" }
-                                else if (page != "") page
+                                if (page != "") page
                                 else if (diary)
                                     when (date) {
                                         now.toLocalDate() -> "Today"
@@ -814,22 +828,6 @@ internal fun Tracker(
                                         back()
                                         chosen = f
                                     }
-                                "Food label" ->
-                                    FoodEditor(
-                                        chosen, scanning && chosen == null, d.foods, guard, replace = editing,
-                                    ) { f ->
-                                        if (editing) {
-                                            val next = d.editIngredient(chosen!!, f)
-                                            save(next, undoMessage = editMessage(d, next), after = ::close)
-                                        } else {
-                                            if (d.foods.any { it.key == f.key }) say("Already in your Kitchen")
-                                            persistIngredient(f) {
-                                                tab = 1
-                                                kitchen.open(1)
-                                                close()
-                                            }
-                                        }
-                                    }
                                 "Recipe",
                                 "Food" -> {
                                     // Changing the icon updates the saved food behind this page.
@@ -848,14 +846,6 @@ internal fun Tracker(
                                         if (saved == null || saved.catalogOnly || saved.deleted) null
                                         else ({ deleting = f }),
                                         if (saved == null) null else ({ icon -> save(d.withIcon(f.key, icon)) }),
-                                        guard,
-                                        if (saved == null) null
-                                        else ({ next -> save(d.copy(foods = d.foods.map { if (it.key == next.key) next else it })) }),
-                                        if (saved == null || saved.deleted) null
-                                        else ({ version ->
-                                            val next = d.editIngredient(saved, version)
-                                            save(next) { chosen = next.latest(saved.key) }
-                                        }),
                                     )
                                 }
                                 HEALTH -> {

@@ -33,7 +33,14 @@
 - Keep the amount level with the unit while a number is typed on the wheels. Done stands below the number instead of pushing it up.
 - Show all nutrients right away when a food in the Diary is tapped, below its calories and protein. **Hide nutrients** closes them until the next visit.
 - List nutrients one per line everywhere, with the amounts lined up on the right and fiber indented below carbs. The card at the top of the Diary stays as it was.
-- Add a unit to an ingredient on a sheet of its own. The ingredient page keeps the nutrition of its first unit, the list of units, and Save ingredient as its only big button. A tap on a unit in the list changes or removes it, also on a saved ingredient.
+- Fill in an ingredient on one page. **Units and nutrition** lists weight, volume, count, and units of your own. A tap opens one in its place, and its own **Save** puts it in the list with a tick and its calories and protein. Save is gray until something changes, and shows which number is missing. **Save ingredient** comes after that and names the units that are in it.
+- Choose the amount of a unit with taps instead of wheels, so scrolling the page can no longer change it.
+- Work out the numbers of a further unit while you type its calories. They stay worked out after saving and follow a later change of the first unit, until you type them yourself.
+- Give a unit of your own another name, also later. Recipes keep counting with it.
+- Remove a unit that a recipe uses. That recipe keeps its old numbers, and the page names it before you save.
+- Open the other units of a food on its page to see all their nutrients. **Add or change units** opens the page where they are changed.
+- Save the numbers of a scanned label with the Save of their unit, after comparing them. The box to tick is gone.
+- Call one of something a **piece** everywhere. It said count, unit, or 1 unit before.
 - Show every goal in the graphs of **Reports → Nutrition**, now also for carbs, fat, and fiber. The bars take the colors of the Diary: green within the goal, orange close to it, red over it. Protein and fiber turn from orange to green once the goal is reached.
 - Start **Reports → Nutrition** with three cards, and put the graphs below them. The cards replace the long lists that stood under the graphs. **Daily average** stands next to the goal and the period before. **By meal** and **By food** show what brings the calories, protein, carbs, fat, or fiber. **Days** compares each day with its goal, and a tap opens its nutrients, the calories burned, the switch **Count in averages**, and the way to that day in the Diary. Totals for a whole period are gone.
 - Stop at today when a food is moved, copied, or added. Foods that already are on a later day have a line above today in the Diary, which leads to a list where they can be moved or deleted.

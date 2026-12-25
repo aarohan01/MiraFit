@@ -323,8 +323,8 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
 }
 
 /**
- * [icon] saves a new icon for this food, [change] a unit more or less, and [revise] other numbers for a unit. They
- * are null for foods that were never saved, and [remove] is null for foods that are not in the Kitchen.
+ * [icon] saves a new icon for this food. It is null for foods that were never saved, and [remove] is null for foods
+ * that are not in the Kitchen.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -335,9 +335,6 @@ fun Detail(
     edit: (Boolean) -> Unit,
     remove: (() -> Unit)?,
     icon: ((String?) -> Unit)? = null,
-    guard: LeaveGuard? = null,
-    change: ((Food) -> Unit)? = null,
-    revise: ((Food) -> Unit)? = null,
 ) {
     val p = f.standard()
     val n = p.of(f)
@@ -381,15 +378,8 @@ fun Detail(
         }
         Panel { Breakdown(d, f, 1.0) }
     } else {
-        val c = LocalContext.current
-        val drafts = remember(d) { unsavedRecipes(c, d).flatMap { it.draft.parts } }
-        FoodUnits(
-            f,
-            { own -> d.uses(f.key, own.unit) || drafts.any { it.food == f.key && sameKind(it.unit, own.unit) } },
-            guard,
-            change,
-            revise,
-        )
+        // Foods that are not in Kitchen can only be copied.
+        FoodUnits(f, if (remove == null) null else ({ edit(false) }))
         Hint(f.note)
     }
     // Large text moves the last choice to a line of its own, so they all start at the left then.

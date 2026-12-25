@@ -200,61 +200,75 @@ class ReviewScreensTest {
         waitFor("Calories remaining")
     }
 
+    private fun type(label: String, value: String) =
+        ui.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextReplacement(value)
+
+    private fun line(title: String) = ui.onNode(hasText(title) and hasClickAction()).reveal()
+
     @Test
     fun aNewIngredientTakesSeveralUnits() {
         waitFor("Breakfast")
         ui.onNodeWithText("Kitchen").performClick()
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         ui.onNodeWithText("New ingredient").performClick()
-        waitFor("Still needed: a name, calories, protein, carbs, fat.")
-        ui.onNodeWithText("Ingredient name").performTextInput("Test yogurt")
-        ui.onNodeWithText("Nutrition for 100 g").assertExists()
-        ui.onNodeWithText("Also oz").assertExists()
-        // The other units are worked out from the first one, so that comes before them.
-        ui.onNodeWithText("Add another unit").assertIsNotEnabled()
-        fun type(label: String, value: String) = ui.onNodeWithText(label).performScrollTo().performTextInput(value)
-        for ((label, value) in listOf("Calories (kcal)" to "60", "Protein (g)" to "10", "Carbs (g)" to "4", "Fat (g)" to "0"))
-            type(label, value)
-        assertFalse(shown("Still needed"))
+        waitFor("Units and nutrition")
+        type("Ingredient name", "Test yogurt")
+        // Each unit has a Save of its own. It waits for a change and then says what is missing.
+        ui.onNodeWithText("Save").assertIsNotEnabled()
+        ui.onNodeWithText("Save ingredient").assertDoesNotExist()
+        type("Calories (kcal)", "60")
+        ui.onNodeWithText("Save").assertIsEnabled().performClick()
+        waitFor("Fill in protein for 100 g. Type 0 if there is none.")
+        ui.onNode(hasSetTextAction() and hasText("Protein (g)")).assertIsFocused().performTextInput("10")
+        assertFalse(shown("Fill in protein"))
+        for ((label, value) in listOf("Carbs (g)" to "4", "Fat (g)" to "0")) type(label, value)
+        ui.onNodeWithText("Save").performClick()
         waitFor("60 kcal · 10 g protein")
-        // A cup comes next, on a sheet with a button of its own.
-        tap("Add another unit")
-        waitFor("Add a unit")
-        ui.onNodeWithText("mL, fl oz, tsp, and tbsp are added with it.").assertExists()
+        ui.onNodeWithText("Also in oz").assertExists()
+        ui.onNodeWithText("Saved").assertExists()
+        ui.onNodeWithText("Includes 100 g").assertExists()
+        ui.onNodeWithText("Save ingredient").assertIsEnabled()
+        // A cup comes next, in its place in the list. Its calories are enough.
+        line("Volume").performClick()
+        ui.onNodeWithText("1 cup").assertExists()
         assertFalse(shown("= "))
-        ui.onNodeWithText("Add 1 cup").assertIsNotEnabled()
-        val sheet = hasAnyAncestor(hasTestTag("unit sheet"))
-        ui.onNodeWithText("Calories in 1 cup").performTextInput("150")
-        waitFor("Worked out from 100 g")
-        for (s in listOf("25 g", "10 g", "0 g")) ui.onNode(hasText(s) and sheet).assertExists()
-        ui.onNodeWithText("Type them myself").performScrollTo().performClick()
-        ui.onNode(hasText("Protein (g)") and sheet).performScrollTo().performTextInput("24")
-        waitFor("Worked out: 10 g carbs, 0 g fat.")
-        // Closing the sheet keeps what was typed, and leaving the page asks first.
-        ui.onNodeWithTag("unit sheet").performTouchInput { swipeDown(top, bottom, 200) }
-        ui.waitUntil(20000) { !shown("Add a unit") }
-        waitFor("What you typed for 1 cup is not added yet.")
+        ui.onNodeWithText("Save").assertIsNotEnabled()
+        type("Calories (kcal)", "150")
+        for (s in listOf("25 g, worked out", "10 g, worked out", "0 g, worked out"))
+            ui.onAllNodes(hasStateDescription(s)).fetchSemanticsNodes().isNotEmpty().let { assertTrue(s, it) }
+        type("Protein (g)", "24")
+        // Another unit can be opened meanwhile. What was typed waits, and leaving the page asks first.
+        line("Count").performClick()
+        waitFor("Not saved yet")
+        ui.onNodeWithText("1 piece").assertExists()
         ui.onNodeWithContentDescription("Back").performClick()
         waitFor("Leave without saving?")
         ui.onNodeWithText("Keep editing").performClick()
-        tap("Add another unit")
-        ui.onNode(hasText("Protein (g)") and sheet).assertTextContains("24")
-        ui.onNodeWithText("Add 1 cup").performClick()
+        ui.onNodeWithText("Cancel").reveal().performClick()
+        // The ingredient isn't saved without it either.
+        ui.onNodeWithText("Save ingredient").performClick()
+        waitFor("Save or cancel 1 cup first.")
+        ui.onNode(hasSetTextAction() and hasText("Protein (g)")).assertTextContains("24")
+        ui.onNodeWithText("Save").performClick()
         waitFor("150 kcal · 24 g protein")
-        ui.onNodeWithText("Also mL, fl oz, tsp, tbsp").assertExists()
-        assertFalse(shown("is not added yet"))
-        // A row opens again with its values, and closing it changes nothing.
-        tap("1 cup")
-        waitFor("Change 1 cup")
-        ui.onNodeWithText("Calories in 1 cup").assertTextContains("150")
-        ui.onNodeWithText("Save 1 cup").assertIsEnabled()
+        ui.onNodeWithText("Also in mL, fl oz, tsp and tbsp").assertExists()
+        ui.onNodeWithText("Includes 100 g and 1 cup").assertExists()
+        assertFalse(shown("Not saved yet"))
+        // A saved unit opens again with its values, and Cancel changes nothing.
+        line("1 cup").performClick()
+        ui.onNode(hasSetTextAction() and hasText("Calories (kcal)")).assertTextContains("150")
+        ui.onNodeWithText("Save").assertIsNotEnabled()
+        type("Calories (kcal)", "999")
+        ui.onNodeWithText("Cancel").reveal().performClick()
+        waitFor("150 kcal · 24 g protein")
         // It can go, and Undo brings it back.
-        ui.onNodeWithText("Remove this unit").performClick()
+        line("1 cup").performClick()
+        ui.onNodeWithText("Remove").reveal().performClick()
         waitFor("1 cup removed")
         assertFalse(shown("150 kcal"))
-        ui.onNodeWithText("Undo").reveal().performClick()
+        ui.onNodeWithText("Undo").performClick()
         waitFor("150 kcal · 24 g protein")
-        tap("Save ingredient")
+        ui.onNodeWithText("Save ingredient").performClick()
         waitFor("Ingredient saved")
         val food = saved().foods.last()
         assertEquals(100.0, food.units.getValue("g"), 0.0)
@@ -264,40 +278,68 @@ class ReviewScreensTest {
     }
 
     @Test
+    fun theAmountIsChosenWithTapsAndNeverByScrolling() {
+        waitFor("Breakfast")
+        ui.onNodeWithText("Kitchen").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        ui.onNodeWithText("New ingredient").performClick()
+        waitFor("Units and nutrition")
+        ui.onAllNodesWithTag("Unit wheel").assertCountEquals(0)
+        line("Volume").performClick()
+        line("1 cup").performClick()
+        val panel = hasAnyAncestor(hasTestTag("amount panel"))
+        ui.onNode(hasText("½") and panel).reveal().performClick()
+        waitFor("½ cup")
+        ui.onNode(hasText("tbsp") and panel).reveal().performClick()
+        waitFor("½ tbsp")
+        ui.onNode(hasText("1") and hasClickAction() and !hasSetTextAction() and panel).performClick()
+        ui.onNode(hasText("mL") and panel and hasClickAction() and !hasSetTextAction()).performClick()
+        waitFor("100 mL")
+        type("Amount", "240")
+        waitFor("240 mL")
+        type("Calories (kcal)", "120")
+        ui.onNodeWithTag("unit editor").performTouchInput { swipeUp(centerY, top, 200) }
+        ui.waitForIdle()
+        ui.onNodeWithText("240 mL").assertExists()
+        ui.onNode(hasSetTextAction() and hasText("Calories (kcal)")).assertTextContains("120")
+        // One of one's own needs a name. A name that MiraFit knows is that unit.
+        ui.onNodeWithText("Clear").reveal().performClick()
+        line("Your own").performClick()
+        type("Calories (kcal)", "80")
+        ui.onNodeWithText("Save").performClick()
+        waitFor("Your unit needs a name.")
+        ui.onNode(hasSetTextAction() and hasText("Name of your unit, e.g. slice")).assertIsFocused().performTextInput("slice")
+        waitFor("1 slice")
+        assertFalse(shown("needs a name"))
+    }
+
+    @Test
     fun aSavedIngredientGetsACupAndARecipeCountsWithIt() {
         load(seed().catalogUpdate())
         ui.onNodeWithText("Kitchen").performClick()
         ui.onNodeWithText("Foods").performClick()
         tap("Whole Wheat Atta.")
         val before = saved().food("atta")
-        ui.onNodeWithText("Also oz").assertExists()
-        tap("Add another unit")
-        waitFor("Add a unit")
-        ui.onNodeWithText("Add 1 cup").assertIsNotEnabled()
-        ui.onNodeWithText("Calories in 1 cup").performTextInput("455")
+        ui.onNodeWithText("Also in oz").assertExists()
+        tap("Add or change units")
+        waitFor("Edit ingredient")
+        ui.onNodeWithText("Save ingredient").assertIsNotEnabled()
+        line("Volume").performClick()
+        type("Calories (kcal)", "455")
         // Leaving now would lose what was typed.
-        ui.onNodeWithTag("unit sheet").performTouchInput { swipeDown(top, bottom, 200) }
-        ui.waitUntil(20000) { !shown("Add a unit") }
         ui.onNodeWithContentDescription("Back").performClick()
-        waitFor("The new unit has not been saved.")
+        waitFor("The changes have not been saved.")
         ui.onNodeWithText("Keep editing").performClick()
-        tap("Add another unit")
-        ui.onNodeWithText("Add 1 cup").performClick()
-        waitFor("Also mL, fl oz, tsp, tbsp")
-        ui.waitUntil(20000) { saved().food("atta").servings?.size == 1 }
+        ui.onNodeWithText("Save").performClick()
+        waitFor("Includes 100 g and 1 cup")
+        ui.onNodeWithText("Save ingredient").performClick()
+        waitFor("Search your kitchen")
+        // The unit is added to the ingredient itself, so meals that were logged before can use it too.
         val atta = saved().food("atta")
+        assertFalse(atta.deleted)
         assertEquals(before.n, atta.n)
         assertEquals(before.units, atta.units.filterKeys { it in before.units })
         assertEquals(455.0, Portion("atta", 1.0, "cup").of(atta).kcal, 1e-9)
-        // Nothing uses it yet, so it can go, and Undo brings it back.
-        tap("1 cup")
-        ui.onNodeWithText("Remove this unit").performClick()
-        waitFor("1 cup removed")
-        ui.waitUntil(20000) { saved().food("atta").servings == null }
-        assertEquals(before, saved().food("atta"))
-        ui.onNodeWithText("Undo").reveal().performClick()
-        waitFor("Also mL, fl oz, tsp, tbsp")
-        ui.onNodeWithContentDescription("Back").performClick()
 
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         ui.onNodeWithText("New recipe").performClick()
@@ -327,17 +369,19 @@ class ReviewScreensTest {
         val roti = saved().foods.last()
         assertEquals(listOf(Portion("atta", 0.22, "cup")), roti.parts)
         assertEquals(100.1, roti.n.kcal, 1e-9)
-        // Now the recipe needs the cup.
         ui.onNodeWithText("Foods").performClick()
         tap("Whole Wheat Atta.")
-        tap("1 cup")
-        waitFor("A meal or a recipe uses this unit")
-        assertFalse(shown("Remove this unit"))
-        // Other numbers for it count from now on, also in the recipe.
-        ui.onNodeWithText("Calories in 1 cup").performTextReplacement("500")
-        ui.onNodeWithText("Save 1 cup").performClick()
+        // Its page shows what a cup holds, below the 100 g.
+        line("1 cup").performClick()
+        ui.waitUntil(20000) { ui.onAllNodesWithText("455 kcal").fetchSemanticsNodes().isNotEmpty() }
+        // Other numbers for the cup count from now on, also in the recipe.
+        tap("Add or change units")
+        waitFor("Edit ingredient")
+        line("1 cup").performClick()
+        type("Calories (kcal)", "500")
+        ui.onNodeWithText("Save").performClick()
+        ui.onNodeWithText("Save ingredient").performClick()
         ui.waitUntil(20000) { saved().foods.last { it.name == "Roti" }.n.kcal in 109.9..110.1 }
-        waitFor("500 kcal")
     }
 
     @Test

@@ -28,6 +28,7 @@ fun Sheet(
     header: @Composable () -> Unit = {},
     scrollKey: Any? = null,
     innerPage: Boolean = false,
+    whole: (@Composable ColumnScope.() -> Unit)? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollStates = remember { mutableMapOf<String, ScrollState>() }
@@ -43,6 +44,11 @@ fun Sheet(
             .semantics { testTag = "full screen page" }
     ) {
         Spacer(Modifier.height(9.dp))
+        // A page with a header and a button of its own.
+        if (whole != null) {
+            whole()
+            return@Column
+        }
         PageHeader(title, if (innerPage) close else null, "Back to foods") {
             if (!innerPage) EdgeIcon(close, Edge.END, 5.dp) { Icon(Icons.Default.Close, "Close") }
         }
@@ -194,8 +200,7 @@ fun AddSheet(
     )
     ingredientGuard.Question("The new ingredient has not been saved.")
     Sheet(
-        if (editing != null) "Set quantity"
-        else if (nested != 0) "New ingredient" else if (quick) "Quick add" else "Add food",
+        if (editing != null) "Set quantity" else if (quick) "Quick add" else "Add food",
         if (editing != null) {
             { editing = null }
         } else if (nested != 0) {
@@ -204,15 +209,28 @@ fun AddSheet(
             { guard.leave(close) }
         },
         scrollKey = find,
-        innerPage = editing != null || nested != 0,
+        innerPage = editing != null,
+        whole =
+            if (nested == 0 || editing != null) null
+            else ({
+                FoodEditor(
+                    null, { ingredientGuard.leave { nested = 0 } }, nested == 2, original.foods, ingredientGuard,
+                    backLabel = "Back to foods",
+                ) { f ->
+                    persist(f) {
+                        select(f, f.standard())
+                        nested = 0
+                    }
+                }
+            }),
         footer = {
-            if (nested == 0 && editing == null) notice.Host()
-            if (nested == 0 && editing == null && (!keyboardVisible || quick || parts.isNotEmpty()))
+            if (editing == null) notice.Host()
+            if (editing == null && (!keyboardVisible || quick || parts.isNotEmpty()))
                 Column(
                     Modifier.padding(top = 6.dp, bottom = 9.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (nested == 0 && editing == null)
+                    if (editing == null)
                         if (quick)
                             Action("Add to diary", valid) {
                                 done(d.quick(day, category, label, energy!!, pro), day)
@@ -252,7 +270,7 @@ fun AddSheet(
                 }
         },
         header = {
-            if (nested == 0 && editing == null) {
+            if (editing == null) {
                 Spacer(Modifier.height(8.dp))
                 if (!keyboardVisible || quick) {
                     @Composable
@@ -320,15 +338,6 @@ fun AddSheet(
                         Text("Remove food", color = MaterialTheme.colorScheme.error)
                     }
                 TextAction({ editing = null }) { Text("Cancel") }
-            }
-            return@Sheet
-        }
-        if (nested != 0) {
-            FoodEditor(null, nested == 2, original.foods, ingredientGuard) { f ->
-                persist(f) {
-                    select(f, f.standard())
-                    nested = 0
-                }
             }
             return@Sheet
         }
