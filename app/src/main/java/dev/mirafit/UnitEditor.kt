@@ -158,6 +158,9 @@ private val fieldNames = listOf("Calories (kcal)", "Protein (g)", "Carbs (g)", "
 /** Fiber comes right after the carbs, which it is a part of. */
 private val fieldOrder = listOf(0, 1, 2, 4, 3)
 
+/** A number that nobody typed, as exact as the lists show it. [field] is its place in [ServingForm.fields]. */
+internal fun workedOut(field: Int, value: Double): String = if (field == 0) whole(value) else grams(value).removeSuffix(" g")
+
 /** The nutrition of the open unit, in its place in the list. */
 @Composable
 private fun UnitEditor(
@@ -247,7 +250,7 @@ private fun UnitEditor(
             NutrientField(
                 fieldNames[i],
                 form.fields[i],
-                values[i].takeIf { form.fields[i].isBlank() }?.f() ?: if (worked && i > 0) "–" else "",
+                values[i].takeIf { form.fields[i].isBlank() }?.let { workedOut(i, it) } ?: if (worked && i > 0) "–" else "",
                 look = if (worked && (i > 0 || follows)) FieldLook.QUIET else FieldLook.CELL,
                 optional = i == 4 && source == null,
                 wrong = missing?.field == i,
