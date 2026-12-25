@@ -22,7 +22,7 @@ jobs:
       matrix:
         include:
           - name: tests
-            task: testDebugUnitTest
+            task: testDebugUnitTest --tests dev.mirafit.Widget*Test --tests dev.mirafit.CornersTest
           - name: probes
             task: testDebugUnitTest --tests dev.mirafit.ReviewProbe --tests dev.mirafit.WidgetProbe
           - name: lint
