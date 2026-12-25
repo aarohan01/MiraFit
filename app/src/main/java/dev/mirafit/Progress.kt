@@ -320,7 +320,7 @@ private fun Day(day: LocalDate, today: Boolean, past: Boolean, met: Boolean?, pi
             color = when {
                 met == true -> c.onPrimary
                 today -> c.primary
-                else -> c.onSurfaceVariant.copy(alpha = if (past) .8f else .45f)
+                else -> c.onSurfaceVariant.copy(alpha = if (past) 1f else .45f)
             },
         )
     }
