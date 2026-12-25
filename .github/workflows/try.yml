@@ -38,6 +38,10 @@ jobs:
             -gpu swiftshader_indirect -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
       - name: Build
         run: |
+          # Only the app on the emulator gets the helper, never a preview.
+          mkdir -p app/src/debug/java/dev/mirafit
+          cp .github/try/helper/PinWidgets.kt app/src/debug/java/dev/mirafit/
+          cp .github/try/helper/AndroidManifest.xml app/src/debug/
           cat > "$RUNNER_TEMP/mirror.gradle" <<'END'
           gradle.beforeSettings { it.dependencyResolutionManagement.repositories {
             maven { url = "https://maven-central.storage-download.googleapis.com/maven2" }

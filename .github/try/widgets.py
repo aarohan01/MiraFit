@@ -28,7 +28,8 @@ def page(dx=-800, wait=1.2):
 def filling():
     sh("wm density 420")
     sh(HELP + "--ez seed true"); time.sleep(4)
-    start(); shot("app"); texts(); home()
+    if find("Wait"): tap("Wait", scroll=False)
+    start(); tap("Not now", scroll=False); shot("app"); texts(); home()
 
 
 def pinning():
@@ -123,6 +124,11 @@ def day_and_night():
     sh(HELP + "--ei mode 1 --ei night 0"); time.sleep(3)
 
 
+def see_through():
+    tap("See-through", scroll=False); tap("Corners of the app", scroll=False, wait=2); shot("own-look")
+    tap("Close", scroll=False); home(); go_to("kcal left"); time.sleep(1); shot("own-look-home")
+
+
 def its_settings():
     n = go_to("kcal left"); l, t, r, b = n["box"]; x, y = (l + r) // 2, (t + b) // 2
     sh(f"input swipe {x} {y} {x} {y} 1200"); time.sleep(1.5); shot("long-press"); texts()
@@ -140,7 +146,7 @@ def another_meal():
     shot("evening"); texts()
 
 
-for f in (filling, pinning, looking, logging_a_food, undoing, opening_pages, corners_and_theme, day_and_night, its_settings,
+for f in (filling, pinning, looking, logging_a_food, undoing, opening_pages, corners_and_theme, day_and_night, its_settings, see_through,
           undo_goes_by_itself, another_meal):
     step(f)
 say(sh("logcat -d | grep -E 'MiraFit|TRY|RemoteViews|AppWidgetHostView|FATAL' | tail -60"))
