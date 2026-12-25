@@ -331,41 +331,25 @@ class ReviewProbe : ReviewBase() {
         })
     }
 
-    /** The looks that wait for a choice. */
-    private fun drafts(prefix: String) {
+    private fun reports(prefix: String) {
         fun scroll(by: Float) { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }; ui.waitForIdle() }
-        fun draft(calendar: Int, reports: Int) { ui.runOnIdle { Draft.calendar = calendar; Draft.reports = reports }; ui.waitForIdle() }
-        step("draft-days") {
-            tab("Reports"); tap("Month")
-            for (look in 0..3) {
-                draft(look, 0); scroll(9000f); snap("$prefix-moving-look$look"); targets("Look $look")
-                if (look in 1..2) { ui.onAllNodes(hasContentDescription(today.minusDays(6).format(java.time.format.DateTimeFormatter.ofPattern("MMMM d")))).onFirst().performClick()
-                    scroll(9000f); snap("$prefix-moving-look$look-day") }
-            }
-            draft(1, 0); ui.onAllNodes(hasText("Steps") and hasClickAction()).onLast().performClick(); scroll(9000f); snap("$prefix-moving-look1-steps")
-            ui.onAllNodes(hasText("Calories") and hasClickAction()).onLast().performClick()
+        step("days-met") {
+            tab("Reports"); tap("Month"); snap("$prefix-moving-days-top"); scroll(9000f); snap("$prefix-moving-days"); targets("Days met")
+            ui.onAllNodes(hasContentDescription(today.minusDays(6).format(java.time.format.DateTimeFormatter.ofPattern("MMMM d")), substring = true)).onFirst().performClick()
+            scroll(9000f); snap("$prefix-moving-days-one")
+            ui.onAllNodes(hasText("Steps") and hasClickAction()).onLast().performClick(); scroll(9000f); snap("$prefix-moving-days-steps")
         }
-        step("draft-reports") {
-            for (kind in 1..2) {
-                draft(1, kind); tap("Health"); scroll(-9000f); snap("$prefix-moving-short$kind-1"); targets("Short $kind"); scroll(9000f); snap("$prefix-moving-short$kind-1-end")
-                scroll(-9000f); tap("Steps"); snap("$prefix-moving-short$kind-2"); tap("Steps"); tap("Weight"); scroll(-9000f); snap("$prefix-moving-short$kind-3"); tap("Weight")
-                tap("Nutrition"); scroll(-9000f); snap("$prefix-moving-short$kind-4")
-                if (kind == 2) { tap("Protein"); snap("$prefix-moving-short$kind-5"); tap("Protein") }
-                scroll(9000f); snap("$prefix-moving-short$kind-6"); scroll(-1100f); snap("$prefix-moving-short$kind-7")
-            }
-        }
-        step("draft-end") { draft(0, 0) }
     }
 
-    @Test fun draftsDark() { load(steady()); drafts("dark") }
-    @Test fun draftsLight() { load(steady(), 6); drafts("light") }
+    @Test fun reportsDark() { load(steady()); reports("dark") }
+    @Test fun reportsLight() { load(steady(), 6); reports("light") }
 
     @Test
-    fun draftsLarge() {
+    fun reportsLarge() {
         waitFor("Breakfast")
         RuntimeEnvironment.setFontScale(1.5f)
-        load(steady()); drafts("large")
+        load(steady()); reports("large")
         RuntimeEnvironment.setFontScale(1f)
     }
 
