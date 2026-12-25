@@ -179,7 +179,7 @@ private fun UnitEditor(
     val name = remember(form) { FocusRequester() }
     val cells = remember(form) { List(fieldNames.size) { FocusRequester() } }
     val place = remember(form) { BringIntoViewRequester() }
-    LaunchedEffect(form) { if (forms.kept.isNotEmpty() || read) place.bringIntoView() }
+    LaunchedEffect(form, read) { if (forms.kept.isNotEmpty() || read) place.bringIntoView() }
     LaunchedEffect(asked) {
         when (val field = asked?.missing?.field) {
             null, Missing.NONE -> {}
@@ -206,41 +206,37 @@ private fun UnitEditor(
                 update = form::rename,
             )
         if (large) Text("Nutrition for", Modifier.padding(top = 14.dp), color = c.onSurfaceVariant)
-        Row(
-            Modifier.fillMaxWidth().padding(top = if (large) 6.dp else 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (!large) Text("Nutrition for", color = c.onSurfaceVariant)
-            Row(
-                Modifier.weight(1f, fill = false)
-                    .clip(ControlShape)
-                    .background(c.primaryContainer)
-                    .clickable(onClickLabel = if (panel) "Close the amount" else "Change the amount", role = Role.Button) { panel = !panel }
-                    .heightIn(min = 48.dp)
-                    .padding(start = 14.dp, end = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    form.label,
-                    Modifier.weight(1f, fill = false),
-                    color = c.onPrimaryContainer,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(
-                    if (panel) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    null,
-                    Modifier.size(20.dp),
-                    tint = c.onPrimaryContainer,
-                )
+        Row(Modifier.fillMaxWidth().padding(top = if (large) 6.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!large) Text("Nutrition for", Modifier.padding(end = 10.dp), color = c.onSurfaceVariant)
+            // The amount takes what its text needs, and the rest keeps Cancel at the edge of the card.
+            Box(Modifier.weight(1f)) {
+                Row(
+                    Modifier.clip(ControlShape)
+                        .background(c.primaryContainer)
+                        .clickable(onClickLabel = if (panel) "Close the amount" else "Change the amount", role = Role.Button) { panel = !panel }
+                        .heightIn(min = 48.dp)
+                        .padding(start = 14.dp, end = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        form.label,
+                        Modifier.weight(1f, fill = false),
+                        color = c.onPrimaryContainer,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        if (panel) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        null,
+                        Modifier.size(20.dp),
+                        tint = c.onPrimaryContainer,
+                    )
+                }
             }
-            if (forms.kept.isNotEmpty() || form.changed) {
-                Spacer(Modifier.weight(.01f))
+            if (forms.kept.isNotEmpty() || form.changed)
                 TextAction(forms::cancel, edge = Edge.END) { Text(if (forms.kept.isEmpty()) "Clear" else "Cancel") }
-            }
         }
         if (panel) AmountPanel(form, missing?.field == Missing.AMOUNT, asked)
         Spacer(Modifier.height(6.dp))

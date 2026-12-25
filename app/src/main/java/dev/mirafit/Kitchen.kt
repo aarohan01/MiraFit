@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -39,6 +40,20 @@ fun EntryForm(
 
 /** The field for the name of the ingredient itself, in a [Missing]. */
 private const val TITLE = -4
+
+/** Something about an ingredient that can stay empty. It stands under the picture, and its value under the name. */
+@Composable
+private fun Extra(label: String, hint: String, value: String, m: Modifier = Modifier, update: (String) -> Unit) {
+    val scale = (LocalDensity.current.fontScale / 1.4f).coerceAtLeast(1f)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label.substringBefore(" (").substringBefore(","),
+            Modifier.width(86.dp * scale).clearAndSetSemantics {},
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Input(label, value, m = Modifier.weight(1f).then(m), look = FieldLook.LINE, hint = hint, update = update)
+    }
+}
 
 /**
  * The page of a new ingredient, of a copy of [base], or with [replace] of the saved ingredient itself. Every unit is
@@ -214,12 +229,10 @@ fun FoodEditor(
             }
             if (more)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Input("Brand (optional)", brand, m = Modifier.fillMaxWidth().focusRequester(brandField), look = FieldLook.LINE) {
-                        brand = it
-                    }
+                    Extra("Brand (optional)", "optional", brand, Modifier.focusRequester(brandField)) { brand = it }
                     StartTyping(brandField, opened)
-                    Input("Details, e.g. raw, skinless", details, look = FieldLook.LINE) { details = it }
-                    Input("Source", label, look = FieldLook.LINE) { label = it }
+                    Extra("Details, e.g. raw, skinless", "e.g. raw, skinless", details) { details = it }
+                    Extra("Source", "optional", label) { label = it }
                     PhotoLine(icon, packagePhoto) { icon = it }
                 }
             UnitsCard(forms, asked, read) {

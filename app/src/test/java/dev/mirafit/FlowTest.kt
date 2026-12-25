@@ -1011,6 +1011,8 @@ class FlowTest {
             .performTextInput("Nutrition Facts\nCalories 80\nTotal Fat 0g\nTotal Carbohydrate 7g\nProtein 11g")
         tap("Fill fields")
         waitFor("The label’s amount could not be read. Fill it in.")
+        // The page moves on to what was read.
+        ui.onNodeWithTag("amount panel").assertIsDisplayed()
         text("Save").performClick()
         text("Amount").assertIsFocused().performTextInput("40")
         waitFor("40 g")

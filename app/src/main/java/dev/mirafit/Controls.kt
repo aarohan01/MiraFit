@@ -254,7 +254,7 @@ enum class FieldLook {
     /** Plain text on the page. The box around it shows while it is typed. */
     IN_PLACE,
 
-    /** Text on a line. Its name stands there while it is empty. */
+    /** Text on a line. Its name stands there while it is empty, or a hint if the name stands beside it. */
     LINE,
 
     /** A filled box for a number, with its unit behind it. The name stands beside it. */
@@ -442,7 +442,7 @@ private fun PlainInput(
         change,
         modifier.defaultMinSize(minHeight = if (line) 48.dp else 44.dp).semantics(mergeDescendants = true) {
             text = AnnotatedString(label)
-            if (value.text.isEmpty() && hint.isNotEmpty()) stateDescription = "$hint $unit, worked out"
+            if (!line && value.text.isEmpty() && hint.isNotEmpty()) stateDescription = "$hint $unit, worked out"
         },
         textStyle =
             written.copy(
@@ -468,7 +468,7 @@ private fun PlainInput(
                 ) {
                     if (value.text.isEmpty())
                         Text(
-                            label,
+                            hint.ifEmpty { label },
                             Modifier.clearAndSetSemantics {},
                             style = written,
                             fontWeight = FontWeight.Normal,

@@ -213,5 +213,11 @@ class ConsistencyTest {
         assertEquals(screen - dp(16), words("Scan label").right, 2f)
         for (s in listOf("Units and nutrition", "Nutrition for", "Calories", "Volume")) assertEquals(s, dp(32), words(s).left, 2f)
         assertEquals(screen - dp(32), words("Add").right, 2f)
+        field("Calories (kcal)").performTextInput("5")
+        assertEquals(screen - dp(32), words("Clear").right, 2f)
+        // The extras stand under the name of the ingredient, with their own names at the edge of the page.
+        val name = field("Ingredient name").fetchSemanticsNode().boundsInRoot.left
+        tap("Add brand, details or a photo")
+        for (label in listOf("Brand (optional)", "Source")) assertEquals(label, name, field(label).fetchSemanticsNode().boundsInRoot.left, 2f)
     }
 }
