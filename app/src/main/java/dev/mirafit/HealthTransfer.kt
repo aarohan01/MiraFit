@@ -1,17 +1,14 @@
 package dev.mirafit
 
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
 import com.google.gson.Gson
 import java.security.SecureRandom
 import java.time.LocalDate
 import javax.crypto.Cipher
-import kotlinx.coroutines.*
 
 fun healthFile(d: Diary, pass: String): ByteArray {
     val salt = ByteArray(16)
@@ -47,104 +44,72 @@ fun readHealthFile(bytes: ByteArray, pass: String): Map<String, Reading> {
         }
 }
 
-@Composable
-fun HealthTransfer(d: Diary, pass: String, save: (Diary) -> Unit) {
-    val c = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var info by remember { mutableStateOf("") }
-    var preview by remember(d) { mutableStateOf<Map<String, Reading>?>(null) }
-    val out =
-        rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
-            if (uri != null)
-                scope.launch {
-                    info =
-                        runCatching {
-                                withContext(Dispatchers.IO) {
-                                    val bytes = healthFile(d, pass)
-                                    checkNotNull(c.contentResolver.openOutputStream(uri, "wt"))
-                                        .use { it.write(bytes) }
-                                }
-                                "Health file saved"
-                            }
-                            .getOrDefault("Could not save health file")
-                }
-        }
-    val load =
-        rememberLauncherForActivityResult(OpenDocument()) { uri ->
-            if (uri != null)
-                scope.launch {
-                    preview = null
-                    info =
-                        runCatching {
-                                preview =
-                                    withContext(Dispatchers.IO) {
-                                        checkNotNull(c.contentResolver.openInputStream(uri))
-                                            .use { readHealthFile(it.readNBytes(8000000), pass) }
-                                            .filterKeys { it !in d.health }
-                                    }
-                                "Existing days will stay unchanged."
-                            }
-                            .getOrDefault("Check the health file and passphrase.")
-                }
-        }
-    Panel {
-        Heading("Move health readings")
-        Hint("Optional, separate encrypted file. Enter a passphrase above. Choose private storage.")
-        SecondAction("Export health only", pass.length >= 10 && d.health.isNotEmpty()) {
-            out.launch("Health-" + LocalDate.now() + ".mfh")
-        }
-        TextAction({ load.launch(arrayOf("*/*")) }, enabled = pass.length >= 10) {
-            Text("Check health file")
-        }
-        if (info.isNotEmpty()) Hint(info)
-        preview?.let { rows ->
-            Action("Import ${rows.size} missing days", rows.isNotEmpty()) {
-                save(d.copy(health = d.health + rows))
-                preview = null
-                info = ""
-            }
-        }
-    }
-}
+private const val SAVE_READINGS = "Save readings to a file"
+private const val LOAD_READINGS = "Load readings from a file"
 
+/** Moves readings to another phone in a file of their own, because backups leave them out. */
 @Composable
-fun InboxLink(set: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
-    val c = LocalContext.current
-    var error by remember { mutableStateOf("") }
-    val pick =
-        rememberLauncherForActivityResult(OpenDocument()) { uri ->
-            if (uri != null)
-                scope.launch {
-                    set("")
-                    try {
-                        val text =
-                            withContext(Dispatchers.IO) {
-                                checkNotNull(c.contentResolver.openInputStream(uri))
-                                    .use { it.readNBytes(96001).decodeToString() }
-                                    .also { request(it) }
-                            }
-                        set(text)
-                        error = ""
-                    } catch (e: Exception) {
-                        error = "Choose a Mira request JSON file."
-                    }
-                }
-        }
-    Hint(
-        "Optional private inbox. Export JSON below and upload it there to share meals with Mira. Download a request and review it here."
-    )
-    SecondAction("Open Mira inbox") {
-        runCatching {
-                c.startActivity(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("https://mirafit-meals-inbox.chatnobodys.chatgpt.site"),
-                    )
-                )
+internal fun HealthTransfer(d: Diary, save: (Diary) -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    var told by remember { mutableStateOf<Told?>(null) }
+    var file by remember { mutableStateOf<Uri?>(null) }
+    var found by remember { mutableStateOf<Map<String, Reading>?>(null) }
+    val saver = rememberFileSaver { told = it }
+    val open = rememberLauncherForActivityResult(OpenDocument()) { file = it }
+
+    ListCard(inset = BesideIcon) {
+        add {
+            TaskRow(
+                SAVE_READINGS,
+                if (d.health.isEmpty()) "There are no readings yet" else "To move them to another phone, encrypted",
+                R.drawable.ic_filedown, told,
+                d.health.isNotEmpty(),
+            ) {
+                asking = true
             }
-            .onFailure { error = "Open the inbox link in your browser." }
+        }
+        add {
+            TaskRow(LOAD_READINGS, "Adds only the days you don’t have", R.drawable.ic_restore, told) {
+                told = null
+                open.launch(arrayOf("*/*"))
+            }
+        }
     }
-    TextAction({ pick.launch(arrayOf("*/*")) }) { Text("Open request file") }
-    if (error.isNotBlank()) Hint(error)
+    if (asking)
+        AskSheet(SAVE_READINGS, { asking = false }) {
+            PassphraseForm(Passphrase.NEW) { pass ->
+                Action("Choose where to save", pass != null) {
+                    asking = false
+                    saver.save(SAVE_READINGS, "Health-" + LocalDate.now() + ".mfh") { healthFile(d, pass!!) }
+                }
+            }
+        }
+    file?.let { uri ->
+        OpenWithPassphrase(LOAD_READINGS, uri, ::readHealthFile, { file = null }) { readings ->
+            val new = readings.filterKeys { it !in d.health }
+            if (new.isEmpty()) told = Told(LOAD_READINGS, "You already have every day in this file")
+            else found = new
+        }
+    }
+    found?.let { days ->
+        AlertDialog(
+            onDismissRequest = { found = null },
+            title = { Text("Add these readings?") },
+            text = {
+                Text(
+                    (if (days.size == 1) "1 day is added." else "${days.size} days are added.") +
+                        " Days that you already have stay as they are."
+                )
+            },
+            confirmButton = {
+                DialogAction({
+                    save(d.copy(health = days + d.health))
+                    found = null
+                }) {
+                    Text("Add")
+                }
+            },
+            dismissButton = { DialogAction({ found = null }) { Text("Cancel") } },
+        )
+    }
 }

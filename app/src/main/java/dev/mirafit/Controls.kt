@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -15,6 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -22,6 +26,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -229,6 +237,21 @@ enum class Enter {
     CLOSE,
 }
 
+/** How a field is drawn. */
+enum class FieldLook {
+    /** A box with its name in the frame. */
+    LABELED,
+
+    /** A small box for an amount. Its name stands beside it. */
+    COMPACT,
+
+    /** Plain text on the page. The box around it shows while it is typed. */
+    IN_PLACE,
+}
+
+/** The space between the words and the box of a field without its name in the frame. */
+val FieldPadding = 10.dp
+
 /**
  * A field of a form. Enter moves on to the next field, and in the last one, with [Enter.CLOSE], it
  * closes the keyboard. [entered] replaces that. A cursor that arrives by itself stands behind the text,
@@ -246,6 +269,7 @@ fun Input(
     enter: Enter = Enter.NEXT,
     entered: (() -> Unit)? = null,
     replace: Boolean = num,
+    look: FieldLook = FieldLook.LABELED,
     update: (String) -> Unit,
 ) {
     val focus = LocalFocusManager.current
@@ -254,14 +278,13 @@ fun Input(
     var touched by remember { mutableStateOf(false) }
     val shown = if (typed.text == s) typed else TextFieldValue(s, TextRange(if (focused) s.length else 0))
     val current by rememberUpdatedState(shown)
-    OutlinedTextField(
-        shown,
-        { change ->
-            val text = change.text.take(120)
-            val changed = text != typed.text || text != s
-            typed = if (text == change.text) change else TextFieldValue(text, TextRange(text.length))
-            if (changed) update(text)
-        },
+    val change: (TextFieldValue) -> Unit = { next ->
+        val text = next.text.take(120)
+        val changed = text != typed.text || text != s
+        typed = if (text == next.text) next else TextFieldValue(text, TextRange(text.length))
+        if (changed) update(text)
+    }
+    val field =
         m.whileTouched { touched = it }.onFocusChanged {
             // A tap says itself where the cursor goes.
             if (it.isFocused != focused && !(it.isFocused && touched)) {
@@ -269,25 +292,105 @@ fun Input(
                 typed = current.copy(selection = TextRange(if (replace) 0 else end, end))
             }
             focused = it.isFocused
-        },
+        }
+    val keyboard =
+        KeyboardOptions(
+            keyboardType =
+                if (num) KeyboardType.Decimal
+                else if (secret) KeyboardType.Password else KeyboardType.Text,
+            imeAction = if (enter == Enter.NEXT) ImeAction.Next else ImeAction.Done,
+        )
+    val keys =
+        KeyboardActions(
+            onNext = { entered?.invoke() ?: defaultKeyboardAction(ImeAction.Next) },
+            onDone = { entered?.invoke() ?: focus.clearFocus() },
+        )
+    if (look != FieldLook.LABELED) {
+        SmallInput(label, shown, change, field, textStyle, keyboard, keys, look)
+        return
+    }
+    var readable by remember { mutableStateOf(!secret) }
+    OutlinedTextField(
+        shown,
+        change,
+        field,
         label = { Text(label) },
         textStyle = textStyle,
         singleLine = true,
         shape = ControlShape,
-        keyboardOptions =
-            KeyboardOptions(
-                keyboardType =
-                    if (num) KeyboardType.Decimal
-                    else if (secret) KeyboardType.Password else KeyboardType.Text,
-                imeAction = if (enter == Enter.NEXT) ImeAction.Next else ImeAction.Done,
-            ),
-        keyboardActions =
-            KeyboardActions(
-                onNext = { entered?.invoke() ?: defaultKeyboardAction(ImeAction.Next) },
-                onDone = { entered?.invoke() ?: focus.clearFocus() },
-            ),
-        visualTransformation =
-            if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = keyboard,
+        keyboardActions = keys,
+        visualTransformation = if (readable) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon =
+            if (!secret) null
+            else {
+                {
+                    IconButton({ readable = !readable }) {
+                        Glyph(
+                            if (readable) R.drawable.ic_eyeoff else R.drawable.ic_eye,
+                            if (readable) "Hide passphrase" else "Show passphrase",
+                        )
+                    }
+                }
+            },
+    )
+}
+
+/** A field without its name in the frame. Screen readers still hear the [label]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SmallInput(
+    label: String,
+    value: TextFieldValue,
+    change: (TextFieldValue) -> Unit,
+    modifier: Modifier,
+    style: TextStyle,
+    keyboard: KeyboardOptions,
+    keys: KeyboardActions,
+    look: FieldLook,
+) {
+    val c = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val colors =
+        if (look == FieldLook.IN_PLACE) OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent)
+        else OutlinedTextFieldDefaults.colors()
+    val written = LocalTextStyle.current.merge(style)
+    BasicTextField(
+        value,
+        change,
+        modifier.defaultMinSize(minHeight = if (look == FieldLook.COMPACT) 44.dp else 48.dp)
+            .semantics(mergeDescendants = true) { text = AnnotatedString(label) },
+        textStyle = written.copy(color = written.color.takeOrElse { c.onSurface }),
+        keyboardOptions = keyboard,
+        keyboardActions = keys,
+        singleLine = true,
+        interactionSource = interaction,
+        cursorBrush = SolidColor(c.primary),
+        decorationBox = { inner ->
+            OutlinedTextFieldDefaults.DecorationBox(
+                value = value.text,
+                innerTextField = inner,
+                enabled = true,
+                singleLine = true,
+                visualTransformation = VisualTransformation.None,
+                interactionSource = interaction,
+                // An amount's name stands beside it already.
+                placeholder =
+                    if (look == FieldLook.COMPACT) null
+                    else ({ Text(label, Modifier.clearAndSetSemantics {}, style = written, color = c.primary) }),
+                colors = colors,
+                contentPadding = PaddingValues(horizontal = FieldPadding, vertical = 6.dp),
+                container = {
+                    OutlinedTextFieldDefaults.Container(
+                        enabled = true,
+                        isError = false,
+                        interactionSource = interaction,
+                        colors = colors,
+                        shape = ControlShape,
+                    )
+                },
+            )
+        },
     )
 }
 

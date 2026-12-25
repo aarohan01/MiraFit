@@ -202,14 +202,8 @@ fun Portion.label() =
 
 fun <T> Set<T>.toggle(x: T) = if (x in this) this - x else this + x
 
-/** The page behind the heart in the Diary, with the connection and the readings typed by hand. */
-private const val HEALTH = "Health"
-
-/** The page with the versions of MiraFit and MiraFit Debug on this phone. */
-private const val VERSION = "Version"
-
 /** The pages where a change can be undone from the bar at the bottom. The tabs themselves have no name. */
-private val undoPages = setOf("", HEALTH, TRASH, LATER)
+private val undoPages = setOf("", HEALTH, TRASH, LATER, BACKUP, MIRA)
 
 private data class DiaryUndo(
     val before: Diary,
@@ -323,7 +317,6 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
     val scrolls = remember { mutableMapOf<Any, ScrollState>() }
     var page by remember { mutableStateOf("") }
     var behind by remember { mutableStateOf(emptyList<Place>()) }
-    var toBackup by remember { mutableStateOf(false) }
     var date by remember { mutableStateOf(clock().toLocalDate()) }
     var diarySlides by remember { mutableStateOf(false) }
     fun selectDate(day: LocalDate, slide: Boolean = false) {
@@ -460,6 +453,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
         changes = emptyList()
         if (next != d) commit(next)
     }
+    val change: ((Diary) -> Diary) -> Unit = { changes = changes + it }
     val healthSetup = rememberHealthSetup(d, busy) { next, after -> save(next, undo = true, after = after) }
     if ((page == "" || page == HEALTH) && sheet == "")
         HealthSetupDialogs(healthSetup, d.health, offer = page == "" && tab == 0) { change ->
@@ -588,7 +582,6 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                             // A tap on the tab in view goes to its top.
                             if (it == tab)
                                 scope.launch { (if (it == 1) kitchen.scroll else scrolls["" to it])?.animateScrollTo(0) }
-                            toBackup = false
                             tab = it
                         },
                         {
@@ -806,7 +799,21 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                 HEALTH -> {
                                     HealthConnection(d.health, healthSetup, diaryHealth)
                                     ManualReadings(d, date, now.toLocalDate(), commit)
+                                    HealthTransfer(d, commit)
                                 }
+                                GOALS -> GoalsPage(d, change)
+                                MEALS -> MealsPage(d, change)
+                                APPEARANCE -> AppearancePage()
+                                DISPLAY -> DisplayPage(d, change)
+                                BACKUP ->
+                                    BackupPage(d) {
+                                        save(
+                                            it.catalogUpdate().tidyTrash(now.toLocalDate(), draftFoods(c)),
+                                            undoMessage = "Backup restored",
+                                            keepCopy = true,
+                                        )
+                                    }
+                                MIRA -> MiraPage(d, commit)
                                 VERSION -> Versions()
                                 TRASH ->
                                     TrashPage(
@@ -844,10 +851,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                                     d.backupReminder(backup, today)?.let { text ->
                                                         BackupLine(
                                                             text,
-                                                            {
-                                                                toBackup = true
-                                                                tab = 4
-                                                            },
+                                                            { open(BACKUP) },
                                                         ) {
                                                             quietBackupReminder(c, today)
                                                             backup = backupState(c)
@@ -866,18 +870,11 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                         2 -> Reports(d, now.toLocalDate(), commit, { open(HEALTH) }, scroll, reports)
                                         4 -> Settings(
                                             d,
-                                            commit,
-                                            change = { changes = changes + it },
-                                            replaceDiary = {
-                                                save(
-                                                    it.catalogUpdate().tidyTrash(now.toLocalDate(), draftFoods(c)),
-                                                    undoMessage = "Backup restored",
-                                                    keepCopy = true,
-                                                )
-                                            },
-                                            toBackup = toBackup,
-                                            openHealth = { open(HEALTH) },
-                                            openVersion = { open(VERSION) },
+                                            now.toLocalDate(),
+                                            backup,
+                                            healthSetup.access,
+                                            diaryHealth.syncedAt(now.toLocalDate()),
+                                            { open(it) },
                                         )
                                     }
                             }

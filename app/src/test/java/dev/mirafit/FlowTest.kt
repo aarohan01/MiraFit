@@ -21,13 +21,16 @@ class FlowTest {
         ui.onNodeWithContentDescription("Open Health").reveal().performClick()
         text("Unavailable on this device").assertIsDisplayed()
         ui.onNodeWithContentDescription("Back").performClick()
-        text("Settings").performClick()
-        text("Open request file").performScrollTo().assertIsDisplayed()
-        text("Choose backup folder").performScrollTo().assertIsNotEnabled()
-        text("Passphrase · 10+ characters").performScrollTo().performTextInput("sample-key-1234")
-        text("Enable Google Drive backups").performScrollTo().assertIsEnabled()
-        text("Choose backup folder").performScrollTo().assertIsEnabled()
-        text("Check health file").performScrollTo().assertIsEnabled()
+        settings("Mira requests")
+        text("Open a request file").assertIsDisplayed()
+        goBack()
+        settings("Backup")
+        text("Turn on automatic backups").assertIsDisplayed().assertIsEnabled()
+        text("Save a backup file").assertIsDisplayed()
+        goBack()
+        settings("Health")
+        text("Load readings from a file").performScrollTo().assertIsEnabled()
+        text("Save readings to a file").performScrollTo().assertIsNotEnabled()
     }
 
     @After
@@ -46,6 +49,15 @@ class FlowTest {
     }
 
     fun tap(s: String) = text(s).reveal().performClick()
+
+    /** Opens a page of Settings from any tab. */
+    fun settings(page: String) {
+        // On the Settings tab, its title says the same.
+        ui.onNode(hasText("Settings") and hasClickAction()).performClick()
+        tap(page)
+    }
+
+    fun goBack() = ui.onNodeWithContentDescription("Back").performClick()
 
     fun SemanticsNodeInteraction.reveal(): SemanticsNodeInteraction = ui.reveal(this)
 
@@ -172,7 +184,7 @@ class FlowTest {
         text("Manual entries").assertExists()
         ui.onNodeWithContentDescription("Back").performClick()
         text("Settings").performClick()
-        text("Backup & recovery").performScrollTo().assertIsDisplayed()
+        text("Your data").performScrollTo().assertIsDisplayed()
         text("Diary").performClick()
         text("Undo").assertDoesNotExist()
         text("Protein oats").assertExists()
@@ -293,13 +305,16 @@ class FlowTest {
     @Test
     fun miraReview() {
         waitFor("Breakfast")
-        text("Settings").performClick()
+        settings("Mira requests")
         val r =
             """{"id":"test-log-123","op":"log","date":"2026-12-18","category":"Breakfast","parts":[{"food":"cup","amount":2,"unit":"cup","edible":100}]}"""
-        text("Request JSON").performScrollTo().performTextInput(r)
-        tap("Apply request")
+        tap("Paste a request")
+        text("Request").performScrollTo().performTextInput(r)
+        tap("Add to my diary")
         waitFor("Undo")
-        text("Request JSON").performScrollTo().performTextInput(r)
+        text("Request").assertDoesNotExist()
+        tap("Paste a request")
+        text("Request").performScrollTo().performTextInput(r)
         text("Already applied").assertExists()
         text("Undo").performClick()
         ui.waitUntil(10000) {
@@ -336,22 +351,24 @@ class FlowTest {
     fun diaryHealthLayoutsAndReportsWeight() {
         waitFor("Breakfast")
         ui.onNodeWithTag("Diary health grid", useUnmergedTree = true).assertExists()
-        text("Settings").performClick()
+        settings("Diary and Reports")
         val off = hasText("Off") and hasAnyAncestor(hasTestTag("Diary health layout settings"))
         ui.onNode(off).performScrollTo().performClick()
         ui.waitUntil(10000) {
             ui.onAllNodes(off and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
+        goBack()
         text("Diary").performClick()
         ui.onNodeWithTag("Diary health grid", useUnmergedTree = true).assertDoesNotExist()
         ui.onNodeWithTag("Diary health compact", useUnmergedTree = true).assertDoesNotExist()
-        text("Settings").performClick()
-        tap("Compact row")
+        settings("Diary and Reports")
+        tap("Row")
         ui.waitUntil(10000) {
-            ui.onAllNodes(hasText("Compact row") and isSelected())
+            ui.onAllNodes(hasText("Row") and isSelected())
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
+        goBack()
         text("Diary").performClick()
         text("Undo").assertDoesNotExist()
         val compact = ui.onNodeWithTag("Diary health compact", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -400,7 +417,7 @@ class FlowTest {
         captureSearch("Diary-activity-grid")
         text("Mark day complete").assertDoesNotExist()
 
-        text("Settings").performClick()
+        settings("Diary and Reports")
         ui.onNodeWithTag("Diary week strip setting").performScrollTo().performClick()
         ui.waitUntil(10000) {
             ui.onAllNodes(hasTestTag("Diary week strip setting") and isOff()).fetchSemanticsNodes().isNotEmpty()
@@ -652,11 +669,12 @@ class FlowTest {
         text(reportLabel(ReportPeriod.WEEK, pages = -1)).performScrollTo().performClick()
         text(reportLabel(ReportPeriod.WEEK)).assertIsDisplayed()
 
-        text("Settings").performClick()
+        settings("Diary and Reports")
         val calendar = hasText("Calendar") and hasAnyAncestor(hasTestTag("Report dates setting"))
         ui.onNode(calendar).performScrollTo().performClick()
         ui.waitUntil(10000) { ui.onAllNodes(calendar and isSelected()).fetchSemanticsNodes().isNotEmpty() }
         captureSearch("Settings-report-dates")
+        goBack()
         text("Reports").performClick()
         for (period in listOf(ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.YEAR)) {
             tap(period.label)
@@ -1015,8 +1033,10 @@ class FlowTest {
     @Test
     fun kitchenBrand() {
         waitFor("Breakfast")
-        text("Settings").performClick()
+        settings("Appearance")
+        tap("Light")
         tap("Daylight")
+        goBack()
         text("Kitchen").performClick()
         text("Search your kitchen").performTextInput("karbmaster")
         waitFor("Chocolate Milk. Kroger CARBmaster.")

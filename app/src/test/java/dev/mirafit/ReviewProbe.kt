@@ -216,11 +216,45 @@ class ReviewProbe : ReviewBase() {
     @Test fun dark() = tour("dark")
     @Test fun light() = tour("light", 6)
 
+    private fun settings(prefix: String) {
+        val c = RuntimeEnvironment.getApplication()
+        shadowOf(c.packageManager).installPackage(
+            android.content.pm.PackageInfo().apply { packageName = STANDARD_APP; versionName = "0.6.15" })
+        step("home") { tab("Settings"); snap("$prefix-settings"); targets("Settings")
+            ui.reveal(ui.onNodeWithText("Version")); snap("$prefix-settings-end") }
+        for (page in listOf("Goals", "Meals", "Health", "Appearance", "Diary and Reports", "Backup", "Mira requests", "Version"))
+            step(page) {
+                val name = prefix + "-" + page.lowercase().replace(' ', '-')
+                tap(page); snap(name); targets(page)
+                val last = mapOf("Goals" to "Goal met", "Health" to "Load readings from a file", "Backup" to "Export all data",
+                    "Diary and Reports" to "Calendar")[page]
+                if (last != null) { ui.reveal(ui.onNodeWithText(last)); snap("$name-end") }
+                when (page) {
+                    "Meals" -> { ui.onNode(hasSetTextAction() and hasText("Meal 2")).performClick(); snap("$name-typing") }
+                    "Appearance" -> { tap("Follow phone"); snap("$name-follow"); tap(if (prefix == "light") "Light" else "Dark") }
+                    "Backup" -> { tap("Save a backup file"); snap("$name-passphrase"); closeSheet() }
+                    "Mira requests" -> { tap("Paste a request"); snap("$name-paste") }
+                }
+                back()
+            }
+    }
+
+    @Test fun settingsDark() { load(sample()); settings("dark") }
+    @Test fun settingsLight() { load(sample(), 6); settings("light") }
+
     @Test
     fun largeText() {
         waitFor("Breakfast")
         RuntimeEnvironment.setFontScale(1.5f)
         tour("large")
+        RuntimeEnvironment.setFontScale(1f)
+    }
+
+    @Test
+    fun settingsLarge() {
+        waitFor("Breakfast")
+        RuntimeEnvironment.setFontScale(1.5f)
+        load(sample()); settings("large")
         RuntimeEnvironment.setFontScale(1f)
     }
 }
