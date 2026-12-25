@@ -1,32 +1,37 @@
 package dev.mirafit
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.*
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlinx.coroutines.*
 
-/** A typed target the way it is saved, or null when it can't be one. */
-internal fun targetText(typed: String): String? = typed.toDoubleOrNull()?.f()?.takeIf { it.toDouble().positive() }
+/** The pages behind the lines of Settings. The names are their titles too. */
+internal const val GOALS = "Goals"
+internal const val MEALS = "Meals"
+internal const val HEALTH = "Health"
+internal const val APPEARANCE = "Appearance"
+internal const val DISPLAY = "Diary and Reports"
+internal const val BACKUP = "Backup"
+internal const val MIRA = "Mira requests"
+internal const val VERSION = "Version"
 
 /**
  * A field that saves what is typed by itself: once typing pauses, when the cursor leaves, and when the page or the app
@@ -34,12 +39,14 @@ internal fun targetText(typed: String): String? = typed.toDoubleOrNull()?.f()?.t
  * the cursor is in the field, then the [saved] text comes back.
  */
 @Composable
-private fun SavedInput(
+internal fun SavedInput(
     label: String,
     saved: String,
     tidy: (String) -> String?,
     num: Boolean = false,
     m: Modifier = Modifier.fillMaxWidth(),
+    look: FieldLook = FieldLook.LABELED,
+    textStyle: TextStyle = LocalTextStyle.current,
     enter: Enter = Enter.NEXT,
     typing: (String) -> Unit = {},
     save: (String) -> Unit,
@@ -70,7 +77,9 @@ private fun SavedInput(
             text = tidy(text) ?: saved
             typing(text)
         },
+        textStyle = textStyle,
         enter = enter,
+        look = look,
     ) {
         text = it
         fresh = true
@@ -78,286 +87,263 @@ private fun SavedInput(
     }
 }
 
-/** A card that opens a page of its own. */
+/** "today", "yesterday", or the date. */
+internal fun LocalDate.recent(today: LocalDate): String =
+    when (this) {
+        today -> "today"
+        today.minusDays(1) -> "yesterday"
+        else -> shown()
+    }
+
+internal fun LocalDateTime.clock(): String = format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+
+internal fun Diary.mealsText(): String {
+    val shown = categories.indices.count { it !in hidden }
+    val away = categories.size - shown
+    return (if (shown == 1) "1 meal" else "$shown meals") + if (away > 0) ", $away hidden" else ""
+}
+
+internal fun Diary.displayText(): String =
+    when (healthLayout) {
+        DiaryHealthLayout.OFF -> "No Activity, "
+        DiaryHealthLayout.GRID -> "Activity as a grid, "
+        DiaryHealthLayout.COMPACT -> "Activity in a row, "
+    } + reportDateStyle.label.lowercase() + " dates"
+
+internal fun trashText(count: Int): String =
+    if (count == 0) "Empty" else itemCount(count) + ", kept for $TRASH_DAYS days"
+
+/** What the Backup line says, and whether it needs attention. */
+internal fun BackupState.line(today: LocalDate): Pair<String, Boolean> =
+    when {
+        !automatic -> "Automatic backups are off" to true
+        failed -> "The last backup failed" to true
+        last == null -> "Waiting for the first backup" to false
+        else -> "Backed up " + last.recent(today) to false
+    }
+
+internal fun healthText(access: HealthAccess, synced: LocalDateTime?, today: LocalDate): String {
+    if (synced == null || !access.available || access.granted.isEmpty()) return access.label
+    val time = if (synced.toLocalDate() == today) synced.clock() else synced.toLocalDate().recent(today)
+    return access.label + ", synced " + time
+}
+
+/** The Settings tab: one line for each page, with how it stands now. */
 @Composable
-private fun PagePanel(title: String, note: String, open: () -> Unit) {
-    Panel(Modifier.clip(CardShape).clickable(role = Role.Button, onClick = open)) {
-        Liner {
-            Column(Modifier.weight(1f)) {
-                Heading(title)
-                Hint(note)
+internal fun Settings(
+    d: Diary,
+    today: LocalDate,
+    backup: BackupState,
+    health: HealthAccess,
+    synced: LocalDateTime?,
+    open: (String) -> Unit,
+) {
+    val c = LocalContext.current
+    val look = LocalLook.current
+    val palette = palettes[look.selected]
+    GroupTitle("Tracking")
+    ListCard(inset = BesideIcon) {
+        add {
+            SettingRow(GOALS, kcalText(d.goal) + ", " + grams(d.protein) + " protein", R.drawable.ic_target) {
+                open(GOALS)
             }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                null,
-                Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        }
+        add { SettingRow(MEALS, d.mealsText(), R.drawable.ic_utensils) { open(MEALS) } }
+        add { SettingRow(HEALTH, healthText(health, synced, today), R.drawable.ic_health) { open(HEALTH) } }
+    }
+    GroupTitle("App")
+    ListCard(inset = BesideIcon) {
+        add {
+            SettingRow(
+                APPEARANCE,
+                palette.name + if (look.mode == FOLLOW_PHONE) ", follows the phone" else "",
+                R.drawable.ic_palette,
+                picture = {
+                    ThemeThumbnail(palette)
+                    Spacer(Modifier.width(12.dp))
+                },
+            ) {
+                open(APPEARANCE)
+            }
+        }
+        add { SettingRow(DISPLAY, d.displayText(), R.drawable.ic_notebooktext) { open(DISPLAY) } }
+    }
+    GroupTitle("Your data")
+    ListCard(inset = BesideIcon) {
+        add {
+            val (state, warning) = backup.line(today)
+            SettingRow(BACKUP, state, R.drawable.ic_cloud, warning = warning) { open(BACKUP) }
+        }
+        add { SettingRow(TRASH, trashText(d.trashCount), R.drawable.ic_trash) { open(TRASH) } }
+        add { SettingRow(MIRA, "Meals sent to you by Mira", R.drawable.ic_inbox) { open(MIRA) } }
+    }
+    GroupTitle("About")
+    ListCard(inset = BesideIcon) {
+        add {
+            SettingRow(VERSION, remember { installedVersion(c, c.packageName) }, R.drawable.ic_info) { open(VERSION) }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/** The page behind Meals: their names, and which ones the Diary shows. */
 @Composable
-fun Settings(
-    d: Diary,
-    save: (Diary) -> Unit,
-    change: ((Diary) -> Diary) -> Unit,
-    replaceDiary: (Diary) -> Unit,
-    toBackup: Boolean = false,
-    openHealth: () -> Unit,
-    openVersion: () -> Unit,
-) {
-    val c = LocalContext.current
-    val scope = rememberCoroutineScope()
-    Panel {
-        Heading("Appearance")
-        MotionSettings()
-        HorizontalDivider()
-        Subheading("Theme")
-        ThemeGrid()
+internal fun MealsPage(d: Diary, change: ((Diary) -> Diary) -> Unit) {
+    // Beside the picture of the meal, 38 dp wide.
+    ListCard(inset = 66.dp) {
+        d.categories.forEachIndexed { i, name -> add { key(i) { MealRow(d, i, name, change) } } }
+        add { NewMeal(d) { name -> change { if (it.canNameMeal(name)) it.copy(categories = it.categories + name) else it } } }
     }
-    Panel {
-        Heading("Diary display")
-        Column(
-            Modifier.semantics { testTag = "Diary health layout settings" },
-            verticalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            Subheading("Activity layout")
-            Chips(DiaryHealthLayout.entries.map { it.label }, d.healthLayout.ordinal) { chosen ->
-                change { it.copy(diaryHealthLayout = DiaryHealthLayout.entries[chosen].name) }
+    CardNote("Tap a name to change it. A meal that is switched off leaves the Diary, and its foods stay saved.")
+}
+
+private val mealRow = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 5.dp, bottom = 5.dp)
+
+@Composable
+private fun MealRow(d: Diary, i: Int, name: String, change: ((Diary) -> Diary) -> Unit) {
+    var taken by remember { mutableStateOf(false) }
+    val on = i !in d.hidden
+    Row(mealRow, verticalAlignment = Alignment.CenterVertically) {
+        MealBadge(i)
+        // The words stand 12 dp from the picture. The box around them shows while they are typed.
+        Spacer(Modifier.width(2.dp))
+        Column(Modifier.weight(1f)) {
+            SavedInput(
+                "Meal " + (i + 1),
+                name,
+                { typed -> typed.trim().takeIf { it == name || d.canNameMeal(it) } },
+                look = FieldLook.IN_PLACE,
+                textStyle =
+                    TextStyle(
+                        fontSize = 16.sp,
+                        color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                enter = Enter.CLOSE,
+                typing = { typed -> taken = typed.trim().let { it != name && it in d.categories } },
+            ) { typed ->
+                change { it.withMealName(i, typed) }
             }
+            if (taken)
+                Box(Modifier.padding(horizontal = FieldPadding)) { Problem("Another meal already has this name.") }
         }
-        HorizontalDivider()
-        Liner {
-            Text("Show week strip", Modifier.weight(1f))
-            Switch(
-                checked = d.hideDiaryWeek != true,
-                onCheckedChange = { on -> change { it.copy(hideDiaryWeek = !on) } },
-                modifier = Modifier.semantics {
-                    testTag = "Diary week strip setting"
-                    contentDescription = "Show week strip"
-                },
-            )
-        }
-    }
-    Panel {
-        Heading("Report dates")
-        Column(Modifier.semantics { testTag = "Report dates setting" }) {
-            Chips(ReportDates.entries.map { it.label }, d.reportDateStyle.ordinal) { chosen ->
-                change { it.copy(reportDates = ReportDates.entries[chosen].name) }
-            }
-        }
-        Hint(d.reportDateStyle.explanation)
-    }
-    PagePanel("Health", "Health Connect, and readings you type yourself", openHealth)
-    Panel {
-        Heading("Daily targets")
-        @Composable
-        fun Target(
-            label: String,
-            saved: Double,
-            m: Modifier = Modifier.fillMaxWidth(),
-            enter: Enter = Enter.NEXT,
-            set: Diary.(Double) -> Diary,
-        ) =
-            SavedInput(label, saved.f(), ::targetText, true, m, enter) { typed -> change { it.set(typed.toDouble()) } }
-        Liner {
-            Target("Calories", d.goal, Modifier.weight(1f)) { copy(goal = it) }
-            Target("Protein (g)", d.protein, Modifier.weight(1f)) { copy(protein = it) }
-        }
-        Target("Carbs (g)", d.carbTarget) { copy(carbohydrateGoal = it) }
-        Liner {
-            Target("Fat (g)", d.fatTarget, Modifier.weight(1f)) { copy(fatGoal = it) }
-            Target("Fiber (g)", d.fiberTarget, Modifier.weight(1f), Enter.CLOSE) { copy(fiberGoal = it) }
-        }
-        Hint(
-            "Targets save as you type. Calories, carbs, and fat turn orange at 85% and red above 100%. Protein and fiber turn green when you reach your goal."
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            on,
+            { change { it.withMealToggled(i) } },
+            Modifier.semantics { contentDescription = "Show $name in the Diary" },
+            // The last meal in sight stays.
+            enabled = d.withMealToggled(i) !== d,
         )
     }
+}
+
+@Composable
+private fun NewMeal(d: Diary, add: (String) -> Unit) {
+    val focus = LocalFocusManager.current
+    var name by remember { mutableStateOf("") }
+    val fits = d.canNameMeal(name.trim())
+    fun done() {
+        if (fits) {
+            add(name.trim())
+            name = ""
+        }
+        focus.clearFocus()
+    }
+    Row(mealRow, verticalAlignment = Alignment.CenterVertically) {
+        val c = MaterialTheme.colorScheme
+        Box(Modifier.size(38.dp).background(c.primary.copy(alpha = .11f), ControlShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Add, null, Modifier.size(21.dp), tint = c.primary)
+        }
+        Spacer(Modifier.width(2.dp))
+        Input(
+            "Add a meal",
+            name,
+            m = Modifier.weight(1f),
+            textStyle = TextStyle(fontSize = 16.sp),
+            enter = Enter.CLOSE,
+            entered = ::done,
+            look = FieldLook.IN_PLACE,
+        ) {
+            name = it
+        }
+        if (name.isNotBlank()) TextAction(::done, enabled = fits, edge = Edge.END) { Text("Add") }
+    }
+}
+
+/** The page behind Appearance. */
+@Composable
+internal fun AppearancePage() {
+    Panel { ThemeGrid() }
+    Panel { MotionSettings() }
+}
+
+/** The page behind Diary and Reports: what both of them show. */
+@Composable
+internal fun DisplayPage(d: Diary, change: ((Diary) -> Diary) -> Unit) {
     Panel {
-        Heading("Meal categories")
-        d.categories.forEachIndexed { i, n ->
-            var taken by remember { mutableStateOf(false) }
-            Liner {
-                SavedInput(
-                    "Meal " + (i + 1),
-                    n,
-                    { typed -> typed.trim().takeIf { it == n || d.canNameMeal(it) } },
-                    m = Modifier.weight(1f),
-                    enter = Enter.CLOSE,
-                    typing = { typed -> taken = typed.trim().let { it != n && it in d.categories } },
-                ) { typed ->
-                    change { it.withMealName(i, typed) }
-                }
-                // One width for both words, so all the fields end at the same place.
-                Box(
-                    Modifier.besideField().width(44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
-                    contentAlignment = Alignment.CenterEnd,
+        Subheading("Activity in the Diary")
+        Row(
+            Modifier.fillMaxWidth().semantics { testTag = "Diary health layout settings" },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DiaryHealthLayout.entries.forEach { layout ->
+                PictureChoice(
+                    layout.label,
+                    layout == d.healthLayout,
+                    Modifier.weight(1f),
+                    choose = { change { it.copy(diaryHealthLayout = layout.name) } },
                 ) {
-                    TextAction(
-                        { change { it.withMealToggled(i) } },
-                        enabled = d.withMealToggled(i) !== d,
-                        edge = Edge.END,
-                    ) {
-                        Text(if (i in d.hidden) "Show" else "Hide")
-                    }
+                    LayoutPicture(layout)
                 }
-            }
-            if (taken) Hint("Another meal already has this name.")
-        }
-        Hint("Names save as you type.")
-        var add by remember { mutableStateOf("") }
-        Input("New category", add, enter = Enter.CLOSE) { add = it }
-        TextAction(
-            {
-                val name = add.trim()
-                change { if (it.canNameMeal(name)) it.copy(categories = it.categories + name) else it }
-                add = ""
-            },
-            enabled = d.canNameMeal(add.trim()),
-        ) {
-            Text("Add category")
-        }
-    }
-    MiraPanel(d, save)
-    var pass by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("") }
-    var preview by remember { mutableStateOf<Diary?>(null) }
-    var kind by remember { mutableStateOf("backup") }
-    val export =
-        rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
-            if (uri != null)
-                scope.launch {
-                    status = "Saving…"
-                    status =
-                        try {
-                            withContext(Dispatchers.IO) {
-                                val bytes =
-                                    when (kind) {
-                                        "csv" -> csv(d).toByteArray()
-                                        "json" ->
-                                            encode(
-                                                d.copy(
-                                                    health = emptyMap(),
-                                                    complete = d.reportableDays(java.time.LocalDate.now()),
-                                                )
-                                            ).toByteArray()
-                                        else -> backup(d, pass, FoodPhotos.read(c, encode(d)))
-                                    }
-                                checkNotNull(c.contentResolver.openOutputStream(uri, "wt")).use {
-                                    it.write(bytes)
-                                }
-                            }
-                            if (kind == "backup") noteBackupSaved(c)
-                            "Saved $kind"
-                        } catch (e: Exception) {
-                            "Save failed. Check destination."
-                        }
-                }
-        }
-    val load =
-        rememberLauncherForActivityResult(OpenDocument()) { uri ->
-            if (uri != null)
-                scope.launch {
-                    preview = null
-                    status = "Checking file…"
-                    status =
-                        try {
-                            preview =
-                                withContext(Dispatchers.IO) {
-                                    checkNotNull(c.contentResolver.openInputStream(uri)).use {
-                                        restore(it.readBytes(), pass, d) { photos -> FoodPhotos.restore(c, photos) }
-                                    }
-                                }
-                            "Backup verified"
-                        } catch (e: Exception) {
-                            "Unable to restore. Check file and passphrase. Your diary is unchanged."
-                        }
-                }
-        }
-    val backups = remember { BringIntoViewRequester() }
-    LaunchedEffect(toBackup) {
-        if (!toBackup) return@LaunchedEffect
-        // The page needs its size before it can scroll.
-        withFrameNanos {}
-        backups.bringIntoView()
-    }
-    Panel(Modifier.bringIntoViewRequester(backups)) {
-        Heading("Backup & recovery")
-        Hint(
-            "Choose Drive or local storage in the file picker. Keep your passphrase separately. Photos of your foods are included. Health readings remain on this phone. Back up before changing phones or uninstalling."
-        )
-        Input("Passphrase · 10+ characters", pass, secret = true, enter = Enter.CLOSE) { pass = it }
-        Action("Save encrypted backup", pass.length >= 10) {
-            kind = "backup"
-            export.launch("MiraFit-" + System.currentTimeMillis() + ".mfit")
-        }
-        SecondAction("Check & restore backup", pass.length >= 10) { load.launch(arrayOf("*/*")) }
-        if (status.isNotBlank()) Text(status)
-        Hint("Exports below contain unencrypted meal data. Keep private.")
-        Liner {
-            TextAction({
-                kind = "csv"
-                export.launch("diary.csv")
-            }) {
-                Text("Export CSV")
-            }
-            TextAction({
-                kind = "json"
-                export.launch("mirafit.json")
-            }) {
-                Text("Export JSON")
             }
         }
     }
-    val previousSnapshot = remember { recoverySnapshotFile(c) }
-    if (previousSnapshot.baseFile.isFile) {
-        Panel {
-            Heading("Previous recovery copy")
-            Hint(
-                "This is your diary from just before the last restore. Go back to it here, or export it as an encrypted file."
-            )
-            TextAction({
-                scope.launch {
-                    val copy =
-                        withContext(Dispatchers.IO) {
-                            runCatching { decode(previousSnapshot.openRead().bufferedReader().use { it.readText() }) }
-                                .getOrNull()
-                        }
-                    if (copy == null) status = "This copy can’t be opened here. Export it instead."
-                    else preview = copy
-                }
-            }) {
-                Text("Go back to this copy")
-            }
-            RecoveryExportButton(pass, "Export previous recovery copy") {
-                previousSnapshot.openRead().bufferedReader().use { it.readText() }
+    ListCard {
+        add {
+            SwitchRow(
+                "Week strip",
+                "The seven days above your diary",
+                d.hideDiaryWeek != true,
+                Modifier.semantics { testTag = "Diary week strip setting" },
+            ) { on ->
+                change { it.copy(hideDiaryWeek = !on) }
             }
         }
     }
-    AutoPanel(pass)
-    HealthTransfer(d, pass, save)
-    PagePanel("Version", remember { installedVersion(c, c.packageName).orEmpty() }, openVersion)
-    preview?.let { v ->
-        AlertDialog(
-            onDismissRequest = { preview = null },
-            title = { Text("Replace diary?") },
-            text = {
-                Text(
-                    "Restore ${v.log.size} entries and ${v.foods.size} foods and recipes. MiraFit first keeps a copy of your current diary on this phone, under Previous recovery copy."
-                )
-            },
-            confirmButton = {
-                DialogAction({
-                    replaceDiary(v)
-                    preview = null
-                    status = ""
-                }) {
-                    Text("Replace diary")
+    Surface(
+        Modifier.fillMaxWidth().semantics { testTag = "Report dates setting" },
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(Modifier.padding(top = 16.dp)) {
+            Box(Modifier.padding(horizontal = 16.dp)) { Subheading("Dates in Reports") }
+            ReportDates.entries.forEachIndexed { i, dates ->
+                if (i > 0) HorizontalDivider(Modifier.padding(start = BesideIcon, end = 16.dp))
+                ChoiceRow(dates.label, dates.explanation, dates == d.reportDateStyle) {
+                    change { it.copy(reportDates = dates.name) }
                 }
-            },
-            dismissButton = { DialogAction({ preview = null }) { Text("Cancel") } },
-        )
+            }
+        }
+    }
+}
+
+/** The four readings of Activity as the Diary shows them. */
+@Composable
+private fun BoxScope.LayoutPicture(layout: DiaryHealthLayout) {
+    val rows =
+        when (layout) {
+            DiaryHealthLayout.OFF -> return
+            DiaryHealthLayout.GRID -> List(2) { 2 }
+            DiaryHealthLayout.COMPACT -> listOf(4)
+        }
+    val gray = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f)
+    Column(
+        Modifier.align(Alignment.Center).fillMaxWidth(.9f),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        rows.forEach { count ->
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(count) { Box(Modifier.weight(1f).height(10.dp).background(gray, BarShape)) }
+            }
+        }
     }
 }

@@ -131,7 +131,8 @@ class ConsistencyTest {
     fun aSavedAmountIsReplacedByTyping() {
         waitFor("Breakfast")
         tap("Settings")
-        waitFor("Daily targets")
+        tap("Goals")
+        waitFor("What the colors mean")
         nothingFocused()
         field("Calories").performScrollTo().performClick()
         field("Calories").performImeAction()
@@ -139,20 +140,22 @@ class ConsistencyTest {
         assertEquals("155", typed("Protein (g)"))
         field("Protein (g)").performImeAction()
         enterThrough("Carbs (g)", "Fat (g)", "Fiber (g)")
-        // A tap puts the cursor where it lands. Without the cursor, the field shows the beginning of its text.
-        field("Meal 1").performScrollTo().performTouchInput { click(Offset(dp(18), centerY)) }
-        assertEquals(TextRange(0), cursor("Meal 1"))
-        field("Meal 2").performScrollTo().performTouchInput { click(Offset(dp(60), centerY)) }
-        assertTrue(cursor("Meal 2").toString(), cursor("Meal 2").let { it.collapsed && it.start in 1..12 })
-        assertEquals(TextRange(0), cursor("Meal 1"))
         field("Calories").performScrollTo().performTouchInput { click(Offset(dp(18), centerY)) }
         assertEquals(TextRange(0), cursor("Calories"))
         field("Calories").performImeAction()
         assertEquals(TextRange(0, 3), cursor("Protein (g)"))
         assertEquals(TextRange(0), cursor("Calories"))
         enterThrough("Protein (g)", "Carbs (g)", "Fat (g)", "Fiber (g)")
+        ui.onNodeWithContentDescription("Back").performClick()
+        tap("Meals")
+        nothingFocused()
+        // A tap puts the cursor where it lands. Without the cursor, the field shows the beginning of its text.
+        field("Meal 1").performTouchInput { click(Offset(dp(10), centerY)) }
+        assertEquals(TextRange(0), cursor("Meal 1"))
+        field("Meal 2").performTouchInput { click(Offset(dp(60), centerY)) }
+        assertTrue(cursor("Meal 2").toString(), cursor("Meal 2").let { it.collapsed && it.start in 1..12 })
+        assertEquals(TextRange(0), cursor("Meal 1"))
         // Every meal's field ends at the same place, whatever stands beside it.
-        ui.onNodeWithText("Meal categories").performScrollTo()
         val ends = (1..6).map { field("Meal $it").fetchSemanticsNode().size.width }
         assertEquals(ends.toString(), 1, ends.toSet().size)
     }

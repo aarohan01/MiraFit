@@ -61,12 +61,14 @@ class AppearanceTest {
                         Portion("egg", 2.0, "egg"),
                     ),
             )
-        ui.onNodeWithText("Settings").performClick()
-        ui.onNodeWithText("Request JSON")
+        settings("Mira requests")
+        ui.onNodeWithText("Paste a request").performClick()
+        ui.onNodeWithText("Request")
             .performScrollTo()
             .performTextInput(com.google.gson.Gson().toJson(request))
-        ui.onNodeWithText("Apply request").performScrollTo().performClick()
+        ui.onNodeWithText("Add to my diary").performScrollTo().performClick()
         ui.waitUntil(20000) { ui.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
+        goBack()
         ui.onNodeWithText("Diary").performClick()
         snap("diary")
         ui.onNodeWithText("Kitchen").performClick()
@@ -75,29 +77,51 @@ class AppearanceTest {
         ui.onNodeWithText("Tikka • example").performScrollTo().performClick()
         snap("portion")
         ui.onNodeWithContentDescription("Back").performClick()
-        ui.onNodeWithText("Settings").performClick()
+        settings("Appearance")
         snap("themes")
-        for ((j, p) in palettes.withIndex()) {
-            ui.onNodeWithText(p.name).performScrollTo().performClick()
-            ui.onNodeWithText(p.name).assertIsSelected()
-            if (j == 2 || j >= 6) {
-                ui.onNodeWithText("Diary").performClick()
-                snap(p.name)
-                ui.onNodeWithText("Settings").performClick()
+        // Light and dark each offer their own themes, and following the phone offers both.
+        for (side in listOf(1, 0)) {
+            ui.onNodeWithText(preferences[side]).performClick().assertIsSelected()
+            for (p in palettes.filter { it.light != (side == 0) }) ui.onNodeWithText(p.name).assertDoesNotExist()
+            for (p in palettes.filter { it.light == (side == 0) }) {
+                ui.onNodeWithText(p.name).performScrollTo().performClick()
+                ui.onNodeWithText(p.name).assertIsSelected()
+                if (p.light || p.name == palettes[2].name) {
+                    goBack()
+                    ui.onNodeWithText(p.name).assertExists()
+                    ui.onNodeWithText("Diary").performClick()
+                    snap(p.name)
+                    settings("Appearance")
+                }
             }
         }
-        for ((i, n) in preferences.withIndex()) {
-            ui.onNodeWithText(n).performScrollTo().performClick()
-            ui.onNodeWithText(n).assertIsSelected()
-            if (i == 0) {
-                ui.onNodeWithText("Diary").performClick()
-                snap("light")
-                ui.onNodeWithText("Settings").performClick()
-            }
-            Assert.assertEquals(
-                i,
-                ui.activity.getSharedPreferences("appearance", 0).getInt("theme", -1),
-            )
-        }
+        val saved = ui.activity.getSharedPreferences("appearance", 0)
+        Assert.assertEquals(0, saved.getInt("theme", -1))
+        ui.onNodeWithText("Follow phone").performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithText(palettes[11].name).assertIsSelected()
+        ui.onNodeWithText(palettes[5].name).performScrollTo().assertIsSelected()
+        // Picking one of them keeps following the phone.
+        ui.onNodeWithText(palettes[3].name).performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithText(palettes[8].name).performScrollTo().performClick().assertIsSelected()
+        ui.onNodeWithText("Follow phone").performScrollTo().assertIsSelected()
+        Assert.assertEquals(
+            listOf(2, 8, 3),
+            listOf("theme", "dayPalette", "nightPalette").map { saved.getInt(it, -1) },
+        )
+        snap("follow-phone")
+        goBack()
+        ui.onNodeWithText(", follows the phone", substring = true).assertExists()
+        settings("Appearance")
+        ui.onNodeWithText("Light").performScrollTo().performClick()
+        goBack()
+        ui.onNodeWithText("Diary").performClick()
+        snap("light")
     }
+
+    private fun settings(page: String) {
+        ui.onNodeWithText("Settings").performClick()
+        ui.onNodeWithText(page).performScrollTo().performClick()
+    }
+
+    private fun goBack() = ui.onNodeWithContentDescription("Back").performClick()
 }

@@ -3,17 +3,13 @@ package dev.mirafit
 import android.app.Activity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.font.*
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.core.view.WindowCompat
 
@@ -116,14 +112,20 @@ val palettes =
         ),
     )
 
+/** The place of "Follow phone" in [preferences]. */
+internal const val FOLLOW_PHONE = 2
+
+/** [light] and [dark] are the themes picked for each side, and [selected] is the one in use now. */
 data class Look(
     val mode: Int,
     val selected: Int,
+    val light: Int,
+    val dark: Int,
     val change: (Int) -> Unit,
     val pick: (Int) -> Unit,
 )
 
-val LocalLook = staticCompositionLocalOf { Look(1, 0, {}, {}) }
+val LocalLook = staticCompositionLocalOf { Look(1, 0, 6, 0, {}, {}) }
 val dm = FontFamily(Font(R.font.dm_regular), Font(R.font.dm_bold, FontWeight.Bold))
 
 /** One step heavier than body text, for a few words that should stand out a little. */
@@ -169,7 +171,7 @@ fun MiraTheme(content: @Composable () -> Unit) {
     }
     var light by remember { mutableIntStateOf(prefs.getInt("dayPalette", 6).coerceIn(6, 11)) }
     var dark by remember { mutableIntStateOf(prefs.getInt("nightPalette", 0).coerceIn(0, 5)) }
-    val day = mode == 0 || (mode == 2 && !isSystemInDarkTheme())
+    val day = mode == 0 || (mode == FOLLOW_PHONE && !isSystemInDarkTheme())
     val selected = if (day) light else dark
     val colors = palettes[selected].colors
     val view = LocalView.current
@@ -185,11 +187,10 @@ fun MiraTheme(content: @Composable () -> Unit) {
         prefs.edit().putInt("theme", i).apply()
     }
     val look =
-        Look(mode, selected, ::change) { i ->
+        Look(mode, selected, light, dark, ::change) { i ->
             val isLight = palettes[i].light
             if (isLight) light = i else dark = i
             prefs.edit().putInt(if (isLight) "dayPalette" else "nightPalette", i).apply()
-            change(if (isLight) 0 else 1)
         }
     CompositionLocalProvider(
         LocalLook provides look,
@@ -216,85 +217,75 @@ fun MiraTheme(content: @Composable () -> Unit) {
     }
 }
 
+/** Light, dark, or as the phone is, and only the themes that this leaves to choose from. */
 @Composable
 fun ThemeGrid() {
     val look = LocalLook.current
+    val following = look.mode == FOLLOW_PHONE
     Chips(preferences, look.mode, action = look.change)
-    for (start in listOf(0, 6)) {
-        Subheading(if (start == 0) "Dark themes" else "Light themes")
-        (start..start + 5).chunked(3).forEach { row ->
-            // Previews stay in line when a long name takes two lines.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { i ->
-                    val p = palettes[i]
-                    val cs = p.colors
-                    val on = i == look.selected
-                    val outline = if (on) cs.primary else Color.Gray.copy(alpha = .45f)
-                    Column(
-                        Modifier.weight(1f).selectable(on) { look.pick(i) }.padding(bottom = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(
-                            Modifier.fillMaxWidth()
-                                .height(54.dp)
-                                .background(cs.background, CardShape)
-                                .border(if (on) 2.dp else 1.dp, outline, CardShape)
-                                .padding(8.dp)
-                        ) {
-                            Column(
-                                verticalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
-                                Box(
-                                    Modifier.fillMaxWidth(.4f)
-                                        .height(4.dp)
-                                        .background(cs.onSurface, BarShape)
-                                )
-                                Column(
-                                    Modifier.fillMaxWidth()
-                                        .background(cs.surface, ControlShape)
-                                        .padding(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    Box(
-                                        Modifier.fillMaxWidth(.45f)
-                                            .height(3.dp)
-                                            .background(cs.onSurfaceVariant, BarShape)
-                                    )
-                                    Box(
-                                        Modifier.fillMaxWidth()
-                                            .height(4.dp)
-                                            .background(cs.outlineVariant, BarShape)
-                                    ) {
-                                        Box(
-                                            Modifier.fillMaxWidth(.65f)
-                                                .fillMaxHeight()
-                                                .background(cs.primary, BarShape)
-                                        )
-                                    }
-                                }
-                            }
-                            Box(
-                                Modifier.align(Alignment.TopEnd)
-                                    .size(if (on) 17.dp else 9.dp)
-                                    .background(cs.primary, CircleShape)
-                            ) {
-                                if (on) Icon(Icons.Default.Check, null, tint = cs.onPrimary)
-                            }
-                        }
-                        Text(
-                            p.name,
-                            Modifier.padding(top = 4.dp),
-                            textAlign = TextAlign.Center,
-                            fontSize = 13.sp,
-                            lineHeight = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color =
-                                if (on) MaterialTheme.colorScheme.primary
-                                else LocalContentColor.current,
-                        )
-                    }
+    if (look.mode != 1) {
+        if (following) Subheading("By day")
+        Themes(6..11, look.light, look.pick)
+    }
+    if (look.mode != 0) {
+        if (following) Subheading("By night")
+        Themes(0..5, look.dark, look.pick)
+    }
+}
+
+@Composable
+private fun Themes(choices: IntRange, selected: Int, pick: (Int) -> Unit) {
+    choices.chunked(3).forEach { row ->
+        // Previews stay in line when a long name takes two lines.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { i ->
+                val p = palettes[i]
+                val on = i == selected
+                PictureChoice(
+                    p.name, on, Modifier.weight(1f), p.colors.background, p.colors.primary, p.colors.onPrimary,
+                    choose = { pick(i) },
+                ) {
+                    ThemePicture(p.colors)
+                    if (!on)
+                        Box(Modifier.align(Alignment.TopEnd).size(9.dp).background(p.colors.primary, CircleShape))
                 }
+            }
+        }
+    }
+}
+
+/** A title and a card with a bar, in the colors of a theme. */
+@Composable
+private fun ThemePicture(cs: ColorScheme) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+        Box(Modifier.fillMaxWidth(.4f).height(4.dp).background(cs.onSurface, BarShape))
+        Column(
+            Modifier.fillMaxWidth().background(cs.surface, ControlShape).padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(Modifier.fillMaxWidth(.45f).height(3.dp).background(cs.onSurfaceVariant, BarShape))
+            Box(Modifier.fillMaxWidth().height(4.dp).background(cs.outlineVariant, BarShape)) {
+                Box(Modifier.fillMaxWidth(.65f).fillMaxHeight().background(cs.primary, BarShape))
+            }
+        }
+    }
+}
+
+/** The theme in use, small enough for a line in Settings. */
+@Composable
+internal fun ThemeThumbnail(p: Palette) {
+    val cs = p.colors
+    Column(
+        Modifier.size(46.dp, 32.dp)
+            .background(cs.background, ControlShape)
+            .border(1.dp, Color.Gray.copy(alpha = .45f), ControlShape)
+            .padding(5.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Box(Modifier.size(14.dp, 3.dp).background(cs.onSurface, BarShape))
+        Box(Modifier.fillMaxWidth().background(cs.surface, ControlShape).padding(horizontal = 4.dp, vertical = 5.dp)) {
+            Box(Modifier.fillMaxWidth().height(3.dp).background(cs.outlineVariant, BarShape)) {
+                Box(Modifier.fillMaxWidth(.65f).fillMaxHeight().background(cs.primary, BarShape))
             }
         }
     }

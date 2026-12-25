@@ -80,8 +80,8 @@ internal enum class ReportPeriod(val label: String) {
 }
 
 internal enum class ReportDates(val label: String, val explanation: String) {
-    ROLLING("Rolling", "Week, Month and 3 mo show the last 7, 30 and 90 days, ending today. Year shows the last 12 months."),
-    CALENDAR("Calendar", "Week starts on Monday. Month, 3 mo and Year follow the calendar. The current one stops at today."),
+    ROLLING("Rolling", "The last 7, 30 or 90 days, ending today"),
+    CALENDAR("Calendar", "Weeks from Monday, months from the 1st"),
 }
 
 internal val Diary.reportDateStyle: ReportDates

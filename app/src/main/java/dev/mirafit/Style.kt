@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlin.math.*
 
-val preferences = listOf("Light", "Dark", "System")
+val preferences = listOf("Light", "Dark", "Follow phone")
 
 /** Buttons, fields, chips, and pictures use 3 dp corners. Cards and dialogs use 6 dp. */
 val ControlShape = RoundedCornerShape(3.dp)

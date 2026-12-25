@@ -31,8 +31,8 @@ internal val BurnPassiveColor = Color(0xFF0092D9)
 
 internal enum class DiaryHealthLayout(val label: String) {
     OFF("Off"),
-    GRID("2×2"),
-    COMPACT("Compact row"),
+    GRID("Grid"),
+    COMPACT("Row"),
 }
 
 internal val Diary.healthLayout: DiaryHealthLayout
