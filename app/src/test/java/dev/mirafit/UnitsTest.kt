@@ -226,6 +226,13 @@ class UnitsTest {
     }
 
     @Test
+    fun workedOutNumbersLookLikeThoseInTheList() {
+        assertEquals("116", workedOut(0, 115.96))
+        assertEquals("0.7", workedOut(1, 0.669))
+        assertEquals("10", workedOut(2, 10.0))
+    }
+
+    @Test
     fun aUnitOfOnesOwnNeedsAName() {
         val forms = yogurt()
         forms.start(null)
