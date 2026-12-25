@@ -107,6 +107,7 @@ class GoalsFlowTest {
 
         back()
         waitFor("700 kcal deficit, 80 kg by ")
+        waitFor("8,000 steps, 7h 30m sleep")
         tap("Diary")
         waitFor("Goal now")
         waitFor("1,800 rest + 0 active − 700 deficit")
@@ -156,6 +157,8 @@ class GoalsFlowTest {
         back()
         type("Calories", "1900")
         waitSaved { it.goal == 1900.0 }
+        // Enter goes on to steps and sleep, which stand before the macros.
+        field("Steps").assertIsFocused()
         // Yesterday still follows what it burned.
         assertNull(saved().planFor(today.minusDays(1)).goal)
     }

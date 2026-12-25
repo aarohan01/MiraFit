@@ -191,6 +191,8 @@ fun MiraTheme(content: @Composable () -> Unit) {
             val isLight = palettes[i].light
             if (isLight) light = i else dark = i
             prefs.edit().putInt(if (isLight) "dayPalette" else "nightPalette", i).apply()
+            // While MiraFit follows the phone, each side keeps a theme of its own.
+            if (mode != FOLLOW_PHONE) change(if (isLight) 0 else 1)
         }
     CompositionLocalProvider(
         LocalLook provides look,
@@ -217,24 +219,19 @@ fun MiraTheme(content: @Composable () -> Unit) {
     }
 }
 
-/** Light, dark, or as the phone is, and only the themes that this leaves to choose from. */
+/** Light, dark, or as the phone is, with every theme below. The theme of each side that is in use has a check. */
 @Composable
 fun ThemeGrid() {
     val look = LocalLook.current
-    val following = look.mode == FOLLOW_PHONE
     Chips(preferences, look.mode, action = look.change)
-    if (look.mode != 1) {
-        if (following) Subheading("By day")
-        Themes(6..11, look.light, look.pick)
-    }
-    if (look.mode != 0) {
-        if (following) Subheading("By night")
-        Themes(0..5, look.dark, look.pick)
-    }
+    Subheading("Dark themes")
+    Themes(0..5, look.dark.takeIf { look.mode != 0 }, look.pick)
+    Subheading("Light themes")
+    Themes(6..11, look.light.takeIf { look.mode != 1 }, look.pick)
 }
 
 @Composable
-private fun Themes(choices: IntRange, selected: Int, pick: (Int) -> Unit) {
+private fun Themes(choices: IntRange, selected: Int?, pick: (Int) -> Unit) {
     choices.chunked(3).forEach { row ->
         // Previews stay in line when a long name takes two lines.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

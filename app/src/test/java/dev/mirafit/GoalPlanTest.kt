@@ -258,8 +258,10 @@ class GoalPlanTest {
         assertEquals(80.0, plan.last().second, 1e-6)
         assertEquals("0.6 kg lost since Dec 14, the plan was 1 kg", d.planText(today, 84.4))
         assertEquals("80 kg by Feb 7", d.planText(today, null))
-        assertEquals("700 kcal deficit, 80 kg by Feb 7", d.goalsText(today))
-        assertEquals("1,800 kcal, 140 g protein", seed().goalsText(today))
+        assertEquals("700 kcal deficit, 80 kg by Feb 7\nNo goals for steps and sleep yet", d.goalsText(today))
+        val steps = seed().withPlan(today) { copy(steps = 8000.0) }
+        assertEquals("1,800 kcal, 140 g protein\n8,000 steps", steps.goalsText(today))
+        assertEquals("1,800 kcal, 140 g protein\n8,000 steps, 7h 30m sleep", steps.withPlan(today) { copy(sleep = 450.0) }.goalsText(today))
     }
 
     @Test

@@ -23,7 +23,7 @@
 3. Open the Diary. The same goal should stand at the top, with its sum below. Walk for a while, sync the watch, and open the Diary again. The goal should be higher.
 4. Open yesterday and a day from before the change. Yesterday's goal should be the fixed one from before.
 5. Turn **Macros follow the calories** off and on. The numbers you typed should come back.
-6. Set goals for steps and sleep. Activity in the Diary should show a bar for each, in Grid and in Row. Reports → Trends should show both as a line.
+6. Set goals for steps and sleep, below the calories in Goals. The Goals line in Settings should name both. Activity in the Diary should show a bar for each, in Grid and in Row. Reports → Trends should show both as a line.
 7. Open **Progress**. Count the days met in the calendar by hand for one week. Leave a day out and count it again.
 8. Turn off the watch's access to total calories in Health Connect. Goals should say that the goal stays at the last fixed one.
 9. Save a backup, change the plan, and restore the backup. The plan should be back.

@@ -14,9 +14,21 @@ Meal files use the existing MF01 format with PBKDF2 and AES-GCM. Automatic backu
 
 ## Optional Google setup
 
-The folder option and private Mira inbox work independently of Google developer registration. To use Drive automation or the private Sheet, configure a Google Cloud project you control. Enable Drive API for Drive and Sheets API for Sheets. Configure Google Auth Platform for personal testing, add your account as a test user if applicable and create an Android OAuth client for the installation you chose. Use the drive.file scope. Do not embed a client secret in the APK. For the stable package dev.mirafit use the OAuth SHA-1 from your own certificate.txt. For the ready-to-try package dev.mirafit.colorcheck the certificate SHA-1 is CE:A4:86:A5:EA:2B:47:FB:62:65:0C:F6:82:F5:1F:58:C0:D4:56:77.
+The folder option and private Mira inbox work independently of Google developer registration. Automatic backups to Google Drive and the private Sheet need it: Google gives access only to an app whose package and signature it knows. Until then it refuses after you pick your account, and MiraFit says that Google doesn't know the app. The setup is done once, in a Google Cloud project you control:
 
-Choose Enable Google Drive backups and approve access. Look for MiraFit .mfit files in My Drive and confirm the Verified time in the app. Reauthorize if prompted. Sync private Sheet is separate and manual. It sends readable meal tables to a private Sheet named MiraFit - Meal sync. Review incoming changes before applying them and sync again for acknowledgment. Neither pathway was connected to your Google account in this build.
+1. Create a [project](https://console.cloud.google.com/projectcreate) with the Google account that keeps the backups.
+2. In the [API library](https://console.cloud.google.com/apis/library), enable the Google Drive API, and the Google Sheets API for the private Sheet.
+3. In [Google Auth Platform](https://console.cloud.google.com/auth/branding), fill in the name of the app and your email, and choose External as the audience. Under Audience, choose **Publish app**. An app that stays in Testing works only for the test users you add, and Google ends its access after 7 days. The drive.file scope that MiraFit uses needs no review by Google.
+4. Under [Clients](https://console.cloud.google.com/auth/clients), create one client of the type Android for each app you use:
+
+| App | Package name | SHA-1 of the signature |
+| --- | --- | --- |
+| MiraFit | dev.mirafit.colorcheck | CE:A4:86:A5:EA:2B:47:FB:62:65:0C:F6:82:F5:1F:58:C0:D4:56:77 |
+| MiraFit Debug | dev.mirafit.debug | 23:7A:75:1C:F8:1B:73:3A:A3:7A:CB:DB:7E:AE:3F:9B:8D:48:45:4A |
+
+An app signed with another key needs the SHA-1 of that key. Nothing has to be put into the app, so an installed version works as soon as Google knows it. Don't embed a client secret in the APK.
+
+In Settings → Backup, choose **Turn on automatic backups** and **Back up to Google Drive**, and approve access. Look for MiraFit .mfit files in My Drive and compare the time under Backup. If Google wants to be asked again later, **Try again** does so. Sync private Sheet is separate and manual. It sends readable meal tables to a private Sheet named MiraFit - Meal sync. Review incoming changes before applying them and sync again for acknowledgment.
 
 [Google Android authorization](https://developers.google.com/identity/authorization/android) · [Drive access](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) · [Android signing](https://developer.android.com/studio/publish/app-signing)
 
