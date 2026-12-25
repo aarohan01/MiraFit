@@ -46,14 +46,14 @@ class VersionTest {
 
     @Test
     fun bothAppsAreShownWithThisOneFirst() {
-        install(PREVIEW_APP, "0.6.15-preview.3")
+        install(PREVIEW_APP, "0.6.15-preview.4")
         install(STANDARD_APP, "0.6.14")
         openVersion()
-        val here = ui.onNodeWithText("MiraFit Debug (this app)").assertTextContains("0.6.15 · Preview 3")
+        val here = ui.onNodeWithText("MiraFit Debug (this app)").assertTextContains("0.6.15 · Preview 4")
         val other = ui.onNodeWithText("MiraFit").assertTextContains("0.6.14")
         assertTrue(here.getUnclippedBoundsInRoot().bottom <= other.getUnclippedBoundsInRoot().top)
         ui.onNodeWithContentDescription("Back").performClick()
-        ui.onNode(hasText("Version") and hasText("0.6.15 · Preview 3")).assertIsDisplayed()
+        ui.onNode(hasText("Version") and hasText("0.6.15 · Preview 4")).assertIsDisplayed()
     }
 
     @Test
