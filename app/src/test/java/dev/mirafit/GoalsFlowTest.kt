@@ -78,25 +78,40 @@ class GoalsFlowTest {
         waitFor("Choose one, and your calorie goal follows")
         tap("Lose")
         waitFor("About 0.45 kg a week, and about 1,600 kcal to eat on a usual day.")
+        waitFor("Type a target weight first")
         type("Target weight", "80")
         waitSaved { it.weightGoal?.until == today.plusDays(77).toString() }
+        // The lines stand in the order they are filled in.
+        val lines = listOf("Target weight", "Reach it by", "Deficit a day").map { s ->
+            ui.onAllNodesWithText(s).fetchSemanticsNodes().minOf { it.positionInRoot.y }
+        }
+        assertEquals(lines.sorted(), lines)
+        // The deficit moves the target, and the date stays.
         type("Deficit a day", "700")
-        waitSaved { it.weightGoal?.until == today.plusDays(55).toString() }
+        waitSaved { it.weightGoal?.target == 78.0 }
+        assertEquals(today.plusDays(77).toString(), saved().weightGoal!!.until)
+        waitFor("Change it, and the target follows.")
         // A target on the wrong side is refused, and says why.
         field("Target weight").performTextReplacement("90")
         waitFor("Below 85 kg")
         field("Target weight").performImeAction()
-        assertEquals(80.0, saved().weightGoal!!.target, 0.0)
+        assertEquals(78.0, saved().weightGoal!!.target, 0.0)
         type("Deficit a day", "1400")
         waitFor("That leaves less than 1,200 kcal to eat. Pick a later date or a smaller deficit.")
         type("Deficit a day", "700")
         waitSaved { it.planFor(today).deficit == 700.0 }
 
+        // And the target moves the deficit.
+        type("Target weight", "79")
+        waitSaved { it.planFor(today).deficit == 600.0 }
+        type("Target weight", "78")
+        waitSaved { it.planFor(today).deficit == 700.0 }
+
         back()
-        waitFor("80 kg by ")
+        waitFor("78 kg by ")
         waitFor("700 kcal deficit a day")
-        waitFor("Rest, whole day")
-        waitFor("− 700")
+        // The sum behind the goal is only in the Diary.
+        for (s in listOf("Today’s calories", "Goal now", "Rest, whole day")) assertFalse(s, shown(s))
         // Carbs, fat and fiber follow. Protein can still be typed.
         for (name in listOf("Carbs (g)", "Fat (g)", "Fiber (g)")) ui.onNode(hasSetTextAction() and hasText(name)).assertDoesNotExist()
         field("Protein (g)").assertExists()
@@ -107,7 +122,7 @@ class GoalsFlowTest {
         waitSaved { it.planFor(today).sleep == 450.0 }
 
         back()
-        waitFor("700 kcal deficit, 80 kg by ")
+        waitFor("700 kcal deficit, 78 kg by ")
         waitFor("8,000 steps, 7h 30m sleep")
         tap("Diary")
         // The Diary shows the goal, and its sum only after a tap. Where it is going stays in Goals.
@@ -128,6 +143,38 @@ class GoalsFlowTest {
         waitFor("1,800 kcal")
         goal.assertDoesNotExist()
         assertFalse(shown("Rest"))
+    }
+
+    @Test
+    fun aDeficitThatIsTooMuchForTheDateIsRefused() {
+        val plan = saved().withDirection(today, 85.0, Direction.LOSE).withTarget(today, 85.0, 75.0).withUntil(today, 85.0, today.plusDays(400))
+        runBlocking(Dispatchers.IO) { db().save(Snapshot(json = encode(plan))) }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        tap("Settings")
+        tap("Goals")
+        ui.reveal(ui.onNodeWithTag("Plan")).performClick()
+        waitFor("Reach it by")
+        field("Deficit a day").performTextReplacement("1400")
+        waitFor("Too much until this date")
+        field("Deficit a day").performImeAction()
+        assertEquals(plan.weightGoal, saved().weightGoal)
+        type("Deficit a day", "900")
+        waitSaved { it.weightGoal?.target == 38.2 }
+        waitFor("Below 40 kg is underweight for almost every adult.")
+    }
+
+    @Test
+    fun missingReadingsLeadToHealth() {
+        val plan = saved().withDirection(today, 85.0, Direction.LOSE).copy(health = mapOf(today.toString() to Reading(kg = 85.0)))
+        runBlocking(Dispatchers.IO) { db().save(Snapshot(json = encode(plan))) }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        tap("Settings")
+        tap("Goals")
+        waitFor("Until they arrive, the goal stays at 1,800 kcal")
+        tap("No burned calories yet")
+        waitFor("Manual entries")
     }
 
     @Test

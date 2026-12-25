@@ -150,15 +150,20 @@ class GoalPlanTest {
     }
 
     @Test
-    fun deficitTargetAndDateFollowEachOther() {
+    fun theDeficitFollowsTheTargetAndTheDate() {
         val start = diary().withDirection(today, 85.0, Direction.LOSE)
         assertEquals(500.0, start.planFor(today).deficit, 0.0)
         assertEquals(true, start.macrosFollow)
-        // 5 kg at 500 kcal a day take 77 days.
+        // 5 kg at 500 kcal a day take 77 days, which is the first date.
         val target = start.withTarget(today, 85.0, 80.0)
         assertEquals(WeightGoal(today.toString(), 85.0, 80.0, today.plusDays(77).toString()), target.weightGoal)
+        // From then on the date stays, whatever else changes.
+        val lighter = target.withTarget(today, 85.0, 79.0)
+        assertEquals(600.0, lighter.planFor(today).deficit, 0.0)
+        assertEquals(target.weightGoal!!.copy(target = 79.0), lighter.weightGoal)
         val faster = target.withDeficit(today, 85.0, 700.0)
-        assertEquals(today.plusDays(55).toString(), faster.weightGoal!!.until)
+        assertEquals(700.0, faster.planFor(today).deficit, 0.0)
+        assertEquals(target.weightGoal!!.copy(target = 78.0), faster.weightGoal)
         val later = target.withUntil(today, 85.0, today.plusDays(100))
         assertEquals(385.0, later.planFor(today).deficit, 0.0)
         assertEquals(today.plusDays(100).toString(), later.weightGoal!!.until)
@@ -170,9 +175,45 @@ class GoalPlanTest {
         val moved = target.withTarget(today.plusDays(20), 83.6, 79.0)
         assertEquals(today.toString(), moved.weightGoal!!.from)
         assertEquals(85.0, moved.weightGoal!!.kg, 0.0)
+        assertEquals(target.weightGoal!!.until, moved.weightGoal!!.until)
         // A target on the wrong side changes nothing.
         assertSame(target, target.withTarget(today, 85.0, 90.0))
-        listOf(target, faster, later, rushed, moved).forEach { it.validate() }
+        listOf(target, lighter, faster, later, rushed, moved).forEach { it.validate() }
+    }
+
+    @Test
+    fun aDeficitNeverLeadsToAWeightNobodyHas() {
+        val year = diary().withDirection(today, 78.0, Direction.LOSE).withTarget(today, 78.0, 70.0)
+            .withUntil(today, 78.0, today.plusDays(385))
+        assertEquals(160.0, year.planFor(today).deficit, 0.0)
+        assertEquals(38.0, year.withDeficit(today, 78.0, 800.0).weightGoal!!.target, 0.0)
+        assertSame(year, year.withDeficit(today, 78.0, 1200.0))
+        // A deficit too small to see by the date still leaves something to lose.
+        val soon = year.withUntil(today, 78.0, today.plusDays(100)).withDeficit(today, 78.0, 1.0)
+        assertEquals(77.9, soon.weightGoal!!.target, 0.0)
+        // Heavier than at the start, the plan begins again from now.
+        val heavier = year.withDeficit(today.plusDays(1), 80.0, 1.0)
+        assertEquals(80.0, heavier.weightGoal!!.kg, 0.0)
+        listOf(soon, heavier).forEach { it.validate() }
+        val gaining = diary().withDirection(today, 60.0, Direction.GAIN).withTarget(today, 60.0, 65.0)
+        assertEquals(today.plusDays(154).toString(), gaining.weightGoal!!.until)
+        assertEquals(gaining.weightGoal!!.copy(target = 68.0), gaining.withDeficit(today, 60.0, -400.0).weightGoal)
+    }
+
+    @Test
+    fun aDatePastOrAGoalReachedLeavesTheRestAlone() {
+        val d = diary().withDirection(today, 85.0, Direction.LOSE).withTarget(today, 85.0, 80.0)
+        // The date has passed, so it follows the deficit and the target stays.
+        val late = today.plusDays(90)
+        val slower = d.withDeficit(late, 82.0, 400.0)
+        assertEquals(80.0, slower.weightGoal!!.target, 0.0)
+        assertEquals(late.plusDays(39).toString(), slower.weightGoal!!.until)
+        assertEquals(500.0, d.withTarget(late, 82.0, 79.0).planFor(late).deficit, 0.0)
+        // Once it is reached, only a new target starts another one.
+        val done = d.withDeficit(today.plusDays(50), 79.8, 300.0)
+        assertEquals(d.weightGoal, done.weightGoal)
+        assertEquals(d, d.withUntil(today.plusDays(50), 79.8, today.plusDays(70)))
+        assertEquals(79.8, d.withTarget(today.plusDays(50), 79.8, 77.0).weightGoal!!.kg, 0.0)
     }
 
     @Test
@@ -288,6 +329,9 @@ class GoalPlanTest {
         assertNull(paceWarning(-300.0, 2500.0))
         assertTrue(paceWarning(500.0, 1100.0)!!.startsWith("That leaves less than 1,200 kcal"))
         assertTrue(paceWarning(1100.0, 1500.0)!!.startsWith("That is faster"))
+        assertEquals("That is faster than 0.9 kg a week. Pick a smaller deficit.", paceWarning(1100.0, null))
+        assertTrue(paceWarning(500.0, 1500.0, 39.9)!!.startsWith("Below 40 kg is underweight"))
+        assertNull(paceWarning(500.0, 1500.0, 40.0))
     }
 
     @Test
