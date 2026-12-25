@@ -51,6 +51,14 @@ class NutritionReportTest {
     }
 
     @Test
+    fun aPeriodWithoutAFinishedDayHasNoAverage() {
+        val onlyToday = seed().quick(today, 0, "Snack", 100.0, 5.0)
+        assertEquals(emptyList<AverageRow>(), averageRows(report(onlyToday), null))
+        val empty = report(seed(), today.minusDays(13), today.minusDays(7))
+        assertEquals(emptyList<AverageRow>(), averageRows(empty, report(onlyToday)))
+    }
+
+    @Test
     fun anAverageSaysWhichDaysItUses() {
         var d = seed()
         d = d.put(today.minusDays(1).toString(), 0, Portion("egg", 2.0, "egg"))
