@@ -123,7 +123,7 @@ class FlowTest {
         ui.onNodeWithContentDescription("Add to Breakfast").reveal().performClick()
         plus("Protein oats")
         ui.waitForIdle()
-        for (n in listOf("Protein", "Carbs", "Fat", "Fiber")) {
+        for (n in listOf("Protein", "Carbs", "of which fiber", "Fat")) {
             ui.onNode(hasText(n) and hasAnyAncestor(hasTestTag("Selected nutrition")))
                 .performScrollTo()
                 .assertIsDisplayed()
@@ -816,7 +816,7 @@ class FlowTest {
             .performClick()
         ui.onNode(hasClickAction() and isSelected() and hasAnyAncestor(hasTestTag("Amount wheel")))
             .performClick()
-        text("Amount (cup)").performTextReplacement("2")
+        ui.onNodeWithContentDescription("Amount (cup)").performTextReplacement("2")
         tap("Apply amount")
         plus("Egg. • Boiled.")
         plus("Apple. • With skin.")

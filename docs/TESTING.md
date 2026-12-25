@@ -1,10 +1,17 @@
 # MiraFit verification
 
-## Next version: the version page
+## Next version: safer delete, trash, units on a sheet, and the version page
 
-1. Open **Settings → Version** in MiraFit Debug. This app should come first with its version and preview number, then MiraFit with the version Android shows under App info.
-2. Uninstall neither app for this. On a phone or emulator without the other app, its line should say **Not installed**.
-3. Back should return to the end of Settings, where the line shows the same version.
+1. Open **Settings → Version** in MiraFit Debug. This app should come first with its version and preview number, then MiraFit with the version Android shows under App info. On a phone without the other app, its line should say **Not installed**. Back should return to the end of Settings.
+2. Swipe a food in the Diary slowly. The phone should vibrate and the bin turn red at about half the width of the row. Let go before that and it should slide back. Flick it quickly and it should slide back too.
+3. Delete an ingredient that a recipe uses in Kitchen, with a swipe, from its page, and from its three-dot menu. Each time MiraFit should ask and name the recipe. Cancel should keep it. The recipe should keep its calories.
+4. Open **Trash** with the bin at the top of Kitchen. Restore a Diary entry and a recipe with a heart and a photo. The entry should be back on its day and meal, and the recipe in Kitchen with both. Delete one item for good, then empty the trash. Both should ask first.
+5. Make a backup with something in the trash and restore it. The trash should have the same items and days left.
+6. Tap the amount on a wheel in the Diary, in a recipe, and in New ingredient. The number should stand level with the unit beside it, with Done below. Repeat with large text.
+7. Tap a food and a recipe in the Diary. All nutrients should show below the calories and protein, one per line. Hide them, go back, and open it again. They should show again.
+8. In New ingredient, fill in 100 g. Tap **Add another unit**, type only calories for 1 cup, and tap **Add 1 cup**. Go on with a count and with **your own** on the unit wheel. Pull the sheet down with something typed and open it again. What was typed should still be there. Tap 1 cup in the list, change it, then remove it and use Undo.
+9. Open a saved ingredient and do the same under Units. Change a unit that a meal and a recipe use. The meal should keep its calories, and the recipe should have new ones.
+10. Move, copy, and add a food. No date after today should be offered. If a food is on a later day, today should start with a line about it. Its page should move and delete it.
 
 ## 0.6.15 Units, editing, one look, and kept places
 
@@ -17,14 +24,14 @@
 7. In the recipe builder, open Total weight. The keyboard should open on the number, and Enter should close the dialog. The simulated tests cannot open a dialog with a text field.
 8. Set Android's font size to large and repeat step 2.
 9. Tap the date in Add food, Move to, Copy to, Log weight, and Manual entries in Health. The calendar should open each time. Pick a day, then use Today. Add food, Log weight, and Manual entries should not offer days in the future.
-10. Delete a recipe from its page, from its three-dot menu, and with a swipe. It should go at once, and Undo should bring it back. A meal that used it should keep its calories.
+10. Delete a recipe from its page, from its three-dot menu, and with a swipe. It should go after the question, and Undo should bring it back. A meal that used it should keep its calories.
 11. In Settings → Goals, change Calories and go back before doing anything else. The Diary should use the new number. Empty the field and tap another one. The earlier number should come back.
 12. Rename a meal, and hide another right after it. Both should stay after a restart. A name that another meal has should show a note and not be saved.
 13. Move a food and copy a food from its three-dot menu. A sheet with the date and the meals should open over the Diary, and a tap on a meal should finish it. The meal the food is in now can only be picked for a copy or on another day.
 14. Leave a new recipe with only a name. Swipe it away under **Not saved yet** in Kitchen and bring it back with Undo.
 15. Swipe an ingredient away in Kitchen → Foods and bring it back. Delete a saved USDA food from its page, then find it under USDA search and save it again.
 16. In New recipe and New ingredient, the picture should be as tall as the name field and line up with it, also with large text. Add a photo with **Take** and with **Choose**, and remove it. Saving should not ask about a photo.
-17. In New ingredient, fill in 100 g and tap **Add 100 g**. It should become a row that says "Also oz". Tap **Add another unit**, give 1 cup only its calories, and add it. The rest of the cup should be worked out. Go on with a count and with **your own** on the unit wheel. No line should start with "=".
+17. In New ingredient, fill in 100 g. Its row under Units should say "Also oz". Tap **Add another unit**, give 1 cup only its calories, and add it. The rest of the cup should be worked out. No line should start with "=".
 18. Open a saved ingredient and add 1 cup to it. Its calories for 100 g should not change. Add it to a recipe. It should start at 100 g, and the unit wheel should show only g, oz, cup, mL, fl oz, tsp, and tbsp. Cup should start at 1, with ¼, ⅓, ½, ⅔, and ¾ above it. Tap the amount and type 0.22.
 19. Swipe a food slowly in the Diary. A bin should appear beside the row, gray at first and red once the phone vibrates. Let go before that, and the row should slide back. Let go after it, and the rows below should move up. Repeat with App motion set to Off.
 20. Look at Add food and a day in the Diary. Recipes should say "Recipe" at the right end of the row, and ingredients nothing.

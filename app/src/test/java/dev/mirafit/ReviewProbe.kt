@@ -151,6 +151,71 @@ abstract class ReviewBase {
 @Config(sdk = [34], qualifiers = "w412dp-h850dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReviewProbe : ReviewBase() {
+    private fun first(m: SemanticsMatcher) = ui.onAllNodes(m).onFirst()
+
+    private fun press(s: String) { trace("press $s"); first(hasText(s) and hasClickAction()).performClick(); ui.waitForIdle() }
+
+    private fun shut() { ui.onNodeWithTag("unit sheet").performTouchInput { swipeDown(top, bottom, 200) }; ui.waitForIdle() }
+
+    private fun tour(prefix: String, theme: Int? = null) {
+        val d = sample().quick(today, 3, "Biscuit", 60.0, null)
+            .put(today.plusDays(2).toString(), 2, Portion("rice", 200.0, "g")).put(today.plusDays(9).toString(), 4, Portion("gravy", 1.0, "serving"))
+        load(d, theme)
+        step("diary") {
+            snap("$prefix-01-diary"); targets("Diary")
+            icon("Actions for Protein oats"); tap("Move to"); snap("$prefix-02-move")
+            ui.onNodeWithTag("entry destination").performTouchInput { swipeDown(top, bottom, 200) }; ui.waitForIdle()
+        }
+        step("entry") {
+            ui.reveal(first(hasText("Protein oats"))).performClick(); snap("$prefix-03-entry"); targets("Entry")
+            first(hasAnyAncestor(hasTestTag("Amount wheel")) and isSelected() and hasClickAction()).performClick(); snap("$prefix-04-entry-typing")
+            press("Done"); back()
+        }
+        step("swipe") {
+            ui.reveal(first(hasText("Protein oats"))).performTouchInput {
+                down(androidx.compose.ui.geometry.Offset(260.dp.toPx(), centerY)); repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(-18.dp.toPx(), 0f)) }
+                advanceEventTime(200); moveBy(androidx.compose.ui.geometry.Offset(-1f, 0f)) }
+            snap("$prefix-05-swipe")
+            first(hasText("Protein oats")).performTouchInput { up() }; waitFor("Food deleted"); snap("$prefix-06-deleted")
+        }
+        step("later") { tab("Diary"); tab("Diary"); tap("Show"); snap("$prefix-07-later"); targets("Later"); back() }
+        step("kitchen") {
+            tab("Kitchen"); snap("$prefix-08-kitchen"); targets("Kitchen")
+            icon("Actions for Tikka • example"); press("Delete"); snap("$prefix-09-delete-asks"); press("Delete"); waitFor("Recipe deleted")
+            tap("Foods"); icon("Actions for Whole Wheat Atta."); press("Delete"); press("Delete"); waitFor("Ingredient deleted")
+            icon("Trash"); snap("$prefix-10-trash"); targets("Trash")
+            icon("Delete Protein oats for good"); snap("$prefix-11-for-good"); press("Cancel")
+            ui.onAllNodesWithText("Restore").onLast().performScrollTo().performClick(); waitFor("Back in Kitchen"); snap("$prefix-12-restored"); back()
+        }
+        step("recipe") { tap("Recipes"); tap("Chicken gravy • example"); snap("$prefix-13-recipe"); back() }
+        step("food") {
+            tap("Foods"); tap("Whole Wheat Atta."); snap("$prefix-14-food"); targets("Food")
+            tap("Add another unit"); snap("$prefix-15-unit"); targets("Unit sheet")
+            ui.onNodeWithText("Calories in 1 cup").performTextInput("455"); snap("$prefix-16-unit-typed")
+            ui.onNodeWithText("Type them myself").performClick(); snap("$prefix-17-unit-own"); press("Work them out")
+            first(hasAnyAncestor(hasTestTag("unit sheet")) and hasAnyAncestor(hasTestTag("Amount wheel")) and isSelected() and hasClickAction()).performClick()
+            snap("$prefix-18-unit-amount"); press("Done"); press("Add 1 cup"); waitFor("Also mL"); snap("$prefix-19-food-units")
+            tap("1 cup"); snap("$prefix-20-unit-change"); press("Remove this unit"); snap("$prefix-21-unit-removed"); back()
+        }
+        step("ingredient") {
+            icon("Add to Kitchen"); tap("New ingredient"); snap("$prefix-22-ingredient"); targets("Ingredient")
+            for ((k, v) in listOf("Ingredient name" to "Yogurt", "Calories (kcal)" to "60", "Protein (g)" to "10", "Carbs (g)" to "4", "Fat (g)" to "0"))
+                ui.onNode(hasSetTextAction() and hasText(k)).performScrollTo().performTextInput(v)
+            tap("Save ingredient"); waitFor("Ingredient saved")
+        }
+        step("add") {
+            tab("Diary"); icon("Add to Breakfast"); icon("Add Protein oats"); ui.onNodeWithTag("Selected nutrition").performScrollTo(); snap("$prefix-23-add"); icon("Close"); press("Discard")
+        }
+        step("nutrition") {
+            tab("Reports"); tap("Nutrition"); tap("Week"); snap("$prefix-24-report")
+            for (i in 1..3) { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
+                .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 640 * ui.density.density) }; snap("$prefix-2${4 + i}-report") }
+        }
+    }
+
+    @Test fun dark() = tour("dark")
+    @Test fun light() = tour("light", 6)
+
     private fun settings(prefix: String) {
         val c = RuntimeEnvironment.getApplication()
         shadowOf(c.packageManager).installPackage(
@@ -174,11 +239,19 @@ class ReviewProbe : ReviewBase() {
             }
     }
 
-    @Test fun dark() { load(sample()); settings("dark") }
-    @Test fun light() { load(sample(), 6); settings("light") }
+    @Test fun settingsDark() { load(sample()); settings("dark") }
+    @Test fun settingsLight() { load(sample(), 6); settings("light") }
 
     @Test
     fun largeText() {
+        waitFor("Breakfast")
+        RuntimeEnvironment.setFontScale(1.5f)
+        tour("large")
+        RuntimeEnvironment.setFontScale(1f)
+    }
+
+    @Test
+    fun settingsLarge() {
         waitFor("Breakfast")
         RuntimeEnvironment.setFontScale(1.5f)
         load(sample()); settings("large")

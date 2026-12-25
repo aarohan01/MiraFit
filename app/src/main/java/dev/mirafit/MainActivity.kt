@@ -699,6 +699,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                         }
                     }
                 if (page == "" && tab == 1) {
+                    KeepPlace(kitchen.scroll)
                     Kitchen(
                         d,
                         commit,
@@ -715,6 +716,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                 } else
                     key(page, tab) {
                         val scroll = remember { scrolls.getOrPut(if (page == "") "" to tab else page) { ScrollState(0) } }
+                        KeepPlace(scroll)
                         Column(
                             Modifier.fillMaxSize()
                                 .then(
@@ -787,6 +789,11 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                         guard,
                                         if (saved == null) null
                                         else ({ next -> save(d.copy(foods = d.foods.map { if (it.key == next.key) next else it })) }),
+                                        if (saved == null || saved.deleted) null
+                                        else ({ version ->
+                                            val next = d.editIngredient(saved, version)
+                                            save(next) { chosen = next.latest(saved.key) }
+                                        }),
                                     )
                                 }
                                 HEALTH -> {

@@ -150,7 +150,7 @@ class Layout63Test {
         amount.performTouchInput { swipeUp(durationMillis = 1200) }
         ui.onNode(selectedAmount and hasText("1")).assertDoesNotExist()
         ui.onNode(selectedAmount and hasClickAction()).performClick()
-        ui.onNode(hasSetTextAction() and hasText("Amount (cup)")).performTextReplacement("0.57")
+        ui.onNodeWithContentDescription("Amount (cup)").performTextReplacement("0.57")
         ui.onNodeWithText("Done").performClick()
         ui.onNode(selectedAmount and hasText("0.57")).assertIsDisplayed()
         capture("Quantity-wheels-Daylight")

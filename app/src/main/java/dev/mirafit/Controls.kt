@@ -1,5 +1,6 @@
 package dev.mirafit
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -117,6 +118,19 @@ fun StepIcon(
         enabled = enabled,
     ) {
         Icon(if (forward) Icons.Default.KeyboardArrowRight else Icons.Default.KeyboardArrowLeft, label)
+    }
+}
+
+/**
+ * Keeps a list or page that comes back at the end where it was left. Its first frame is still as tall as the page
+ * before it, which has no tabs, and that pulls the end up by the height of the tabs.
+ */
+@Composable
+fun KeepPlace(scroll: ScrollState) {
+    val left = remember(scroll) { scroll.value }
+    LaunchedEffect(scroll) {
+        withFrameNanos {}
+        if (scroll.value in 1 until left) scroll.dispatchRawDelta((left - scroll.value).toFloat())
     }
 }
 

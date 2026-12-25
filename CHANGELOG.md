@@ -11,6 +11,15 @@
 - Move the file with health readings to the Health page, and requests from Mira to a page of their own.
 - Open Backup straight from the line in the Diary, with Back returning there.
 - Add **Version** at the end of Settings. It opens a page with the versions of MiraFit and MiraFit Debug on this phone, such as "0.6.15 · Preview 1". Previews are now counted for each version, starting at 1.
+- Ask before a saved ingredient or recipe is deleted in Kitchen, and name the recipes that use it. Foods in the Diary and ingredients in a recipe being edited still go with a swipe. Undo stays everywhere.
+- Delete with a longer pull. The row has to come about half its width, where the phone vibrates and the bin turns red. A quick flick slides back.
+- Keep what is deleted in **Trash** for 30 days, with the days left. It opens from Kitchen and Settings. A Diary entry goes back to its own day and meal, and a food goes back to Kitchen with its heart, photo, and units. Delete for good and Empty trash ask first. The trash is part of the backup.
+- Keep the amount level with the unit while a number is typed on the wheels. Done stands below the number instead of pushing it up.
+- Show all nutrients right away when a food in the Diary is tapped, below its calories and protein. **Hide nutrients** closes them until the next visit.
+- List nutrients one per line everywhere, with the amounts lined up on the right and fiber indented below carbs. The totals at the top of the Diary follow the same order.
+- Add a unit to an ingredient on a sheet of its own. The ingredient page keeps the nutrition of its first unit, the list of units, and Save ingredient as its only big button. A tap on a unit in the list changes or removes it, also on a saved ingredient.
+- Stop at today when a food is moved, copied, or added. Foods that already are on a later day have a line above today in the Diary, which leads to a list where they can be moved or deleted.
+- Come back to the end of a page or list where it was left. Back used to show it a little higher when it was scrolled all the way down.
 
 ## 0.6.15
 
