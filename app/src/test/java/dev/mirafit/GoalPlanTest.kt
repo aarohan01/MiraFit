@@ -308,12 +308,65 @@ class GoalPlanTest {
         assertEquals(84.0, plan.first { it.first == today }.second, 1e-6)
         assertEquals(LocalDate.parse(d.weightGoal!!.until), plan.last().first)
         assertEquals(80.0, plan.last().second, 1e-6)
-        assertEquals("0.6 kg lost since Dec 14, the plan was 1 kg", d.planText(today, 84.4))
-        assertEquals("80 kg by Feb 7", d.planText(today, null))
         assertEquals("700 kcal deficit, 80 kg by Feb 7\nNo goals for steps and sleep yet", d.goalsText(today))
         val steps = seed().withPlan(today) { copy(steps = 8000.0) }
         assertEquals("1,800 kcal, 140 g protein\n8,000 steps", steps.goalsText(today))
         assertEquals("1,800 kcal, 140 g protein\n8,000 steps, 7h 30m sleep", steps.withPlan(today) { copy(sleep = 450.0) }.goalsText(today))
+    }
+
+    /** Losing 550 a day from 79.6 to 74 kg, weighed every day. The weight falls by [real] a day. */
+    private fun onTheWay(days: Long, real: Double): Diary {
+        val start = today.minusDays(days)
+        val d = diary().withDirection(start, 79.6, Direction.LOSE).withDeficit(start, 79.6, 550.0).withTarget(start, 79.6, 74.0)
+        return (0..days).fold(d) { all, i -> all.recordWeight(start.plusDays(i), 79.6 - i * real / KCAL_PER_KG) }
+    }
+
+    @Test
+    fun theWayTellsHowFarBehindAndWhenItEnds() {
+        val path = onTheWay(35, 330.0).weightPath(today, NO_HEALTH)!!
+        // Planned 77.1. The average of the last week is the weight of three days ago, 78.2.
+        assertEquals(1.1, path.behind(today)!!, 1e-9)
+        assertEquals(PathText("1.1 kg", "behind the plan", "Today · Fri, Dec 25 · 78.2 kg, planned 77.1 kg"), path.text(today))
+        assertEquals(330 / KCAL_PER_KG, -path.pace!!, 1e-9)
+        // 4.2 kg more at 0.3 kg a week, where the plan has 44 days left.
+        assertEquals(today.plusDays(99), path.arrival)
+        assertEquals("At your pace you reach 74 kg around Apr 3, 8 weeks late.", path.paceText())
+        assertEquals(PathText("76.4 kg", "planned", "Mon, Jan 4, 2027"), path.text(today.plusDays(10)))
+        assertEquals(listOf(true), path.gaps().map { it.behind }.distinct())
+
+        val quick = onTheWay(35, 770.0).weightPath(today, NO_HEALTH)!!
+        assertEquals("ahead of the plan", quick.text(today).words)
+        assertTrue(quick.paceText()!!.endsWith(", 3 weeks early."))
+        assertEquals("On the plan", onTheWay(35, 620.0).weightPath(today, NO_HEALTH)!!.text(today).amount)
+        assertTrue(onTheWay(35, -100.0).weightPath(today, NO_HEALTH)!!.paceText()!!.startsWith("At your pace you don’t get closer to 74 kg"))
+        assertEquals("reached", onTheWay(90, 550.0).weightPath(today, NO_HEALTH)!!.text(today).words)
+        // The first days say nothing about a pace.
+        assertNull(onTheWay(6, 550.0).weightPath(today, NO_HEALTH)!!.paceText())
+        assertNull(seed().weightPath(today, NO_HEALTH))
+    }
+
+    @Test
+    fun aChangedPlanGoesOnFromTheWeightOfThatDay() {
+        val change = today.minusDays(10)
+        val d = onTheWay(35, 330.0).withUntil(change, 78.6, today.plusDays(90))
+        val parts = d.planParts(today)
+        assertEquals(2, parts.size)
+        // The first part ends where it would have been.
+        assertEquals(change, parts[0].last().first)
+        assertEquals(79.6 - 25 * 550 / KCAL_PER_KG, parts[0].last().second, 1e-9)
+        assertEquals(change to 78.6, parts[1].first())
+        assertEquals(today.plusDays(90), parts[1].last().first)
+        assertEquals(74.0, parts[1].last().second, 1e-9)
+        assertEquals(78.6, d.plannedWeights(today).toMap().getValue(change), 0.0)
+        assertEquals(78.6, d.planFor(today).kg!!, 0.0)
+        // Another goal from a later day on is no new start.
+        val steps = d.withPlan(today) { copy(steps = 9000.0) }
+        assertNull(steps.planFor(today).kg)
+        assertEquals(parts, steps.planParts(today))
+        // Plans from before the weight was kept run on as they were.
+        val old = d.copy(plans = d.plans!!.map { it.copy(kg = null) })
+        assertEquals(1, old.planParts(today).size)
+        assertEquals(d, decode(encode(d.validate())))
     }
 
     @Test

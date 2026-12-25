@@ -243,14 +243,22 @@ class GoalsFlowTest {
         waitFor("Breakfast")
         tap("Reports")
         waitFor("Latest in this period")
-        assertFalse(shown(", the plan was "))
+        assertFalse(shown("Weight progress"))
         tap("Goals")
-        waitFor(", the plan was ")
-        ui.onNodeWithContentDescription("Weight goal graph", substring = true).assertExists()
+        // 450 a day instead of the 500 of the plan, from a little less than planned.
+        waitFor("On the plan")
+        waitFor(", 7 days late.")
+        val graph = ui.onNodeWithContentDescription("Weight progress graph, from 86 kg to 80 kg")
+        graph.assertExists()
+        // A finger on the days to come reads the plan.
+        graph.performTouchInput { click(centerRight) }
+        waitFor("planned")
+        waitFor(start.plusDays(93).named(today))
         waitFor(" kg in 4 weeks")
-        // Neither speaks of the days before.
+        // The question speaks of today, and the way is always the whole one.
         ui.onNodeWithContentDescription("Earlier").performClick()
-        ui.waitUntil(20000) { !shown(" kg in 4 weeks") && !shown(", the plan was ") }
+        ui.waitUntil(20000) { !shown(" kg in 4 weeks") }
+        graph.assertExists()
         ui.onNodeWithContentDescription("Later").performClick()
         waitFor(" kg in 4 weeks")
         ui.reveal(ui.onNodeWithText("Correct by", substring = true)).performClick()
