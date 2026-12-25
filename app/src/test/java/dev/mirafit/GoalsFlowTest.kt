@@ -213,13 +213,14 @@ class GoalsFlowTest {
         tap("Count this day again")
         waitFor("1,500 of 1,800 kcal")
         ui.reveal(ui.onNode(hasText("Steps") and hasClickAction())).performClick()
-        waitFor("Set a goal for steps in Goals")
         // The calendar goes back in time with the rest of the page.
-        val month = java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")
-        waitFor(today.format(month))
+        fun noGoal(day: LocalDate) =
+            "No goal for steps in " +
+                day.format(java.time.format.DateTimeFormatter.ofPattern(if (day.year == today.year) "MMMM" else "MMMM yyyy")) + "."
+        waitFor(noGoal(today))
         ui.onNodeWithContentDescription("Earlier").performClick()
-        waitFor(today.minusDays(90).format(month))
-        assertFalse(shown(today.format(month)))
+        waitFor(noGoal(today.minusDays(90)))
+        assertFalse(shown(noGoal(today)))
     }
 
     @Test

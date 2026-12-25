@@ -1,7 +1,6 @@
 package dev.mirafit
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
@@ -10,11 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -104,7 +99,7 @@ internal fun DayResult.text(kind: GoalKind): String =
         GoalKind.SLEEP -> HealthMetric.SLEEP.display(value) + " of " + HealthMetric.SLEEP.display(goal)
     }
 
-/** The month of [end], in which every day shows whether it met its goal. A tap on a day names its numbers. */
+/** The month of [end], with a line under each day in the colors of the Diary. A tap on a day names its numbers. */
 @Composable
 internal fun DaysMet(
     d: Diary,
@@ -134,24 +129,21 @@ internal fun DaysMet(
     val told = results.values.filterNotNull()
     val plan = d.planFor(until)
     val c = MaterialTheme.colorScheme
-    if (Draft.calendar > 0) {
-        DraftDays(d, now, end, kind, choose, month, { month = it }, results, picked, { picked = it }, health)
-        return
-    }
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Heading(month.format(DateTimeFormatter.ofPattern("MMMM yyyy"))) }
+            Box(Modifier.weight(1f)) { Heading("Days met") }
             StepIcon(false, "Previous month", edge = null, height = 10.dp) { month = month.minusMonths(1) }
             StepIcon(true, "Next month", month < YearMonth.from(today), height = 10.dp) { month = month.plusMonths(1) }
         }
-        Chips(GoalKind.entries.map { it.label }, kind.ordinal) { choose(GoalKind.entries[it]) }
+        Chips(GoalKind.entries.map { it.label }, kind.ordinal, flat = true) { choose(GoalKind.entries[it]) }
+        val name = month.format(DateTimeFormatter.ofPattern(if (month.year == today.year) "MMMM" else "MMMM yyyy"))
         if (told.isEmpty())
             Hint(
                 when {
-                    kind == GoalKind.STEPS && plan.steps == null -> "Set a goal for steps in Goals, and its days show here."
-                    kind == GoalKind.SLEEP && plan.sleep == null -> "Set a goal for sleep in Goals, and its nights show here."
-                    kind == GoalKind.CALORIES -> "No finished days with food in this month."
-                    else -> "No readings in this month."
+                    kind == GoalKind.STEPS && plan.steps == null -> "No goal for steps in $name. Set one in Goals, and its days show here."
+                    kind == GoalKind.SLEEP && plan.sleep == null -> "No goal for sleep in $name. Set one in Goals, and its nights show here."
+                    kind == GoalKind.CALORIES -> "No finished days with food in $name."
+                    else -> "No readings in $name."
                 }
             )
         else
@@ -159,12 +151,12 @@ internal fun DaysMet(
                 Text(
                     told.count { it.met }.toString(),
                     Modifier.alignByBaseline(),
-                    fontSize = 26.sp,
-                    lineHeight = 32.sp,
+                    fontSize = 22.sp,
+                    lineHeight = 28.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    " of " + told.size + (if (kind == GoalKind.SLEEP) " nights" else " days") + " met",
+                    " of " + told.size + (if (kind == GoalKind.SLEEP) " nights" else " days") + " in $name",
                     Modifier.alignByBaseline(),
                     color = c.onSurfaceVariant,
                 )
@@ -179,7 +171,7 @@ internal fun DaysMet(
                 GoalKind.STEPS -> plan.steps?.let { "at " + whole(it) + " steps or more" }
                 GoalKind.SLEEP -> plan.sleep?.let { "at " + HealthMetric.SLEEP.display(it) + " or more" }
             }
-            if (rule != null) Hint("Met $rule. Thin boxes are days you missed. Tap a day for its numbers.")
+            if (rule != null && told.isNotEmpty()) Hint("Met $rule.")
         } else {
             val key = day.toString()
             val result = results[day]
@@ -216,77 +208,83 @@ private fun Month(
     results: Map<LocalDate, DayResult?>,
     picked: LocalDate?,
     pick: (LocalDate) -> Unit,
-) {
-    val c = MaterialTheme.colorScheme
-    val before = month.atDay(1).dayOfWeek.value - 1
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            DayOfWeek.entries.forEach {
-                Text(
-                    it.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                    Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = c.onSurfaceVariant,
-                )
-            }
+) = Column {
+    Row(Modifier.clearAndSetSemantics {}.padding(bottom = 4.dp)) {
+        DayOfWeek.entries.forEach {
+            Text(
+                it.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        (List<LocalDate?>(before) { null } + results.keys.sorted()).chunked(7).forEach { week ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (i in 0..6) {
-                    val day = week.getOrNull(i)
-                    if (day == null) Spacer(Modifier.weight(1f))
-                    else Day(day, day == today, day <= today, results[day]?.met, day == picked, Modifier.weight(1f)) { pick(day) }
-                }
+    }
+    val before = month.atDay(1).dayOfWeek.value - 1
+    (List<LocalDate?>(before) { null } + results.keys.sorted()).chunked(7).forEach { week ->
+        Row {
+            for (i in 0..6) {
+                val day = week.getOrNull(i)
+                if (day == null) Spacer(Modifier.weight(1f))
+                else Day(day, today, results[day], day == picked, Modifier.weight(1f)) { pick(day) }
             }
         }
     }
 }
 
 @Composable
-private fun Day(day: LocalDate, today: Boolean, past: Boolean, met: Boolean?, picked: Boolean, modifier: Modifier, pick: () -> Unit) {
+private fun Day(day: LocalDate, today: LocalDate, result: DayResult?, picked: Boolean, modifier: Modifier, pick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val name = day.format(DateTimeFormatter.ofPattern("MMMM d"))
-    val says = when (met) {
+    val says = when (result?.met) {
         true -> "goal met"
         false -> "goal missed"
         null -> "no result"
     }
-    // Today is still open.
-    val open = today && met == null
-    Box(
+    val past = day <= today
+    Column(
         modifier.heightIn(min = 44.dp)
+            .selectable(picked, enabled = past, onClick = pick)
+            .semantics { contentDescription = "$name, $says" }
+            .padding(horizontal = 2.dp, vertical = 1.dp)
             .clip(ControlShape)
-            .background(if (met == true) c.primary else Color.Transparent)
-            .then(
+            .background(
                 when {
-                    picked -> Modifier.border(2.dp, c.onSurface, ControlShape)
-                    met == false -> Modifier.border(1.dp, c.outlineVariant, ControlShape)
-                    open -> Modifier.drawBehind {
-                        val dashes = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
-                        val outline = ControlShape.createOutline(size, layoutDirection, this)
-                        // Half of the line is outside and clipped away.
-                        drawOutline(outline, c.primary, style = Stroke(2.dp.toPx(), pathEffect = dashes))
-                    }
-                    else -> Modifier
+                    picked -> c.primaryContainer
+                    day == today -> c.onSurface.copy(alpha = .07f)
+                    else -> Color.Transparent
                 }
             )
-            .selectable(picked, enabled = past, onClick = pick)
-            .semantics { contentDescription = "$name, $says" },
-        contentAlignment = Alignment.Center,
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Text(
             day.dayOfMonth.toString(),
             Modifier.clearAndSetSemantics {},
             fontSize = 14.sp,
             lineHeight = 18.sp,
-            fontWeight = if (met == true || today) FontWeight.Bold else null,
+            fontWeight = if (picked || day == today) FontWeight.Bold else null,
             color = when {
-                met == true -> c.onPrimary
-                today -> c.primary
-                else -> c.onSurfaceVariant.copy(alpha = if (past) 1f else .45f)
+                picked -> c.onPrimaryContainer
+                past -> c.onSurface
+                else -> c.onSurfaceVariant.copy(alpha = .45f)
             },
         )
+        // As in the week at the top of the Diary. A day that fell short shows how far it came.
+        val state = result?.let { if (it.met) Intake.REACHED else if (it.value > it.goal) Intake.ABOVE else Intake.BUILDING }
+        val color = state?.let { intakeColor(it, bar = true) }
+        Box(
+            Modifier.width(22.dp).height(3.dp).clip(BarShape)
+                .background(if (!past) Color.Transparent else if (color == Color(0xFFEB6000)) Color.White else c.outlineVariant)
+        ) {
+            if (result != null && color != null)
+                Box(
+                    Modifier.fillMaxHeight()
+                        .fillMaxWidth(if (result.met) 1f else (result.value / result.goal).coerceIn(.04, 1.0).toFloat())
+                        .background(color)
+                )
+        }
     }
 }

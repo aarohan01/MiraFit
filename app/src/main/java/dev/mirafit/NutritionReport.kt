@@ -138,26 +138,42 @@ internal fun NutritionCards(
     choice: SourceChoice,
     save: (Diary) -> Unit,
     openDay: (LocalDate) -> Unit,
-    graphs: (@Composable (Nutrient?) -> Unit)? = null,
-    open: Set<String> = emptySet(),
-    toggle: (String) -> Unit = {},
 ) {
-    AverageCard(report, before, goals, graphs, open, toggle)
+    AverageCard(report, before, goals)
     if (report.days.isEmpty()) return
     if (report.entries.isNotEmpty()) SourcesCard(report, choice)
     if (report.start != report.end) DaysCard(report, goals, burned, save, openDay)
     else if (report.start < report.today) Panel { CountSwitch(report, report.start, save) }
 }
 
+/** A name with its [below] on the left, and an amount with its [change] on the right. */
 @Composable
-private fun AverageCard(
-    report: Report,
-    before: Report?,
-    goals: GoalDays,
-    graphs: (@Composable (Nutrient?) -> Unit)?,
-    open: Set<String>,
-    toggle: (String) -> Unit,
-) {
+private fun AverageLine(row: AverageRow) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .padding(start = if (row.part) 16.dp else 0.dp, top = 7.dp, bottom = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(row.name, fontSize = 15.sp, lineHeight = 20.sp)
+            Text(row.goal, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                row.amount,
+                fontWeight = if (row.part) FontWeight.Normal else FontWeight.SemiBold,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+            )
+            row.change?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun AverageCard(report: Report, before: Report?, goals: GoalDays) {
     val day = report.start.takeIf { it == report.end }
     // A single day is no average. It shows what was eaten, also while it is not over.
     val rows =
@@ -196,18 +212,10 @@ private fun AverageCard(
             if (day != null) Hint(if (report.fasted.isEmpty()) "No food on this day." else "You fasted on this day.")
             return@Panel
         }
-        if (graphs != null && day == null)
-            OpeningLines(
-                rows.zip(listOf(null) + listedNutrients) { row, nutrient ->
-                    OpeningLine(row) { graphs(nutrient) }
-                },
-                open,
-                toggle,
-            )
-        else Column {
+        Column {
             rows.forEachIndexed { i, row ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                ReportLine(row)
+                AverageLine(row)
             }
         }
     }

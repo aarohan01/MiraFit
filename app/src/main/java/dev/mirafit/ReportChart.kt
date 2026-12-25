@@ -306,11 +306,6 @@ private fun GoalKey(text: String, color: Color) =
         Hint(text)
     }
 
-/** A card of its own, or part of the one it opened in. */
-@Composable
-private fun Framed(card: Boolean, body: @Composable ColumnScope.() -> Unit) =
-    if (card) Panel(body = body) else Column(verticalArrangement = Arrangement.spacedBy(9.dp), content = body)
-
 @Composable
 internal fun ReportChart(
     title: String,
@@ -328,8 +323,6 @@ internal fun ReportChart(
     subtitle: String? = null,
     switches: ChartSwitches,
     loading: Boolean = false,
-    card: Boolean = true,
-    choices: (@Composable () -> Unit)? = null,
 ) {
     val off = switches.off(title)
     val chosen = tracks.filter { it.name !in off }
@@ -369,9 +362,10 @@ internal fun ReportChart(
         reference?.values.orEmpty().map { it.value } +
         shown.mapNotNull { it.average }.flatMap { average -> average.line.map { it.value } + listOfNotNull(average.flat) }
     val readable = !onlyAverage || onLine
-    Framed(card) {
+    Panel {
         val index = days.indexOf(selected)
-        val steps = @Composable {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Heading(title) }
             if (readable && index >= 0) {
                 // The arrows are taller than the title, but leave the card's space above it as it is.
                 StepIcon(false, "Previous reading", index > 0, edge = null, height = 10.dp) {
@@ -382,15 +376,9 @@ internal fun ReportChart(
                 }
             }
         }
-        if (card)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Heading(title) }
-                steps()
-            }
-        choices?.invoke()
         if (tracks.all { it.values.isEmpty() }) {
             Hint(empty)
-            return@Framed
+            return@Panel
         }
         subtitle?.let { Hint(it) }
         if (loading) Hint("Loading earlier readings…")
@@ -399,7 +387,7 @@ internal fun ReportChart(
             switches)
         if (days.isEmpty()) {
             Hint("No " + shown.joinToString(" or ") { it.name.lowercase() } + " readings for these dates.")
-            return@Framed
+            return@Panel
         }
         val day = selected?.takeIf { readable }
         val points = if (onlyAverage || day == null) emptyList()
@@ -409,7 +397,7 @@ internal fun ReportChart(
         val dayName = day?.let { listOf(it.format(format)) + points.mapNotNull { (_, point) -> point.note }.distinct() }
             ?.joinToString(" · ")
         if (dayName != null && (compare || onLine)) Text(dayName, style = MaterialTheme.typography.labelLarge)
-        val figures =
+        ChartFigures(
             points.map { (track, point) ->
                 ChartFigure(if (compare) track.name else dayName.orEmpty(), label(point.value),
                     track.tint?.invoke(point) ?: track.color)
@@ -428,14 +416,8 @@ internal fun ReportChart(
                     line = true,
                 )
             }
-        if (card) ChartFigures(figures)
-        else
-            Row {
-                Box(Modifier.weight(1f)) { ChartFigures(figures) }
-                steps()
-            }
-        // Without a card of its own, the line above has said it.
-        if (card) averaged.singleOrNull { it.summary != null }?.let { track ->
+        )
+        averaged.singleOrNull { it.summary != null }?.let { track ->
             val summary = track.summary!!
             val period = if (track.average!!.line.isEmpty() || byMonth) null
                 else "Period average " + label(summary.average)
