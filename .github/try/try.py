@@ -46,13 +46,18 @@ def numbers():
     shot("first-done"); texts()
 
 
+def wheels():
+    a, u = find("Amount"), find("Unit")
+    y = u["box"][3] + 190
+    say("the middle of the wheels is at", y)
+    return y
+
+
 def scrolling_over_the_wheels():
-    n = find("Unit"); say("unit wheel", n)
-    swipe_edge(1600); shot("page-top")
-    # A person scrolls in the middle or at the right of the page, not at its edge.
-    swipe(800, 1700, -900); shot("scrolled-at-the-right"); texts()
-    swipe(300, 1700, -900); shot("scrolled-at-the-left"); texts()
-    swipe(800, 900, 900); swipe(300, 900, 900); shot("scrolled-back"); texts()
+    # A person scrolls the page with a finger that starts anywhere, also on a wheel.
+    y = wheels(); swipe(800, y, -500); shot("scrolled-from-the-unit"); texts()
+    y = wheels(); swipe(300, y, -500); shot("scrolled-from-the-amount"); texts()
+    y = wheels(); swipe(800, y, 500); y = wheels(); shot("unit-back"); texts()
 
 
 def second_unit():

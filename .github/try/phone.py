@@ -103,8 +103,8 @@ def swipe(x, y, dy, ms=350, wait=0.9):
 
 
 def swipe_edge(dy):
-    """Scrolls at the very left, where nothing else reacts to a finger."""
-    swipe(12, 1500 if dy < 0 else 700, dy)
+    """Scrolls in the gap between the two wheels, where nothing else reacts to a finger."""
+    swipe(540, 1500 if dy < 0 else 700, dy)
 
 
 def keyboard():
