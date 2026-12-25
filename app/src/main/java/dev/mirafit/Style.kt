@@ -261,8 +261,9 @@ fun Measure(
     }
 }
 
+/** What was eaten on a day beside its goals. [sum] says how a calorie goal that moves comes about. */
 @Composable
-fun Overview(d: Diary, foods: List<Nutrition>) {
+fun Overview(d: Diary, foods: List<Nutrition>, sum: String? = null) {
     val n = foods.total()
     val left = d.goal - n.kcal
     val state = level(n.kcal, d.goal)
@@ -312,6 +313,7 @@ fun Overview(d: Diary, foods: List<Nutrition>) {
             )
             Hint("${(n.kcal/d.goal*100).roundToInt()}%")
         }
+        if (sum != null) Hint(sum)
         HorizontalDivider(
             Modifier.padding(vertical = 3.dp),
             color = MaterialTheme.colorScheme.outlineVariant,
