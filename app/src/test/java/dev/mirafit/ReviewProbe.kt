@@ -214,7 +214,7 @@ class ReviewProbe : ReviewBase() {
             top("Daily average"); snap("$prefix-26-average"); targets("Average")
             top("Sources"); press("Foods"); top("Sources"); ui.onNode(hasText("Protein") and hasAnyAncestor(hasTestTag("Sources")) and hasClickAction()).performClick()
             ui.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("Sources")) and hasText("%", substring = true)).onFirst().performClick(); snap("$prefix-27-foods"); targets("Foods")
-            top("Days"); snap("$prefix-28-days"); tap(today.minusDays(1).named(today)); top("Days"); snap("$prefix-29-day"); targets("Days")
+            top("Days"); snap("$prefix-28-days"); ui.reveal(ui.onNode(hasText(today.minusDays(1).named(today)) and hasClickAction())).performClick(); top("Days"); snap("$prefix-29-day"); targets("Days")
             tap("Day"); snap("$prefix-30-one-day"); tap("Year"); top("Days"); snap("$prefix-31-year")
             ui.onNodeWithContentDescription("Earlier").performClick(); snap("$prefix-32-empty")
         }

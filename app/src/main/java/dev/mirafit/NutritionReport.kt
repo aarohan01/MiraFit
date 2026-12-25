@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -249,9 +250,15 @@ private fun OpeningRow(
             )
             // The shares line up below each other, whatever their length.
             if (share != null)
-                Box(Modifier.width(34.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)), contentAlignment = Alignment.CenterEnd) {
-                    Hint(share)
-                }
+                Text(
+                    share,
+                    Modifier.width(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+                    color = c.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             Icon(
                 if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 null,
