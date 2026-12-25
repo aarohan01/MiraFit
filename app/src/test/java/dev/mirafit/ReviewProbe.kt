@@ -288,7 +288,7 @@ class ReviewProbe : ReviewBase() {
         fun end() { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 9000f) }; ui.waitForIdle() }
         step("goals-diary") {
-            snap("$prefix-moving-diary"); icon(today.minusDays(1).toString()); snap("$prefix-moving-yesterday"); icon(today.toString())
+            snap("$prefix-moving-diary"); icon("How the daily goal adds up"); snap("$prefix-moving-sum"); targets("Sum"); icon(today.minusDays(1).toString()); snap("$prefix-moving-yesterday"); icon(today.toString())
             ui.reveal(ui.onNodeWithText("Activity")); snap("$prefix-moving-activity")
         }
         step("goals-page") {

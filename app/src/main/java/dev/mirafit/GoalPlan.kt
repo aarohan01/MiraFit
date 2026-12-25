@@ -45,6 +45,16 @@ data class WeightGoal(
 
     internal fun reached(now: Double) = if (losing) now <= target else now >= target
 
+    /** Whether the date can still be kept. If not, it follows the deficit. */
+    internal fun ahead(today: LocalDate, now: Double) = !reached(now) && LocalDate.parse(until) > today
+
+    /** The target that a [deficit] leads to by the date, or null when nobody weighs that. */
+    internal fun targetWith(today: LocalDate, now: Double, deficit: Double): Double? {
+        val change = round(abs(deficit) * ChronoUnit.DAYS.between(today, LocalDate.parse(until)) / KCAL_PER_KG * 10) / 10
+        val target = if (deficit > 0) now - maxOf(change, .1) else now + maxOf(change, .1)
+        return (round(target * 10) / 10).takeIf { it in WEIGHTS }
+    }
+
     fun check() {
         LocalDate.parse(from)
         LocalDate.parse(until)
@@ -53,6 +63,12 @@ data class WeightGoal(
 }
 
 internal const val MOST_DEFICIT = 1500.0
+
+/** The weights that can be typed or worked out, in kilograms. */
+internal val WEIGHTS = 20.0..400.0
+
+/** No plan runs longer than ten years. */
+private const val LONGEST = 3660L
 
 /** The usual estimate of the energy in a kilogram of body weight. */
 internal const val KCAL_PER_KG = 7700.0
@@ -345,36 +361,55 @@ internal fun Diary.weightNow(today: LocalDate, health: HealthTimeline): WeightNo
 /** The day the [target] is reached with this [deficit], or null when it leads away from it or takes over ten years. */
 internal fun dayReached(today: LocalDate, now: Double, target: Double, deficit: Double): LocalDate? {
     val days = (now - target) * KCAL_PER_KG / deficit
-    return if (days.isFinite() && days > 0 && days <= 3660) today.plusDays(ceil(days - 1e-6).toLong()) else null
+    return if (days.isFinite() && days > 0 && days <= LONGEST) today.plusDays(ceil(days - 1e-6).toLong()) else null
 }
 
-/** Sets the [target] weight. The date follows from the deficit. */
+/** The start stays while the target moves on the same side of it. */
+private fun Diary.withGoal(today: LocalDate, now: Double, target: Double, until: LocalDate): Diary {
+    val losing = target < now
+    val old = weightGoal?.takeIf { !it.reached(now) && it.losing == losing && (if (losing) target < it.kg else target > it.kg) }
+    return copy(
+        weightGoal =
+            old?.copy(target = target, until = until.toString()) ?: WeightGoal(today.toString(), now, target, until.toString())
+    )
+}
+
+/** Aims for the [target] on the day [until]. The deficit follows, and at its limit the day moves back. */
+private fun Diary.aim(today: LocalDate, now: Double, target: Double, until: LocalDate): Diary {
+    val days = ChronoUnit.DAYS.between(today, until)
+    if (days <= 0) return this
+    val needed = round((now - target) * KCAL_PER_KG / days)
+    if (needed == 0.0) return this
+    val deficit = needed.coerceIn(-MOST_DEFICIT, MOST_DEFICIT)
+    val day = if (deficit == needed) until else dayReached(today, now, target, deficit) ?: return this
+    return withPlan(today) { copy(goal = null, deficit = deficit) }.withGoal(today, now, target, day)
+}
+
+/** Sets the [target] weight. The date stays and the deficit follows. */
 internal fun Diary.withTarget(today: LocalDate, now: Double, target: Double): Diary {
-    val until = dayReached(today, now, target, planFor(today).deficit) ?: return this
+    val deficit = planFor(today).deficit
+    if (target == now || (target < now) != (deficit > 0)) return this
     val old = weightGoal
-    val goal =
-        if (old == null || old.losing != target < now || old.reached(now)) WeightGoal(today.toString(), now, target, until.toString())
-        else old.copy(target = target, until = until.toString())
-    return copy(weightGoal = goal)
-}
-
-/** Sets the [deficit]. The date of the weight goal follows. */
-internal fun Diary.withDeficit(today: LocalDate, now: Double?, deficit: Double): Diary {
-    val next = withPlan(today) { copy(goal = null, deficit = deficit) }
-    val goal = weightGoal ?: return next
-    val until = now?.let { dayReached(today, it, goal.target, deficit) } ?: return next
-    return next.copy(weightGoal = goal.copy(until = until.toString()))
+    if (old != null && old.ahead(today, now)) return aim(today, now, target, LocalDate.parse(old.until))
+    // Without a date to keep, the deficit so far suggests one.
+    val until = dayReached(today, now, target, deficit) ?: return aim(today, now, target, today.plusDays(LONGEST))
+    return withGoal(today, now, target, until)
 }
 
 /** Sets the day to reach the weight goal. The deficit follows, as far as it can go. */
 internal fun Diary.withUntil(today: LocalDate, now: Double, until: LocalDate): Diary {
-    val goal = weightGoal ?: return this
-    val days = ChronoUnit.DAYS.between(today, until)
-    if (days <= 0) return this
-    val needed = round((now - goal.target) * KCAL_PER_KG / days)
-    if (needed == 0.0 || needed > 0 != goal.losing) return this
-    if (abs(needed) > MOST_DEFICIT) return withDeficit(today, now, if (needed > 0) MOST_DEFICIT else -MOST_DEFICIT)
-    return withPlan(today) { copy(goal = null, deficit = needed) }.copy(weightGoal = goal.copy(until = until.toString()))
+    val goal = weightGoal?.takeUnless { it.reached(now) } ?: return this
+    return aim(today, now, goal.target, until)
+}
+
+/** Sets the [deficit]. The date stays and the target follows, unless that leads to a weight nobody has. */
+internal fun Diary.withDeficit(today: LocalDate, now: Double?, deficit: Double): Diary {
+    val next = withPlan(today) { copy(goal = null, deficit = deficit) }
+    val goal = weightGoal
+    if (goal == null || now == null || goal.reached(now)) return next
+    if (!goal.ahead(today, now)) return next.withTarget(today, now, goal.target)
+    val target = goal.targetWith(today, now, deficit) ?: return this
+    return next.withGoal(today, now, target, LocalDate.parse(goal.until))
 }
 
 internal enum class Direction(val label: String) {
@@ -405,7 +440,8 @@ internal fun Diary.withDirection(today: LocalDate, now: Double?, direction: Dire
         Direction.GAIN -> -250.0
     }
     val kept = weightGoal?.takeIf { direction != Direction.KEEP && it.losing == (direction == Direction.LOSE) }
-    return copy(weightGoal = kept, macrosFollow = macrosFollow ?: true).withDeficit(today, now, deficit)
+    val next = copy(weightGoal = kept, macrosFollow = macrosFollow ?: true).withPlan(today) { copy(goal = null, deficit = deficit) }
+    return if (kept == null || now == null) next else next.withTarget(today, now, kept.target)
 }
 
 /** What the plan expected to weigh on each day since it started, then straight on to the target. */

@@ -188,7 +188,7 @@ internal fun Daily(
     if (date == now.toLocalDate()) note()
     val goals = health.goals(d, date, now)
     Overview(d.withGoals(goals), entries.map { it.n }, sumOpen, toggleSum.takeIf { goals.ledger != null }) {
-        goals.ledger?.let { LedgerLines(it, date == now.toLocalDate(), inDiary = true) }
+        goals.ledger?.let { LedgerLines(it, date == now.toLocalDate()) }
     }
     DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup)
     Liner {
