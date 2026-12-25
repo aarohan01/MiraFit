@@ -557,6 +557,25 @@ internal fun PlanPage(
                 }
         )
         paceWarning(plan.deficit, eat, goal?.target)?.let { Box(Modifier.padding(horizontal = 16.dp)) { Problem(it) } }
+        if (d.weightGoal != null) {
+            GroupTitle("When you’re off the plan")
+            ListCard {
+                add {
+                    ChoiceRow("Ask me", "Once a week, with a new deficit or a later date to choose from", d.planSelf != true) {
+                        change { it.copy(planSelf = null) }
+                    }
+                }
+                add {
+                    ChoiceRow("Adjust by itself", "Once a week, and you can take it back", d.planSelf == true) {
+                        change { it.copy(planSelf = true) }
+                    }
+                }
+            }
+            CardNote(
+                "Only when your average weight was more than 0.5 kg off for two weeks. If catching up takes more than " +
+                    "$FASTEST kg a week, the date moves instead."
+            )
+        }
     }
     if (direction != null)
         ListCard {
@@ -581,7 +600,7 @@ internal fun paceWarning(deficit: Double, eat: Double?, target: Double? = null):
         target != null && target < LIGHT ->
             return "Below " + kgText(LIGHT) + " is underweight for almost every adult. Pick a higher target or a smaller deficit."
         eat != null && eat < 1200 -> "That leaves less than 1,200 kcal to eat."
-        deficit * 7 / KCAL_PER_KG > .9 -> "That is faster than 0.9 kg a week."
+        deficit * 7 / KCAL_PER_KG > FASTEST -> "That is faster than $FASTEST kg a week."
         else -> return null
     }
     return reason + if (target == null) " Pick a smaller deficit." else " Pick a later date or a smaller deficit."

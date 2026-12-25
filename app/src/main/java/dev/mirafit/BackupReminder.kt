@@ -58,7 +58,12 @@ internal fun quietBackupReminder(c: Context, today: LocalDate) =
 
 /** One quiet line above the day. It leads to the backup in Settings, and the cross puts it off for a week. */
 @Composable
-internal fun BackupLine(text: String, open: () -> Unit, later: () -> Unit) {
+internal fun BackupLine(text: String, open: () -> Unit, later: () -> Unit) =
+    QuietLine(text, "Back up", "Remind me in a week", open, later)
+
+/** One quiet line above the day, with one thing to do. The cross closes it, and is named by what that does. */
+@Composable
+internal fun QuietLine(text: String, action: String, closing: String, open: () -> Unit, close: () -> Unit) {
     Liner {
         Text(
             text,
@@ -66,9 +71,9 @@ internal fun BackupLine(text: String, open: () -> Unit, later: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
-        TextAction(open, edge = null, padding = PaddingValues(horizontal = 4.dp)) { Text("Back up") }
-        EdgeIcon(later, Edge.END, 5.dp, height = 4.dp) {
-            Icon(Icons.Default.Close, "Remind me in a week", Modifier.size(18.dp))
+        TextAction(open, edge = null, padding = PaddingValues(horizontal = 4.dp)) { Text(action) }
+        EdgeIcon(close, Edge.END, 5.dp, height = 4.dp) {
+            Icon(Icons.Default.Close, closing, Modifier.size(18.dp))
         }
     }
 }

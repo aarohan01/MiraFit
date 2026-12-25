@@ -266,6 +266,57 @@ class GoalsFlowTest {
         waitFor("Remove the correction")
     }
 
+    /** 35 days on the way from 90 to 84 kg with a deficit of 500, of which 300 a day arrive. */
+    private fun fallBehind() {
+        val start = today.minusDays(35)
+        val d = saved().withDirection(start, 90.0, Direction.LOSE).withTarget(start, 90.0, 84.0)
+        val behind = (0L..35L).fold(d) { all, i -> all.recordWeight(start.plusDays(i), 90 - i * 300 / KCAL_PER_KG) }
+        runBlocking(Dispatchers.IO) { db().save(Snapshot(json = encode(behind))) }
+        ui.activityRule.scenario.recreate()
+    }
+
+    @Test
+    fun aWeightOffItsPlanIsAskedAbout() {
+        fallBehind()
+        val until = today.plusDays(58)
+        waitFor("You’re 1.1 kg behind your plan")
+        tap("Look")
+        waitFor("With 637 kcal deficit a day instead of 500, you still reach 84 kg by " + until.ahead(today))
+        waitFor("If you stay at 500 kcal, you get there around " + today.plusDays(74).ahead(today))
+        tap("Move to " + today.plusDays(74).ahead(today))
+        waitSaved { it.weightGoal!!.until == today.plusDays(74).toString() }
+        assertEquals(500.0, saved().planFor(today).deficit, 0.0)
+        assertEquals(today.toString(), saved().planAnswer)
+        ui.waitUntil(20000) { !shown("behind your plan") }
+        ui.onNode(hasText("Diary") and hasClickAction()).performClick()
+        waitFor("Breakfast")
+        assertFalse(shown("behind your plan"))
+    }
+
+    @Test
+    fun aWeightOffItsPlanCanChangeItByItself() {
+        fallBehind()
+        waitFor("You’re 1.1 kg behind your plan")
+        tap("Settings")
+        tap("Goals")
+        ui.reveal(ui.onNodeWithTag("Plan")).performClick()
+        tap("Adjust by itself")
+        waitSaved { it.planChange != null }
+        assertEquals(637.0, saved().planFor(today).deficit, 0.0)
+        assertEquals(today.plusDays(58).toString(), saved().weightGoal!!.until)
+        back()
+        back()
+        ui.onNode(hasText("Diary") and hasClickAction()).performClick()
+        waitFor("Your deficit is now 637 kcal a day")
+        tap("Look")
+        waitFor("Changed today from 500, because your weight was behind the plan. You still reach 84 kg by ")
+        tap("Undo")
+        waitSaved { it.planChange == null }
+        assertEquals(500.0, saved().planFor(today).deficit, 0.0)
+        assertEquals(true, saved().planSelf)
+        ui.waitUntil(20000) { !shown("Your deficit is now") }
+    }
+
     @Test
     fun aTypedGoalComesBack() {
         val plan = saved().withDirection(today.minusDays(3), 85.0, Direction.LOSE)

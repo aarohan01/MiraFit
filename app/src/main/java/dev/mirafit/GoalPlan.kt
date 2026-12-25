@@ -369,12 +369,13 @@ internal fun dayReached(today: LocalDate, now: Double, target: Double, deficit: 
 }
 
 /** The start stays while the target moves on the same side of it. From today the way goes on from the weight [now]. */
-private fun Diary.withGoal(today: LocalDate, now: Double, target: Double, until: LocalDate): Diary {
+internal fun Diary.withGoal(today: LocalDate, now: Double, target: Double, until: LocalDate): Diary {
     val losing = target < now
     val old = weightGoal?.takeIf { !it.reached(now) && it.losing == losing && (if (losing) target < it.kg else target > it.kg) }
     return copy(
         weightGoal =
-            old?.copy(target = target, until = until.toString()) ?: WeightGoal(today.toString(), now, target, until.toString())
+            old?.copy(target = target, until = until.toString()) ?: WeightGoal(today.toString(), now, target, until.toString()),
+        planChange = null,
     ).withPlan(today) { copy(kg = now) }
 }
 

@@ -26,7 +26,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 
-/** The tab Goals of Reports: the way to the target weight, the question about a correction, and the days that met a goal. */
+/** The tab Goals of Reports: the way to the target weight, the questions about it, and the days that met a goal. */
 @Composable
 internal fun GoalReports(
     d: Diary,
@@ -37,6 +37,8 @@ internal fun GoalReports(
     change: ((Diary) -> Diary) -> Unit,
 ) {
     val today = now.toLocalDate()
+    val news = health.planNews(d, now)
+    if (news != null && end == today) PlanQuestion(d, news, today, change)
     if (d.weightGoal == null)
         Panel {
             Heading("Weight progress")
