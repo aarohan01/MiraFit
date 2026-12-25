@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        loadCorners(this)
         // An app that comes back, for example after a rotation, gets the same intent again.
         if (savedInstanceState == null) asked = intent.widgetTap()
         setContent { MiraTheme { Tracker(asked = asked, answered = { asked = null }) } }

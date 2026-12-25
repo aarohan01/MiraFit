@@ -45,6 +45,7 @@ class WidgetSettings : ComponentActivity() {
             return
         }
         enableEdgeToEdge()
+        loadCorners(this)
         setContent { MiraTheme(Color.Transparent) { WidgetPage(id, kind, ::finish) } }
     }
 }

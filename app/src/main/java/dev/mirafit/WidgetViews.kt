@@ -79,7 +79,7 @@ private fun WidgetTap.pending(c: Context, id: Int): PendingIntent {
 /** Draws widgets with the font, the corners, the photos, and the text size of this app and this phone. */
 internal class WidgetPainter(private val c: Context) {
     private val fonts = widgetFonts(c)
-    private val corners = WidgetShapes()
+    private val corners = WidgetShapes(savedCorners(c))
     private val metrics = c.resources.displayMetrics
     private val phoneCorner = c.resources.getDimension(android.R.dimen.system_app_widget_background_radius)
     private val app = chosenTheme(c)

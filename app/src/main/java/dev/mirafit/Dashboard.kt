@@ -340,7 +340,7 @@ fun BottomTabs(tab: Int, go: (Int) -> Unit, add: () -> Unit) {
             FilledIconButton(
                 add,
                 Modifier.size(48.dp).pressMotion(plusInteraction),
-                shape = ControlShape,
+                shape = PlusShape,
                 interactionSource = plusInteraction,
             ) {
                 Icon(Icons.Default.Add, if (tab == 1) "Add to Kitchen" else "Add food")

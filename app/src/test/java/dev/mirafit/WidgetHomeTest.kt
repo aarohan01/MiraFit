@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.core.graphics.drawable.toBitmap
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import java.time.LocalDate
@@ -186,6 +187,22 @@ class WidgetHomeTest {
             view(id).contentDescription.toString() != before
         }
         assertTrue(view(id).contentDescription.toString(), view(id).contentDescription.contains(" 300 of "))
+    }
+
+    @Test
+    fun theCornersOfTheAppReachTheWidgets() {
+        val id = place(1, MacrosWidget::class.java, SizeF(176f, 184f))
+        fun picture() = view(id).findViewById<ImageView>(R.id.widget_picture).drawable.toBitmap()
+        fun waitForCorner(shown: Boolean) = ui.waitUntil(20000) {
+            ui.waitForIdle()
+            // A place 2 dp from both edges, which only a large corner leaves out.
+            picture().let { it.getPixel(it.width * 2 / 176, it.height * 2 / 184) != 0 } == shown
+        }
+        waitForCorner(true)
+        chooseCorners(app, Corners(buttons = 12, cards = 12))
+        waitForCorner(false)
+        chooseCorners(app, Corners())
+        waitForCorner(true)
     }
 
     @Test

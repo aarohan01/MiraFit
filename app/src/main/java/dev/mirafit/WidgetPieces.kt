@@ -21,10 +21,12 @@ internal class WidgetFonts(val regular: Typeface, val medium: Typeface, val bold
 
 /** The corners of the app's own shapes, so that they stay the one place that decides them. */
 internal class WidgetShapes(
-    val control: CornerBasedShape = ControlShape,
-    val card: CornerBasedShape = CardShape,
-    val plus: CornerBasedShape = ControlShape,
-)
+    val control: CornerBasedShape,
+    val card: CornerBasedShape,
+    val plus: CornerBasedShape = PlusShape,
+) {
+    constructor(corners: Corners) : this(corners.control, corners.card)
+}
 
 /** What a widget is drawn with. All sizes that go in are in dp, or in sp for words. */
 internal class WidgetInk(

@@ -39,7 +39,7 @@ class WidgetDrawingTest {
         facts: WidgetFacts = sample,
         look: WidgetLook = WidgetLook(),
         palette: Palette = palettes[0],
-        shapes: WidgetShapes = WidgetShapes(),
+        shapes: WidgetShapes = WidgetShapes(Corners()),
     ) =
         drawWidget(
             kind, facts, look, palette, widgetFonts(c), shapes, w.toFloat(), h.toFloat(), 2f, scale, 16f,
@@ -166,7 +166,7 @@ class WidgetDrawingTest {
         assertEquals(255, android.graphics.Color.alpha(usual.color(6, 6)))
         // The corner of this phone is 16 dp, so there the same place is outside.
         assertEquals(0, draw(WidgetKind.MACROS, 176, 184, look = WidgetLook(phoneCorners = true)).image.color(6, 6))
-        val round = WidgetShapes(card = androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(12f)))
+        val round = WidgetShapes(Corners(cards = 12))
         assertEquals(0, draw(WidgetKind.MACROS, 176, 184, shapes = round).image.color(5, 5))
         val clear = draw(WidgetKind.MACROS, 176, 184, look = WidgetLook(seeThrough = true)).image
         assertEquals(SEE_THROUGH * 255, android.graphics.Color.alpha(clear.color(176, 6)).toFloat(), 1f)

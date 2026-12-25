@@ -6,6 +6,8 @@
 - Log a usual food from the home screen with one tap. The widget offers **Undo** for a minute.
 - Give each widget a theme of its own, the corners of the phone, or a see-through background, after a long press on it.
 - Let the widgets read Health Connect while MiraFit is closed. This is off until it is allowed in the settings of a widget. Without it they show the last readings and from when they are.
+- Give the main plus button its round corners from 0.6.14 back.
+- Add **Corners** to Appearance, with a slider for buttons and one for cards, from 1 to 12. The whole app changes while you slide. **Reset** goes back to 3 and 6.
 - Let the calorie goal follow what you burn: rest for the whole day, plus the activity so far, minus a deficit. The Diary shows the sum below the goal, and about where it will be by tonight. A calorie goal typed by hand still works and stays the same every day.
 - Add **Weight goal** to Goals. The target weight, the date, and the deficit follow each other, for losing, keeping, or gaining weight. A pace above 0.9 kg a week, or less than 1,200 kcal to eat, gets a warning.
 - Let fat, carbs, and fiber follow the calories. Protein stays as typed. The switch **Macros follow the calories** turns this off.

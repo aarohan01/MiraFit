@@ -275,6 +275,7 @@ private fun NewMeal(d: Diary, add: (String) -> Unit) {
 @Composable
 internal fun AppearancePage() {
     Panel { ThemeGrid() }
+    Panel { CornerSettings() }
     Panel { MotionSettings() }
 }
 
