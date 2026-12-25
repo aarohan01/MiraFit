@@ -37,8 +37,17 @@ private fun amountText(amount: Double?, nutrient: Nutrient?) =
 private val Report.countedDays: List<String>
     get() = includedDays.ifEmpty { days.keys.toList() }
 
+/** One line of the average day. A [part] belongs to the line above it. */
+internal data class AverageRow(
+    val name: String,
+    val amount: String,
+    val goal: String,
+    val change: String?,
+    val part: Boolean = false,
+)
+
 /** The average of every nutrient next to its goal and next to the period [before]. Without a finished day there is none. */
-internal fun averageRows(report: Report, before: Report?, goals: GoalDays): List<ReportLine> {
+internal fun averageRows(report: Report, before: Report?, goals: GoalDays): List<AverageRow> {
     if (report.includedDays.isEmpty()) return emptyList()
     fun days(from: Report, nutrient: Nutrient?): Map<String, Double> =
         nutrient?.let(from::completeDays) ?: from.includedDays.associateWith { from.days.getValue(it).kcal }
@@ -52,7 +61,7 @@ internal fun averageRows(report: Report, before: Report?, goals: GoalDays): List
             else average - earlier.average()
         val size = difference?.let { if (nutrient == null) whole(abs(it)) else grams(abs(it)) }
         val goal = report.includedDays.map { goals.on(LocalDate.parse(it))[nutrient] }.average()
-        ReportLine(
+        AverageRow(
             nutrient.listName,
             amountText(average, nutrient),
             "Goal " + amountText(goal, nutrient) +
@@ -119,7 +128,7 @@ internal class SourceChoice {
     var nutrient by mutableStateOf<Nutrient?>(null)
 }
 
-/** The numbers of Nutrition: the average day, whose lines open their [graph], what it came from, and the days one by one. */
+/** What stands above the graphs of Nutrition: the average day, what it came from, and the days one by one. */
 @Composable
 internal fun NutritionCards(
     report: Report,
@@ -129,26 +138,42 @@ internal fun NutritionCards(
     choice: SourceChoice,
     save: (Diary) -> Unit,
     openDay: (LocalDate) -> Unit,
-    open: Set<String>,
-    toggle: (String) -> Unit,
-    graph: @Composable (Nutrient?) -> Unit,
 ) {
-    AverageCard(report, before, goals, open, toggle, graph)
+    AverageCard(report, before, goals)
     if (report.days.isEmpty()) return
     if (report.entries.isNotEmpty()) SourcesCard(report, choice)
     if (report.start != report.end) DaysCard(report, goals, burned, save, openDay)
     else if (report.start < report.today) Panel { CountSwitch(report, report.start, save) }
 }
 
+/** A name with its [below] on the left, and an amount with its [change] on the right. */
 @Composable
-private fun AverageCard(
-    report: Report,
-    before: Report?,
-    goals: GoalDays,
-    open: Set<String>,
-    toggle: (String) -> Unit,
-    graph: @Composable (Nutrient?) -> Unit,
-) {
+private fun AverageLine(row: AverageRow) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .padding(start = if (row.part) 16.dp else 0.dp, top = 7.dp, bottom = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(row.name, fontSize = 15.sp, lineHeight = 20.sp)
+            Text(row.goal, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                row.amount,
+                fontWeight = if (row.part) FontWeight.Normal else FontWeight.SemiBold,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+            )
+            row.change?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun AverageCard(report: Report, before: Report?, goals: GoalDays) {
     val day = report.start.takeIf { it == report.end }
     // A single day is no average. It shows what was eaten, also while it is not over.
     val rows =
@@ -159,7 +184,7 @@ private fun AverageCard(
                 val n = report.entries.map { it.n }
                 (listOf(null) + listedNutrients).map { x ->
                     val known = x?.let { n.known(it) }
-                    ReportLine(
+                    AverageRow(
                         x.listName,
                         amountText(if (known == null) n.sumOf { it.kcal } else known.value, x),
                         "Goal " + amountText(goal[x], x),
@@ -187,9 +212,12 @@ private fun AverageCard(
             if (day != null) Hint(if (report.fasted.isEmpty()) "No food on this day." else "You fasted on this day.")
             return@Panel
         }
-        // A graph of one day would only repeat its numbers.
-        if (day != null) ReportLines(rows)
-        else ReportLines(rows, open, toggle) { graph((listOf(null) + listedNutrients)[it]) }
+        Column {
+            rows.forEachIndexed { i, row ->
+                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                AverageLine(row)
+            }
+        }
     }
 }
 

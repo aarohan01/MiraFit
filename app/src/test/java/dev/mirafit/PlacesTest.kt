@@ -48,6 +48,21 @@ class BackupReminderTest {
     }
 }
 
+class ReportPlaceTest {
+    @Test
+    fun theWeightOpensBesideItsPlanWhenThereIsOne() {
+        val place = ReportPlace()
+        place.period = ReportPeriod.CUSTOM
+        place.day = LocalDate.of(2026, 11, 1)
+        place.openWeight(goal = true)
+        assertEquals(2, place.section)
+        assertEquals(ReportPeriod.THREE_MONTHS, place.period)
+        assertNull(place.day)
+        place.openWeight(goal = false)
+        assertEquals(0, place.section)
+    }
+}
+
 class TypedReadingsTest {
     private val day = LocalDate.of(2026, 12, 20)
     private val access = HealthAccess(true, HealthMetric.entries.toSet())
@@ -166,7 +181,6 @@ class PlacesTest {
         ui.onNodeWithText("3 mo").assertIsSelected()
         tap("Month")
         ui.onNodeWithContentDescription("Earlier").performClick()
-        ui.reveal(ui.onNode(hasText("Sleep") and hasStateDescription("Closed"))).performClick()
         tap("Nutrition")
         tab("Diary")
         tab("Reports")
@@ -179,7 +193,6 @@ class PlacesTest {
         ui.onNodeWithText("Health").assertIsSelected()
         ui.onNodeWithText("Week").assertIsSelected()
         ui.onNodeWithText(reportLabel(ReportPeriod.WEEK)).assertExists()
-        ui.onNode(hasText("Sleep") and hasStateDescription("Open")).assertExists()
     }
 
     @Test

@@ -243,8 +243,6 @@ class WidgetHomeTest {
         ask(WidgetTap.Open(Shortcut.WEIGHT))
         waitFor("3 mo")
         ui.onNodeWithText("Health").assertIsSelected()
-        // Its line is open already.
-        waitFor("Latest in this period")
         ask(WidgetTap.Open(Shortcut.DIARY))
         waitFor("Breakfast")
         ui.onNodeWithText("Today").assertExists()

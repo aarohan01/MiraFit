@@ -198,7 +198,9 @@ class GoalsFlowTest {
     @Test
     fun progressCountsTheDaysAndLetsOneBeLeftOut() {
         tap("Reports")
-        ui.onNodeWithText("Health").assertIsSelected()
+        assertFalse(shown("Days met"))
+        tap("Goals")
+        waitFor("No weight goal yet")
         waitFor("when you ate no more than that day’s goal")
         // Yesterday can lie in the month before.
         val yesterday = today.minusDays(1)
@@ -212,7 +214,7 @@ class GoalsFlowTest {
         ui.onNodeWithContentDescription("$label, no result").assertExists()
         tap("Count this day again")
         waitFor("1,500 of 1,800 kcal")
-        ui.reveal(ui.onNode(hasText("Steps") and isSelectable())).performClick()
+        ui.reveal(ui.onNode(hasText("Steps") and hasClickAction())).performClick()
         // The calendar goes back in time with the rest of the page.
         fun noGoal(day: LocalDate) =
             "No goal for steps in " +
@@ -221,6 +223,10 @@ class GoalsFlowTest {
         ui.onNodeWithContentDescription("Earlier").performClick()
         waitFor(noGoal(today.minusDays(90)))
         assertFalse(shown(noGoal(today)))
+        tap("Open Goals")
+        waitFor("Macros follow the calories")
+        ui.onNodeWithContentDescription("Back").performClick()
+        waitFor(noGoal(today.minusDays(90)))
     }
 
     @Test
@@ -236,7 +242,11 @@ class GoalsFlowTest {
         ui.activityRule.scenario.recreate()
         waitFor("Breakfast")
         tap("Reports")
+        waitFor("Latest in this period")
+        assertFalse(shown(", the plan was "))
+        tap("Goals")
         waitFor(", the plan was ")
+        ui.onNodeWithContentDescription("Weight goal graph", substring = true).assertExists()
         waitFor(" kg in 4 weeks")
         // Neither speaks of the days before.
         ui.onNodeWithContentDescription("Earlier").performClick()

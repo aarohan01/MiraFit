@@ -308,7 +308,7 @@ class GoalPlanTest {
         assertEquals(84.0, plan.first { it.first == today }.second, 1e-6)
         assertEquals(LocalDate.parse(d.weightGoal!!.until), plan.last().first)
         assertEquals(80.0, plan.last().second, 1e-6)
-        assertEquals("0.6 kg lost, the plan was 1 kg", d.planText(today, 84.4))
+        assertEquals("0.6 kg lost since Dec 14, the plan was 1 kg", d.planText(today, 84.4))
         assertEquals("80 kg by Feb 7", d.planText(today, null))
         assertEquals("700 kcal deficit, 80 kg by Feb 7\nNo goals for steps and sleep yet", d.goalsText(today))
         val steps = seed().withPlan(today) { copy(steps = 8000.0) }

@@ -343,8 +343,7 @@ class FlowTest {
         waitFor("Undo")
         ui.onNodeWithContentDescription("Back").performClick()
         text("Reports").performClick()
-        // The first day is not over yet, so it stands there as it is so far.
-        ui.onNode(hasText("7,400") and hasText("So far today")).reveal().assertIsDisplayed()
+        ui.onNodeWithText("7,400").performScrollTo().assertIsDisplayed()
         text("Undo").assertDoesNotExist()
     }
 
@@ -381,21 +380,13 @@ class FlowTest {
         tap("Activity")
         text("Health").assertIsSelected()
         text("Week").assertIsSelected()
-        line("Calories burned").assertExists()
-        line("Weight").performClick()
+        text("Calories burned").assertExists()
         tap("Log weight")
         ui.onNode(hasSetTextAction() and hasText("Weight (kg)")).performScrollTo().performTextInput("86.7")
         tap("Save weight")
         waitFor("Undo")
         ui.onNodeWithContentDescription("Weight graph, 1 recorded days").assertExists()
         captureSearch("Reports-weight")
-        // What is being typed closes with its line.
-        tap("Log weight")
-        ui.onNode(hasSetTextAction() and hasText("Weight (kg)")).assertExists()
-        line("Weight").performClick()
-        ui.onNode(hasSetTextAction() and hasText("Weight (kg)")).assertDoesNotExist()
-        line("Weight").performClick()
-        ui.onNodeWithContentDescription("Weight graph, 1 recorded days").assertExists()
         ui.onAllNodesWithText("Sleep").onFirst().reveal().assertIsDisplayed()
     }
 
@@ -526,22 +517,16 @@ class FlowTest {
         text("3 mo").assertIsSelected()
         tap("Month")
         tap("Nutrition")
-        // The numbers come first. Each of them opens its graph, and closes it again.
+        val graph = ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days")
+        // The numbers come first, and the graphs follow them.
         fun top(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().positionInRoot.y
         Assert.assertTrue(top(ui.onNodeWithTag("Daily average")) < top(ui.onNodeWithTag("Sources")))
         Assert.assertTrue(top(ui.onNodeWithTag("Sources")) < top(ui.onNodeWithTag("Days")))
-        val graph = ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days")
-        graph.assertDoesNotExist()
-        line("Calories", "Daily average").performClick()
-        graph.assertExists()
-        Assert.assertTrue(top(line("Calories", "Daily average")) < top(graph))
-        Assert.assertTrue(top(graph) < top(line("Protein", "Daily average")))
-        line("Protein", "Daily average").performClick()
-        ui.onNodeWithContentDescription("Protein graph, 6 recorded days").assertExists()
+        Assert.assertTrue(top(ui.onNodeWithTag("Days")) < top(graph))
         captureSearch("Reports-nutrition")
         // Today is unfinished, so five of the six logged days count.
-        // The line and the cards below the graph show the same average.
-        val inGraph = !hasClickAction() and !hasAnyAncestor(hasTestTag("Sources") or hasTestTag("Days"))
+        // The cards below the graph show the same average.
+        val inGraph = !hasAnyAncestor(hasTestTag("Daily average") or hasTestTag("Sources") or hasTestTag("Days"))
         fun averages() = ui.onAllNodes(hasText("1,270 kcal") and inGraph)
         averages().onFirst().assertExists()
         // Both are on at first. Either can go off, but never both.
@@ -558,10 +543,7 @@ class FlowTest {
         averages().onFirst().assertExists()
         captureSearch("Reports-nutrition-average")
         chartButton("Calorie intake", "Actual").performClick()
-        line("Calories", "Daily average").performClick()
-        graph.assertDoesNotExist()
         tap("Health")
-        line("Weight").performClick()
         val chart = ui.onNodeWithContentDescription("Weight graph, 6 recorded days")
         chart.reveal().assertIsDisplayed()
         tap("Year")
@@ -588,10 +570,6 @@ class FlowTest {
         text("Report dates").assertDoesNotExist()
     }
 
-    /** A line of a report, which opens its graph. */
-    private fun line(name: String, card: String = "Readings") =
-        ui.onNode(hasText(name) and hasClickAction() and hasAnyAncestor(hasTestTag(card))).reveal()
-
     private fun chartButton(chart: String, name: String) =
         ui.onNode(hasText(name) and isToggleable() and hasAnyAncestor(hasTestTag("$chart switches"))).reveal()
 
@@ -614,7 +592,8 @@ class FlowTest {
         waitFor("Breakfast")
         text("Reports").performClick()
         tap("Week")
-        line("Steps").assertTextContains("8,000").assertTextContains("25% more").assertIsDisplayed()
+        ui.onAllNodesWithText("8,000").onFirst().assertIsDisplayed()
+        text("25% more than the period before").assertIsDisplayed()
         captureSearch("Reports-week-summary")
 
         tap("Month")
@@ -656,14 +635,15 @@ class FlowTest {
         tap("Week")
         text(reportLabel(ReportPeriod.WEEK)).assertIsDisplayed()
         ui.onNodeWithContentDescription("Later").assertIsNotEnabled()
-        line("Steps").performClick()
         ui.onNodeWithContentDescription("Steps graph, 7 recorded days").assertExists()
         captureSearch("Reports-week-rolling")
         chartButton("Steps", "Average").assertExists()
 
         // Steps come before calories.
-        fun top(name: String) = line(name).fetchSemanticsNode().positionInRoot.y
-        Assert.assertTrue(top("Steps") < top("Calories burned"))
+        val steps = ui.onNodeWithContentDescription("Steps graph, 7 recorded days").fetchSemanticsNode().positionInRoot.y
+        val calories = ui.onNodeWithContentDescription("Calories burned graph, 7 recorded days")
+            .fetchSemanticsNode().positionInRoot.y
+        Assert.assertTrue(steps < calories)
 
         // Right opens the earlier page, left comes back, and left stops at today.
         val pages = ui.onNodeWithTag("Report pages")
@@ -734,7 +714,6 @@ class FlowTest {
         waitFor("Breakfast")
         tap("Activity")
         text("Week").assertIsSelected()
-        line("Calories burned").performClick()
         val total = chartButton("Calories burned", "Total")
         val active = chartButton("Calories burned", "Active")
         total.reveal().assertIsOn()

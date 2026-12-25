@@ -26,6 +26,66 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 
+/** The tab Goals of Reports: the weight beside its plan, the question about a correction, and the days that met a goal. */
+@Composable
+internal fun GoalReports(
+    d: Diary,
+    now: ZonedDateTime,
+    start: LocalDate,
+    end: LocalDate,
+    period: ReportPeriod,
+    health: HealthPages,
+    place: ReportPlace,
+    change: ((Diary) -> Diary) -> Unit,
+) {
+    val today = now.toLocalDate()
+    if (d.weightGoal == null)
+        Panel {
+            Heading("Weight goal")
+            Hint("No weight goal yet. Set one in Goals, and your weight stands beside its plan here.")
+        }
+    else PlanChart(d, today, start, end, period, health, place.switches)
+    if (end == today) WeightQuestion(d, now, health, change)
+    DaysMet(d, now, end, place.kind, { place.kind = it }, health, change)
+}
+
+@Composable
+private fun PlanChart(
+    d: Diary,
+    today: LocalDate,
+    start: LocalDate,
+    end: LocalDate,
+    period: ReportPeriod,
+    health: HealthPages,
+    switches: ChartSwitches,
+) {
+    // Six more days for the first moving averages.
+    val from = start.minusDays(6)
+    val timeline = health.timeline(from, end, goalMetrics)
+    val all = remember(d, timeline.samples[HealthMetric.WEIGHT], from, end) {
+        reportHealthSeries(d, timeline, HealthMetric.WEIGHT, from, end)
+    }
+    val plan = remember(d, start, end, today) {
+        d.plannedWeights(today).filter { (day) -> day in start..end }.map { (day, kg) -> ChartValue(day, kg) }
+    }
+    val average = chartAverage(averageKind(period, start, end, weight = true), all, start, end)
+    ReportChart(
+        "Weight goal",
+        start,
+        end,
+        listOf(ChartTrack("Weight", all.filter { it.day >= start }, MaterialTheme.colorScheme.primary, average = average)),
+        { it.f() + " kg" },
+        "Log a weight in Health, or connect a scale through Health Connect.",
+        reference = if (plan.isEmpty()) null else ChartGuide("Plan", plan),
+        scaleFromZero = false,
+        monthLabels = period == ReportPeriod.YEAR || period == ReportPeriod.THREE_MONTHS,
+        // How far the plan is speaks of today, so it stands only where today is.
+        subtitle = if (end == today) d.planText(today, d.weightNow(today, health.weights(today))?.kg) else null,
+        switches = switches,
+        loading = HealthMetric.WEIGHT in timeline.pending,
+    )
+}
+
 /** How far the weight has come since the plan started, and how far the plan would be by now. */
 internal fun Diary.planText(today: LocalDate, now: Double?): String? {
     val goal = weightGoal ?: return null
@@ -36,7 +96,8 @@ internal fun Diary.planText(today: LocalDate, now: Double?): String? {
     val sign = if (goal.losing) 1 else -1
     val done = (goal.kg - now) * sign
     val word = if (goal.losing == done >= 0) "lost" else "gained"
-    return kgText(abs(done)) + " $word, the plan was " + kgText(abs(goal.kg - planned))
+    return kgText(abs(done)) + " $word since " + start.format(DateTimeFormatter.ofPattern("MMM d")) +
+        ", the plan was " + kgText(abs(goal.kg - planned))
 }
 
 /** Asks for a correction when the weight and the burned calories disagree. Nothing changes without an answer. */

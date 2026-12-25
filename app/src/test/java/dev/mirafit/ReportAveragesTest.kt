@@ -81,10 +81,6 @@ class ReportAveragesTest {
         assertNull(chartSummary(days(1.0, 2.0, 3.0, 4.0, 5.0), days(1.0, 2.0))!!.change)
         assertNull(chartSummary(days(1.0, 2.0), null)!!.change)
         assertNull(chartSummary(days(1.0), days(1.0, 2.0)))
-        // A line of the report has room for the difference alone.
-        assertEquals("10% more", chartSummary(days(100.0, 120.0), days(100.0, 100.0))!!.short())
-        assertEquals("No change", chartSummary(days(100.0, 100.0), days(100.0, 100.0))!!.short())
-        assertNull(chartSummary(days(1.0, 2.0), null)!!.short())
     }
 
     @Test

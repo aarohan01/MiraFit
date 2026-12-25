@@ -547,7 +547,7 @@ internal fun Tracker(
                     close()
                     val today = clock().toLocalDate()
                     if (tap.place == Shortcut.REPORTS || tap.place == Shortcut.WEIGHT) {
-                        if (tap.place == Shortcut.REPORTS) reports.openWeek(today, today) else reports.openWeight()
+                        if (tap.place == Shortcut.REPORTS) reports.openWeek(today, today) else reports.openWeight(d.weightGoal != null)
                         scrolls.remove("" to 2)
                         tab = 2
                     } else {
@@ -762,7 +762,7 @@ internal fun Tracker(
                                 if (page == "" && tab == 1)
                                     EdgeIcon({ open(TRASH) }, Edge.END, 4.dp) { Glyph(R.drawable.ic_trash, "Trash") }
                                 if (charts && !compact)
-                                    Box(Modifier.widthIn(max = 180.dp)) {
+                                    Box(Modifier.widthIn(max = 236.dp)) {
                                         ReportSections(reports.section) { reports.section = it }
                                     }
                             }
@@ -926,7 +926,7 @@ internal fun Tracker(
                                                 }
                                             }
                                         }
-                                        2 -> Reports(d, now, commit, change, { open(HEALTH) }, { day ->
+                                        2 -> Reports(d, now, commit, change, { open(HEALTH) }, { open(GOALS) }, { day ->
                                             selectDate(day)
                                             scrolls.remove("" to 0)
                                             tab = 0
