@@ -40,14 +40,14 @@ internal fun GoalsPage(d: Diary, change: ((Diary) -> Diary) -> Unit) {
     val macros = d.macroCalories()
     @Composable
     fun Goal(label: String, saved: Double, unit: String, large: Boolean = false, last: Boolean = false, set: Diary.(Double) -> Diary) {
-        // The box grows with large text, so four digits always fit.
+        // The box grows with large text, so four digits always fit, and leaves room for the words before it.
         val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
         SavedInput(
             label,
             saved.f(),
             ::targetText,
             num = true,
-            m = Modifier.width((if (large) 128.dp else 84.dp) * scale),
+            m = Modifier.width((if (large) 128.dp else 84.dp) * scale.coerceAtMost(1.25f)),
             look = FieldLook.COMPACT,
             textStyle =
                 TextStyle(
