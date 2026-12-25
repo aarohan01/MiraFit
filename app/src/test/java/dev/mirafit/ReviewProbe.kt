@@ -231,8 +231,8 @@ class ReviewProbe : ReviewBase() {
             tap("Edit"); snap("$prefix-unit-15-edit"); back(); back()
         }
         step("unit-apple") {
-            ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Apple.")); tap("Apple.")
-            snap("$prefix-unit-16-apple"); tap("Edit"); snap("$prefix-unit-17-apple-edit"); line("1 large apple"); snap("$prefix-unit-18-apple-size"); back()
+            ui.onNode(hasSetTextAction() and hasText("Search your kitchen")).performTextInput("apple"); waitFor("Apple."); tap("Apple.")
+            snap("$prefix-unit-16-apple"); tap("Edit"); snap("$prefix-unit-17-apple-edit"); line("1 large apple"); snap("$prefix-unit-18-apple-size"); back(); back(); icon("Clear search")
         }
         step("unit-scan") {
             icon("Add to Kitchen"); tap("Scan nutrition label"); snap("$prefix-unit-19-scan"); tap("Paste label text")
