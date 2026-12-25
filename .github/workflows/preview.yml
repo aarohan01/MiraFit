@@ -83,7 +83,9 @@ jobs:
           ( sleep 270; for i in 1 2 3; do for p in $(jps -l | grep -i GradleWorkerMain | cut -d' ' -f1); do
               jstack "$p" > "$RUNNER_TEMP/stack"; awk '/^"SDK 34 Main Thread" #17/{on=1} on&&/^$/{exit} on' "$RUNNER_TEMP/stack" | tee "$RUNNER_TEMP/main" | head -25
               grep -E "dev.mirafit|compose.ui.test|compose.runtime.Recomposer" "$RUNNER_TEMP/main" | head -40; echo ---; done; sleep 25; done ) &
-          ./gradlew --no-daemon -I "$RUNNER_TEMP/log.gradle" ${{ matrix.task }}
+          # Gradle gives up on a refused download after 3 seconds unless it is told to wait longer.
+          ./gradlew --no-daemon -Dorg.gradle.internal.repository.max.tentatives=8 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 -I "$RUNNER_TEMP/log.gradle" ${{ matrix.task }}
       - name: Check the preview signature
         if: matrix.name == 'apk'
         run: |
