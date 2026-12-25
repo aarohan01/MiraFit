@@ -39,9 +39,9 @@ class ReviewFixesTest {
             .quick(day.plusDays(1), 1, "Biscuit", 60.0, null)
         val report = Report(d, day, day.plusDays(1), today)
         assertEquals(mapOf(day.toString() to 6.3), report.completeDays(Nutrient.PROTEIN))
-        val average = report.averageText()!!
-        assertEquals((78.0 * 3 + 60) / 2, average.kcal, 1e-9)
-        assertEquals(Stated("6.3 g", "(1 of 2 days)"), average.amounts[Nutrient.PROTEIN])
+        val average = averageRows(report, null, GoalDays(d, NO_HEALTH, today.atStartOfDay(java.time.ZoneId.of("UTC"))))
+        assertEquals("147 kcal", average[0].amount)
+        assertEquals("6.3 g", average[1].amount)
         assertEquals(12.6, report.known(day.plusDays(1).toString(), Nutrient.PROTEIN)!!.amount, 1e-9)
     }
 
@@ -386,6 +386,29 @@ class ReviewScreensTest {
         waitFor("12.6 g · 127.4 g left")
         assertEquals(4, ui.onAllNodesWithText("+ 1 item unknown").fetchSemanticsNodes().size)
         ui.onNodeWithText("216 kcal · 12.6 g protein + 1 item unknown").assertExists()
+    }
+
+    @Test
+    fun aLoggedFoodOpensWithAllItsNutrients() {
+        load(seed().put(LocalDate.now().toString(), 0, Portion("egg", 2.0, "egg")))
+        val nutrients = hasTestTag("Nutrients")
+        fun open() = ui.reveal(ui.onNodeWithText("Egg.")).performClick()
+        open()
+        waitFor("156 kcal · 12.6 g protein")
+        // One below the other, with the amounts ending at the same edge.
+        val rows = listOf("Protein", "Carbs", "of which fiber", "Fat").map {
+            ui.onNode(hasText(it) and hasAnyAncestor(nutrients), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        }
+        assertEquals(rows.map { it.top }.distinct().sorted(), rows.map { it.top })
+        tap("Hide nutrients")
+        ui.onNode(nutrients).assertDoesNotExist()
+        ui.onNodeWithText("156 kcal · 12.6 g protein").assertExists()
+        // They are open again on the next visit.
+        ui.onNodeWithContentDescription("Back").performClick()
+        waitFor("Breakfast")
+        open()
+        waitFor("Hide nutrients")
+        ui.onNode(nutrients).assertExists()
     }
 
     @Test

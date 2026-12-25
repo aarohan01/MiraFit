@@ -123,7 +123,25 @@ internal data class DayGoals(
     val ledger: Ledger? = null,
     /** The goal should follow the burned calories, but none are known. */
     val waiting: Boolean = false,
-)
+) {
+    /** The goal for a [nutrient], or for the calories when it is null. */
+    operator fun get(nutrient: Nutrient?): Double =
+        when (nutrient) {
+            null -> kcal
+            Nutrient.PROTEIN -> protein
+            Nutrient.CARBS -> carbs
+            Nutrient.FAT -> fat
+            Nutrient.FIBER -> fiber
+        }
+
+    /** More protein and fiber than the goal is fine, and so are more calories to gain weight. The others are a limit. */
+    fun isLeast(nutrient: Nutrient?): Boolean =
+        if (nutrient == null) (ledger?.deficit ?: 0.0) < 0
+        else nutrient == Nutrient.PROTEIN || nutrient == Nutrient.FIBER
+
+    /** How an amount compares with its goal. It takes the colors of the Diary. */
+    fun level(amount: Double, nutrient: Nutrient?): Intake = level(amount, get(nutrient), isLeast(nutrient))
+}
 
 internal enum class GoalKind(val label: String) {
     CALORIES("Calories"),
@@ -146,6 +164,7 @@ internal class GoalDays(private val d: Diary, health: HealthTimeline, private va
     private val today = now.toLocalDate()
     private val synced = health.samples.mapValues { (_, values) -> values.associateBy { it.day } }
     private val finished = HashMap<LocalDate, Burn?>()
+    private val known = HashMap<LocalDate, DayGoals>()
     private val eaten by lazy { d.log.groupBy({ it.date }, { it.n.kcal }).mapValues { it.value.sum() } }
 
     private fun reading(day: LocalDate, metric: HealthMetric): Double? =
@@ -168,7 +187,8 @@ internal class GoalDays(private val d: Diary, health: HealthTimeline, private va
     }
 
     private fun ledger(day: LocalDate, plan: GoalPlan): Ledger? {
-        val usual = usual(day)
+        // Days to come are like the usual day of now.
+        val usual = usual(minOf(day, today))
         fun of(burn: Burn, estimate: Boolean = false, more: Double? = null): Ledger {
             val now = Ledger(
                 round(burn.rest), round(burn.active), round(plan.correction), round(plan.deficit),
@@ -194,7 +214,9 @@ internal class GoalDays(private val d: Diary, health: HealthTimeline, private va
         return of(Burn(rest, moved), more = usual?.takeIf { left >= .1 }?.let { it.active * left })
     }
 
-    fun on(day: LocalDate): DayGoals {
+    fun on(day: LocalDate): DayGoals = known.getOrPut(day) { find(day) }
+
+    private fun find(day: LocalDate): DayGoals {
         val plan = d.planFor(day)
         val ledger = if (plan.goal == null) ledger(day, plan) else null
         val kcal = plan.goal ?: ledger?.goal ?: d.goal
@@ -224,9 +246,8 @@ internal class GoalDays(private val d: Diary, health: HealthTimeline, private va
             if (!d.includedReportDay(day.toString(), today.toString())) return null
             val goals = on(day)
             if (goals.waiting) return null
-            // To gain weight, the goal is the least to eat.
-            val more = (goals.ledger?.deficit ?: 0.0) < 0
-            return DayResult(sum, goals.kcal, if (more) round(sum) >= round(goals.kcal) else round(sum) <= round(goals.kcal))
+            val met = if (goals.isLeast(null)) round(sum) >= round(goals.kcal) else round(sum) <= round(goals.kcal)
+            return DayResult(sum, goals.kcal, met)
         }
         val plan = d.planFor(day)
         val goal = (if (kind == GoalKind.STEPS) plan.steps else plan.sleep) ?: return null

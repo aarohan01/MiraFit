@@ -72,11 +72,9 @@ fun KnownAmount.proteinText(): String =
 
 /** Nutrition as it is shown, one amount for each nutrient. */
 data class NutritionText(val kcal: Double, val amounts: Map<Nutrient, Stated>) {
-    fun summary(): String {
-        fun part(x: Nutrient) = x.title + " " + amounts.getValue(x)
-        return kcalText(kcal) + "  ·  " + part(Nutrient.PROTEIN) + "\n" +
-            part(Nutrient.CARBS) + "  ·  " + part(Nutrient.FAT) + "\n" + part(Nutrient.FIBER)
-    }
+    /** One line for each, for places that can only show plain text. */
+    fun summary(): String =
+        kcalText(kcal) + listedNutrients.joinToString("") { "\n" + it.title + " " + amounts.getValue(it) }
 }
 
 fun Iterable<Nutrition>.text() =
@@ -84,23 +82,12 @@ fun Iterable<Nutrition>.text() =
 
 fun Nutrition.text() = listOf(this).text()
 
-/** Averages use only the days that state the whole amount, and say so when that is not every day. */
-fun Report.averageText(): NutritionText? =
-    average?.let { n ->
-        NutritionText(
-            n.kcal,
-            Nutrient.entries.associateWith { x ->
-                val days = completeDays(x).values
-                Stated(
-                    grams(if (days.isEmpty()) null else days.average()),
-                    if (days.size in 1 until includedDays.size) "(${days.size} of ${includedDays.size} days)" else null,
-                )
-            },
-        )
-    }
-
 /** The order of every list of nutrients. Fiber comes right after the carbs, which it is a part of. */
-private val listedNutrients = listOf(Nutrient.PROTEIN, Nutrient.CARBS, Nutrient.FIBER, Nutrient.FAT)
+internal val listedNutrients = listOf(Nutrient.PROTEIN, Nutrient.CARBS, Nutrient.FIBER, Nutrient.FAT)
+
+/** How a list names a nutrient, or the calories when it is null. */
+internal val Nutrient?.listName: String
+    get() = if (this == null) "Calories" else if (this == Nutrient.FIBER) "of which fiber" else title
 
 /** One line of a list, with the amount at the right and its note below. A [part] of the line above is set in. */
 @Composable
@@ -131,11 +118,10 @@ fun NutrientRow(name: String, amount: Stated, part: Boolean = false, highlight: 
 fun NutrientList(n: NutritionText, modifier: Modifier = Modifier, calories: Boolean = true) {
     val line = MaterialTheme.colorScheme.outlineVariant
     Column(modifier.fillMaxWidth()) {
-        if (calories) NutrientRow("Calories", Stated(kcalText(n.kcal)), highlight = true)
+        if (calories) NutrientRow(null.listName, Stated(kcalText(n.kcal)), highlight = true)
         listedNutrients.forEachIndexed { i, x ->
             if (calories || i > 0) HorizontalDivider(color = line)
-            val part = x == Nutrient.FIBER
-            NutrientRow(if (part) "of which fiber" else x.title, n.amounts.getValue(x), part)
+            NutrientRow(x.listName, n.amounts.getValue(x), part = x == Nutrient.FIBER)
         }
     }
 }
@@ -271,7 +257,7 @@ fun Measure(name: String, known: KnownAmount, target: Double, minimum: Boolean) 
 internal fun Overview(goals: DayGoals, foods: List<Nutrition>, today: Boolean) {
     val n = foods.total()
     val left = goals.kcal - n.kcal
-    val state = level(n.kcal, goals.kcal)
+    val state = goals.level(n.kcal, null)
     val tint = intakeColor(state)
     Panel {
         // Both names share a line, and so do both amounts.
@@ -307,7 +293,7 @@ internal fun Overview(goals: DayGoals, foods: List<Nutrition>, today: Boolean) {
                 )
             }
         }
-        IntakeLine(n.kcal, goals.kcal, "Calories", large = true)
+        IntakeLine(n.kcal, goals.kcal, "Calories", goals.isLeast(null), large = true)
         Liner {
             Text(
                 if (abs(left) < 0.000001) "Goal reached" else kcalText(n.kcal) + " eaten",

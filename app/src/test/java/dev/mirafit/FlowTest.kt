@@ -445,9 +445,15 @@ class FlowTest {
         text("Reports").performClick()
         tap("Nutrition")
         tap("Week")
-        tap("Exclude from averages")
-        waitFor("Include in averages")
-        text(yesterday.shown() + " · excluded").assertExists()
+        // A tap on a day opens its nutrients, and the switch leaves it out of the averages.
+        tap(yesterday.named())
+        val counts = ui.onNode(hasText("Count in averages") and isToggleable())
+        counts.reveal().assertIsOn().performClick()
+        ui.waitUntil(20000) { ui.onAllNodes(hasText("Count in averages") and isOff()).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(hasText("Not counted", substring = true)).assertExists()
+        // From there it is one tap to the day itself.
+        tap("Open in Diary")
+        text("Yesterday").assertIsDisplayed()
     }
 
     @Test
@@ -514,7 +520,7 @@ class FlowTest {
         captureSearch("Reports-nutrition")
         // Today is unfinished, so five of the six logged days count.
         fun averages() =
-            ui.onAllNodes(hasText("1,270 kcal") and !hasAnyAncestor(hasTestTag("Average per included day")))
+            ui.onAllNodes(hasText("1,270 kcal") and !hasAnyAncestor(hasTestTag("Daily average")))
         averages().onFirst().assertExists()
         // Both are on at first. Either can go off, but never both.
         chartButton("Calorie intake", "Actual").assertIsOn()
@@ -585,12 +591,12 @@ class FlowTest {
 
         tap("Month")
         tap("Nutrition")
-        val oldest = hasText(today.minusDays(9).shown(), substring = true)
+        val oldest = hasText(today.minusDays(9).named(today))
         ui.onNode(oldest).assertDoesNotExist()
-        text("By day").reveal().assertIsDisplayed()
+        text("Days").reveal().assertIsDisplayed()
         text(reportLabel(ReportPeriod.MONTH)).assertIsDisplayed()
         captureSearch("Reports-by-day")
-        tap("Show all 14 days")
+        tap("Show all 10 days")
         ui.onNode(oldest).assertExists()
         tap("Show fewer days")
         ui.onNode(oldest).assertDoesNotExist()

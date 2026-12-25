@@ -483,7 +483,5 @@ class Report(
             known(date, nutrient)?.takeIf { it.complete }?.let { date to it.amount }
         }.toMap()
 
-    fun inCategory(c: Int) = entries.filter { it.category == c }.map { it.n }
-
-    fun byCategory(c: Int) = inCategory(c).total()
+    fun byCategory(c: Int) = entries.filter { it.category == c }.map { it.n }.total()
 }

@@ -132,7 +132,7 @@ internal fun DiaryPages(
     today: LocalDate,
     slide: Boolean,
     select: (day: LocalDate, slide: Boolean) -> Unit,
-    goal: @Composable (day: LocalDate) -> Double,
+    goal: @Composable (day: LocalDate) -> DayGoals,
     page: @Composable (day: LocalDate, settled: Boolean) -> Unit,
 ) {
     val days = remember { DiaryDays(date, today) }
@@ -196,7 +196,7 @@ private fun Week(
     today: LocalDate,
     days: DiaryDays,
     animated: Boolean,
-    goal: @Composable (day: LocalDate) -> Double,
+    goal: @Composable (day: LocalDate) -> DayGoals,
     select: (day: LocalDate, slide: Boolean) -> Unit,
 ) {
     val last = dayPage(today)
@@ -336,8 +336,8 @@ private fun Week(
                 )
                 Text(day.dayOfMonth.toString(), fontWeight = FontWeight.Bold, color = dayColor)
                 val v = eaten[day.toString()] ?: 0.0
-                val most = goal(day)
-                val progress = intakeColor(level(v, most), bar = true)
+                val goals = goal(day)
+                val progress = intakeColor(goals.level(v, null), bar = true)
                 Box(
                     Modifier.padding(top = 4.dp)
                         .width(22.dp)
@@ -348,7 +348,7 @@ private fun Week(
                     if (v > 0)
                         Box(
                             Modifier.fillMaxHeight()
-                                .fillMaxWidth((v / most).coerceIn(.04, 1.0).toFloat())
+                                .fillMaxWidth((v / goals.kcal).coerceIn(.04, 1.0).toFloat())
                                 .background(progress)
                         )
                 }

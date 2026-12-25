@@ -12,6 +12,9 @@
 8. In New ingredient, fill in 100 g. Tap **Add another unit**, type only calories for 1 cup, and tap **Add 1 cup**. Go on with a count and with **your own** on the unit wheel. Pull the sheet down with something typed and open it again. What was typed should still be there. Tap 1 cup in the list, change it, then remove it and use Undo.
 9. Open a saved ingredient and do the same under Units. Change a unit that a meal and a recipe use. The meal should keep its calories, and the recipe should have new ones.
 10. Move, copy, and add a food. No date after today should be offered. If a food is on a later day, today should start with a line about it. Its page should move and delete it.
+11. Open **Reports → Nutrition → Week**. Every graph should have a goal line, and the bars should have the colors those days have in the Diary. Compare **Daily average** with the days by hand, leaving out today.
+12. Below it, switch between **Meals** and **Foods** and pick Protein. The shares should add up to about 100%. A tap should open the nutrients.
+13. Under **Days**, open yesterday, switch **Count in averages** off, and check that the average changes. **Open in Diary** should show that day. Repeat in Day, Month, 3 mo, and Year.
 
 ## 0.6.15 Units, editing, one look, and kept places
 
@@ -78,7 +81,7 @@
 4. Compare one Week average with the daily values by hand, leaving out today. Exclude a food day and confirm the calorie average changes.
 5. Compare the change shown under an average with the same days one period earlier. A chart with few earlier readings shows no change.
 6. Scroll down in Trends and Nutrition. The period and dates should stay at the top, and the arrows and swipes should still work there.
-7. In Nutrition → Month, By day should list 7 days, with a button for the rest.
+7. In Nutrition → Month, Days should list 7 days, with a button for the rest.
 
 ## 0.6.13 Adding ingredients to a recipe
 
@@ -165,7 +168,7 @@
 1. Toggle Off, Grid, and Row in **Settings → Diary and Reports**. Check the four values, compact layout, large-text fallback, and activity details in a light and a dark theme.
 2. Compare a day with active and total calories in Health Connect. Check the burn split and the remaining time on today. Pick a past day and verify there is no remaining-day segment. Compare the displayed source, ensure missing readings are clear, and confirm the totals against the data the Galaxy receives.
 3. Toggle **Show week strip** off and relaunch. Open the date picker with the calendar button. Swipe left and right over nutrition and meals to move one day. Vertical scrolling and removing an entry with its trash button should still work.
-4. In **Reports → Nutrition**, check automatically included past logged days, an unlogged day and today's log. Exclude and re-include a partial day under **By day**. The totals and meal entries should remain visible, while averages update.
+4. In **Reports → Nutrition**, check automatically included past logged days, an unlogged day and today's log. Take a partial day out of the averages under **Days** and put it back. The day should remain visible, while averages update.
 
 ## 0.6.6 data safety
 
