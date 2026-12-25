@@ -205,6 +205,9 @@ fun <T> Set<T>.toggle(x: T) = if (x in this) this - x else this + x
 /** The page behind the heart in the Diary, with the connection and the readings typed by hand. */
 private const val HEALTH = "Health"
 
+/** The page with the versions of MiraFit and MiraFit Debug on this phone. */
+private const val VERSION = "Version"
+
 private data class DiaryUndo(
     val before: Diary,
     val tab: Int,
@@ -782,6 +785,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                     HealthConnection(d.health, healthSetup, diaryHealth)
                                     ManualReadings(d, date, now.toLocalDate(), commit)
                                 }
+                                VERSION -> Versions()
                                 else ->
                                     when (tab) {
                                         0 -> DiaryPages(d, date, now.toLocalDate(), diarySlides, ::selectDate) { day, settled ->
@@ -838,7 +842,9 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                                 save(it.catalogUpdate(), undoMessage = "Backup restored", keepCopy = true)
                                             },
                                             toBackup = toBackup,
-                                        ) { open(HEALTH) }
+                                            openHealth = { open(HEALTH) },
+                                            openVersion = { open(VERSION) },
+                                        )
                                     }
                             }
                             Spacer(Modifier.height(24.dp))

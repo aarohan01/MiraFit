@@ -59,6 +59,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 - Long food names/quantity labels use a second control row when space is limited. Long meal names, dates and quick-add controls adapt to the available width.
 - **Review selected foods** appears when you have selected items during a search. Tap it to clear the query and see your existing selections without losing them.
 - Everything in **Settings** saves by itself. Daily targets and meal names save while you type. A target must be a number above 0, and two meals can't have the same name. If something can't be saved, the earlier value comes back when you leave the field.
+- **Settings → Version** shows which MiraFit and which MiraFit Debug are on this phone. Previews count from 1 again with every new version, as in "0.6.15 · Preview 1".
 - **Settings → Appearance → App motion**: Subtle (short screen entrance, tap feedback and progress animation), Reduced (short fade only), or Off (no added app motion). The preference stays on the device. Platform sheets/dialogs and ripples may continue to follow Android's system animation settings.
 - See the [UI review](UI-REVIEW.md) for the UI audit and further roadmap items.
 

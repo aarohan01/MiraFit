@@ -1,5 +1,11 @@
 # MiraFit verification
 
+## Next version: the version page
+
+1. Open **Settings → Version** in MiraFit Debug. This app should come first with its version and preview number, then MiraFit with the version Android shows under App info.
+2. Uninstall neither app for this. On a phone or emulator without the other app, its line should say **Not installed**.
+3. Back should return to the end of Settings, where the card shows the same version.
+
 ## 0.6.15 Units, editing, one look, and kept places
 
 1. Look at buttons, fields, chips, food pictures, cards, dialogs, menus, and the bottom sheets in a dark and a light theme. Buttons and boxes should have barely rounded corners and cards slightly more.

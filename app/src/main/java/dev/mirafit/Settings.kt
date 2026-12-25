@@ -78,6 +78,25 @@ private fun SavedInput(
     }
 }
 
+/** A card that opens a page of its own. */
+@Composable
+private fun PagePanel(title: String, note: String, open: () -> Unit) {
+    Panel(Modifier.clip(CardShape).clickable(role = Role.Button, onClick = open)) {
+        Liner {
+            Column(Modifier.weight(1f)) {
+                Heading(title)
+                Hint(note)
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                null,
+                Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Settings(
@@ -87,6 +106,7 @@ fun Settings(
     replaceDiary: (Diary) -> Unit,
     toBackup: Boolean = false,
     openHealth: () -> Unit,
+    openVersion: () -> Unit,
 ) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -130,20 +150,7 @@ fun Settings(
         }
         Hint(d.reportDateStyle.explanation)
     }
-    Panel(Modifier.clip(CardShape).clickable(role = Role.Button, onClick = openHealth)) {
-        Liner {
-            Column(Modifier.weight(1f)) {
-                Heading("Health")
-                Hint("Health Connect, and readings you type yourself")
-            }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                null,
-                Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    PagePanel("Health", "Health Connect, and readings you type yourself", openHealth)
     Panel {
         Heading("Daily targets")
         @Composable
@@ -331,6 +338,7 @@ fun Settings(
     }
     AutoPanel(pass)
     HealthTransfer(d, pass, save)
+    PagePanel("Version", remember { installedVersion(c, c.packageName).orEmpty() }, openVersion)
     preview?.let { v ->
         AlertDialog(
             onDismissRequest = { preview = null },
