@@ -41,7 +41,7 @@ After a few days of meals, the Diary shows a line when they could be lost with t
 
 When MiraFit opens without full access or without imported data, it offers **Connect and import**. One press asks for steps, weight, active and total calories, sleep, workouts, and older history, then imports and saves everything it can read up to yesterday. Keep MiraFit open while it works. The import adds missing days and fields while keeping already saved values, and **Undo** on the last screen removes only what it added. Today's readings stay live in the Diary.
 
-**Not now** keeps the offer away. A short line in the Diary Activity panel starts the same steps later, and so does the button on the Health Connect page, which you reach from the heart or **Settings → Health Connect**. If Android stops asking after two refusals, that button opens the Health Connect settings for MiraFit instead. It reads supported metrics shared to Health Connect, including workout calories when a matching energy reading is available.
+**Not now** keeps the offer away. A short line in the Diary Activity panel starts the same steps later, and so does the button on the Health Connect page, which you reach from the heart or **Settings → Health Connect**. If Android stops asking after two refusals, that button opens Health Connect instead, where **App permissions** leads to MiraFit. It reads supported metrics shared to Health Connect, including workout calories when a matching energy reading is available.
 
 ## 0.6.5 — Diary health and Reports
 
@@ -55,7 +55,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 - Add ingredient stays above the recipe total. It moves to the top during search. Tap plus to add a food and the tick to take it out, as in the Diary. Before you type, it lists foods you use often. Done or Back restores the draft with your changes.
 - The portion editor places the amount and unit on side-by-side wheels. Swipe either wheel or tap the selected amount to type an exact quantity.
 - Use USDA foods directly in the Diary and recipes. Choose Save to kitchen when you want one listed under Foods.
-- The Health Connect page checks connection and access and links to Manage permissions.
+- The Health Connect page checks connection and access. **Manage permissions** opens Health Connect, where **App permissions** leads to MiraFit. When sleep from last night is missing there, the page names the newest night and the app it is from.
 
 ## 0.6.3 — flatter screens and keyboard space
 

@@ -40,6 +40,7 @@
 10. On a day without food, tap each meal. It should open and close, and offer yesterday's meal only if there was one. Tap **Record fast**, then **Undo**, then **Record fast** again. The calendar in Reports should count the day as met once it is over. Log a food on that day. The fast should be gone.
 11. Look at Activity as **Grid** and as **Row**, with goals for steps and sleep. The goals should be easy to tell from the readings.
 12. Repeat steps 1, 3, 7, 10, and 11 with large text and in a light theme.
+13. Open Settings → Health Connect and press **Manage permissions**. Health Connect should open. On a day without sleep from last night, the page should name the newest night and its app. Compare it with Data and access → Sleep in Health Connect.
 
 ## Home screen widgets
 

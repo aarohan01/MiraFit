@@ -307,6 +307,20 @@ internal fun HealthMetric.display(value: Double): String =
     } else if (this == HealthMetric.WEIGHT) value.f() + unit
     else whole(value) + unit
 
+/**
+ * Says that Health Connect has no sleep from last night, although it could be read. A blank reading alone
+ * doesn't tell whether MiraFit or the app of the watch is behind.
+ */
+internal fun HealthTimeline.lateSleep(today: LocalDate): String? {
+    val nights = samples[HealthMetric.SLEEP] ?: return null
+    if (HealthMetric.SLEEP in failed || HealthMetric.SLEEP in pending) return null
+    val newest = nights.maxByOrNull { it.day }
+        ?: return "Health Connect has no sleep from the last $SYNCED_DAYS days. Check in Zepp that it shares sleep."
+    if (newest.day >= today) return null
+    return "Health Connect has no sleep from last night yet. The newest is ${newest.day.named(today)}, " +
+        "from ${newest.source}. Sync the watch with its own app, then press Sync now."
+}
+
 private const val SYNCED_DAYS = 30L
 
 private val syncedMetrics = HealthMetric.entries.toSet() - HealthMetric.WORKOUT
@@ -351,6 +365,7 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
                 "Could not read " + recent.failed.joinToString { it.title.lowercase() } +
                     ". Check the permissions, then sync again."
             )
+        if (history[today.toString()]?.sleepMinutes == null) recent.lateSleep(today)?.let { Hint(it) }
         if (access.available) {
             val syncText = if (syncing) "Syncing…" else "Sync now"
             if (need == HealthNeed.NONE) {

@@ -24,6 +24,8 @@
 - Say why Google refuses access for backups or Google Sheets: an app that isn't registered, no connection, a service that is off, or full storage. **Try again** on Backup asks Google once more when its permission has run out, which used to need backups to be turned off and on.
 - Ask for the passphrase only when a file needs one, and let an eye show what is typed. To restore, the file is chosen first, and a wrong passphrase can be tried again without choosing it once more.
 - Say on **Backup** whether the diary is safe, since when, and where the copies are. Automatic backups can move to another place without being turned off, and **Undo the last restore** goes back to the diary from before.
+- Open Health Connect again from **Manage permissions**. Newer Android versions stopped letting apps open the page that MiraFit used.
+- Say on the Health Connect page when Health Connect has no sleep from last night, and from which day and app the newest is. An import that finds nothing new says that it goes up to yesterday.
 - Move the file with health readings to the Health page, and requests from Mira to a page of their own.
 - Open Backup straight from the line in the Diary, with Back returning there.
 - Add **Version** at the end of Settings. It opens a page with the versions of MiraFit and MiraFit Debug on this phone, such as "0.6.15 · Preview 1". Previews are now counted for each version, starting at 1.
