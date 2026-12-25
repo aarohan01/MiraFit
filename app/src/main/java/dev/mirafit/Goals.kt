@@ -16,7 +16,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 
 /** A typed goal the way it is saved, or null when it can't be one. */
 internal fun targetText(typed: String): String? = typed.toDoubleOrNull()?.f()?.takeIf { it.toDouble().positive() }
@@ -24,15 +23,13 @@ internal fun targetText(typed: String): String? = typed.toDoubleOrNull()?.f()?.t
 /** The calories in the goals for protein, carbs and fat, in that order. */
 internal fun Diary.macroCalories(): List<Double> = listOf(protein * 4, carbTarget * 4, fatTarget * 9)
 
-/** Says whether the goals for protein, carbs and fat fit the calorie goal. */
+/** Says whether the goals for protein, carbs and fat fit the calorie goal. Less than 2% apart is close enough. */
 internal fun Diary.macroText(): String {
     val sum = macroCalories().sum()
-    val over = sum.roundToLong() - goal.roundToLong()
+    val over = sum - goal
     return "Protein, carbs and fat add up to " + kcalText(sum) +
-        when {
-            over == 0L -> "."
-            else -> ", " + whole(abs(over).toDouble()) + (if (over > 0) " over" else " under") + " your calorie goal."
-        }
+        if (abs(over) <= goal * .02) "."
+        else ", " + whole(abs(over)) + (if (over > 0) " over" else " under") + " your calorie goal."
 }
 
 /** The page behind Goals in Settings. */
@@ -91,7 +88,7 @@ internal fun GoalsPage(d: Diary, change: ((Diary) -> Diary) -> Unit) {
                 Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f)) {
                     Text(name, fontSize = 16.sp, lineHeight = 21.sp)
-                    if (shade != null) Hint("${(macros[shade] / d.goal * 100).roundToInt()}% of calories")
+                    if (shade != null) Hint("${(macros[shade] / macros.sum() * 100).roundToInt()}% of calories")
                 }
                 field()
             }

@@ -89,6 +89,7 @@ class SettingsTextTest {
         val d = seed().copy(goal = 1800.0, protein = 140.0, carbohydrateGoal = 175.0, fatGoal = 60.0)
         assertEquals(listOf(560.0, 700.0, 540.0), d.macroCalories())
         assertEquals("Protein, carbs and fat add up to 1,800 kcal.", d.macroText())
+        assertEquals("Protein, carbs and fat add up to 1,800 kcal.", d.copy(goal = 1820.0).macroText())
         assertTrue(d.copy(goal = 1500.0).macroText().endsWith("1,800 kcal, 300 over your calorie goal."))
         assertTrue(d.copy(goal = 2000.0).macroText().endsWith("1,800 kcal, 200 under your calorie goal."))
     }
