@@ -229,7 +229,7 @@ class ReviewProbe : ReviewBase() {
             tap("Edit"); snap("$prefix-unit-15-edit"); back(); back()
         }
         step("unit-egg") {
-            tap("Egg."); snap("$prefix-unit-16-egg"); tap("Edit"); snap("$prefix-unit-17-egg-edit"); line("100 g"); snap("$prefix-unit-18-egg-weight"); back()
+            ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Egg.")); tap("Egg."); snap("$prefix-unit-16-egg"); tap("Edit"); snap("$prefix-unit-17-egg-edit"); line("100 g"); snap("$prefix-unit-18-egg-weight"); back()
         }
         step("unit-scan") {
             icon("Add to Kitchen"); tap("Scan nutrition label"); snap("$prefix-unit-19-scan"); tap("Paste label text")
