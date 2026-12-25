@@ -353,16 +353,30 @@ class ReviewProbe : ReviewBase() {
             val ago = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(day), today)
             if (ago % 2 == 1L && ago % 7 != 3L) r.copy(kg = null) else r.copy(kg = Math.round((first + ago * a + (ago * 7 % 5 - 2) * .11) * 100) / 100.0, weightSource = "VeSync")
         })
-        fun top(d: Diary, name: String) { load(d, theme); tab("Reports"); tap("Month"); tap("Goals"); snap("$prefix-moving-way-$name") }
+        fun top(d: Diary, name: String) { tab("Diary"); load(d, theme); tab("Reports"); tap("Month"); tap("Goals"); snap("$prefix-moving-way-$name") }
+        val behind = weighed(base, 77.9, .045)
         step("way-behind") {
-            top(weighed(base, 77.6, .052), "behind"); targets("Way")
+            top(behind, "behind"); targets("Way")
             ui.onNodeWithContentDescription("Weight progress graph", substring = true).performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .8f, centerY)) }
             ui.waitForIdle(); snap("$prefix-moving-way-later")
         }
         step("way-ahead") { top(weighed(base, 76.2, .09), "ahead") }
         step("way-changed") {
-            val d = weighed(base, 77.6, .052)
-            top(d.withDeficit(today.minusDays(12), 78.2, 550.0).withTarget(today.minusDays(12), 78.2, 74.0).withUntil(today.minusDays(12), 78.2, today.plusDays(56)), "changed")
+            top(behind.withDeficit(today.minusDays(12), 78.2, 550.0).withTarget(today.minusDays(12), 78.2, 74.0).withUntil(today.minusDays(12), 78.2, today.plusDays(56)), "changed")
+        }
+        // Without the question about the watch, the plan is looked at.
+        val answered = behind.copy(weightAnswer = today.toString())
+        step("way-ask") {
+            tab("Diary"); load(answered, theme); waitFor("behind your plan", true); snap("$prefix-moving-way-diary")
+            tap("Look"); snap("$prefix-moving-way-ask")
+            top(weighed(base, 76.0, .1).copy(weightAnswer = today.toString()), "ask-ahead")
+            top(weighed(base, 78.8, .02).copy(weightAnswer = today.toString()), "ask-hard")
+        }
+        step("way-self") {
+            tab("Diary"); load(answered.copy(planSelf = true), theme); waitFor("Your deficit is now", true); snap("$prefix-moving-way-self-diary")
+            tap("Look"); snap("$prefix-moving-way-self")
+            tab("Settings"); tap("Goals"); ui.reveal(ui.onNodeWithTag("Plan")).performClick(); ui.waitForIdle()
+            ui.reveal(ui.onNodeWithText("Use a fixed calorie goal")); ui.waitForIdle(); snap("$prefix-moving-way-setting"); targets("Setting")
         }
     }
 
