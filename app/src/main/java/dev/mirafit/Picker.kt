@@ -119,6 +119,9 @@ fun ReplaceFood(d: Diary, category: Int, current: Food, choose: (Food) -> Unit) 
     }
 }
 
+/** What Add food shows first. */
+enum class AddStart { FOODS, SEARCH, SCAN, QUICK }
+
 /** Logs foods for a day and a meal. It can open with one food already selected, as from its page in Kitchen. */
 @Composable
 fun AddSheet(
@@ -126,24 +129,26 @@ fun AddSheet(
     date: LocalDate,
     today: LocalDate,
     initial: Int,
-    quickStart: Boolean,
+    first: AddStart,
     start: Food?,
     close: () -> Unit,
     persist: (Food, () -> Unit) -> Unit,
     repeated: (Diary, LocalDate) -> Unit,
+    guard: LeaveGuard = remember { LeaveGuard() },
+    ingredientGuard: LeaveGuard = remember { LeaveGuard() },
     done: (Diary, LocalDate) -> Unit,
 ) {
     var category by remember { mutableIntStateOf(initial) }
     var day by remember { mutableStateOf(minOf(date, today)) }
     var calendar by remember { mutableStateOf(false) }
     if (calendar) DayCalendar(day, today, { calendar = false }) { day = it }
-    var quick by remember { mutableStateOf(quickStart) }
+    var quick by remember { mutableStateOf(first == AddStart.QUICK) }
     var label by remember { mutableStateOf("") }
     var calories by remember { mutableStateOf("") }
     var protein by remember { mutableStateOf("") }
     var find by remember { mutableStateOf("") }
     var kind by remember { mutableIntStateOf(0) }
-    var nested by remember { mutableIntStateOf(0) }
+    var nested by remember { mutableIntStateOf(if (first == AddStart.SCAN) 2 else 0) }
     val opened = remember { start?.let { mapOf(it.key to original.suggestedPortion(it, initial)) }.orEmpty() }
     val selected = remember { mutableStateMapOf<String, Portion>().apply { putAll(opened) } }
     val extras = remember {
@@ -152,6 +157,9 @@ fun AddSheet(
         }
     }
     var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
+    // Only the first time, not after every page that lies over the search.
+    var searchFirst by remember { mutableStateOf(first == AddStart.SEARCH) }
+    LaunchedEffect(nested, editing) { if (nested != 0 || editing != null) searchFirst = false }
     val notice = remember { RemovalNotice() }
     notice.Watch()
     fun remove(f: Food) {
@@ -176,7 +184,6 @@ fun AddSheet(
         selected[f.key] = p
     }
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val guard = remember { LeaveGuard() }
     guard.Watch(
         selected.toMap() != opened || listOf(label, calories, protein).any { it.isNotBlank() }
     )
@@ -185,7 +192,6 @@ fun AddSheet(
             "What you typed in Quick add has not been logged."
         else "The selected foods have not been logged."
     )
-    val ingredientGuard = remember { LeaveGuard() }
     ingredientGuard.Question("The new ingredient has not been saved.")
     Sheet(
         if (editing != null) "Set quantity"
@@ -293,6 +299,7 @@ fun AddSheet(
                         { find = it },
                         Modifier.fillMaxWidth(),
                         "Search foods and recipes",
+                        focus = searchFirst,
                         scan = { nested = 2 },
                     )
                 }

@@ -24,6 +24,15 @@ The active tab has a solid icon and a short line under its label. Both use your 
 - If a reading is blank, tap the heart. **Sync now** reads the last 30 days again, and **Manual entries** takes weight, steps, calories, and sleep for the day you were looking at. Change its date for another day. Sleep belongs to the day you woke up. What you type for a day takes the place of the synced reading, in the Diary and in Reports. Empty a field and save to go back to the synced one.
 - Reports automatically include past days with logged meals in averages. To leave out a partial day, open **Reports → Nutrition**, tap the day under **Days**, and switch **Count in averages** off. The day stays visible in the graphs and in the list.
 
+## Widgets
+
+Press and hold an empty place on the home screen, choose **Widgets**, and look for MiraFit. There are eight: **Today** with the calories left, macros, steps, and sleep, **Usual foods** to log with one tap, **Add food**, **Meals**, **Macros**, **Steps and sleep**, **Last 7 days**, and **Weight**. Press and hold a widget to change its size. It shows as much as fits.
+
+- The plus on **Usual foods** logs the amount you usually take, for today and the meal of the hour. **Undo** takes its place for a minute.
+- **Add food** opens the search, the label scanner, or Quick add. A meal on **Meals** opens Add food for that meal. Everywhere else a tap opens the page the numbers come from.
+- Widgets take their theme and corners from **Settings → Appearance** and change together with it. Press and hold a widget and open its settings to give it a theme of its own, the corners of your phone, or a see-through background.
+- Android lets a closed app read Health Connect only if you allow it. Open the settings of a widget and tap **Readings while MiraFit is closed**. It counts for all widgets, which then read about every half hour. Without it they show what MiraFit read when it was last open, and from when that is.
+
 ## Backup reminder
 
 After a few days of meals, the Diary shows a line when they could be lost with the phone: when nothing was ever backed up, when the last automatic backup failed, or when a week of meals is missing from the last copy. **Back up** opens the Backup page of Settings. The cross hides the line for a week. Readings that you type under Manual entries are not part of a meal backup. Use **Save readings to a file** on the Health page for those.
@@ -53,7 +62,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 - Add food, quantity, theme selection and manual readings are full-height pages, not rounded floating panels. The close action is on the right of a top-level page; the Back arrow is on the left in a child page. Android Back returns to the parent page and retains your food selections.
 - Kitchen search stays visible while you scroll. The navigation bar, Kitchen heading and browse tabs hide when the keyboard opens, giving results more space. They return after the keyboard closes.
 - Browse filters use flat text tabs with a green underline on the selected tab in Daylight (your accent in other themes). They wrap at large text sizes instead of cutting off. Search fields have clear separation from filters.
-- Main cards, input fields and action buttons use small corner radii. Existing themes and intake colors are unchanged.
+- Main cards, input fields and action buttons use small corner radii, which you can change under Appearance. Existing themes and intake colors are unchanged.
 
 ## 0.6.2 — responsive controls and motion
 
@@ -72,6 +81,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 - A new goal counts from the day you set it. Earlier days keep theirs.
 - **Settings → Meals**: tap a name to change it, and switch a meal off to take it out of the Diary. One meal always stays on.
 - **Settings → Appearance** shows all dark and light themes at once. Tap one to use it. With **Follow phone** on, one of each is marked, and MiraFit changes between them with the phone.
+- **Settings → Appearance → Corners** has a slider for buttons, fields, and pictures, and one for cards and sheets. The app changes while you slide. **Reset** goes back to 3 and 6. The main plus button keeps its own shape. The choice stays on the device.
 - **Settings → Backup** asks for your passphrase only when a file needs it. To restore, choose the file first and then enter its passphrase. You see what is in it before anything is replaced, and **Undo the last restore** brings your earlier diary back. **Where** moves automatic backups to another place without turning them off. Google Drive needs a one-time setup, described under Google setup in the [integrations guide](INTEGRATIONS.md).
 - **Settings → Appearance → Motion**: Subtle (short screen entrance, tap feedback and progress animation), Reduced (short fade only), or Off (no added app motion). The preference stays on the device. Platform sheets/dialogs and ripples may continue to follow Android's system animation settings.
 - See the [UI review](UI-REVIEW.md) for the UI audit and further roadmap items.

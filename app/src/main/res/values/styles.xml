@@ -1,0 +1,7 @@
+<resources>
+    <!-- The settings of a widget show it on the wallpaper of the home screen. -->
+    <style name="OverWallpaper" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

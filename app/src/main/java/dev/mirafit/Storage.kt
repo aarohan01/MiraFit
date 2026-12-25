@@ -5,6 +5,13 @@ import androidx.room.*
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 @Entity data class Snapshot(@PrimaryKey val key: Int = 1, val json: String)
 
@@ -60,6 +67,51 @@ abstract class LocalDb : RoomDatabase() {
                             .also { db = it }
                 }
     }
+}
+
+/**
+ * The saved diary, for the open app and for the widgets beside it. The app keeps the diary in memory, so a change by a
+ * widget raises [elsewhere], and the app reads it again before it saves anything itself.
+ */
+internal object DiaryStore {
+    private val lock = Mutex()
+    private val changes = MutableStateFlow(0)
+
+    /** Counts the changes that the open app did not make. */
+    val elsewhere: StateFlow<Int> = changes.asStateFlow()
+
+    /** The diary as it was saved, or null before the first change to it. */
+    suspend fun json(c: Context): String? = withContext(Dispatchers.IO) { LocalDb.open(c).snapshots().get()?.json }
+
+    /** The diary for a widget, which never sees one that can't be read. */
+    suspend fun read(c: Context): Diary {
+        val json = json(c)
+        return withContext(Dispatchers.Default) { (json?.let(::decode) ?: seed()).catalogUpdate() }
+    }
+
+    /** Saves [next] for the open app, unless something else changed the diary since [seen]. */
+    suspend fun save(c: Context, next: Diary, seen: Int) =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                check(seen == changes.value) { "The diary was changed from a widget. Please try again." }
+                LocalDb.open(c).snapshots().save(Snapshot(json = encode(next.validate())))
+            }
+        }
+
+    /** Changes the saved diary beside the app, and returns it as it is then. */
+    suspend fun change(c: Context, change: (Diary) -> Diary): Diary =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                val before = read(c)
+                val next = change(before)
+                if (next != before) {
+                    LocalDb.open(c).snapshots().save(Snapshot(json = encode(next.validate())))
+                    changes.value++
+                    runCatching { scheduleBackup(c) }
+                }
+                next
+            }
+        }
 }
 
 /** Renames a finished file over an older one in one step. Unlike File.renameTo, this also works on Windows. */

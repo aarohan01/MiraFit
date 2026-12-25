@@ -13,6 +13,15 @@ fun Food.standard(): Portion {
     }
 }
 
+/** The hours at which the next meal of the day begins. */
+internal val mealHours = listOf(10, 12, 16, 18, 22)
+
+/** The meal that goes with an [hour] of the day, or the first one in sight when that is hidden. */
+internal fun Diary.mealAt(hour: Int): Int {
+    val suggested = mealHours.count { hour >= it }
+    return suggested.takeIf { it in categories.indices && it !in hidden } ?: categories.indices.first { it !in hidden }
+}
+
 fun Diary.addMeal(day: LocalDate, category: Int, parts: List<Portion>): Diary {
     require(parts.isNotEmpty() && category in categories.indices)
     val items =

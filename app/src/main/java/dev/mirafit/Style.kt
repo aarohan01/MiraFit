@@ -16,12 +16,20 @@ import kotlin.math.*
 
 val preferences = listOf("Light", "Dark", "Follow phone")
 
-/** Buttons, fields, chips, and pictures use 3 dp corners. Cards and dialogs use 6 dp. */
-val ControlShape = RoundedCornerShape(3.dp)
-val CardShape = RoundedCornerShape(6.dp)
+/** Buttons, fields, chips, and pictures: 3 dp, or what Settings says. */
+val ControlShape
+    get() = corners.control
+
+/** Cards and dialogs: 6 dp, or what Settings says. */
+val CardShape
+    get() = corners.card
 
 /** A card that rises from the bottom of the screen. */
-val BottomSheetShape = CardShape.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))
+val BottomSheetShape
+    get() = corners.sheet
+
+/** The main plus button stays this round, whatever Settings says. */
+val PlusShape = RoundedCornerShape(12.dp)
 
 /** Progress lines and underlines, with the same corners as the bars in Reports. */
 val BarShape = RoundedCornerShape(2.dp)
@@ -176,6 +184,10 @@ fun intakeShade(state: Intake, dark: Boolean, bar: Boolean): Color {
     }
 }
 
+/** What is still empty of a bar in this [color]. */
+internal fun intakeTrack(color: Color, onSurface: Color): Color =
+    if (color == Color(0xFFEB6000)) Color(0xFFF4F4F4) else onSurface.copy(alpha = .105f)
+
 @Composable
 fun IntakeLine(
     value: Double?,
@@ -188,9 +200,7 @@ fun IntakeLine(
     val fill = smoothProgress(fraction)
     val state = level(value ?: 0.0, goal, minimum)
     val color = intakeColor(state, bar = true)
-    val track =
-        if (color == Color(0xFFEB6000)) Color(0xFFF4F4F4)
-        else MaterialTheme.colorScheme.onSurface.copy(alpha = .105f)
+    val track = intakeTrack(color, MaterialTheme.colorScheme.onSurface)
     val description =
         when {
             value == null -> "Unknown"
