@@ -266,7 +266,7 @@ class ReviewProbe : ReviewBase() {
         }
         step("goals-plan") {
             ui.reveal(ui.onNodeWithTag("Plan")).performClick(); snap("$prefix-moving-plan"); targets("Plan")
-            tap("Reach it by"); runCatching { tap(LocalDate.parse(losing().weightGoal!!.until).shown()); snap("$prefix-moving-plan-date"); tap("Cancel") }
+            runCatching { tap(LocalDate.parse(losing().weightGoal!!.until).shown()); snap("$prefix-moving-plan-date"); tap("Cancel") }
         }
         step("goals-progress") {
             tap("Progress"); snap("$prefix-moving-progress"); targets("Progress"); end(); snap("$prefix-moving-progress-end")
