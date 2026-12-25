@@ -386,6 +386,13 @@ class ReviewScreensTest {
         waitFor("12.6 g · 127.4 g left")
         assertEquals(4, ui.onAllNodesWithText("+ 1 item unknown").fetchSemanticsNodes().size)
         ui.onNodeWithText("216 kcal · 12.6 g protein + 1 item unknown").assertExists()
+        // The card at the top keeps two nutrients side by side. Only lists have one per line.
+        val (protein, carbs, fat, fiber) = listOf("Protein", "Carbs", "Fat", "Fiber").map {
+            ui.onNodeWithText(it).fetchSemanticsNode().boundsInRoot
+        }
+        assertEquals(protein.top, carbs.top)
+        assertEquals(fat.top, fiber.top)
+        assertTrue(protein.right < carbs.left && protein.bottom < fat.top)
     }
 
     @Test

@@ -2,10 +2,10 @@
 
 ## Next version
 
-- Let the calorie goal follow what you burn: rest for the whole day, plus the activity so far, minus a deficit. The Diary shows the sum below the goal, and about where it will be by tonight. A calorie goal typed by hand still works and stays the same every day.
+- Let the calorie goal follow what you burn: rest for the whole day, plus the activity so far, minus a deficit. The Diary uses it in the card it always had. Goals shows the sum, and about where the goal will be by tonight. A calorie goal typed by hand still works and stays the same every day.
 - Add **Weight goal** to Goals. The target weight, the date, and the deficit follow each other, for losing, keeping, or gaining weight. A pace above 0.9 kg a week, or less than 1,200 kcal to eat, gets a warning.
 - Let fat, carbs, and fiber follow the calories. Protein stays as typed. The switch **Macros follow the calories** turns this off.
-- Add goals for steps and sleep, right below the calories in Goals and named on its line in Settings. The Diary shows how far both are, and Reports draws the goals in their graphs.
+- Add goals for steps and sleep, right below the calories in Goals and named on its line in Settings. Goals shows how far both are today, and Reports draws the goals in their graphs.
 - Add **Progress** to Goals. It shows the weight beside the plan, and a calendar of the days that met the goal for calories, steps, or sleep. A day with food missing can be left out there.
 - Ask on Progress for a correction when four weeks of weights don't agree with the meals and the burned calories. Nothing changes without an answer.
 - Keep the goals of earlier days. A new goal counts from the day it is set, in the Diary, in Reports, and on Progress.
@@ -24,10 +24,10 @@
 - Keep what is deleted in **Trash** for 30 days, with the days left. It opens from Kitchen and Settings. A Diary entry goes back to its own day and meal, and a food goes back to Kitchen with its heart, photo, and units. Delete for good and Empty trash ask first. The trash is part of the backup.
 - Keep the amount level with the unit while a number is typed on the wheels. Done stands below the number instead of pushing it up.
 - Show all nutrients right away when a food in the Diary is tapped, below its calories and protein. **Hide nutrients** closes them until the next visit.
-- List nutrients one per line everywhere, with the amounts lined up on the right and fiber indented below carbs. The bars at the top of the Diary stand one below the other too.
+- List nutrients one per line everywhere, with the amounts lined up on the right and fiber indented below carbs. The card at the top of the Diary stays as it was.
 - Add a unit to an ingredient on a sheet of its own. The ingredient page keeps the nutrition of its first unit, the list of units, and Save ingredient as its only big button. A tap on a unit in the list changes or removes it, also on a saved ingredient.
 - Show every goal in the graphs of **Reports → Nutrition**, now also for carbs, fat, and fiber. The bars take the colors of the Diary: green within the goal, orange close to it, red over it. Protein and fiber turn from orange to green once the goal is reached.
-- Replace the long lists below those graphs with three cards. **Daily average** stands next to the goal and the period before. **By meal** and **By food** show what brings the calories, protein, carbs, fat, or fiber. **Days** compares each day with its goal, and a tap opens its nutrients, the calories burned, the switch **Count in averages**, and the way to that day in the Diary. Totals for a whole period are gone.
+- Start **Reports → Nutrition** with three cards, and put the graphs below them. The cards replace the long lists that stood under the graphs. **Daily average** stands next to the goal and the period before. **By meal** and **By food** show what brings the calories, protein, carbs, fat, or fiber. **Days** compares each day with its goal, and a tap opens its nutrients, the calories burned, the switch **Count in averages**, and the way to that day in the Diary. Totals for a whole period are gone.
 - Stop at today when a food is moved, copied, or added. Foods that already are on a later day have a line above today in the Diary, which leads to a list where they can be moved or deleted.
 - Come back to the end of a page or list where it was left. Back used to show it a little higher when it was scrolled all the way down.
 

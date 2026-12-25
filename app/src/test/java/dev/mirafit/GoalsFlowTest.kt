@@ -109,8 +109,9 @@ class GoalsFlowTest {
         waitFor("700 kcal deficit, 80 kg by ")
         waitFor("8,000 steps, 7h 30m sleep")
         tap("Diary")
-        waitFor("Goal now")
-        waitFor("1,800 rest + 0 active − 700 deficit")
+        // The Diary shows only the goal, 1,800 at rest minus 700.
+        waitFor("1,100 kcal")
+        for (s in listOf("Goal now", " rest + ", "by tonight")) assertFalse(s, shown(s))
         // The days before keep the goal they had.
         ui.onNodeWithContentDescription(today.minusDays(1).toString()).performClick()
         waitFor("Daily goal")
@@ -146,7 +147,7 @@ class GoalsFlowTest {
         val plan = saved().withDirection(today.minusDays(3), 85.0, Direction.LOSE)
         runBlocking(Dispatchers.IO) { db().save(Snapshot(json = encode(plan))) }
         ui.activityRule.scenario.recreate()
-        waitFor("Goal now")
+        waitFor("Breakfast")
         tap("Settings")
         waitFor("500 kcal deficit, 140 g protein")
         tap("Goals")

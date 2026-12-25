@@ -76,6 +76,12 @@ private fun Diary.eatingText(plan: GoalPlan, today: LocalDate): String =
                     ?: (grams(protein) + " protein"))
     }
 
+/** How far a day is from its goal for steps or sleep. */
+internal fun HealthMetric.goalText(value: Double, goal: Double): String {
+    val left = kotlin.math.round(goal) - kotlin.math.round(value)
+    return display(value) + " so far, " + if (left <= 0) "goal met" else display(left) + " to go"
+}
+
 /** How the calorie goal of a day comes about, or null when it was typed. */
 internal fun DayGoals.why(today: Boolean): String? {
     if (waiting) return "Without readings of what you burn, the goal stays at your last fixed one."
@@ -175,6 +181,12 @@ internal fun GoalsPage(
     val primary = MaterialTheme.colorScheme.primary
     val shades = listOf(primary, primary.copy(alpha = .62f), primary.copy(alpha = .36f))
     val macros = goals.macroCalories()
+    val others = setOf(HealthMetric.STEPS, HealthMetric.SLEEP)
+    LaunchedEffect(today, health.visit) { health.load(today, today, others) }
+    val readings = health.timeline(today, today, others)
+    /** What stands below the name of a goal for [metric]. */
+    fun note(metric: HealthMetric, goal: Double?, every: String): String =
+        if (goal == null) "No goal yet" else readings.forDay(d, today, metric)?.let { metric.goalText(it.value, goal) } ?: every
     if (plan.goal != null)
         ListCard {
             add {
@@ -199,14 +211,14 @@ internal fun GoalsPage(
     }
     ListCard {
         add {
-            ValueRow("Steps", if (plan.steps == null) "No goal yet" else "Every day") {
+            ValueRow("Steps", note(HealthMetric.STEPS, plan.steps, "Every day")) {
                 AmountField("Steps", plan.steps?.f().orEmpty(), "", { wholeText(it, 100_000) }, 96.dp, 0.dp) { typed ->
                     change { it.withPlan(today) { copy(steps = typed.toDoubleOrNull()) } }
                 }
             }
         }
         add {
-            ValueRow("Sleep", if (plan.sleep == null) "No goal yet" else "Every night") {
+            ValueRow("Sleep", note(HealthMetric.SLEEP, plan.sleep, "Every night")) {
                 val minutes = plan.sleep?.roundToInt()
                 fun set(hours: Int?, rest: Int?) = change {
                     it.withPlan(today) {
