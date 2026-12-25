@@ -102,13 +102,16 @@ class FastingTest {
         waitSaved { it.fasts == null }
         assertFalse(shown("Fasted today"))
         assertFalse(shown("Record fast"))
-        // A day with food has nothing to record, and an earlier day without food has.
+    }
+
+    @Test
+    fun anEarlierDayCanBeFastedUnlessItHasFood() {
+        load(diary())
         ui.onNodeWithContentDescription(today.minusDays(1).toString()).performClick()
         waitFor("400 kcal eaten")
         assertFalse(shown("Record fast"))
         ui.onNodeWithContentDescription(today.minusDays(2).toString()).performClick()
         waitFor("Record fast")
-        ui.waitForIdle()
         tap("Record fast")
         waitSaved { it.fasts == setOf(today.minusDays(2).toString()) }
         waitFor("Fasted")
