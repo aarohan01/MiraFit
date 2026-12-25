@@ -151,23 +151,37 @@ abstract class ReviewBase {
 @Config(sdk = [34], qualifiers = "w412dp-h850dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReviewProbe : ReviewBase() {
-    private fun version(prefix: String) {
+    private fun settings(prefix: String) {
         val c = RuntimeEnvironment.getApplication()
         shadowOf(c.packageManager).installPackage(
             android.content.pm.PackageInfo().apply { packageName = STANDARD_APP; versionName = "0.6.15" })
-        note("OWN VERSION " + c.packageManager.getPackageInfo(c.packageName, 0).versionName)
-        step("version") { tab("Settings"); ui.reveal(ui.onNodeWithText("Version")); snap("$prefix-settings-end")
-            tap("Version"); snap("$prefix-version"); targets("Version"); back(); snap("$prefix-settings-back") }
+        step("home") { tab("Settings"); snap("$prefix-settings"); targets("Settings")
+            ui.reveal(ui.onNodeWithText("Version")); snap("$prefix-settings-end") }
+        for (page in listOf("Goals", "Meals", "Health", "Appearance", "Diary and Reports", "Backup", "Mira requests", "Version"))
+            step(page) {
+                val name = prefix + "-" + page.lowercase().replace(' ', '-')
+                tap(page); snap(name); targets(page)
+                val last = mapOf("Goals" to "Goal met", "Health" to "Load readings from a file", "Backup" to "Export all data",
+                    "Diary and Reports" to "Calendar")[page]
+                if (last != null) { ui.reveal(ui.onNodeWithText(last)); snap("$name-end") }
+                when (page) {
+                    "Meals" -> { ui.onNode(hasSetTextAction() and hasText("Meal 2")).performClick(); snap("$name-typing") }
+                    "Appearance" -> { tap("Follow phone"); snap("$name-follow"); tap(if (prefix == "light") "Light" else "Dark") }
+                    "Backup" -> { tap("Save a backup file"); snap("$name-passphrase"); back() }
+                    "Mira requests" -> { tap("Paste a request"); snap("$name-paste") }
+                }
+                back()
+            }
     }
 
-    @Test fun dark() { load(sample()); version("dark") }
-    @Test fun light() { load(sample(), 6); version("light") }
+    @Test fun dark() { load(sample()); settings("dark") }
+    @Test fun light() { load(sample(), 6); settings("light") }
 
     @Test
     fun largeText() {
         waitFor("Breakfast")
         RuntimeEnvironment.setFontScale(1.5f)
-        load(sample()); version("large")
+        load(sample()); settings("large")
         RuntimeEnvironment.setFontScale(1f)
     }
 }
