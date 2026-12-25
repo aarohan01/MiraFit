@@ -245,6 +245,49 @@ class ReviewProbe : ReviewBase() {
             }
     }
 
+    /** Six weeks into losing weight, with goals for steps and sleep. */
+    private fun losing(): Diary {
+        val start = today.minusDays(38)
+        return sample().withDirection(start, 79.6, Direction.LOSE).withDeficit(start, 79.6, 550.0).withTarget(start, 79.6, 74.0)
+            .withPlan(start) { copy(steps = 8000.0, sleep = 420.0) }
+    }
+
+    private fun goals(prefix: String) {
+        fun end() { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 9000f) }; ui.waitForIdle() }
+        step("goals-diary") {
+            snap("$prefix-moving-diary"); ui.reveal(ui.onNodeWithText("Activity")); snap("$prefix-moving-activity")
+            icon(today.minusDays(1).toString()); snap("$prefix-moving-yesterday"); icon(today.toString())
+        }
+        step("goals-page") {
+            tab("Settings"); snap("$prefix-moving-settings"); tap("Goals"); snap("$prefix-moving-goals"); targets("Goals moving")
+            ui.reveal(ui.onNodeWithText("Steps")); snap("$prefix-moving-goals-middle"); end(); snap("$prefix-moving-goals-end")
+        }
+        step("goals-plan") {
+            ui.reveal(ui.onNodeWithTag("Plan")).performClick(); snap("$prefix-moving-plan"); targets("Plan")
+            tap("Reach it by"); runCatching { tap(LocalDate.parse(losing().weightGoal!!.until).shown()); snap("$prefix-moving-plan-date"); tap("Cancel") }
+        }
+        step("goals-progress") {
+            tap("Progress"); snap("$prefix-moving-progress"); targets("Progress"); end(); snap("$prefix-moving-progress-end")
+            tap("Steps"); end(); snap("$prefix-moving-progress-steps"); back(); back(); back()
+        }
+        step("goals-reports") {
+            tab("Reports"); tap("Nutrition"); tap("Month"); snap("$prefix-moving-report")
+            tap("Trends"); ui.reveal(ui.onNodeWithText("Steps")); snap("$prefix-moving-trends")
+        }
+    }
+
+    @Test fun goalsDark() { load(losing()); goals("dark") }
+    @Test fun goalsLight() { load(losing(), 6); goals("light") }
+
+    @Test
+    fun goalsLarge() {
+        waitFor("Breakfast")
+        RuntimeEnvironment.setFontScale(1.5f)
+        load(losing()); goals("large")
+        RuntimeEnvironment.setFontScale(1f)
+    }
+
     @Test fun settingsDark() { load(sample()); settings("dark") }
     @Test fun settingsLight() { load(sample(), 6); settings("light") }
 
