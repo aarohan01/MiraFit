@@ -117,7 +117,7 @@ class WidgetHomeTest {
             assertNotNull(widgets[i - 1].name, view(i).findViewById<ImageView>(R.id.widget_picture).drawable)
             assertTrue(view(i).findViewById<View>(android.R.id.background).contentDescription.isNotBlank())
         }
-        assertTrue(view(1).findViewById<View>(android.R.id.background).contentDescription.startsWith("2,"))
+        assertTrue(view(1).findViewById<View>(android.R.id.background).contentDescription.startsWith(whole(seed().goal) + " kcal left"))
     }
 
     @Test

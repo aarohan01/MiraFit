@@ -226,39 +226,39 @@ fun IntakeLine(
     }
 }
 
-/** A nutrient with its goal: the amount at the right of the name, and the bar below both. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Measure(name: String, known: KnownAmount, target: Double, minimum: Boolean) {
+fun Measure(
+    name: String,
+    known: KnownAmount,
+    target: Double,
+    minimum: Boolean,
+    modifier: Modifier,
+) {
     val amount = known.value
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                name,
-                Modifier.padding(end = 8.dp),
-                fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-            )
-            Text(
-                if (amount == null) "Unknown"
-                else
-                    grams(amount) +
-                        " · " +
-                        when {
-                            amount < target -> grams(target - amount) + " left"
-                            minimum || amount == target -> "Goal met"
-                            else -> grams(amount - target) + " over"
-                        },
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = quiet,
-            )
-        }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(name, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp)
         IntakeLine(amount, target, name, minimum)
+        Text(
+            if (amount == null) "Unknown"
+            else
+                grams(amount) +
+                    " · " +
+                    when {
+                        amount < target -> grams(target - amount) + " left"
+                        minimum || amount == target -> "Goal met"
+                        else -> grams(amount - target) + " over"
+                    },
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (amount != null && !known.complete)
-            Text("+ " + itemCount(known.unknown) + " unknown", fontSize = 13.sp, lineHeight = 17.sp, color = quiet)
+            Text(
+                "+ " + itemCount(known.unknown) + " unknown",
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
     }
 }
 
@@ -319,9 +319,13 @@ internal fun Overview(goals: DayGoals, foods: List<Nutrition>, today: Boolean) {
             Modifier.padding(vertical = 3.dp),
             color = MaterialTheme.colorScheme.outlineVariant,
         )
-        Measure("Protein", foods.known(Nutrient.PROTEIN), goals.protein, true)
-        Measure("Carbs", foods.known(Nutrient.CARBS), goals.carbs, false)
-        Measure("Fat", foods.known(Nutrient.FAT), goals.fat, false)
-        Measure("Fiber", foods.known(Nutrient.FIBER), goals.fiber, true)
+        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            Measure("Protein", foods.known(Nutrient.PROTEIN), goals.protein, true, Modifier.weight(1f))
+            Measure("Carbs", foods.known(Nutrient.CARBS), goals.carbs, false, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            Measure("Fat", foods.known(Nutrient.FAT), goals.fat, false, Modifier.weight(1f))
+            Measure("Fiber", foods.known(Nutrient.FIBER), goals.fiber, true, Modifier.weight(1f))
+        }
     }
 }

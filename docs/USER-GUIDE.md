@@ -43,7 +43,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 
 ## 0.6.5 — Diary health and Reports
 
-- **Reports → Nutrition** starts with graphs of calories, protein, and one of carbs, fat, or fiber, each with its goal. A green bar is within the goal, an orange one close to it, and a red one over it. For protein and fiber, orange means the goal is not reached yet. Below, **Daily average** compares your average day with your goals and the period before. **Meals** and **Foods** show what brings the most of the calories or nutrient you pick. **Days** lists every day, and **Open in Diary** leads to it.
+- In **Reports → Nutrition**, **Daily average** compares your average day with your goals and the period before. **Meals** and **Foods** show what brings the most of the calories or nutrient you pick. **Days** lists every day, and **Open in Diary** leads to it. The graphs of calories, protein, and one of carbs, fat, or fiber follow, each with its goal. A green bar is within the goal, an orange one close to it, and a red one over it. For protein and fiber, orange means the goal is not reached yet.
 - Use **Reports → Nutrition** for food and energy charts, **Weight** to log a weigh-in and see the trend, and **Activity** for steps, sleep and energy. Tap a graph to inspect a date.
 - Use Day, Week, Month, Year, or Custom to pick a range. Year opens the full calendar year and the arrows move one year at a time. Missing activity readings are displayed as gaps.
 

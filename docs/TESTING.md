@@ -12,8 +12,8 @@
 8. In New ingredient, fill in 100 g. Tap **Add another unit**, type only calories for 1 cup, and tap **Add 1 cup**. Go on with a count and with **your own** on the unit wheel. Pull the sheet down with something typed and open it again. What was typed should still be there. Tap 1 cup in the list, change it, then remove it and use Undo.
 9. Open a saved ingredient and do the same under Units. Change a unit that a meal and a recipe use. The meal should keep its calories, and the recipe should have new ones.
 10. Move, copy, and add a food. No date after today should be offered. If a food is on a later day, today should start with a line about it. Its page should move and delete it.
-11. Open **Reports → Nutrition → Week**. Every graph should have a goal line, and the bars should have the colors those days have in the Diary. Compare **Daily average** with the days by hand, leaving out today.
-12. Below it, switch between **Meals** and **Foods** and pick Protein. The shares should add up to about 100%. A tap should open the nutrients.
+11. Open **Reports → Nutrition → Week**. **Daily average**, meals or foods, and **Days** should come first, and the graphs after them. Compare **Daily average** with the days by hand, leaving out today. Every graph should have a goal line, and the bars should have the colors those days have in the Diary.
+12. Below **Daily average**, switch between **Meals** and **Foods** and pick Protein. The shares should add up to about 100%. A tap should open the nutrients.
 13. Under **Days**, open yesterday, switch **Count in averages** off, and check that the average changes. **Open in Diary** should show that day. Repeat in Day, Month, 3 mo, and Year.
 
 ## Corners
