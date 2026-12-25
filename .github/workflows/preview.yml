@@ -22,11 +22,13 @@ jobs:
       matrix:
         include:
           - name: tests
-            task: testDebugUnitTest --tests dev.mirafit.CornersTest --tests dev.mirafit.AppearanceTest --tests dev.mirafit.SettingsPagesTest --tests dev.mirafit.Motion62Test --tests dev.mirafit.ConsistencyTest
-          - name: corners
-            task: testDebugUnitTest --tests dev.mirafit.CornersProbe
+            task: testDebugUnitTest
+          - name: probes
+            task: testDebugUnitTest --tests dev.mirafit.ReviewProbe
           - name: lint
             task: lintDebug
+          - name: apk
+            task: assembleDebug
     name: ${{ matrix.name }}
     env:
       ANDROID_USER_HOME: /home/runner/.android-preview
@@ -39,12 +41,12 @@ jobs:
           cache: gradle
       # Robolectric downloads Android itself from Maven, which sometimes refuses a busy runner.
       - uses: actions/cache@v4
-        if: matrix.name == 'slider' || matrix.name == 'tests' || matrix.name == 'probes' || matrix.name == 'corners'
+        if: matrix.name == 'tests' || matrix.name == 'probes'
         with:
           path: ~/.m2/repository
           key: robolectric-android-14
       - name: Fetch Android for the tests
-        if: matrix.name == 'slider' || matrix.name == 'tests' || matrix.name == 'probes' || matrix.name == 'corners'
+        if: matrix.name == 'tests' || matrix.name == 'probes'
         run: |
           path=org/robolectric/android-all-instrumented/14-robolectric-10818077-i7
           jar=android-all-instrumented-14-robolectric-10818077-i7.jar
@@ -96,8 +98,8 @@ jobs:
         run: grep -h "<failure" app/build/test-results/testDebugUnitTest/*.xml | cut -c1-1500
       # Not every place that keeps the uploaded pictures can be reached afterwards. The log always can.
       - name: Put the pictures in the log
-        if: ${{ !cancelled() && (matrix.name == 'probes' || matrix.name == 'corners') }}
-        run: for f in app/build/previews/{dark,light,large}-moving*.png app/build/previews/failed*.png app/build/previews/corners-*.png; do [ -f "$f" ] || continue; echo "PICTURE $(basename "$f")"; base64 -w 4000 "$f"; done; echo "PICTURE end"
+        if: ${{ !cancelled() && matrix.name == 'probes' }}
+        run: for f in app/build/previews/{dark,light,large}-moving*.png app/build/previews/failed*.png; do [ -f "$f" ] || continue; echo "PICTURE $(basename "$f")"; base64 -w 4000 "$f"; done; echo "PICTURE end"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (success() || matrix.name != 'apk') }}
         with:
