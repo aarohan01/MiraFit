@@ -153,7 +153,7 @@ internal class SourceChoice {
     var nutrient by mutableStateOf<Nutrient?>(null)
 }
 
-/** What stands below the graphs of Nutrition: the average day, what it came from, and the days one by one. */
+/** What stands above the graphs of Nutrition: the average day, what it came from, and the days one by one. */
 @Composable
 internal fun NutritionCards(
     report: Report,

@@ -567,6 +567,14 @@ private fun NutritionReports(
         switches = switches,
     )
 
+    val from = start.minusDays(6)
+    val timeline = health.timeline(from, end, nutritionMetrics)
+    val everyBurn = remember(d, timeline.samples, from, end) {
+        reportHealthSeries(d, timeline, HealthMetric.TOTAL, from, end)
+    }
+    // The numbers come first, and the graphs follow them.
+    NutritionCards(report, previous, everyBurn.associate { it.day to it.value }, sources, save, openDay)
+
     FoodChart("Calorie intake", "Intake", "Log a meal to see daily calories.", ::kcalText)
     FoodChart("Protein", "Protein", "No protein data for these dates.", ::grams,
         Nutrient.PROTEIN)
@@ -576,12 +584,7 @@ private fun NutritionReports(
         FoodChart(it.title + " trend", it.title, "No values for these dates.", ::grams, nutrient = it)
     }
 
-    val from = start.minusDays(6)
-    val timeline = health.timeline(from, end, nutritionMetrics)
     val includedWide = wide.includedDays.toSet()
-    val everyBurn = remember(d, timeline.samples, from, end) {
-        reportHealthSeries(d, timeline, HealthMetric.TOTAL, from, end)
-    }
     val burned = everyBurn.filter { it.day.toString() in includedWide }
     val compared = burned.map { burn -> ChartValue(burn.day, wide.days.getValue(burn.day.toString()).kcal) }
     fun shown(points: List<ChartValue>): List<ChartValue> =
@@ -604,8 +607,6 @@ private fun NutritionReports(
         switches = switches,
         loading = HealthMetric.TOTAL in timeline.pending,
     )
-
-    NutritionCards(report, previous, everyBurn.associate { it.day to it.value }, sources, save, openDay)
 }
 
 @Composable

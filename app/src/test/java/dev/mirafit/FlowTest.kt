@@ -517,7 +517,12 @@ class FlowTest {
         text("3 mo").assertIsSelected()
         tap("Month")
         tap("Nutrition")
-        ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days").assertExists()
+        val graph = ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days")
+        // The numbers come first, and the graphs follow them.
+        fun top(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().positionInRoot.y
+        Assert.assertTrue(top(ui.onNodeWithTag("Daily average")) < top(ui.onNodeWithTag("Sources")))
+        Assert.assertTrue(top(ui.onNodeWithTag("Sources")) < top(ui.onNodeWithTag("Days")))
+        Assert.assertTrue(top(ui.onNodeWithTag("Days")) < top(graph))
         captureSearch("Reports-nutrition")
         // Today is unfinished, so five of the six logged days count.
         // The cards below the graph show the same average.
