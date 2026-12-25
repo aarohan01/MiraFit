@@ -81,6 +81,7 @@ private fun KitchenActions(
     f: Food,
     save: (Diary) -> Unit,
     edit: (Food, Boolean) -> Unit,
+    delete: (Food) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val favorite = f.key in d.favorites
@@ -94,10 +95,11 @@ private fun KitchenActions(
                 if (favorite) c.primary else c.onSurfaceVariant,
             )
         }
-        FoodActions(f, edit) { save(d.deleteFromKitchen(f.key)) }
+        FoodActions(f, edit) { delete(f) }
     }
 }
 
+/** The saved recipes and ingredients. [delete] asks first, however it was reached. */
 @Composable
 fun Kitchen(
     d: Diary,
@@ -105,6 +107,7 @@ fun Kitchen(
     view: (Food) -> Unit,
     create: (Boolean) -> Unit,
     edit: (Food, Boolean) -> Unit,
+    delete: (Food) -> Unit,
     place: KitchenPlace,
     keyboardVisible: Boolean = false,
     continueDraft: (UnsavedRecipe) -> Unit = {},
@@ -143,9 +146,9 @@ fun Kitchen(
                 val groups = sharedFoodSearch(d.foods, search)
                 GroupedFoodResults(groups, search) { f, saved ->
                     if (saved) {
-                        SwipeRow(remove = { save(d.deleteFromKitchen(f.key)) }) {
+                        SwipeRow(remove = { delete(f) }, asks = true) {
                             CatalogSearchRow(f, { view(f) }) {
-                                KitchenActions(d, f, save, edit, Modifier.overhang(Edge.END, 16.dp))
+                                KitchenActions(d, f, save, edit, delete, Modifier.overhang(Edge.END, 16.dp))
                             }
                         }
                     } else {
@@ -174,7 +177,7 @@ fun Kitchen(
             if (results.isEmpty()) Hint("No matching items")
             results.take(place.limit).forEach { f ->
                 key(f.key) {
-                    SwipeRow(remove = { save(d.deleteFromKitchen(f.key)) }) {
+                    SwipeRow(remove = { delete(f) }, asks = true) {
                         Row(
                             // The dots have empty space of their own at the end.
                             Modifier.padding(start = 16.dp, top = 9.dp, bottom = 9.dp),
@@ -213,7 +216,7 @@ fun Kitchen(
                             }
                             // The same gap on both sides of the heart.
                             if (f.recipe) Spacer(Modifier.width(14.dp))
-                            KitchenActions(d, f, save, edit)
+                            KitchenActions(d, f, save, edit, delete)
                         }
                     }
                 }

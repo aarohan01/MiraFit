@@ -133,9 +133,9 @@ fun AddSheet(
     done: (Diary, LocalDate) -> Unit,
 ) {
     var category by remember { mutableIntStateOf(initial) }
-    var day by remember { mutableStateOf(date) }
+    var day by remember { mutableStateOf(minOf(date, today)) }
     var calendar by remember { mutableStateOf(false) }
-    if (calendar) DayCalendar(day, maxOf(today, date), { calendar = false }) { day = it }
+    if (calendar) DayCalendar(day, today, { calendar = false }) { day = it }
     var quick by remember { mutableStateOf(quickStart) }
     var label by remember { mutableStateOf("") }
     var calories by remember { mutableStateOf("") }
