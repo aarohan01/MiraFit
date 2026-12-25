@@ -120,7 +120,12 @@ private fun CornerSlider(name: String, chosen: Int, change: (Int) -> Unit) {
                 },
             valueRange = Corners.sizes.first.toFloat()..Corners.sizes.last.toFloat(),
             steps = Corners.sizes.count() - 2,
-            thumb = { Box(Modifier.size(20.dp).background(c.primary, CircleShape)) },
+            // As high as a finger needs. The dot itself is smaller.
+            thumb = {
+                Box(Modifier.size(20.dp, 48.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(20.dp).background(c.primary, CircleShape))
+                }
+            },
             track = {
                 Canvas(Modifier.fillMaxWidth().height(4.dp)) {
                     val step = size.width / (Corners.sizes.count() - 1)
