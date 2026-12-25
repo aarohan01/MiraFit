@@ -72,8 +72,7 @@ fun Diary.applyRequest(r: Request): Diary {
                 copy(foods = foods + f)
             }
             "remove" -> {
-                require(log.any { it.key == r.target })
-                copy(log = log.filterNot { it.key == r.target })
+                trashEntry(log.first { it.key == r.target }, LocalDate.now())
             }
             else -> error("Unsupported operation")
         }

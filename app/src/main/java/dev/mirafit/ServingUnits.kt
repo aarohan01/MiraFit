@@ -112,9 +112,10 @@ internal fun nutritionFrom(typed: List<Double?>, base: Nutrition): Nutrition? {
     )
 }
 
-/** Meals and recipes that count a food in this unit or in one that is worked out from it. */
+/** Meals and recipes, also deleted ones, that count a food in this unit or in one that is worked out from it. */
 internal fun Diary.uses(food: String, unit: String): Boolean =
-    (log.map { it.portion } + foods.flatMap { it.parts }).any { it.food == food && sameKind(it.unit, unit) }
+    (log.map { it.portion } + trash.orEmpty().mapNotNull { it.entry?.portion } + foods.flatMap { it.parts })
+        .any { it.food == food && sameKind(it.unit, unit) }
 
 /** An amount on the wheels with the nutrition typed for it. */
 @Stable

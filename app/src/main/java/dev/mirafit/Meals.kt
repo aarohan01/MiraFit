@@ -154,6 +154,20 @@ fun Diary.editIngredient(original: Food, version: Food): Diary {
     return copy(foods = foods.map { if (it.key == original.key) changed else it }).validate()
 }
 
+/** [recipe] with other [parts], as a food of its own. Everything else about it stays. */
+internal fun Diary.remade(recipe: Food, parts: List<Portion>): Food =
+    recipe(
+        recipe.name,
+        parts,
+        recipe.units.values.first(),
+        recipe.units.keys.first(),
+        if (recipe.weightIsEstimated) estimatedWeight(parts) else recipe.units["g"],
+    ).copy(note = recipe.note, icon = recipe.icon)
+
+/** The recipes in Kitchen that have [key] as an ingredient. */
+internal fun Diary.recipesWith(key: String): List<Food> =
+    foods.filter { r -> r.recipe && !r.deleted && r.parts.any { it.food == key } }
+
 /**
  * Refresh active dependent recipes without changing any logged or retained version. An unknown new
  * gram basis cannot be substituted safely; retain that old reference.
@@ -187,22 +201,7 @@ fun Diary.reviseForFuture(original: Food?, revised: Food): Diary {
                     p.copy(food = replacement.key, unit = unit)
                 }
             if (changed) {
-                val historical = parent.units["g"]
-                val g =
-                    if (parent.weightIsEstimated)
-                        next.estimatedWeight(parts)
-                    else historical
-                val refreshed =
-                    next
-                        .recipe(
-                            parent.name,
-                            parts,
-                            parent.units.values.first(),
-                            parent.units.keys.first(),
-                            g,
-                        )
-                        .copy(note = parent.note, icon = parent.icon)
-                        .after(parent)
+                val refreshed = next.remade(parent, parts).after(parent)
                 nextVersions[parent.key] = refreshed
                 next =
                     next.copy(
