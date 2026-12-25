@@ -194,7 +194,7 @@ class ReviewProbe : ReviewBase() {
             ui.onNodeWithText("Calories in 1 cup").performTextInput("455"); snap("$prefix-16-unit-typed")
             ui.onNodeWithText("Type them myself").performClick(); snap("$prefix-17-unit-own"); press("Work them out")
             first(hasAnyAncestor(hasTestTag("unit sheet")) and hasAnyAncestor(hasTestTag("Amount wheel")) and isSelected() and hasClickAction()).performClick()
-            snap("$prefix-18-unit-amount"); press("Done"); press("Add 1 cup"); waitFor("Also mL"); snap("$prefix-19-food-units")
+            snap("$prefix-18-unit-amount"); press("Done"); press("Add 1 cup"); waitFor("Also mL", true); snap("$prefix-19-food-units")
             tap("1 cup"); snap("$prefix-20-unit-change"); press("Remove this unit"); snap("$prefix-21-unit-removed"); back()
         }
         step("ingredient") {
