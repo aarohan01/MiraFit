@@ -79,7 +79,9 @@ private fun Diary.eatingText(plan: GoalPlan, today: LocalDate): String =
 /** How far a day is from its goal for steps or sleep. */
 internal fun HealthMetric.goalText(value: Double, goal: Double): String {
     val left = kotlin.math.round(goal) - kotlin.math.round(value)
-    return display(value) + " so far, " + if (left <= 0) "goal met" else display(left) + " to go"
+    // Steps go on all day, and a night is over.
+    val (soFar, missing) = if (this == HealthMetric.SLEEP) "" to " short" else " so far" to " to go"
+    return display(value) + soFar + ", " + if (left <= 0) "goal met" else display(left) + missing
 }
 
 /** How the calorie goal of a day comes about, or null when it was typed. */

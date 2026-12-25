@@ -289,8 +289,8 @@ class GoalPlanTest {
     @Test
     fun stepsAndSleepSayHowFarTheyAre() {
         assertEquals("5,200 so far, 2,800 to go", HealthMetric.STEPS.goalText(5200.0, 8000.0))
-        assertEquals("6h 10m so far, 1h 20m to go", HealthMetric.SLEEP.goalText(370.0, 450.0))
-        assertEquals("7h 30m so far, goal met", HealthMetric.SLEEP.goalText(450.0, 450.0))
+        assertEquals("6h 10m, 1h 20m short", HealthMetric.SLEEP.goalText(370.0, 450.0))
+        assertEquals("7h 30m, goal met", HealthMetric.SLEEP.goalText(450.0, 450.0))
         assertEquals("", wholeText(" ", 100))
         assertEquals("90", wholeText("90.4", 100))
         assertNull(wholeText("101", 100))
