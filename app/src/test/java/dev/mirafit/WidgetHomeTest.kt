@@ -241,7 +241,7 @@ class WidgetHomeTest {
         ask(WidgetTap.Open(Shortcut.SCAN))
         waitFor("New ingredient")
         ask(WidgetTap.Open(Shortcut.WEIGHT))
-        waitFor("Custom range")
+        waitFor("3 mo")
         ui.onNodeWithText("Health").assertIsSelected()
         ask(WidgetTap.Open(Shortcut.DIARY))
         waitFor("Breakfast")
