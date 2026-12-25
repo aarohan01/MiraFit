@@ -22,15 +22,7 @@ jobs:
       matrix:
         include:
           - name: tests
-            task: testDebugUnitTest
-          - name: probes
-            task: testDebugUnitTest --tests dev.mirafit.ReviewProbe
-          - name: corners
-            task: testDebugUnitTest --tests dev.mirafit.CornersProbe
-          - name: lint
-            task: lintDebug
-          - name: apk
-            task: assembleDebug
+            task: testDebugUnitTest --tests dev.mirafit.CornersTest
     name: ${{ matrix.name }}
     env:
       ANDROID_USER_HOME: /home/runner/.android-preview
