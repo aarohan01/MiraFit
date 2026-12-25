@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.toArgb
 internal enum class WidgetKind { TODAY, FOODS, ADD, MEALS, MACROS, ACTIVITY, WEEK, WEIGHT }
 
 /** Where a tap on a widget leads. */
-internal enum class Shortcut { DIARY, ADD, SEARCH, SCAN, QUICK, REPORTS, PROGRESS }
+internal enum class Shortcut { DIARY, ADD, SEARCH, SCAN, QUICK, REPORTS, WEIGHT }
 
 internal sealed interface WidgetTap {
     /** Opens the app. Without a [meal] it takes the one of the hour. */
@@ -411,7 +411,7 @@ internal val WidgetKind.opens: Shortcut
     get() =
         when (this) {
             WidgetKind.ACTIVITY, WidgetKind.WEEK -> Shortcut.REPORTS
-            WidgetKind.WEIGHT -> Shortcut.PROGRESS
+            WidgetKind.WEIGHT -> Shortcut.WEIGHT
             else -> Shortcut.DIARY
         }
 

@@ -289,14 +289,6 @@ internal fun GoalsPage(
         typed("Fat", 2, "30% of the calories", goals.fat) { copy(fatGoal = it) }
         typed("Fiber", null, "14 g for every 1,000 kcal", goals.fiber, last = true) { copy(fiberGoal = it) }
     }
-    ListCard {
-        add {
-            val month = today.withDayOfMonth(1)
-            val burns = health.timeline(month.minusDays(USUAL_DAYS), today, if (d.goalMoves) burnMetrics else emptySet())
-            val (met, all) = remember(d, burns, today) { GoalDays(d, burns, now).met(GoalKind.CALORIES, month, today) }
-            SettingRow(PROGRESS, if (all == 0) "The days you meet your goals" else "$met of $all days met this month") { open(PROGRESS) }
-        }
-    }
     Panel {
         Subheading("What the colors mean")
         Hint("Calories, carbs and fat")
@@ -568,7 +560,6 @@ internal fun PlanPage(
     }
     if (direction != null)
         ListCard {
-            add { SettingRow(PROGRESS, "Your weight beside the plan, and the days you met") { open(PROGRESS) } }
             add {
                 SettingRow("Use a fixed calorie goal", "The same number every day, " + kcalText(d.goal)) {
                     change { it.withPlan(today) { copy(goal = it.goal) } }

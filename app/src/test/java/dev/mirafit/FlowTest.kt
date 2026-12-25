@@ -18,7 +18,7 @@ class FlowTest {
     @Test
     fun newControls() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Open Health").reveal().performClick()
+        ui.onNodeWithContentDescription("Open Health Connect").reveal().performClick()
         text("Unavailable on this device").assertIsDisplayed()
         ui.onNodeWithContentDescription("Back").performClick()
         settings("Mira requests")
@@ -28,7 +28,7 @@ class FlowTest {
         text("Turn on automatic backups").assertIsDisplayed().assertIsEnabled()
         text("Save a backup file").assertIsDisplayed()
         goBack()
-        settings("Health")
+        settings("Health Connect")
         text("Load readings from a file").performScrollTo().assertIsEnabled()
         text("Save readings to a file").performScrollTo().assertIsNotEnabled()
     }
@@ -178,7 +178,7 @@ class FlowTest {
         tap("Month")
         tap("Day")
         text("Diary").performClick()
-        ui.onNodeWithContentDescription("Open Health").reveal().performClick()
+        ui.onNodeWithContentDescription("Open Health Connect").reveal().performClick()
         text("Health Connect").assertExists()
         text("Unavailable on this device").assertExists()
         text("Manual entries").assertExists()
@@ -325,7 +325,7 @@ class FlowTest {
     @Test
     fun manualHealth() {
         waitFor("Breakfast")
-        ui.onNodeWithContentDescription("Open Health").reveal().performClick()
+        ui.onNodeWithContentDescription("Open Health Connect").reveal().performClick()
         captureSearch("Health-connection")
         ui.onNode(hasSetTextAction() and hasText("Steps"))
             .performScrollTo()
@@ -378,16 +378,16 @@ class FlowTest {
         Assert.assertTrue(compactBar.left - compact.left < compact.width * 0.05f)
         captureSearch("Diary-health-compact")
         tap("Activity")
-        text("Trends").assertIsSelected()
+        text("Health").assertIsSelected()
         text("Week").assertIsSelected()
         text("Calories burned").assertExists()
         tap("Log weight")
         ui.onNode(hasSetTextAction() and hasText("Weight (kg)")).performScrollTo().performTextInput("86.7")
         tap("Save weight")
         waitFor("Undo")
-        ui.onNodeWithContentDescription("Weight trend graph, 1 recorded days").assertExists()
+        ui.onNodeWithContentDescription("Weight graph, 1 recorded days").assertExists()
         captureSearch("Reports-weight")
-        text("Sleep").reveal().assertIsDisplayed()
+        ui.onAllNodesWithText("Sleep").onFirst().reveal().assertIsDisplayed()
     }
 
     @Test
@@ -474,11 +474,11 @@ class FlowTest {
         val pages = ui.onNodeWithTag("Diary day navigation")
         val corner = pages.fetchSemanticsNode().positionInRoot
         pages.performTouchInput { click(sleep - corner) }
-        text("Trends").assertIsSelected()
+        text("Health").assertIsSelected()
         text("Week").assertIsSelected()
         text("Diary").performClick()
         // The heart leads to Health, where a night can be typed for that day.
-        ui.onNodeWithContentDescription("Open Health").reveal().performClick()
+        ui.onNodeWithContentDescription("Open Health Connect").reveal().performClick()
         ui.onNode(hasSetTextAction() and hasText("Sleep (h)")).performScrollTo().performTextInput("7")
         ui.onNode(hasSetTextAction() and hasText("Sleep (min)")).performScrollTo().performTextInput("15")
         captureSearch("Health-manual-entries")
@@ -543,25 +543,25 @@ class FlowTest {
         averages().onFirst().assertExists()
         captureSearch("Reports-nutrition-average")
         chartButton("Calorie intake", "Actual").performClick()
-        tap("Trends")
-        val chart = ui.onNodeWithContentDescription("Weight trend graph, 6 recorded days")
+        tap("Health")
+        val chart = ui.onNodeWithContentDescription("Weight graph, 6 recorded days")
         chart.reveal().assertIsDisplayed()
         tap("Year")
         text(reportLabel(ReportPeriod.YEAR)).assertIsDisplayed()
         chart.reveal().assertIsDisplayed()
         // The period and dates stay in view above the charts.
         text(reportLabel(ReportPeriod.YEAR)).assertIsDisplayed()
-        text("Trends").assertIsDisplayed()
+        text("Health").assertIsDisplayed()
         captureSearch("Reports-weight-year")
-        chartButton("Weight trend", "Actual").reveal().performClick()
-        ui.onNodeWithContentDescription("Weight trend graph, 5 recorded days").reveal().assertIsDisplayed()
+        chartButton("Weight", "Actual").reveal().performClick()
+        ui.onNodeWithContentDescription("Weight graph, 5 recorded days").reveal().assertIsDisplayed()
         captureSearch("Reports-weight-year-average")
         // Day has no average, so the choice goes away and the reading stays.
         tap("Day")
-        ui.onNodeWithTag("Weight trend switches").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Weight trend graph, 1 recorded days").assertExists()
+        ui.onNodeWithTag("Weight switches").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Weight graph, 1 recorded days").assertExists()
         tap("Year")
-        chartButton("Weight trend", "Actual").reveal().performClick()
+        chartButton("Weight", "Actual").reveal().performClick()
         ui.onNodeWithContentDescription("Custom range").performClick()
         text("Report dates").assertIsDisplayed()
         text("From").assertIsDisplayed()

@@ -211,7 +211,7 @@ internal class HealthSetup(
 
     private fun continueWithAccess() {
         if (access.granted.isEmpty())
-            step = HealthStep.Done("Not connected", "Health Connect access is off, so nothing was imported. You can connect any time from the Diary or the Health screen.")
+            step = HealthStep.Done("Not connected", "Health Connect access is off, so nothing was imported. You can connect any time from the Diary or in Settings, Health Connect.")
         else startImport()
     }
 

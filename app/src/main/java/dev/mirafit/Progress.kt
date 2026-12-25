@@ -28,23 +28,8 @@ import java.time.YearMonth
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
-
-/** The page behind Progress: the weight beside the plan, and the days that met their goals. */
-@Composable
-internal fun ProgressPage(
-    d: Diary,
-    now: ZonedDateTime,
-    health: HealthPages,
-    change: ((Diary) -> Diary) -> Unit,
-) {
-    val today = now.toLocalDate()
-    WeightAndPlan(d, today, health)
-    WeightQuestion(d, now, health, change)
-    DaysMet(d, now, health, change)
-}
 
 /** How far the weight has come since the plan started, and how far the plan would be by now. */
 internal fun Diary.planText(today: LocalDate, now: Double?): String? {
@@ -60,44 +45,9 @@ internal fun Diary.planText(today: LocalDate, now: Double?): String? {
         ", the plan was " + kgText(abs(goal.kg - planned))
 }
 
-@Composable
-private fun WeightAndPlan(d: Diary, today: LocalDate, health: HealthPages) {
-    val goal = d.weightGoal
-    val start = minOf(today.minusDays(CHECK_DAYS), goal?.let { LocalDate.parse(it.from) } ?: today)
-    val end = maxOf(today, goal?.let { LocalDate.parse(it.until) } ?: today)
-    val metric = setOf(HealthMetric.WEIGHT)
-    // Six more days for the first moving averages.
-    val from = start.minusDays(6)
-    LaunchedEffect(from, today, health.visit) { health.load(from, today, metric) }
-    val timeline = health.timeline(from, today, metric)
-    val all = remember(d, timeline, from, today) { reportHealthSeries(d, timeline, HealthMetric.WEIGHT, from, today) }
-    val plan = remember(d, today) { d.plannedWeights(today).map { (day, kg) -> ChartValue(day, kg) } }
-    ReportChart(
-        "Weight",
-        start,
-        end,
-        listOf(
-            ChartTrack(
-                "Weight",
-                all.filter { it.day >= start },
-                MaterialTheme.colorScheme.primary,
-                average = chartAverage(AverageKind.MOVING, all, start, today),
-            )
-        ),
-        ::kgText,
-        "Log a weight in Reports, or connect a scale through Health Connect.",
-        reference = if (plan.isEmpty()) null else ChartGuide("Plan", plan),
-        scaleFromZero = false,
-        monthLabels = ChronoUnit.DAYS.between(start, end) > 45,
-        subtitle = d.planText(today, d.weightNow(today, timeline)?.kg),
-        switches = remember { ChartSwitches() },
-        loading = HealthMetric.WEIGHT in timeline.pending,
-    )
-}
-
 /** Asks for a correction when the weight and the burned calories disagree. Nothing changes without an answer. */
 @Composable
-private fun WeightQuestion(d: Diary, now: ZonedDateTime, health: HealthPages, change: ((Diary) -> Diary) -> Unit) {
+internal fun WeightQuestion(d: Diary, now: ZonedDateTime, health: HealthPages, change: ((Diary) -> Diary) -> Unit) {
     val today = now.toLocalDate()
     val plan = d.planFor(today)
     if (plan.goal != null) return
@@ -154,12 +104,19 @@ internal fun DayResult.text(kind: GoalKind): String =
         GoalKind.SLEEP -> HealthMetric.SLEEP.display(value) + " of " + HealthMetric.SLEEP.display(goal)
     }
 
-/** A month in which every day shows whether it met its goal. A tap on a day names its numbers. */
+/** The month of [end], in which every day shows whether it met its goal. A tap on a day names its numbers. */
 @Composable
-private fun DaysMet(d: Diary, now: ZonedDateTime, health: HealthPages, change: ((Diary) -> Diary) -> Unit) {
+internal fun DaysMet(
+    d: Diary,
+    now: ZonedDateTime,
+    end: LocalDate,
+    kind: GoalKind,
+    choose: (GoalKind) -> Unit,
+    health: HealthPages,
+    change: ((Diary) -> Diary) -> Unit,
+) {
     val today = now.toLocalDate()
-    var kind by remember { mutableStateOf(GoalKind.CALORIES) }
-    var month by remember { mutableStateOf(YearMonth.from(today)) }
+    var month by remember(end) { mutableStateOf(YearMonth.from(end)) }
     var picked by remember(month) { mutableStateOf<LocalDate?>(null) }
     val metrics = when (kind) {
         GoalKind.CALORIES -> if (d.goalMoves) burnMetrics else emptySet()
@@ -183,7 +140,7 @@ private fun DaysMet(d: Diary, now: ZonedDateTime, health: HealthPages, change: (
             StepIcon(false, "Previous month", edge = null, height = 10.dp) { month = month.minusMonths(1) }
             StepIcon(true, "Next month", month < YearMonth.from(today), height = 10.dp) { month = month.plusMonths(1) }
         }
-        Chips(GoalKind.entries.map { it.label }, kind.ordinal) { kind = GoalKind.entries[it] }
+        Chips(GoalKind.entries.map { it.label }, kind.ordinal) { choose(GoalKind.entries[it]) }
         if (told.isEmpty())
             Hint(
                 when {

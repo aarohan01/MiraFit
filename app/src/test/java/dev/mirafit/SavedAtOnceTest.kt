@@ -189,7 +189,7 @@ class SavedAtOnceTest {
     fun manualEntriesNeverReachTheFuture() {
         val today = LocalDate.now()
         waitFor("Breakfast")
-        ui.reveal(ui.onNodeWithContentDescription("Open Health")).performClick()
+        ui.reveal(ui.onNodeWithContentDescription("Open Health Connect")).performClick()
         ui.onNodeWithContentDescription("Previous day").performScrollTo().performClick()
         ui.onNodeWithText(today.minusDays(1).named()).performClick()
         ui.onNode(hasText("Today") and hasClickAction()).performClick()

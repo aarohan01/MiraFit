@@ -142,14 +142,14 @@ internal data class ReportPages(
         if (single) custom else period.dates(day(page), today, style)
 }
 
-private val trendMetrics =
+private val healthMetrics =
     setOf(HealthMetric.TOTAL, HealthMetric.ACTIVE, HealthMetric.STEPS, HealthMetric.WEIGHT, HealthMetric.SLEEP)
 private val nutritionMetrics = setOf(HealthMetric.TOTAL)
 
-/** Chooses between health trends and nutrition, beside the Reports title. */
+/** Chooses between health and nutrition, beside the Reports title. */
 @Composable
 internal fun ReportSections(section: Int, choose: (Int) -> Unit) =
-    Chips(listOf("Trends", "Nutrition"), section, flat = true, action = choose)
+    Chips(listOf("Health", "Nutrition"), section, flat = true, action = choose)
 
 /** Where Reports was left. It opens there again until the app is closed. */
 @Stable
@@ -161,17 +161,25 @@ class ReportPlace {
     internal var day by mutableStateOf<LocalDate?>(null)
     internal var custom by mutableStateOf<Pair<LocalDate, LocalDate>?>(null)
     internal var macro by mutableIntStateOf(0)
+    internal var kind by mutableStateOf(GoalKind.CALORIES)
     internal val switches = ChartSwitches()
     internal val sources = SourceChoice()
 
     /** The section that the page was last scrolled in. */
     internal var scrolled = 0
 
-    /** The week of [day] in Trends, for the Diary's Activity card. */
+    /** The week of [day] in Health, for the Diary's Activity card. */
     fun openWeek(day: LocalDate, today: LocalDate) {
         section = 0
         period = ReportPeriod.WEEK
         this.day = day.takeIf { it < today }
+    }
+
+    /** Health up to today, for the weight on the home screen. */
+    fun openHealth() {
+        section = 0
+        if (period == ReportPeriod.CUSTOM) period = ReportPeriod.THREE_MONTHS
+        day = null
     }
 }
 
@@ -179,13 +187,15 @@ class ReportPlace {
 @Composable
 fun Reports(
     d: Diary,
-    today: LocalDate,
+    now: ZonedDateTime,
     save: (Diary) -> Unit,
+    change: ((Diary) -> Diary) -> Unit,
     openHealth: () -> Unit,
     openDay: (LocalDate) -> Unit,
     scroll: ScrollState,
     place: ReportPlace,
 ) {
+    val today = now.toLocalDate()
     val style = d.reportDateStyle
     val section = place.section
     var base by remember { mutableStateOf(place.day ?: today) }
@@ -222,13 +232,13 @@ fun Reports(
         for (page in listOf(pager.settledPage, pager.settledPage - 1, pager.settledPage + 1)) {
             if (page !in 0 until pages.count) continue
             val (from, until) = pages.dates(page)
-            health.load(from.minusDays(6), until, if (section == 0) trendMetrics else nutritionMetrics)
+            health.load(from.minusDays(6), until, if (section == 0) healthMetrics else nutritionMetrics)
             if (section == 1 && d.goalMoves) health.load(from.minusDays(USUAL_DAYS), until, burnMetrics)
         }
         // Custom dates have no neighbouring page, so read the days they are compared with.
         if (period == ReportPeriod.CUSTOM && section == 0)
             earlierDates(period, style, custom.first, custom.second)?.let { (from, until) ->
-                health.load(from, until, trendMetrics)
+                health.load(from, until, healthMetrics)
             }
     }
     val density = LocalDensity.current
@@ -314,8 +324,11 @@ fun Reports(
             val (from, until) = pages.dates(page)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (section == 0) {
-                    TrendReports(d, from, until, today, pages.day(page), period, style, health, switches, weightEdit,
-                        save, openHealth)
+                    HealthReports(d, from, until, today, pages.day(page), period, style, health, switches, weightEdit, save) {
+                        if (until == today) WeightQuestion(d, now, health, change)
+                    }
+                    DaysMet(d, now, until, place.kind, { place.kind = it }, health, change)
+                    TextAction(openHealth) { Text("Open Health Connect") }
                 } else {
                     val report = remember(d, from, until, today) { Report(d, from, until, today) }
                     NutritionReports(report, period, style, health, switches, macro, { macro = it }, place.sources, save, openDay)
@@ -623,7 +636,9 @@ private fun WeightReports(
     d: Diary,
     start: LocalDate,
     end: LocalDate,
+    today: LocalDate,
     anchor: LocalDate,
+    health: HealthPages,
     timeline: HealthTimeline,
     monthLabels: Boolean,
     period: ReportPeriod,
@@ -631,6 +646,7 @@ private fun WeightReports(
     summary: ChartSummary?,
     editing: MutableState<LocalDate?>,
     save: (Diary) -> Unit,
+    question: @Composable () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val all = remember(d, timeline.samples[HealthMetric.WEIGHT], start, end) {
@@ -641,6 +657,11 @@ private fun WeightReports(
     val average = chartAverage(kind, all, start, end)
     var edit by editing
     var expanded by remember(start, end) { mutableStateOf(false) }
+    val plan = remember(d, start, end, today) {
+        d.plannedWeights(today).filter { (day) -> day in start..end }.map { (day, kg) -> ChartValue(day, kg) }
+    }
+    // How far the plan is speaks of today, so it stands only where today is.
+    val progress = if (end == today) d.planText(today, d.weightNow(today, health.weights(today))?.kg) else null
     edit?.let { chosen ->
         WeightEntry(chosen, all, { edit = null }) { date, kg ->
             save(d.recordWeight(date, kg))
@@ -649,7 +670,7 @@ private fun WeightReports(
         return
     }
     ReportChart(
-        "Weight trend",
+        "Weight",
         start,
         end,
         listOf(
@@ -657,11 +678,14 @@ private fun WeightReports(
         ),
         { it.f() + " kg" },
         "Log a weight or connect a scale through Health Connect.",
+        reference = if (plan.isEmpty()) null else ChartGuide("Plan", plan),
         scaleFromZero = false,
         monthLabels = monthLabels,
+        subtitle = progress,
         switches = switches,
         loading = HealthMetric.WEIGHT in timeline.pending,
     )
+    question()
     val latest = readings.lastOrNull()
     Panel {
         Liner {
@@ -730,7 +754,7 @@ private fun monthlyHealthAverage(points: List<ChartValue>): List<ChartValue> =
     }
 
 @Composable
-private fun TrendReports(
+private fun HealthReports(
     d: Diary,
     start: LocalDate,
     end: LocalDate,
@@ -742,15 +766,15 @@ private fun TrendReports(
     switches: ChartSwitches,
     weightEdit: MutableState<LocalDate?>,
     save: (Diary) -> Unit,
-    openHealth: () -> Unit,
+    weightQuestion: @Composable () -> Unit,
 ) {
     val from = start.minusDays(6)
-    val timeline = health.timeline(from, end, trendMetrics)
+    val timeline = health.timeline(from, end, healthMetrics)
     val monthly = period == ReportPeriod.YEAR
     val monthLabels = monthly || period == ReportPeriod.THREE_MONTHS
     val kind = averageKind(period, start, end)
     // Six earlier days feed the first moving averages. Each metric is prepared once it arrives.
-    val series = trendMetrics.associateWith { metric ->
+    val series = healthMetrics.associateWith { metric ->
         remember(d, timeline.samples[metric], from, end) { reportHealthSeries(d, timeline, metric, from, end) }
     }
     fun values(metric: HealthMetric): List<ChartValue> = series.getValue(metric).filter { it.day >= start }
@@ -760,8 +784,8 @@ private fun TrendReports(
     fun average(metric: HealthMetric): ChartAverage? = chartAverage(kind, finished(metric), start, end)
     // Sleep counts today, so its earlier dates run one day longer.
     val earlier = earlierDates(period, style, start, end)
-    val before = earlier?.let { (first, last) -> health.timeline(first, last, trendMetrics) }
-    val earlierSeries = trendMetrics.associateWith { metric ->
+    val before = earlier?.let { (first, last) -> health.timeline(first, last, healthMetrics) }
+    val earlierSeries = healthMetrics.associateWith { metric ->
         remember(d, before?.samples?.get(metric), earlier) {
             if (before == null || earlier == null) emptyList()
             else reportHealthSeries(d, before, metric, earlier.first, earlier.second)
@@ -837,7 +861,6 @@ private fun TrendReports(
         target = { plan(it).sleep },
         loading = HealthMetric.SLEEP in timeline.pending,
     )
-    WeightReports(d, start, end, anchor, timeline, monthLabels, period, switches,
-        summary(HealthMetric.WEIGHT) { it.f() + " kg" }, weightEdit, save)
-    TextAction(openHealth) { Text("Open Health") }
+    WeightReports(d, start, end, today, anchor, health, timeline, monthLabels, period, switches,
+        summary(HealthMetric.WEIGHT) { it.f() + " kg" }, weightEdit, save, weightQuestion)
 }

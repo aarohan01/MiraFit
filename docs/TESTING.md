@@ -33,18 +33,18 @@
 3. Open the Diary. The same goal should stand in the card at the top. Tap **Daily goal** or its number. The sum should open below the calories eaten and add up to the goal. Compare rest and activity with the watch. It should stay open on the day before, and be closed after leaving MiraFit and coming back. With a fixed goal, nothing should happen. Walk for a while, sync the watch, and open the Diary again. The goal should be higher.
 4. Open yesterday and a day from before the change. Yesterday's goal should be the fixed one from before.
 5. Turn **Macros follow the calories** off and on. The numbers you typed should come back.
-6. Set goals for steps and sleep, below the calories in Goals. The Goals line in Settings should name both. Below each field stands how far today is. Reports → Trends should show both as a line.
-7. Open **Progress**. Count the days met in the calendar by hand for one week. Leave a day out and count it again.
+6. Set goals for steps and sleep, below the calories in Goals. The Goals line in Settings should name both. Below each field stands how far today is. Reports → Health should show both as a line.
+7. Open Reports → Health. The weight should stand beside the plan, with how far you are. In the calendar below it, count the days met by hand for one week. Leave a day out and count it again.
 8. Turn off the watch's access to total calories in Health Connect. Goals should say that the goal stays at the last fixed one.
 9. Save a backup, change the plan, and restore the backup. The plan should be back.
-10. On a day without food, tap each meal. It should open and close, and offer yesterday's meal only if there was one. Tap **Record fast**, then **Undo**, then **Record fast** again. Progress should count the day as met once it is over. Log a food on that day. The fast should be gone.
+10. On a day without food, tap each meal. It should open and close, and offer yesterday's meal only if there was one. Tap **Record fast**, then **Undo**, then **Record fast** again. The calendar in Reports should count the day as met once it is over. Log a food on that day. The fast should be gone.
 11. Look at Activity as **Grid** and as **Row**, with goals for steps and sleep. The goals should be easy to tell from the readings.
 12. Repeat steps 1, 3, 7, 10, and 11 with large text and in a light theme.
 
 ## Home screen widgets
 
 1. Open the list of widgets on the home screen. MiraFit should have eight, each with a picture and one line about it. Place all of them.
-2. Compare **Today** with the Diary. Calories, goal, macros, steps, and sleep should be the same. Compare **Last 7 days** with Reports and **Weight** with Progress.
+2. Compare **Today** with the Diary. Calories, goal, macros, steps, and sleep should be the same. Compare **Last 7 days** with Reports and **Weight** with Reports → Health.
 3. Make each widget as small and as large as it goes, also with large text. No words should be cut in the middle of a number, and nothing should overlap.
 4. Tap the plus beside a food on **Usual foods**. It should say **Added** and offer **Undo**, and the calories left should drop on every widget. Open the Diary, where the food should be on today's meal. Go back and tap **Undo**. Log one again and wait for a minute. Undo should be gone.
 5. Do the same while MiraFit is open beside the home screen or in split screen. The Diary should show the food at once.
@@ -83,7 +83,7 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 23. In Health, type steps for a day that also has a synced reading. The Diary and Reports should show the typed number. Empty the field and save. Both should show the synced one again. Compare today's total burned in the Diary and in Reports → Day.
 24. With at least three days of meals and automatic backups off, the Diary should start with a line about the backup. **Back up** should open the Backup page. The cross should hide the line. After **Save a backup file**, the line should stay away for a week of meals.
 25. In Kitchen, scroll down in Foods, open one, and go back. The list should stand where it was. Do the same with a search, and by switching tabs. In Reports, choose Month and Nutrition, switch tabs, and return. Tap the tab you are in to go to its top.
-26. Open Health from the Diary, from Settings, and from the end of Reports → Trends. Back should return to each.
+26. Open Health Connect from the Diary, from Settings, and from the end of Reports → Health. Back should return to each.
 27. Open a recipe in Kitchen and tap **Log portion**. Add food should open with the recipe selected, your meals without the hidden ones, and a date that opens the calendar. In the Diary, tap a food and **Replace food**. The lists should be those of Add food.
 
 ## 0.6.14 Review fixes
@@ -109,7 +109,7 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 5. Tap the picture of a recipe and of an ingredient. Choose an icon, take a photo, and choose a photo from the phone. The picture should change in Kitchen, the Diary, and Add food.
 6. Save a new ingredient and a new recipe. Saving should not ask about a photo. Scan the front of a package and check that its photo can be used.
 7. Make an encrypted backup with a photo in use, remove the app's data on a spare device, and restore. The photo should return.
-8. Open Health from the heart. Press Sync now, Import, and Manage permissions. Type a weight and a night for an earlier day, save, and check both in Reports. Undo it.
+8. Open Health Connect from the heart. Press Sync now, Import, and Manage permissions. Type a weight and a night for an earlier day, save, and check both in Reports. Undo it.
 9. Look at every Reports chart in Week, Month, 3 mo, and Year. The text below should say only what belongs to that chart.
 10. Compare the icons of MiraFit and MiraFit Debug on the home screen.
 
@@ -120,7 +120,7 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 3. Tap Actual and Average inside several charts, in each period and in Nutrition. Both start on, either can go off, the last one stays on, and other charts don't change. Calories burned has Total, Active, and Average. Day has no Average button. Week and Month show a flat average, and 3 mo and Year a 7-day line. In Year, Actual alone shows only the monthly bars.
 4. Compare one Week average with the daily values by hand, leaving out today. Exclude a food day and confirm the calorie average changes.
 5. Compare the change shown under an average with the same days one period earlier. A chart with few earlier readings shows no change.
-6. Scroll down in Trends and Nutrition. The period and dates should stay at the top, and the arrows and swipes should still work there.
+6. Scroll down in Health and Nutrition. The period and dates should stay at the top, and the arrows and swipes should still work there.
 7. In Nutrition → Month, Days should list 7 days, with a button for the rest.
 
 ## 0.6.13 Adding ingredients to a recipe
@@ -174,7 +174,7 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 
 ## 0.6.12 Reports
 
-1. In Reports → Trends, open Day, Week, Month, 3 mo, and Year. Each should end today with Later turned off. Go back two periods and return with Later, then with a tap on the dates.
+1. In Reports → Health, open Day, Week, Month, 3 mo, and Year. Each should end today with Later turned off. Go back two periods and return with Later, then with a tap on the dates.
 2. Swipe right for the previous period and left for the next, starting outside a chart. The page should slide without a jump or a flash of empty charts. Swipe left on the current period and confirm it springs back. Vertical scrolling should still work.
 3. Compare **Total** for today with Health Connect in the morning and again in the evening. It should grow through the day and never start at a full day of resting burn. Check that the Diary shows the same total.
 4. Total is selected above Calories burned. Tap Active to leave only the orange bars and rescale. Tap Total to return.
@@ -264,7 +264,7 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 4. Save a one-serving test recipe, add it inside another recipe, log the parent, edit the child, and verify the old diary entry is unchanged while the next parent portion reflects the new recipe. Try deleting a recipe and undoing the change.
 5. In Kitchen, try an actual English package label with the camera and gallery. Check the serving basis, all nutrients, bold name and plain details. Edit the name, scan a partial label again, and check the prior values. Confirm and save a new ingredient inside a recipe, then leave the recipe unsaved. The ingredient must remain in Kitchen. Check a duplicate warning. Do not rely on unreviewed OCR.
 6. Log multiple foods in Diary, check their quantity chips, total, date and meal category, repeat a meal and undo. Inspect Reports by meal, day, week and month. Tap through the Daylight and dark themes; colors and navigation should remain unchanged.
-7. Open Health with the heart, tap + for manual readings. Sync Zepp and compare the same dates in Health Connect and MiraFit. Retry an import; the same readings should not double. Live watch access, permissions, camera/OCR accuracy and keyboard rendering require this device check.
+7. Open Health Connect with the heart and type readings under Manual entries. Sync Zepp and compare the same dates in Health Connect and MiraFit. Retry an import; the same readings should not double. Live watch access, permissions, camera/OCR accuracy and keyboard rendering require this device check.
 8. If you use backups, try a test encrypted backup and restore preview. Verify the chosen folder and passphrase before relying on it. Keep another secure copy off your phone. Check optional Google Drive authorization separately.
 9. For Mira, use **Export all data** in Settings → Backup and share only through your private inbox if you choose. Start with a synthetic test meal request, confirm the date and amounts, apply once and open it again to check replay protection. Upload a fresh export and verify acknowledgment. Live end-to-end exchange, optional Google setup and automatic sync remain open.
 10. If using your own separate package signed on Windows, follow the [build and release guide](BUILD-AND-RELEASE.md#build-variants-and-signing) and reuse your existing key. Do not share the key or passwords.

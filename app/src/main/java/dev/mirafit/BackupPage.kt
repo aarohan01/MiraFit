@@ -162,7 +162,7 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
         }
     }
     CardNote(
-        "Backups hold your diary, foods, photos and Trash. Health readings have their own file, in Health. " +
+        "Backups hold your diary, foods, photos and Trash. Health readings have their own file, in Health Connect. " +
             "Automatic backups keep the last 14 days with changes, and one a month for 6 months."
     )
 

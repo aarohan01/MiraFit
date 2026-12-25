@@ -40,7 +40,7 @@ internal val Shortcut.start: AddStart?
             Shortcut.SEARCH -> AddStart.SEARCH
             Shortcut.SCAN -> AddStart.SCAN
             Shortcut.QUICK -> AddStart.QUICK
-            Shortcut.DIARY, Shortcut.REPORTS, Shortcut.PROGRESS -> null
+            Shortcut.DIARY, Shortcut.REPORTS, Shortcut.WEIGHT -> null
         }
 
 internal fun openIntent(c: Context, tap: WidgetTap.Open): Intent =

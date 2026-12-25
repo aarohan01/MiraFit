@@ -263,11 +263,11 @@ class ReviewProbe : ReviewBase() {
             android.content.pm.PackageInfo().apply { packageName = STANDARD_APP; versionName = "0.6.15" })
         step("home") { tab("Settings"); snap("$prefix-settings"); targets("Settings")
             ui.reveal(ui.onNodeWithText("Version")); snap("$prefix-settings-end") }
-        for (page in listOf("Goals", "Meals", "Health", "Appearance", "Diary and Reports", "Backup", "Mira requests", "Version"))
+        for (page in listOf("Goals", "Meals", "Health Connect", "Appearance", "Diary and Reports", "Backup", "Mira requests", "Version"))
             step(page) {
                 val name = prefix + "-" + page.lowercase().replace(' ', '-')
                 tap(page); snap(name); targets(page)
-                val last = mapOf("Goals" to "Goal met", "Health" to "Load readings from a file", "Backup" to "Export all data",
+                val last = mapOf("Goals" to "Goal met", "Health Connect" to "Load readings from a file", "Backup" to "Export all data",
                     "Diary and Reports" to "Calendar")[page]
                 if (last != null) { ui.reveal(ui.onNodeWithText(last)); snap("$name-end") }
                 when (page) {
@@ -300,18 +300,18 @@ class ReviewProbe : ReviewBase() {
         }
         step("goals-plan") {
             ui.reveal(ui.onNodeWithTag("Plan")).performClick(); snap("$prefix-moving-plan"); targets("Plan")
-            tap("Reach it by"); runCatching { tap(LocalDate.parse(losing().weightGoal!!.until).shown()); snap("$prefix-moving-plan-date"); tap("Cancel") }
+            runCatching { tap(LocalDate.parse(losing().weightGoal!!.until).shown()); snap("$prefix-moving-plan-date"); tap("Cancel") }
         }
         step("goals-progress") {
-            tap("Progress"); snap("$prefix-moving-progress"); targets("Progress"); end(); snap("$prefix-moving-progress-end")
+            back(); back(); tab("Reports"); tap("Month"); snap("$prefix-moving-health"); ui.reveal(ui.onNodeWithText("Show weigh-ins")); snap("$prefix-moving-progress"); targets("Health"); end(); snap("$prefix-moving-progress-end")
             icon(today.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("MMMM d")) + ", goal met"); end(); snap("$prefix-moving-progress-day")
             tap("Not all food logged? Leave this day out"); end(); snap("$prefix-moving-progress-out")
-            tap("Steps"); end(); snap("$prefix-moving-progress-steps"); back(); back(); back()
+            ui.onAllNodes(hasText("Steps") and hasClickAction()).onLast().performClick(); end(); snap("$prefix-moving-progress-steps")
         }
         step("goals-reports") {
-            tab("Reports"); tap("Nutrition"); tap("Week"); snap("$prefix-moving-week"); tap("Month"); snap("$prefix-moving-report")
+            tap("Nutrition"); tap("Week"); snap("$prefix-moving-week"); tap("Month"); snap("$prefix-moving-report")
             tap("3 mo"); snap("$prefix-moving-quarter"); tap("Year"); snap("$prefix-moving-year"); tap("Month")
-            tap("Trends"); ui.reveal(ui.onNodeWithText("Steps")); snap("$prefix-moving-trends")
+            tap("Health"); snap("$prefix-moving-trends")
         }
     }
 
