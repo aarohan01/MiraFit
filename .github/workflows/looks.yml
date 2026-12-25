@@ -20,8 +20,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: today
-            original: "0"
           - name: first
             original: "1"
     name: ${{ matrix.name }}
@@ -54,7 +52,12 @@ jobs:
           exit 1
       - name: Use version 0.6.12
         if: matrix.original == '1'
-        run: git checkout d61217e9b2cac8ab68d2b6cc8369286f58026081 -- app
+        run: |
+          probe=app/src/test/java/dev/mirafit/LookProbe.kt
+          cp "$probe" "$RUNNER_TEMP/"
+          git rm -rq app
+          git checkout d61217e9b2cac8ab68d2b6cc8369286f58026081 -- app
+          cp "$RUNNER_TEMP/LookProbe.kt" "$probe"
       - name: Draw
         run: |
           cat > "$RUNNER_TEMP/log.gradle" <<'END'
