@@ -49,6 +49,8 @@
 9. Allow **Readings while MiraFit is closed**, walk for a while without opening MiraFit, and look again after half an hour. Then take the permission back in Health Connect. The widget should say from when its readings are.
 10. Leave the phone over 10 AM, noon, and midnight. **Usual foods** and **Add food** should move on to the next meal, and **Today** should start at zero.
 
+The pictures in the list of widgets are fixed ones, in the look the app starts with. When that look changes, run `WidgetDrawingTest`, look at `app/build/previews/widget_*.png`, and copy them to `app/src/main/res/drawable-nodpi/`.
+
 ## 0.6.15 Units, editing, one look, and kept places
 
 1. Look at buttons, fields, chips, food pictures, cards, dialogs, menus, and the bottom sheets in a dark and a light theme. Buttons and boxes should have barely rounded corners and cards slightly more.
