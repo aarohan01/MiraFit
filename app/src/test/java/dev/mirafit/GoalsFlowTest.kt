@@ -1,6 +1,5 @@
 package dev.mirafit
 
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.time.LocalDate
@@ -61,12 +60,11 @@ class GoalsFlowTest {
 
     private fun saved() = decode(runBlocking(Dispatchers.IO) { db().get() }!!.json)
 
-    private fun waitSaved(check: (Diary) -> Boolean) =
-        runCatching { ui.waitUntil(20000) { check(saved()) } }.getOrElse {
-            val texts = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
-                .joinToString("\n") { it.config[SemanticsProperties.Text].joinToString() + " " + it.boundsInRoot }
-            throw AssertionError("Not saved. The screen has:\n$texts\nLeft out: ${saved().excludedReportDays}", it)
-        }
+    /** The database can't tell the screen to go on, so this lets it finish first. */
+    private fun waitSaved(check: (Diary) -> Boolean) = ui.waitUntil(20000) {
+        ui.waitForIdle()
+        check(saved())
+    }
 
     private fun back() = ui.onNodeWithContentDescription("Back").performClick()
 
