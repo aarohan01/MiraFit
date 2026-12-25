@@ -9,7 +9,7 @@
 5. Make a backup with something in the trash and restore it. The trash should have the same items and days left.
 6. Tap the amount on a wheel in the Diary and in a recipe. The number should stand level with the unit beside it, with Done below. Repeat with large text.
 7. Tap a food and a recipe in the Diary. All nutrients should show below the calories and protein, one per line. Hide them, go back, and open it again. They should show again.
-8. Open New ingredient. **Save** should be gray. Type only a name and calories and tap Save. It should say that the protein is missing and put the cursor there. Fill in the rest and save. The line should say 100 g with a tick.
+8. Open New ingredient. Weight, Volume, Count, and Your own should all be closed, each with **Add**, and **Save ingredient** should be gray. Type a name and tap it. It should ask for a unit. Tap **Add** beside Weight. The cursor should be in the calories, and **Save** should be gray. Type only calories and tap Save. It should say that the protein is missing and put the cursor there. Fill in the rest and save. The line should say 100 g with a tick.
 9. Tap **Volume** and type only calories. The other numbers should be worked out in gray. Tap **1 cup**, choose ⅓ and mL, and go back to 1 cup. Scroll the page with a finger on the amount. Nothing should change. Save, then add a **Count** and a unit of **Your own**. With a half-filled one, **Save ingredient** should not be offered before it is saved or canceled.
 10. Tap 1 cup in the list, change it, then remove it and use Undo. Change the calories of 100 g. The worked-out numbers of the cup should follow, the typed ones should not.
 11. On the page of a saved ingredient, open 1 cup to see its nutrients. Tap **Add or change units** and change a unit that a meal and a recipe use. The meal should keep its calories, and the recipe should have new ones. Remove a unit that a recipe uses. The page should name the recipe, which keeps its old numbers.
@@ -62,7 +62,7 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 1. Look at buttons, fields, chips, food pictures, cards, dialogs, menus, and the bottom sheets in a dark and a light theme. Buttons and boxes should have barely rounded corners and cards slightly more.
 2. Open every tab and page. Titles should stand at one height, and the Back arrow, titles, cards, and page-level text buttons should start at the same left edge.
 3. In cards, compare the left edge of headings, text buttons, and fields, and the right edge of numbers, arrows, plus signs, and hearts.
-4. Open New ingredient, Quick add, and Reports → Log weight. The keyboard should open in the first field. Press Enter through each form. The last field should close the keyboard. In New ingredient, the name goes on to the calories.
+4. Open New ingredient, Quick add, and Reports → Log weight. The keyboard should open in the first field. Press Enter through each form. The last field should close the keyboard. In New ingredient, the name closes it too, because no unit is open yet.
 5. Open Kitchen, Add food, Settings, and Health. The keyboard should stay closed until a field is tapped.
 6. In Settings → Goals, tap Calories and press Enter. The next number should be selected, so typing replaces it.
 7. In the recipe builder, open Total weight. The keyboard should open on the number, and Enter should close the dialog. The simulated tests cannot open a dialog with a text field.
@@ -75,7 +75,7 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 14. Leave a new recipe with only a name. Swipe it away under **Not saved yet** in Kitchen and bring it back with Undo.
 15. Swipe an ingredient away in Kitchen → Foods and bring it back. Delete a saved USDA food from its page, then find it under USDA search and save it again.
 16. In New recipe, the picture should be as tall as the name field and line up with it, also with large text. There and in New ingredient, add a photo with **Take** and with **Choose**, and remove it. Saving should not ask about a photo.
-17. In New ingredient, fill in 100 g. Its line should say "Also in oz". Tap **Volume**, give 1 cup only its calories, and save it. The rest of the cup should be worked out. No line should start with "=".
+17. In New ingredient, tap **Weight** and fill in 100 g. Its line should say "Also in oz". Tap **Volume**, give 1 cup only its calories, and save it. The rest of the cup should be worked out. No line should start with "=".
 18. Open a saved ingredient, tap **Add or change units**, and add 1 cup to it. Its calories for 100 g should not change. Add it to a recipe. It should start at 100 g, and the unit wheel should show only g, oz, cup, mL, fl oz, tsp, and tbsp. Cup should start at 1, with ¼, ⅓, ½, ⅔, and ¾ above it. Tap the amount and type 0.22.
 19. Swipe a food slowly in the Diary. A bin should appear beside the row, gray at first and red once the phone vibrates. Let go before that, and the row should slide back. Let go after it, and the rows below should move up. Repeat with App motion set to Off.
 20. Look at Add food and a day in the Diary. Recipes should say "Recipe" at the right end of the row, and ingredients nothing.

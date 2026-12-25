@@ -1,5 +1,9 @@
 # MiraFit changelog
 
+## Next version
+
+- Start a new ingredient with every unit closed. **Weight** now has **Add** like Volume, Count, and Your own, and **Cancel** closes a unit again. **Save ingredient** asks for a unit when there is none.
+
 ## 0.6.16
 
 - Add eight widgets for the home screen: **Today**, **Usual foods**, **Add food**, **Meals**, **Macros**, **Steps and sleep**, **Last 7 days**, and **Weight**. Each can be made larger or smaller and shows as much as fits. They have the theme, corners, and goal colors of MiraFit and change together with it.

@@ -320,10 +320,6 @@ class ServingForms(base: Food? = null) {
     var latest by mutableStateOf<ServingForm?>(null)
         private set
 
-    init {
-        if (kept.isEmpty()) start(UnitKind.WEIGHT)
-    }
-
     val first: ServingForm
         get() = kept.first()
 
@@ -442,12 +438,10 @@ class ServingForms(base: Food? = null) {
         changing = typed.changing
     }
 
-    /** Drops what was typed for the open unit. */
+    /** Closes the open unit and drops what was typed for it. */
     fun cancel() {
-        val kind = open?.kind ?: UnitKind.WEIGHT
         open = null
         changing = null
-        if (kept.isEmpty()) start(kind)
     }
 
     /** What the open unit still needs. */
@@ -521,7 +515,6 @@ class ServingForms(base: Food? = null) {
             aside.clear()
             aside += waiting.map { a -> Aside(a.form, now.firstOrNull { it.first === a.changing }?.second) }
         }
-        if (kept.isEmpty()) start(UnitKind.WEIGHT)
         return {
             val same = kept.size == left.size && kept.indices.all { kept[it] === left[it] }
             if (gone === lead && same && aside.size == waiting.size) {
@@ -532,18 +525,19 @@ class ServingForms(base: Food? = null) {
                 aside += waiting
             } else if (kept.none { sameUnit(it.unit, gone.unit) })
                 if (kept.firstOrNull() === lead) kept.add(place.coerceAtMost(kept.size), gone) else kept += spare
+            // One that was only opened gives way to what comes back.
             if (open?.changed == false && changing == null) open = null
         }
     }
 
     /**
      * Opens the unit that a label for [amount] is about. It can be saved, half typed, or new. A label without a
-     * readable amount is about the unit in sight.
+     * readable amount is about the unit in sight, or about a weight.
      */
     fun openFor(amount: UnitAmount?): ServingForm {
         val typed = open
         if (amount == null) {
-            if (typed == null) waiting?.let(::resume) ?: change(first)
+            if (typed == null) waiting?.let(::resume) ?: if (kept.isEmpty()) start(UnitKind.WEIGHT) else change(first)
             return open!!
         }
         if (typed != null && sameUnit(typed.unit, amount.unit)) return typed

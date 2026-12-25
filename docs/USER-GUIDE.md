@@ -118,7 +118,7 @@ An ingredient can have several kinds of units, each with nutrition of its own:
 - **Count:** one piece, such as an egg.
 - **Your own:** any unit with a name you type, such as a slice.
 
-**New ingredient** lists them under **Units and nutrition**. It starts with 100 g open. A tap on the amount, such as **100 g**, lets you type another one and choose another unit of the same kind. Fill in the numbers and tap **Save**. The unit then stands in the list with a tick. Tap **Volume**, **Count**, or **Your own** to add the next one. Its calories are enough. MiraFit works out the rest from the first unit and shows it in gray, until you tap a number and type your own. When the units are saved, **Save ingredient** at the bottom saves the whole ingredient and names its units.
+**New ingredient** lists them under **Units and nutrition**. Nothing is open at first. Tap **Add** beside the unit that you want to start with, such as **Weight**. A tap on the amount, such as **100 g**, lets you type another one and choose another unit of the same kind. Fill in the numbers and tap **Save**, or close the unit again with **Cancel**. A saved unit stands in the list with a tick. Tap **Add** beside another one for the next. Its calories are enough. MiraFit works out the rest from the first unit and shows it in gray, until you tap a number and type your own. When the units are saved, **Save ingredient** at the bottom saves the whole ingredient and names its units.
 
 A tap on a saved unit opens it again, to change or remove it. If you start another unit before saving, the first one stays in the list as **Not saved yet**.
 

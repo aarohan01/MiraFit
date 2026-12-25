@@ -212,8 +212,19 @@ class ReviewScreensTest {
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         ui.onNodeWithText("New ingredient").performClick()
         waitFor("Units and nutrition")
+        // Nothing is open, and there is nothing to save yet.
+        ui.onNodeWithTag("unit editor").assertDoesNotExist()
+        ui.onAllNodesWithText("Add").assertCountEquals(4)
+        ui.onNodeWithText("Save").assertDoesNotExist()
+        ui.onNodeWithText("Save ingredient").assertIsNotEnabled()
         type("Ingredient name", "Test yogurt")
+        ui.onNodeWithText("Save ingredient").assertIsEnabled().performClick()
+        waitFor("Add at least one unit with its nutrition.")
+        assertFalse(shown("Ingredient saved"))
         // Each unit has a Save of its own. It waits for a change and then says what is missing.
+        line("Weight").performClick()
+        waitFor("100 g")
+        ui.onNode(hasSetTextAction() and hasText("Calories (kcal)")).assertIsFocused()
         ui.onNodeWithText("Save").assertIsNotEnabled()
         ui.onNodeWithText("Save ingredient").assertDoesNotExist()
         type("Calories (kcal)", "60")
@@ -303,7 +314,8 @@ class ReviewScreensTest {
         ui.onNodeWithText("240 mL").assertExists()
         ui.onNode(hasSetTextAction() and hasText("Calories (kcal)")).assertTextContains("120")
         // One of one's own needs a name. A name that MiraFit knows is that unit.
-        ui.onNodeWithText("Clear").reveal().performClick()
+        ui.onNodeWithText("Cancel").reveal().performClick()
+        ui.onNodeWithTag("unit editor").assertDoesNotExist()
         line("Your own").performClick()
         // Until it has one, it isn't called a piece, which is another unit.
         waitFor("1 unit")
@@ -313,6 +325,12 @@ class ReviewScreensTest {
         ui.onNode(hasSetTextAction() and hasText("Name of your unit, e.g. slice")).assertIsFocused().performTextInput("slice")
         waitFor("1 slice")
         assertFalse(shown("needs a name"))
+        // What a unit still needs is no longer said once it is closed.
+        ui.onNodeWithText("Save").performClick()
+        waitFor("Fill in protein for 1 slice.")
+        ui.onNodeWithText("Cancel").reveal().performClick()
+        waitFor("Add at least one unit with its nutrition.")
+        assertFalse(shown("Fill in protein"))
     }
 
     @Test

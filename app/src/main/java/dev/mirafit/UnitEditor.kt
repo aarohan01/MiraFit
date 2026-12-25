@@ -182,7 +182,7 @@ private fun UnitEditor(
     val name = remember(form) { FocusRequester() }
     val cells = remember(form) { List(fieldNames.size) { FocusRequester() } }
     val place = remember(form) { BringIntoViewRequester() }
-    LaunchedEffect(form, read) { if (forms.kept.isNotEmpty() || read) place.bringIntoView() }
+    LaunchedEffect(form, read) { place.bringIntoView() }
     LaunchedEffect(asked) {
         when (val field = asked?.missing?.field) {
             null, Missing.NONE -> {}
@@ -238,8 +238,7 @@ private fun UnitEditor(
                     )
                 }
             }
-            if (forms.kept.isNotEmpty() || form.changed)
-                TextAction(forms::cancel, edge = Edge.END) { Text(if (forms.kept.isEmpty()) "Clear" else "Cancel") }
+            TextAction(forms::cancel, edge = Edge.END) { Text("Cancel") }
         }
         if (panel) AmountPanel(form, missing?.field == Missing.AMOUNT, asked)
         Spacer(Modifier.height(6.dp))

@@ -108,6 +108,7 @@ class UnitsTest {
 
     /** A new ingredient whose 100 g are saved. */
     private fun yogurt() = ServingForms().apply {
+        start(UnitKind.WEIGHT)
         now().type("60", "10", "4", "1")
         assertNull(keep())
     }
@@ -115,6 +116,12 @@ class UnitsTest {
     @Test
     fun everyUnitIsSavedOnItsOwn() {
         val forms = ServingForms()
+        // Nothing opens by itself. Every line waits for a tap on Add.
+        assertNull(forms.open)
+        assertEquals(List(4) { RowState.ADD }, forms.states())
+        assertFalse(forms.changed || forms.unfinished)
+        assertTrue(runCatching { forms.food("Yogurt", "Label", null) }.isFailure)
+        forms.start(UnitKind.WEIGHT)
         assertEquals("100 g", forms.now().label)
         assertEquals(listOf(RowState.OPEN, RowState.ADD, RowState.ADD, RowState.ADD), forms.states())
         // Save waits for a change, and then says what is missing.
@@ -195,12 +202,13 @@ class UnitsTest {
         forms.now().type("80")
         assertNull(forms.keep())
         assertEquals(80.0, forms.food("Yogurt", "Label", null).n.kcal, 0.0)
-        // Without any saved unit, starting over keeps the unit open.
+        // Without any saved unit, Cancel closes the line as well.
         val fresh = ServingForms()
         fresh.start(UnitKind.VOLUME)
         fresh.now().type("150")
         fresh.cancel()
-        assertEquals("1 cup", fresh.now().label)
+        assertNull(fresh.open)
+        assertEquals(List(4) { RowState.ADD }, fresh.states())
         assertFalse(fresh.unfinished)
     }
 
@@ -292,13 +300,13 @@ class UnitsTest {
         undo()
         assertEquals(listOf("g", "cup"), forms.kept.map { it.unit })
         assertEquals(listOf("150", "", "", "", ""), forms.kept[1].fields.toList())
-        // The last one can go too. Then there is one to fill in, until Undo.
+        // The last one can go too. Then every line offers Add, until Undo.
         forms.change(forms.kept[1])
         forms.remove()
         forms.change(forms.kept[0])
         val back = forms.remove()
         assertTrue(forms.kept.isEmpty())
-        assertEquals("100 g", forms.now().label)
+        assertEquals(List(4) { RowState.ADD }, forms.states())
         back()
         assertEquals(listOf("g"), forms.kept.map { it.unit })
         assertNull(forms.open)
@@ -318,6 +326,13 @@ class UnitsTest {
         assertEquals(listOf("g", "unit"), forms.kept.map { it.unit })
         undo()
         assertEquals(before, forms.kept.toList())
+        // One that was only opened meanwhile gives way.
+        forms.change(forms.kept[1])
+        val again = forms.remove()
+        forms.start(UnitKind.VOLUME)
+        again()
+        assertNull(forms.open)
+        assertEquals(before, forms.kept.toList())
         // Unless another one took it.
         forms.change(forms.kept[1])
         val late = forms.remove()
@@ -331,6 +346,8 @@ class UnitsTest {
     @Test
     fun aLabelOpensTheUnitThatItIsFor() {
         val forms = ServingForms()
+        // Without a readable amount and with nothing open, it is a weight.
+        assertEquals("100 g", forms.openFor(null).label)
         assertSame(forms.now(), forms.openFor(UnitAmount("g", 55.0)))
         assertEquals("240 mL", forms.openFor(UnitAmount("ml", 240.0)).label)
         val full = yogurt()

@@ -41,9 +41,21 @@ fun EntryForm(
 /** The field for the name of the ingredient itself, in a [Missing]. */
 private const val TITLE = -4
 
+/** The list of units as a whole, in a [Missing]. */
+private const val UNITS = -5
+
+private const val NO_UNIT = "Add at least one unit with its nutrition."
+
 /** Something about an ingredient that can stay empty. It stands under the picture, and its value under the name. */
 @Composable
-private fun Extra(label: String, hint: String, value: String, m: Modifier = Modifier, update: (String) -> Unit) {
+private fun Extra(
+    label: String,
+    hint: String,
+    value: String,
+    m: Modifier = Modifier,
+    enter: Enter = Enter.NEXT,
+    update: (String) -> Unit,
+) {
     val scale = (LocalDensity.current.fontScale / 1.4f).coerceAtLeast(1f)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -51,7 +63,7 @@ private fun Extra(label: String, hint: String, value: String, m: Modifier = Modi
             Modifier.width(86.dp * scale).clearAndSetSemantics {},
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Input(label, value, m = Modifier.weight(1f).then(m), look = FieldLook.LINE, hint = hint, update = update)
+        Input(label, value, m = Modifier.weight(1f).then(m), enter = enter, look = FieldLook.LINE, hint = hint, update = update)
     }
 }
 
@@ -72,6 +84,8 @@ fun FoodEditor(
     submit: (Food) -> Unit,
 ) {
     val initial = base?.let { parseTitle(it.name) }
+    // A copy can be saved as it is. Everything else waits for a change.
+    val copy = base != null && !replace
     var showScan by remember { mutableStateOf(scan) }
     var brand by remember { mutableStateOf(initial?.brand ?: "") }
     var details by remember { mutableStateOf(initial?.traits ?: "") }
@@ -213,6 +227,8 @@ fun FoodEditor(
                         name,
                         m = Modifier.fillMaxWidth().focusRequester(nameField),
                         textStyle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp),
+                        // Without the extras and an open unit there is no field after it.
+                        enter = if (more || forms.open != null) Enter.NEXT else Enter.CLOSE,
                         look = FieldLook.LINE,
                         wrong = asked?.missing?.field == TITLE && noName(name),
                     ) {
@@ -232,7 +248,7 @@ fun FoodEditor(
                     Extra("Brand (optional)", "optional", brand, Modifier.focusRequester(brandField)) { brand = it }
                     StartTyping(brandField, opened)
                     Extra("Details, e.g. raw, skinless", "e.g. raw, skinless", details) { details = it }
-                    Extra("Source", "optional", label) { label = it }
+                    Extra("Source", "optional", label, enter = if (forms.open != null) Enter.NEXT else Enter.CLOSE) { label = it }
                     PhotoLine(icon, packagePhoto) { icon = it }
                 }
             UnitsCard(forms, asked, read) {
@@ -316,9 +332,13 @@ fun FoodEditor(
                 asked = Ask(Missing(TITLE, "The ingredient needs a name."))
                 return
             }
+            if (forms.kept.isEmpty()) {
+                asked = Ask(Missing(UNITS, NO_UNIT))
+                return
+            }
             val f = made()
             if (f == null) {
-                asked = Ask(Missing(Missing.NONE, "Check the numbers of the units."))
+                asked = Ask(Missing(UNITS, "Check the numbers of the units."))
                 return
             }
             val old =
@@ -335,7 +355,7 @@ fun FoodEditor(
                 form != null && form === blocking -> "Save or cancel " + form.label + " first."
                 asked?.missing?.field == TITLE -> asked!!.missing.text.takeIf { noName(name) }
                 form != null -> asked?.missing?.takeIf { forms.missing()?.field == it.field }?.text
-                else -> asked?.missing?.text?.takeIf { made() == null }
+                else -> asked?.missing?.takeIf { it.field == UNITS && made() == null }?.text
             }
         Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             removed.Host()
@@ -347,13 +367,14 @@ fun FoodEditor(
                     fontSize = 14.sp,
                     lineHeight = 18.sp,
                 )
+            else if (form == null && forms.kept.isEmpty()) Hint(NO_UNIT)
             else if (form == null)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                     Hint("Includes " + listed(forms.kept.map { it.label }))
                 }
             if (form != null) Action("Save", form.changed && !busy, ::saveUnit)
-            else Action("Save ingredient", !busy && (!replace || titleChanged || forms.changed), ::saveIngredient)
+            else Action("Save ingredient", !busy && (copy || titleChanged || forms.changed), ::saveIngredient)
         }
     }
 }
