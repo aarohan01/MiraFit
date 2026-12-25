@@ -26,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onPlaced
@@ -162,6 +163,14 @@ class ReportPlace {
     internal var custom by mutableStateOf<Pair<LocalDate, LocalDate>?>(null)
     internal var macro by mutableIntStateOf(0)
     internal var kind by mutableStateOf(GoalKind.CALORIES)
+
+    /** The lines whose graphs are open, in Health and in Nutrition. */
+    internal val open = List(2) { mutableStateOf(emptySet<String>()) }
+
+    internal fun toggle(line: String) {
+        val lines = open[section]
+        lines.value = if (line in lines.value) lines.value - line else lines.value + line
+    }
     internal val switches = ChartSwitches()
     internal val sources = SourceChoice()
 
@@ -324,14 +333,14 @@ fun Reports(
             val (from, until) = pages.dates(page)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (section == 0) {
-                    HealthReports(d, from, until, today, pages.day(page), period, style, health, switches, weightEdit, save) {
+                    HealthReports(d, from, until, today, pages.day(page), period, style, health, switches, weightEdit, save, place) {
                         if (until == today) WeightQuestion(d, now, health, change)
                     }
                     DaysMet(d, now, until, place.kind, { place.kind = it }, health, change)
                     TextAction(openHealth) { Text("Open Health Connect") }
                 } else {
                     val report = remember(d, from, until, today) { Report(d, from, until, today) }
-                    NutritionReports(report, period, style, health, switches, macro, { macro = it }, place.sources, save, openDay)
+                    NutritionReports(report, period, style, health, switches, macro, { macro = it }, place.sources, save, openDay, place)
                 }
             }
         }
@@ -516,6 +525,7 @@ private fun NutritionReports(
     sources: SourceChoice,
     save: (Diary) -> Unit,
     openDay: (LocalDate) -> Unit,
+    place: ReportPlace,
 ) {
     val d = report.d
     val start = report.start
@@ -574,6 +584,8 @@ private fun NutritionReports(
         empty: String,
         label: (Double) -> String,
         nutrient: Nutrient? = null,
+        card: Boolean = true,
+        choices: (@Composable () -> Unit)? = null,
     ) = ReportChart(
         title, start, end,
         listOf(ChartTrack(name, foodPoints(nutrient), c.primary, bars = true,
@@ -587,7 +599,13 @@ private fun NutritionReports(
         monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
         switches = switches,
+        card = card,
+        choices = choices,
     )
+    @Composable
+    fun Food(nutrient: Nutrient?, card: Boolean, choices: (@Composable () -> Unit)? = null) =
+        if (nutrient == null) FoodChart("Calorie intake", "Intake", "Log a meal to see daily calories.", ::kcalText, card = card, choices = choices)
+        else FoodChart(nutrient.title, nutrient.title, "No values for these dates.", ::grams, nutrient, card, choices)
 
     val from = start.minusDays(6)
     val timeline = health.timeline(from, end, nutritionMetrics)
@@ -595,15 +613,29 @@ private fun NutritionReports(
         reportHealthSeries(d, timeline, HealthMetric.TOTAL, from, end)
     }
     // The numbers come first, and the graphs follow them.
-    NutritionCards(report, previous, goals, everyBurn.associate { it.day to it.value }, sources, save, openDay)
+    val graphs = { nutrient: Nutrient? ->
+        val small = smallGraph(included(wide, nutrient), start, end, c.primary)
+        val graph: @Composable () -> Unit = { Food(nutrient, card = false) }
+        small to graph
+    }
+    NutritionCards(report, previous, goals, everyBurn.associate { it.day to it.value }, sources, save, openDay,
+        graphs.takeIf { Draft.reports == 2 }, place.open[1].value, place::toggle)
 
-    FoodChart("Calorie intake", "Intake", "Log a meal to see daily calories.", ::kcalText)
-    FoodChart("Protein", "Protein", "No protein data for these dates.", ::grams,
-        Nutrient.PROTEIN)
-    val macros = listOf(Nutrient.CARBS, Nutrient.FAT, Nutrient.FIBER)
-    Chips(macros.map { it.title }, macro, action = chooseMacro)
-    macros[macro].let {
-        FoodChart(it.title + " trend", it.title, "No values for these dates.", ::grams, nutrient = it)
+    if (Draft.reports == 0) {
+        FoodChart("Calorie intake", "Intake", "Log a meal to see daily calories.", ::kcalText)
+        FoodChart("Protein", "Protein", "No protein data for these dates.", ::grams,
+            Nutrient.PROTEIN)
+        val macros = listOf(Nutrient.CARBS, Nutrient.FAT, Nutrient.FIBER)
+        Chips(macros.map { it.title }, macro, action = chooseMacro)
+        macros[macro].let {
+            FoodChart(it.title + " trend", it.title, "No values for these dates.", ::grams, nutrient = it)
+        }
+    } else if (Draft.reports == 1) {
+        var chosen by remember { mutableIntStateOf(0) }
+        val nutrients = listOf(null) + Nutrient.entries
+        Food(nutrients[chosen], card = true) {
+            Chips(nutrients.map { it?.title ?: "Calories" }, chosen) { chosen = it }
+        }
     }
 
     val includedWide = wide.includedDays.toSet()
@@ -632,6 +664,10 @@ private fun NutritionReports(
 }
 
 @Composable
+private fun Frame(card: Boolean, body: @Composable ColumnScope.() -> Unit) =
+    if (card) Panel(body = body) else Column(verticalArrangement = Arrangement.spacedBy(9.dp), content = body)
+
+@Composable
 private fun WeightReports(
     d: Diary,
     start: LocalDate,
@@ -646,6 +682,7 @@ private fun WeightReports(
     summary: ChartSummary?,
     editing: MutableState<LocalDate?>,
     save: (Diary) -> Unit,
+    card: Boolean = true,
     question: @Composable () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
@@ -684,10 +721,12 @@ private fun WeightReports(
         subtitle = progress,
         switches = switches,
         loading = HealthMetric.WEIGHT in timeline.pending,
+        card = card,
     )
     question()
     val latest = readings.lastOrNull()
-    Panel {
+    if (!card) HorizontalDivider(color = c.outlineVariant)
+    Frame(card) {
         Liner {
             Column(Modifier.weight(1f)) {
                 Text("Latest in this period", style = MaterialTheme.typography.labelMedium)
@@ -766,8 +805,10 @@ private fun HealthReports(
     switches: ChartSwitches,
     weightEdit: MutableState<LocalDate?>,
     save: (Diary) -> Unit,
+    place: ReportPlace,
     weightQuestion: @Composable () -> Unit,
 ) {
+    val lines = Draft.reports > 0
     val from = start.minusDays(6)
     val timeline = health.timeline(from, end, healthMetrics)
     val monthly = period == ReportPeriod.YEAR
@@ -818,7 +859,7 @@ private fun HealthReports(
     }
     val steps = values(HealthMetric.STEPS)
     fun plan(day: LocalDate) = d.planFor(if (monthly) minOf(day.plusMonths(1).minusDays(1), today) else day)
-    ReportChart(
+    val stepsChart = @Composable { ReportChart(
         "Steps", start, end,
         listOf(ChartTrack("Steps", if (monthly) monthlyHealthAverage(steps.filter { it.day < today }) else steps,
             MaterialTheme.colorScheme.primary, bars = true, average = average(HealthMetric.STEPS),
@@ -829,8 +870,9 @@ private fun HealthReports(
         switches = switches,
         target = { plan(it).steps },
         loading = HealthMetric.STEPS in timeline.pending,
-    )
-    ReportChart(
+        card = !lines,
+    ) }
+    val burnChart = @Composable { ReportChart(
         "Calories burned", start, end,
         listOf(
             ChartTrack("Total", displayedTotal, BurnPassiveColor, bars = true, average = average(HealthMetric.TOTAL),
@@ -847,9 +889,10 @@ private fun HealthReports(
         subtitle = if (monthly) "Daily average by month" else null,
         switches = switches,
         loading = HealthMetric.TOTAL in timeline.pending || HealthMetric.ACTIVE in timeline.pending,
-    )
+        card = !lines,
+    ) }
     val sleep = values(HealthMetric.SLEEP)
-    ReportChart(
+    val sleepChart = @Composable { ReportChart(
         "Sleep", start, end,
         listOf(ChartTrack("Sleep", if (monthly) monthlyHealthAverage(sleep) else sleep,
             MaterialTheme.colorScheme.tertiary, bars = true, average = average(HealthMetric.SLEEP),
@@ -860,7 +903,53 @@ private fun HealthReports(
         switches = switches,
         target = { plan(it).sleep },
         loading = HealthMetric.SLEEP in timeline.pending,
-    )
-    WeightReports(d, start, end, today, anchor, health, timeline, monthLabels, period, switches,
-        summary(HealthMetric.WEIGHT) { it.f() + " kg" }, weightEdit, save, weightQuestion)
+        card = !lines,
+    ) }
+    val weightChart = @Composable {
+        WeightReports(d, start, end, today, anchor, health, timeline, monthLabels, period, switches,
+            summary(HealthMetric.WEIGHT) { it.f() + " kg" }, weightEdit, save, !lines) { if (!lines) weightQuestion() }
+    }
+    if (!lines) {
+        stepsChart()
+        burnChart()
+        sleepChart()
+        weightChart()
+        return
+    }
+    val c = MaterialTheme.colorScheme
+    val single = kind == AverageKind.NONE
+    val now = d.weightNow(today, health.weights(today))?.kg
+    fun line(name: String, metric: HealthMetric, goal: String, color: Color, amount: ((Double) -> String)? = null, graph: @Composable () -> Unit): OpeningLine {
+        val points = if (single) values(metric) else finished(metric).filter { it.day >= start }
+        val period = summary(metric, amount)
+        val value = if (single) points.lastOrNull()?.value else period?.average ?: points.lastOrNull()?.value
+        return OpeningLine(
+            AverageRow(name, value?.let { if (metric == HealthMetric.WEIGHT) kgText(it) else metric.display(it) } ?: "—", goal, period?.short()),
+            smallGraph(points, start, end, color, line = metric == HealthMetric.WEIGHT).takeIf { Draft.reports == 2 && !single },
+            graph,
+        )
+    }
+    val plan = d.planFor(minOf(end, today))
+    val moved = d.weightGoal?.takeIf { end == today }?.let { d.planText(today, now) }
+    Panel {
+        Column {
+            Heading(if (single) "Readings" else "Daily average")
+            Hint(if (single) (if (end == today) "So far today" else end.shown()) else "Next to the period before")
+        }
+        OpeningLines(
+            listOf(
+                line("Steps", HealthMetric.STEPS, plan.steps?.let { "Goal " + whole(it) } ?: "No goal", c.primary, graph = stepsChart),
+                line("Calories burned", HealthMetric.TOTAL,
+                    (summary(HealthMetric.ACTIVE)?.average ?: active.lastOrNull()?.value)?.let { kcalText(it) + " active" } ?: "Total",
+                    BurnPassiveColor, graph = burnChart),
+                line("Sleep", HealthMetric.SLEEP, plan.sleep?.let { "Goal " + HealthMetric.SLEEP.display(it) } ?: "No goal",
+                    c.tertiary, HealthMetric.SLEEP::display, sleepChart),
+                line("Weight", HealthMetric.WEIGHT, moved?.replace(Regex(" since [^,]*"), "") ?: d.weightGoal?.let { "Goal " + kgText(it.target) } ?: "No goal",
+                    c.primary, { it.f() + " kg" }, weightChart),
+            ),
+            place.open[0].value,
+            place::toggle,
+        )
+    }
+    weightQuestion()
 }

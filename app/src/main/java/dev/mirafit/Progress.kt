@@ -134,6 +134,10 @@ internal fun DaysMet(
     val told = results.values.filterNotNull()
     val plan = d.planFor(until)
     val c = MaterialTheme.colorScheme
+    if (Draft.calendar > 0) {
+        DraftDays(d, now, end, kind, choose, month, { month = it }, results, picked, { picked = it }, health)
+        return
+    }
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Heading(month.format(DateTimeFormatter.ofPattern("MMMM yyyy"))) }
