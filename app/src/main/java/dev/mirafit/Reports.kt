@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.launch
@@ -80,8 +82,8 @@ internal enum class ReportPeriod(val label: String) {
 }
 
 internal enum class ReportDates(val label: String, val explanation: String) {
-    ROLLING("Rolling", "Week, Month and 3 mo show the last 7, 30 and 90 days, ending today. Year shows the last 12 months."),
-    CALENDAR("Calendar", "Week starts on Monday. Month, 3 mo and Year follow the calendar. The current one stops at today."),
+    ROLLING("Rolling", "The last 7, 30 or 90 days, ending today"),
+    CALENDAR("Calendar", "Weeks from Monday, months from the 1st"),
 }
 
 internal val Diary.reportDateStyle: ReportDates
@@ -116,7 +118,6 @@ internal fun reportDateLabel(period: ReportPeriod, style: ReportDates, start: Lo
 }
 
 private const val EARLIER_PAGES = 5000
-private const val DAYS_SHOWN = 7
 
 /** Report periods as pages, oldest first. The last page ends today. */
 internal data class ReportPages(
@@ -161,6 +162,7 @@ class ReportPlace {
     internal var custom by mutableStateOf<Pair<LocalDate, LocalDate>?>(null)
     internal var macro by mutableIntStateOf(0)
     internal val switches = ChartSwitches()
+    internal val sources = SourceChoice()
 
     /** The section that the page was last scrolled in. */
     internal var scrolled = 0
@@ -180,6 +182,7 @@ fun Reports(
     today: LocalDate,
     save: (Diary) -> Unit,
     openHealth: () -> Unit,
+    openDay: (LocalDate) -> Unit,
     scroll: ScrollState,
     place: ReportPlace,
 ) {
@@ -220,6 +223,7 @@ fun Reports(
             if (page !in 0 until pages.count) continue
             val (from, until) = pages.dates(page)
             health.load(from.minusDays(6), until, if (section == 0) trendMetrics else nutritionMetrics)
+            if (section == 1 && d.goalMoves) health.load(from.minusDays(USUAL_DAYS), until, burnMetrics)
         }
         // Custom dates have no neighbouring page, so read the days they are compared with.
         if (period == ReportPeriod.CUSTOM && section == 0)
@@ -314,7 +318,7 @@ fun Reports(
                         save, openHealth)
                 } else {
                     val report = remember(d, from, until, today) { Report(d, from, until, today) }
-                    NutritionReports(report, period, style, health, switches, macro, { macro = it }, save)
+                    NutritionReports(report, period, style, health, switches, macro, { macro = it }, place.sources, save, openDay)
                 }
             }
         }
@@ -496,12 +500,15 @@ private fun NutritionReports(
     switches: ChartSwitches,
     macro: Int,
     chooseMacro: (Int) -> Unit,
+    sources: SourceChoice,
     save: (Diary) -> Unit,
+    openDay: (LocalDate) -> Unit,
 ) {
     val d = report.d
     val start = report.start
     val end = report.end
     val c = MaterialTheme.colorScheme
+    val dark = c.surface.luminance() < .5
     val today = report.today
     val todayKey = today.toString()
     val includedDays = report.includedDays.toSet()
@@ -540,31 +547,37 @@ private fun NutritionReports(
             included(wide, nutrient).filter { it.day >= start },
             previous?.let { included(it, nutrient) },
         )
+    val burns = health.timeline(start.minusDays(USUAL_DAYS), end, if (d.goalMoves) burnMetrics else emptySet())
+    val goals = remember(d, burns, today) { GoalDays(d, burns, ZonedDateTime.now()) }
+    val months = remember(report) { report.includedDays.map(LocalDate::parse).groupBy { it.withDayOfMonth(1) } }
+    // The bar of a month is an average of its days, and so is the goal beside it.
+    fun goal(day: LocalDate, nutrient: Nutrient?): Double =
+        if (monthly) (months[day] ?: listOf(day)).map { goals.on(it)[nutrient] }.average() else goals.on(day)[nutrient]
     @Composable
     fun FoodChart(
         title: String,
         name: String,
         empty: String,
         label: (Double) -> String,
-        target: Double? = null,
         nutrient: Nutrient? = null,
     ) = ReportChart(
         title, start, end,
         listOf(ChartTrack(name, foodPoints(nutrient), c.primary, bars = true,
-            average = chartAverage(kind, included(wide, nutrient), start, end), summary = summary(nutrient))),
+            average = chartAverage(kind, included(wide, nutrient), start, end), summary = summary(nutrient),
+            // The same colors as the bars at the top of the Diary.
+            tint = { intakeShade(level(it.value, goal(it.day, nutrient), goals.on(it.day).isLeast(nutrient)), dark, bar = true) })),
         label,
         if (monthly && report.days.isNotEmpty()) "Monthly averages use completed, included days." else empty,
-        target = target,
+        target = { goal(it, nutrient) },
         monthLabels = monthLabels,
         monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
         switches = switches,
     )
 
-    FoodChart("Calorie intake", "Intake", "Log a meal to see daily calories.", ::kcalText,
-        d.goal)
+    FoodChart("Calorie intake", "Intake", "Log a meal to see daily calories.", ::kcalText)
     FoodChart("Protein", "Protein", "No protein data for these dates.", ::grams,
-        d.protein, Nutrient.PROTEIN)
+        Nutrient.PROTEIN)
     val macros = listOf(Nutrient.CARBS, Nutrient.FAT, Nutrient.FIBER)
     Chips(macros.map { it.title }, macro, action = chooseMacro)
     macros[macro].let {
@@ -574,9 +587,10 @@ private fun NutritionReports(
     val from = start.minusDays(6)
     val timeline = health.timeline(from, end, nutritionMetrics)
     val includedWide = wide.includedDays.toSet()
-    val burned = remember(d, timeline.samples, from, end) {
+    val everyBurn = remember(d, timeline.samples, from, end) {
         reportHealthSeries(d, timeline, HealthMetric.TOTAL, from, end)
-    }.filter { it.day.toString() in includedWide }
+    }
+    val burned = everyBurn.filter { it.day.toString() in includedWide }
     val compared = burned.map { burn -> ChartValue(burn.day, wide.days.getValue(burn.day.toString()).kcal) }
     fun shown(points: List<ChartValue>): List<ChartValue> =
         points.filter { it.day >= start }.let { if (monthly) monthlyHealthAverage(it) else it }
@@ -599,93 +613,7 @@ private fun NutritionReports(
         loading = HealthMetric.TOTAL in timeline.pending,
     )
 
-    Panel {
-        Nutrients(report.entries.map { it.n }.text(), "Period total")
-        Hint(
-            report.days.size.toString() + " logged days · " + includedDays.size + " in averages"
-        )
-        report.averageText()?.let {
-            Nutrients(it, "Average per included day")
-            Hint(
-                "Protein goal reached on " +
-                    includedDays.count { (report.known(it, Nutrient.PROTEIN)?.amount ?: 0.0) >= d.protein } +
-                    " included days"
-            )
-        } ?: Hint("Past days with food logged are included automatically unless you exclude them.")
-    }
-    if (period in setOf(ReportPeriod.WEEK, ReportPeriod.MONTH, ReportPeriod.THREE_MONTHS, ReportPeriod.YEAR)) {
-        Panel {
-            Heading("Daily averages")
-            Hint("Included past days · matched elapsed dates")
-            Text("Selected · " + (report.averageText()?.summary() ?: "No included days"))
-            Text("Previous · " + (previous?.averageText()?.summary() ?: "No included days"))
-        }
-    }
-    Panel {
-        Heading("By meal")
-        d.categories.forEachIndexed { i, name ->
-            val n = report.inCategory(i).text()
-            NameAndValue(name, kcalText(n.kcal))
-            if (n.kcal > 0.0) Hint(n.summary())
-        }
-    }
-    Panel {
-        Heading("By day")
-        val savedDays = d.health.keys.filter { it in start.toString()..end.toString() }
-        val dates = (report.days.keys + savedDays).sortedDescending()
-        if (dates.isEmpty()) Hint("No days with readings or meals in this period.")
-        var all by remember(start, end) { mutableStateOf(false) }
-        (if (all) dates else dates.take(DAYS_SHOWN)).forEach { date ->
-            val n = report.days[date]
-            Text(
-                LocalDate.parse(date).shown() +
-                    when {
-                        date in includedDays -> " · included"
-                        n != null && date < todayKey -> " · excluded"
-                        n != null -> " · in progress"
-                        else -> ""
-                    }
-            )
-            Hint(if (n == null) "No meals" else report.entries.filter { it.date == date }.map { it.n }.text().summary())
-            if (n != null && date < todayKey) {
-                val included = date in includedDays
-                TextAction({ save(d.includeDayInReports(date, !included)) }) {
-                    Text(if (included) "Exclude from averages" else "Include in averages")
-                }
-            }
-            d.health[date]?.let { reading ->
-                val values =
-                    listOfNotNull(
-                        reading.kg?.let { "Weight " + it.shown() + " kg" },
-                        reading.steps?.let { "Steps " + whole(it) },
-                        reading.burn?.let { "Total burned " + kcalText(it) },
-                    )
-                if (values.isNotEmpty()) Hint(values.joinToString(" · "))
-                if (n != null && date in includedDays)
-                    reading.deficit(n)?.let { difference ->
-                        Hint(
-                            if (difference >= 0) "Estimated deficit " + kcalText(difference)
-                            else "Estimated surplus " + kcalText(-difference)
-                        )
-                    }
-            }
-        }
-        if (dates.size > DAYS_SHOWN)
-            TextAction({ all = !all }) { Text(if (all) "Show fewer days" else "Show all ${dates.size} days") }
-    }
-    if (report.entries.isNotEmpty())
-        Panel {
-            Heading("Foods & recipes")
-            report.entries
-                .groupBy { it.portion.food }
-                .mapValues { it.value.map { entry -> entry.n }.text() }
-                .entries
-                .sortedByDescending { it.value.kcal }
-                .forEach { (k, n) ->
-                    FoodName(d.food(k))
-                    Hint(n.summary())
-                }
-        }
+    NutritionCards(report, previous, goals, everyBurn.associate { it.day to it.value }, sources, save, openDay)
 }
 
 @Composable
@@ -863,6 +791,7 @@ private fun TrendReports(
         else point.copy(markerOnly = true)
     }
     val steps = values(HealthMetric.STEPS)
+    fun plan(day: LocalDate) = d.planFor(if (monthly) minOf(day.plusMonths(1).minusDays(1), today) else day)
     ReportChart(
         "Steps", start, end,
         listOf(ChartTrack("Steps", if (monthly) monthlyHealthAverage(steps.filter { it.day < today }) else steps,
@@ -872,6 +801,7 @@ private fun TrendReports(
         monthLabels = monthLabels, monthlyValues = monthly,
         subtitle = if (monthly) "Daily average by month" else null,
         switches = switches,
+        target = { plan(it).steps },
         loading = HealthMetric.STEPS in timeline.pending,
     )
     ReportChart(
@@ -902,6 +832,7 @@ private fun TrendReports(
         monthLabels = monthLabels, monthlyValues = monthly,
         subtitle = if (monthly) "Average sleep by month" else "By the day you woke up",
         switches = switches,
+        target = { plan(it).sleep },
         loading = HealthMetric.SLEEP in timeline.pending,
     )
     WeightReports(d, start, end, anchor, timeline, monthLabels, period, switches,

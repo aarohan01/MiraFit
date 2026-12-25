@@ -96,6 +96,13 @@ fun unsavedRecipes(c: Context, d: Diary): List<UnsavedRecipe> =
             ?.let { UnsavedRecipe(base, replace && base != null, it, key) }
     }
 
+/** The foods in recipes that are not saved yet, which must not go before those do. */
+internal fun draftFoods(c: Context): Set<String> =
+    draftPrefs(c).all.values.flatMap { draft ->
+        runCatching { Gson().fromJson(draft.toString(), RecipeDraft::class.java).parts.map { it.food } }
+            .getOrDefault(emptyList())
+    }.toSet()
+
 @Composable
 fun InlineSearch(
     value: String,

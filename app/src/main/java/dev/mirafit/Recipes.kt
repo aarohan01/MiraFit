@@ -81,6 +81,7 @@ private fun KitchenActions(
     f: Food,
     save: (Diary) -> Unit,
     edit: (Food, Boolean) -> Unit,
+    delete: (Food) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val favorite = f.key in d.favorites
@@ -94,10 +95,11 @@ private fun KitchenActions(
                 if (favorite) c.primary else c.onSurfaceVariant,
             )
         }
-        FoodActions(f, edit) { save(d.deleteFromKitchen(f.key)) }
+        FoodActions(f, edit) { delete(f) }
     }
 }
 
+/** The saved recipes and ingredients. [delete] asks first, however it was reached. */
 @Composable
 fun Kitchen(
     d: Diary,
@@ -105,6 +107,7 @@ fun Kitchen(
     view: (Food) -> Unit,
     create: (Boolean) -> Unit,
     edit: (Food, Boolean) -> Unit,
+    delete: (Food) -> Unit,
     place: KitchenPlace,
     keyboardVisible: Boolean = false,
     continueDraft: (UnsavedRecipe) -> Unit = {},
@@ -143,9 +146,9 @@ fun Kitchen(
                 val groups = sharedFoodSearch(d.foods, search)
                 GroupedFoodResults(groups, search) { f, saved ->
                     if (saved) {
-                        SwipeRow(remove = { save(d.deleteFromKitchen(f.key)) }) {
+                        SwipeRow(remove = { delete(f) }, asks = true) {
                             CatalogSearchRow(f, { view(f) }) {
-                                KitchenActions(d, f, save, edit, Modifier.overhang(Edge.END, 16.dp))
+                                KitchenActions(d, f, save, edit, delete, Modifier.overhang(Edge.END, 16.dp))
                             }
                         }
                     } else {
@@ -174,7 +177,7 @@ fun Kitchen(
             if (results.isEmpty()) Hint("No matching items")
             results.take(place.limit).forEach { f ->
                 key(f.key) {
-                    SwipeRow(remove = { save(d.deleteFromKitchen(f.key)) }) {
+                    SwipeRow(remove = { delete(f) }, asks = true) {
                         Row(
                             // The dots have empty space of their own at the end.
                             Modifier.padding(start = 16.dp, top = 9.dp, bottom = 9.dp),
@@ -213,7 +216,7 @@ fun Kitchen(
                             }
                             // The same gap on both sides of the heart.
                             if (f.recipe) Spacer(Modifier.width(14.dp))
-                            KitchenActions(d, f, save, edit)
+                            KitchenActions(d, f, save, edit, delete)
                         }
                     }
                 }
@@ -317,8 +320,8 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
 }
 
 /**
- * [icon] saves a new icon for this food, and [change] saves its units. Both are null for foods that were never
- * saved, and [remove] is null for foods that are not in the Kitchen.
+ * [icon] saves a new icon for this food, [change] a unit more or less, and [revise] other numbers for a unit. They
+ * are null for foods that were never saved, and [remove] is null for foods that are not in the Kitchen.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -331,6 +334,7 @@ fun Detail(
     icon: ((String?) -> Unit)? = null,
     guard: LeaveGuard? = null,
     change: ((Food) -> Unit)? = null,
+    revise: ((Food) -> Unit)? = null,
 ) {
     val p = f.standard()
     val n = p.of(f)
@@ -355,14 +359,7 @@ fun Detail(
             // A recipe is edited at its ingredients. Foods that are not in Kitchen can only be copied.
             if (!f.recipe && remove != null) TextAction({ edit(false) }, edge = Edge.END) { Text("Edit") }
         }
-        val amounts = n.text().amounts.map { (nutrient, amount) -> nutrient.title to amount }
-        // Two columns, or one when large text would break them.
-        val columns = if (LocalDensity.current.fontScale > 1.2f) 1 else 2
-        amounts.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                row.forEach { (name, amount) -> Box(Modifier.weight(1f)) { NameAndValue(name, amount) } }
-            }
-        }
+        NutrientList(n.text(), calories = false)
     }
     Action("Log portion", click = log)
     if (f.recipe) {
@@ -388,6 +385,7 @@ fun Detail(
             { own -> d.uses(f.key, own.unit) || drafts.any { it.food == f.key && sameKind(it.unit, own.unit) } },
             guard,
             change,
+            revise,
         )
         Hint(f.note)
     }

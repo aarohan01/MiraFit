@@ -24,13 +24,13 @@ val LocalMotion = compositionLocalOf { MotionLook(Motion.SUBTLE) {} }
 @Composable
 fun MotionSettings() {
     val look = LocalMotion.current
-    Subheading("App motion")
+    Subheading("Motion")
     Chips(Motion.entries.map { it.label }, look.value.ordinal) { look.change(Motion.entries[it]) }
     Hint(
         when (look.value) {
-            Motion.SUBTLE -> "Quick, gentle screen and tap effects."
-            Motion.REDUCED -> "Short fades only, with no screen movement."
-            Motion.OFF -> "No additional app motion. Android may still animate system controls."
+            Motion.SUBTLE -> "Quick, gentle movement when screens open and when you tap."
+            Motion.REDUCED -> "Short fades only. Screens don’t move."
+            Motion.OFF -> "No motion added by MiraFit. Android may still move its own controls."
         }
     )
 }

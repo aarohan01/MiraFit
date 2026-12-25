@@ -309,6 +309,13 @@ internal fun HealthMetric.display(value: Double): String =
 
 private const val SYNCED_DAYS = 30L
 
+private val syncedMetrics = HealthMetric.entries.toSet() - HealthMetric.WORKOUT
+
+/** When the readings of the last weeks were read, as far as it is known. */
+@Composable
+internal fun HealthPages.syncedAt(today: LocalDate): LocalDateTime? =
+    timeline(today.minusDays(SYNCED_DAYS - 1), today, syncedMetrics).checkedAt?.takeIf { it > LocalDateTime.MIN }
+
 /** The link to Health Connect: its state, syncing, import, and permissions. */
 @Composable
 internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup, pages: HealthPages) {
@@ -318,8 +325,7 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
     var syncing by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     val from = today.minusDays(SYNCED_DAYS - 1)
-    val metrics = remember { HealthMetric.entries.toSet() - HealthMetric.WORKOUT }
-    val recent = pages.timeline(from, today, metrics)
+    val recent = pages.timeline(from, today, syncedMetrics)
     val access = setup.access
     val need = setup.need(history)
     val ready = setup.step == null
@@ -327,7 +333,7 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
         scope.launch {
             syncing = true
             try {
-                pages.load(from, today, metrics, force = true)
+                pages.load(from, today, syncedMetrics, force = true)
             } finally {
                 syncing = false
             }
@@ -337,7 +343,7 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
         Heading("Health Connect")
         Column {
             Text(access.label, fontWeight = FontWeight.Bold)
-            recent.checkedAt?.takeIf { it > LocalDateTime.MIN }?.let { Hint("Last synced " + it.shown()) }
+            pages.syncedAt(today)?.let { Hint("Last synced " + it.shown()) }
         }
         if (need == HealthNeed.ACCESS) Hint("Access is off for " + missingNames(setup.missing) + ".")
         if (recent.failed.isNotEmpty())

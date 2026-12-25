@@ -2,6 +2,7 @@ package dev.mirafit
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.security.keystore.*
@@ -9,7 +10,6 @@ import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.*
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.work.*
@@ -318,120 +318,174 @@ class DiaryWorker(val c: Context, params: WorkerParameters) : CoroutineWorker(c,
         }
 }
 
-@Composable
-fun AutoPanel(pass: String) {
-    val c = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val p = remember { c.prefs() }
-    var status by remember { mutableStateOf("") }
-    var active by remember { mutableStateOf(p.contains("dest")) }
-    var problem by remember { mutableStateOf("") }
-    var working by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            active = p.contains("dest")
-            val location =
-                if (p.getString("dest", "") == "drive") "Google Drive" else "Selected folder"
-            status =
-                if (active)
-                    "$location · ${p.getString("status","Waiting")}\nLast verified · ${p.getString("last","None yet")}"
-                else "Off"
-            delay(1200)
+/** What Settings shows of the automatic backups while they are on. */
+internal data class AutoBackup(
+    /** "Google Drive", or the name of the folder. */
+    val place: String,
+    val drive: Boolean,
+    val failed: Boolean = false,
+    val waiting: Boolean = false,
+    /** Copies that are old enough to go could not be removed. */
+    val leftovers: Boolean = false,
+    val last: LocalDateTime? = null,
+)
+
+/** The automatic backups as they stand, or null while they are off. */
+internal fun autoBackup(c: Context): AutoBackup? {
+    val p = c.prefs()
+    val dest = p.getString("dest", null) ?: return null
+    val status = p.getString("status", "").orEmpty()
+    return AutoBackup(
+        place = if (dest == "drive") "Google Drive" else folderName(Uri.parse(dest)),
+        drive = dest == "drive",
+        failed = status.startsWith(BACKUP_FAILED),
+        waiting = status.startsWith("Waiting"),
+        leftovers = "older copies" in status,
+        last = p.getString("last", null)?.let {
+            runCatching { LocalDateTime.parse(it.replace(' ', 'T')) }.getOrNull()
+        },
+    )
+}
+
+/** "MiraFit folder" for the folder "primary:Documents/MiraFit". Some places give no name that can be read. */
+internal fun folderName(tree: Uri): String {
+    val path = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull().orEmpty()
+    val name = path.substringAfterLast(':').substringAfterLast('/')
+    return if (':' in path && name.isNotBlank()) "$name folder" else "Your folder"
+}
+
+/** Turns automatic backups on, gives them another place, and turns them off. */
+@Stable
+internal class AutoSetup(private val c: Context, private val scope: CoroutineScope) {
+    private val prefs = c.prefs()
+    private val changed =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> now = autoBackup(c) }
+    private var pass: String? = null
+    var askForFolder: () -> Unit = {}
+    var askGoogle: (IntentSenderRequest) -> Unit = {}
+
+    var now by mutableStateOf(autoBackup(c))
+        private set
+    var working by mutableStateOf(false)
+        private set
+    var problem by mutableStateOf("")
+        private set
+
+    /** Backups run in the background, so what is shown follows them. */
+    fun follow(): () -> Unit {
+        now = autoBackup(c)
+        prefs.registerOnSharedPreferenceChangeListener(changed)
+        return { prefs.unregisterOnSharedPreferenceChangeListener(changed) }
+    }
+
+    fun forget() {
+        problem = ""
+    }
+
+    /** Copies are locked with [pass], or without one, with the passphrase that is in use already. */
+    fun useFolder(pass: String?) {
+        this.pass = pass
+        problem = ""
+        askForFolder()
+    }
+
+    fun folderChosen(uri: Uri?) {
+        if (uri != null) start(uri.toString())
+    }
+
+    fun useDrive(pass: String?) {
+        this.pass = pass
+        problem = ""
+        Identity.getAuthorizationClient(c)
+            .authorize(driveAuth)
+            .addOnSuccessListener {
+                if (it.hasResolution()) askGoogle(IntentSenderRequest.Builder(it.pendingIntent!!).build())
+                else if (it.accessToken != null) start("drive")
+                else problem = NO_DRIVE
+            }
+            .addOnFailureListener { problem = NO_DRIVE }
+    }
+
+    fun googleAnswered(answer: Intent?) {
+        val token =
+            runCatching {
+                Identity.getAuthorizationClient(c).getAuthorizationResultFromIntent(answer).accessToken
+            }.getOrNull()
+        if (token != null) start("drive") else problem = "MiraFit did not get access to Google Drive."
+    }
+
+    fun backUpNow() {
+        prefs.edit().putString("status", "Waiting").apply()
+        scheduleBackup(c, true)
+    }
+
+    private fun start(dest: String) = change {
+        val sealed = pass?.let(::seal) ?: checkNotNull(prefs.getString("pass", null))
+        if (dest != "drive")
+            c.contentResolver.takePersistableUriPermission(
+                Uri.parse(dest),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        // The list of copies belongs to the place before. They stay there, so the day of the last one still counts.
+        val last = prefs.getString("last", null)
+        check(
+            prefs.edit()
+                .clear()
+                .putString("pass", sealed)
+                .putString("dest", dest)
+                .putString("status", "Waiting")
+                .putString("last", last)
+                .commit()
+        )
+        scheduleBackup(c, true)
+    }
+
+    /** The copies that were made stay where they are. */
+    fun turnOff() = change {
+        val w = WorkManager.getInstance(c)
+        listOf("manual", "daily", "changed").forEach { w.cancelUniqueWork(it) }
+        check(prefs.edit().clear().commit())
+        KeyStore.getInstance("AndroidKeyStore").apply {
+            load(null)
+            deleteEntry(alias)
         }
     }
-    fun configure(dest: String?) {
+
+    private fun change(steps: () -> Unit) {
         working = true
         problem = ""
         scope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    lock.withLock {
-                        val w = WorkManager.getInstance(c)
-                        if (dest == null) {
-                            listOf("manual", "daily", "changed").forEach { w.cancelUniqueWork(it) }
-                            check(p.edit().clear().commit())
-                            KeyStore.getInstance("AndroidKeyStore").apply {
-                                load(null)
-                                deleteEntry(alias)
-                            }
-                        } else {
-                            val sealed = seal(pass)
-                            if (dest != "drive")
-                                c.contentResolver.takePersistableUriPermission(
-                                    Uri.parse(dest),
-                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                                )
-                            check(
-                                p.edit()
-                                    .clear()
-                                    .putString("pass", sealed)
-                                    .putString("dest", dest)
-                                    .putString("status", "Waiting")
-                                    .commit()
-                            )
-                            scheduleBackup(c, true)
-                        }
-                    }
-                }
-                active = p.contains("dest")
-            } catch (e: Exception) {
-                problem = "Setup failed. Check access and try again."
+                withContext(Dispatchers.IO) { lock.withLock { steps() } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                problem = "That did not work. Check the place you chose and try again."
             } finally {
+                now = autoBackup(c)
                 working = false
+                pass = null
             }
         }
     }
-    val folder =
-        rememberLauncherForActivityResult(OpenDocumentTree()) { uri ->
-            if (uri != null) configure(uri.toString())
-        }
-    val consent =
-        rememberLauncherForActivityResult(StartIntentSenderForResult()) { r ->
-            if (
-                runCatching {
-                        Identity.getAuthorizationClient(c)
-                            .getAuthorizationResultFromIntent(r.data)
-                            .accessToken
-                    }
-                    .getOrNull() != null
-            )
-                configure("drive")
-            else problem = "Drive access not granted."
-        }
-    Panel {
-        Heading("Automatic meal backups")
-        Hint(
-            "Encrypted backups after changes and a twice-daily check. Keep the latest 14 backup days and 6 months. Health stays separate. Save your passphrase somewhere safe."
-        )
-        Text(status)
-        if (active) {
-            Action("Back up now", !working) {
-                p.edit().putString("status", "Waiting").apply()
-                scheduleBackup(c, true)
-            }
-            TextAction({ configure(null) }, enabled = !working) { Text("Turn off · keep copies") }
-        } else {
-            Hint(
-                "Enter a passphrase above. Android Keystore protects the local copy. Use a dedicated folder or authorize Drive with a registered APK."
-            )
-            Action("Choose backup folder", pass.length >= 10 && !working) { folder.launch(null) }
-            SecondAction("Enable Google Drive backups", pass.length >= 10 && !working) {
-                Identity.getAuthorizationClient(c)
-                    .authorize(driveAuth)
-                    .addOnSuccessListener {
-                        if (it.hasResolution())
-                            consent.launch(
-                                IntentSenderRequest.Builder(it.pendingIntent!!).build()
-                            )
-                        else if (it.accessToken != null) configure("drive")
-                        else problem = "Drive access unavailable."
-                    }
-                    .addOnFailureListener {
-                        problem = "Check Google OAuth registration or choose a folder."
-                    }
-            }
-        }
-        if (problem.isNotBlank()) Text(problem)
+}
+
+private const val NO_DRIVE = "Google Drive can’t be used right now. Choose a folder instead, or try again later."
+
+@Composable
+internal fun rememberAutoSetup(): AutoSetup {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val setup = remember { AutoSetup(c, scope) }
+    val folder = rememberLauncherForActivityResult(OpenDocumentTree(), setup::folderChosen)
+    val consent = rememberLauncherForActivityResult(StartIntentSenderForResult()) { setup.googleAnswered(it.data) }
+    SideEffect {
+        setup.askForFolder = { folder.launch(null) }
+        setup.askGoogle = consent::launch
     }
+    DisposableEffect(setup) {
+        val stop = setup.follow()
+        onDispose(stop)
+    }
+    return setup
 }

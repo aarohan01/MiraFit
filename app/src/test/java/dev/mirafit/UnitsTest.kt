@@ -107,54 +107,76 @@ class UnitsTest {
     @Test
     fun eachKindOfUnitIsOfferedOnce() {
         val forms = ServingForms()
-        fun open() = forms.open!!
+        fun open() = forms.sheet ?: forms.first
         fun ServingForm.type(vararg values: String) = values.forEachIndexed { i, v -> fields[i] = v }
         assertEquals(UnitAmount("g", 100.0), UnitAmount(open().unit, open().amount))
-        // It joins the list once its nutrition is there.
-        assertFalse(forms.finished)
-        open().type("60", "10", "4", "1")
-        assertTrue(forms.finished)
-        forms.done()
-        assertNull(forms.open)
+        forms.first.type("60", "10", "4", "1")
+        assertNull(forms.sheet)
         forms.add()
+        // It can join the list once its calories are there.
+        assertFalse(forms.ready)
         assertEquals("1 cup", open().label)
         assertFalse("g" in forms.free(open()) || "oz" in forms.free(open()))
         assertTrue("ml" in forms.free(open()))
-        assertFalse("ml" in forms.free(forms.first))
-        // Opening another one drops what was only just started.
-        forms.show(forms.first)
+        // One that was only just started leaves nothing behind. What was typed waits for the next time.
+        forms.close()
+        assertFalse(forms.unfinished)
         assertEquals(listOf("g"), forms.all.map { it.unit })
-        forms.done()
         forms.add()
-        assertFalse(forms.finished)
         open().type("150")
-        forms.done()
+        forms.close()
+        assertTrue(forms.unfinished)
+        assertEquals(1, forms.all.size)
+        forms.add()
+        assertEquals("150", open().fields[0])
+        assertTrue(forms.ready)
+        forms.keep()
+        assertNull(forms.sheet)
+        assertFalse("ml" in forms.free(forms.first))
+        assertFalse(forms.unfinished)
+        // A change counts once it is kept.
+        forms.change(forms.all[1])
+        open().type("160")
+        forms.close()
+        assertEquals("150", forms.all[1].fields[0])
+        assertFalse(forms.unfinished)
+        forms.change(forms.all[1])
+        open().type("160")
+        assertTrue(forms.ready)
+        forms.keep()
+        assertEquals("160", forms.all[1].fields[0])
+        assertEquals(2, forms.all.size)
         forms.add()
         assertEquals("1 unit", open().label)
         open().type("30")
-        forms.done()
+        forms.keep()
         forms.add()
         assertEquals("your own unit", open().label)
         open().name = "slice"
         assertEquals("1 slice", open().label)
         open().type("20")
-        assertTrue(forms.finished)
+        assertTrue(forms.ready)
         // A typed name of a unit on the wheel is that unit, and it is there already.
         open().name = "Cup"
         assertEquals("cup", open().unit)
-        assertFalse(forms.finished)
+        assertTrue(forms.taken)
+        assertFalse(forms.ready)
         open().name = "slice"
-        forms.done()
-        // Without the first amount, the next one takes its place, with the nutrition it had.
-        val cup = forms.nutrition(forms.all[1])!!
+        forms.keep()
+        // The first amount stays. Any other can go and come back to its place.
+        val cup = forms.all[1]
         forms.remove(forms.first)
-        assertEquals("cup", forms.first.unit)
-        assertEquals(cup, forms.nutrition(forms.first))
-        assertNull(forms.open)
+        assertEquals(4, forms.all.size)
+        forms.remove(cup)
+        assertEquals(listOf("g", "unit", "slice"), forms.all.map { it.unit })
+        forms.putBack(cup, 1)
+        assertEquals(listOf("g", "cup", "unit", "slice"), forms.all.map { it.unit })
+        forms.putBack(cup, 1)
+        assertEquals(4, forms.all.size)
         // A label for a volume replaces the volume that was there.
         forms.scan(UnitAmount("ml", 240.0))
         assertEquals(1, forms.all.count { sameKind(it.unit, "ml") })
-        assertEquals(UnitAmount("ml", 240.0), UnitAmount(open().unit, open().amount))
+        assertEquals(UnitAmount("ml", 240.0), UnitAmount(forms.first.unit, forms.first.amount))
     }
 
     @Test

@@ -1,6 +1,8 @@
 package dev.mirafit
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -8,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.auth.api.identity.*
 import com.google.android.gms.common.api.Scope
@@ -17,6 +21,9 @@ import java.time.Instant
 import kotlinx.coroutines.*
 
 const val title = "MiraFit - Meal sync"
+private const val INBOX = "https://mirafit-meals-inbox.chatnobodys.chatgpt.site"
+private const val OPEN_INBOX = "Open the Mira inbox"
+private const val OPEN_REQUEST = "Open a request file"
 private const val root = "https://sheets.googleapis.com/v4/spreadsheets"
 
 private fun sheets(token: String, path: String, body: Any? = null): JsonObject {
@@ -41,6 +48,8 @@ private fun sheets(token: String, path: String, body: Any? = null): JsonObject {
 
 fun rows(d: Diary): Map<String, List<List<Any>>> {
     val gson = Gson()
+    val plan = d.planFor(java.time.LocalDate.now())
+    val less = plan.deficit + plan.correction
     return mapOf(
         "Foods" to
             listOf(
@@ -114,7 +123,8 @@ fun rows(d: Diary): Map<String, List<List<Any>>> {
                 listOf(
                     Instant.now().toString(),
                     gson.toJson(d.categories),
-                    d.goal,
+                    // A goal that follows the burned calories has no number of its own.
+                    plan.goal ?: ("burned calories " + (if (less < 0) "+ " else "- ") + kotlin.math.abs(less).f()),
                     d.protein,
                     gson.toJson(d.reportableDays(java.time.LocalDate.now())),
                 ),
@@ -183,18 +193,21 @@ private fun exchange(c: Context, d: Diary, token: String): List<String> {
     return values.filter { runCatching { request(it).id !in d.applied }.getOrDefault(false) }
 }
 
+/** The page behind Mira requests in Settings. */
 @Composable
-fun MiraPanel(d: Diary, save: (Diary) -> Unit) {
+internal fun MiraPage(d: Diary, save: (Diary) -> Unit) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     var raw by remember { mutableStateOf("") }
-    var info by remember { mutableStateOf("") }
+    var pasting by remember { mutableStateOf(false) }
+    var told by remember { mutableStateOf<Told?>(null) }
+    var info by remember { mutableStateOf<String?>(null) }
     var queue by remember { mutableStateOf(emptyList<String>()) }
     var confirm by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     fun sync(token: String?) {
         if (token == null) {
-            info = "No Google authorization."
+            info = "MiraFit did not get access to Google Sheets."
             return
         }
         scope.launch {
@@ -202,9 +215,9 @@ fun MiraPanel(d: Diary, save: (Diary) -> Unit) {
             info = "Syncing meals…"
             try {
                 queue = withContext(Dispatchers.IO) { exchange(c, d, token) }
-                info = "Synced. ${queue.size} requests to review."
+                info = if (queue.size == 1) "Synced. 1 request to review." else "Synced. ${queue.size} requests to review."
             } catch (e: Exception) {
-                info = "Sync failed. Check connection, OAuth registration and Sheets access."
+                info = "Sync failed. Check the connection and the access to Google Sheets."
             } finally {
                 busy = false
             }
@@ -222,42 +235,106 @@ fun MiraPanel(d: Diary, save: (Diary) -> Unit) {
                     .getOrNull()
             )
         }
-    Panel {
-        Heading("Mira requests")
-        InboxLink { raw = it }
-        Hint(
-            "Paste a request from Mira and review it. Google sync is optional and requires an Android OAuth registration."
-        )
-        OutlinedTextField(
-            raw,
-            { raw = it.take(24000) },
-            Modifier.fillMaxWidth(),
-            label = { Text("Request JSON") },
-            maxLines = 5,
-            shape = ControlShape,
-        )
-        val value = runCatching { request(raw) }.getOrNull()
-        val desc = value?.let { runCatching { d.describe(it) }.getOrNull() }
-        if (raw.isNotBlank()) Text(desc ?: "Check request, food ID, date and units.")
-        if (value != null && desc != null && value.id !in d.applied)
-            Action("Apply request", !busy) {
-                save(d.applyRequest(value))
-                raw = ""
-                info = "Sync again to publish the updated diary."
+    val pick =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null)
+                scope.launch {
+                    pasting = false
+                    raw = ""
+                    told =
+                        try {
+                            raw =
+                                withContext(Dispatchers.IO) {
+                                    checkNotNull(c.contentResolver.openInputStream(uri))
+                                        .use { it.readNBytes(96001).decodeToString() }
+                                        .also { request(it) }
+                                }
+                            null
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            Told(OPEN_REQUEST, "This is not a request from Mira", problem = true)
+                        }
+                }
+        }
+
+    ListCard(inset = BesideIcon) {
+        add {
+            TaskRow(OPEN_INBOX, "In your browser", R.drawable.ic_inbox, told) {
+                told =
+                    if (runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(INBOX))) }.isSuccess) null
+                    else Told(OPEN_INBOX, "No browser could open it", problem = true)
             }
-        SecondAction("Sync private Sheet", !busy) { confirm = true }
-        if (info.isNotBlank()) Hint(info)
-        queue
-            .filter { request(it).id !in d.applied }
-            .forEach { json -> TextAction({ raw = json }) { Text("Review " + request(json).id) } }
+        }
+        add {
+            TaskRow(OPEN_REQUEST, "A request you downloaded", R.drawable.ic_folder, told) { pick.launch(arrayOf("*/*")) }
+        }
+        add {
+            TaskRow("Paste a request", "Check it before it is added", R.drawable.ic_message, told) {
+                told = null
+                pasting = true
+            }
+        }
     }
+    if (pasting || raw.isNotBlank())
+        Panel {
+            val field = remember { FocusRequester() }
+            OutlinedTextField(
+                raw,
+                { raw = it.take(24000) },
+                Modifier.fillMaxWidth().focusRequester(field),
+                label = { Text("Request") },
+                maxLines = 5,
+                shape = ControlShape,
+            )
+            StartTyping(field, pasting && raw.isBlank())
+            val value = runCatching { request(raw) }.getOrNull()
+            val desc = value?.let { runCatching { d.describe(it) }.getOrNull() }
+            if (raw.isNotBlank()) {
+                if (desc != null) Text(desc)
+                else Problem("This request can’t be used. Its food, date or units don’t fit your diary.")
+            }
+            if (value != null && desc != null && value.id !in d.applied)
+                Action("Add to my diary", !busy) {
+                    save(d.applyRequest(value))
+                    raw = ""
+                    pasting = false
+                    if (queue.isNotEmpty()) info = "Sync again to share the updated diary."
+                }
+            TextAction({
+                raw = ""
+                pasting = false
+            }) {
+                Text("Cancel")
+            }
+        }
+    val waiting = queue.filter { request(it).id !in d.applied }
+    ListCard(inset = BesideIcon) {
+        add {
+            SettingRow(
+                "Sync with Google Sheets",
+                info ?: "Your meals in a private sheet",
+                R.drawable.ic_spreadsheet,
+                enabled = !busy,
+            ) {
+                confirm = true
+            }
+        }
+        waiting.forEach { json ->
+            add { SettingRow("Review a request", request(json).id, R.drawable.ic_message) { raw = json } }
+        }
+    }
+    CardNote(
+        "Nothing is added to your diary until you have checked it. To share your meals with Mira, " +
+            "export all data in Backup and upload that file to the inbox."
+    )
     if (confirm)
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Sync meal data?") },
+            title = { Text("Sync with Google Sheets?") },
             text = {
                 Text(
-                    "Create or update a private Google Sheet with foods, recipes, meal entries and targets. This excludes Health Connect readings. Pending requests require your review. Use the Google account connected to Mira."
+                    "MiraFit keeps your foods, recipes, meals and goals in a private Google Sheet, and reads the requests that Mira left there. Health readings stay on this phone. Use the Google account that Mira uses."
                 )
             },
             confirmButton = {
@@ -280,8 +357,7 @@ fun MiraPanel(d: Diary, save: (Diary) -> Unit) {
                             else sync(result.accessToken)
                         }
                         .addOnFailureListener {
-                            info =
-                                "Google connection unavailable. Register this APK in Google Cloud or use paste."
+                            info = "Google can’t be used right now. Open or paste a request instead."
                         }
                 }) {
                     Text("Continue")

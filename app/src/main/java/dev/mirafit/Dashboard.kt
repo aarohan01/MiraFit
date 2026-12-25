@@ -181,7 +181,7 @@ internal fun Daily(
         RepeatMealsDialog(d, date, category, { repeat = null }, save)
     }
     if (date == now.toLocalDate()) note()
-    Overview(d, entries.map { it.n })
+    Overview(health.goals(d, date, now), entries.map { it.n }, date == now.toLocalDate())
     DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
@@ -387,7 +387,7 @@ internal fun Diary.transferEntry(entry: Entry, date: LocalDate, category: Int, d
     return copy(log = entries)
 }
 
-/** Where a logged food goes, over the Diary: the day, and below it the meals. A tap on a meal finishes it. */
+/** Where a logged food goes, over the Diary: a day up to [today], and below it the meals. A tap on a meal finishes it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EntryDestination(
@@ -395,11 +395,12 @@ internal fun EntryDestination(
     entry: Entry,
     duplicate: Boolean,
     enabled: Boolean,
+    today: LocalDate,
     close: () -> Unit,
     choose: (LocalDate, Int) -> Unit,
 ) {
     val from = LocalDate.parse(entry.date)
-    var date by remember { mutableStateOf(from) }
+    var date by remember { mutableStateOf(minOf(from, today)) }
     val c = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = close,
@@ -426,7 +427,7 @@ internal fun EntryDestination(
             }
             Column {
                 HorizontalDivider(color = c.outlineVariant)
-                DateStrip(date) { date = it }
+                DateStrip(date, last = today) { date = it }
                 HorizontalDivider(color = c.outlineVariant)
             }
             Column {

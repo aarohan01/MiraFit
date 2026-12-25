@@ -31,8 +31,8 @@ internal val BurnPassiveColor = Color(0xFF0092D9)
 
 internal enum class DiaryHealthLayout(val label: String) {
     OFF("Off"),
-    GRID("2×2"),
-    COMPACT("Compact row"),
+    GRID("Grid"),
+    COMPACT("Row"),
 }
 
 internal val Diary.healthLayout: DiaryHealthLayout
@@ -99,6 +99,16 @@ private fun HealthMetric.diaryLabel(compact: Boolean = false): String =
         else -> title
     }
 
+/** How far a day is from its goal for steps or sleep. */
+internal fun HealthMetric.goalText(value: Double, goal: Double, today: Boolean): String {
+    val left = kotlin.math.round(goal) - kotlin.math.round(value)
+    return when {
+        left <= 0 -> "Goal met"
+        this == HealthMetric.STEPS && today -> display(left) + " to go"
+        else -> display(left) + " short"
+    }
+}
+
 private fun remainingDayLabel(minutesLeft: Long): String {
     val hours = minutesLeft / 60
     val minutes = minutesLeft % 60
@@ -134,6 +144,7 @@ internal fun DiaryHealth(
             health.load(day, day, metrics)
         }
     }
+    val plan = diary.planFor(date)
     val active = timeline.forDay(diary, date, HealthMetric.ACTIVE)
     val total = timeline.forDay(diary, date, HealthMetric.TOTAL)
     val share = burnShare(active?.value, total?.value, date, now)
@@ -215,6 +226,21 @@ internal fun DiaryHealth(
                                         if (burnCaption.isNotEmpty()) BurnCaption(burnCaption)
                                     }
                                 }
+                                val goal = when (metric) {
+                                    HealthMetric.STEPS -> plan.steps
+                                    HealthMetric.SLEEP -> plan.sleep
+                                    else -> null
+                                }
+                                if (goal != null && reading != null)
+                                    Column(
+                                        Modifier.padding(top = 6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Box(Modifier.widthIn(max = 104.dp)) {
+                                            IntakeLine(reading.value, goal, metric.title, minimum = true, height = 5.dp)
+                                        }
+                                        if (!compact) BurnCaption(metric.goalText(reading.value, goal, today))
+                                    }
                             }
                         }
                     }

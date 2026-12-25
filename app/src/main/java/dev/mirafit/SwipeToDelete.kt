@@ -35,12 +35,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * A row that a left swipe removes. The row moves over its card and uncovers a bin, which turns red and says
- * [label] once letting go removes it. Then the row leaves and the rows below move up. Only a left swipe that
- * starts on the row is taken, so a right swipe still reaches the Diary's day pages and vertical drags still scroll.
+ * A row that a left swipe removes. The row moves over its card and uncovers a bin. Halfway the phone vibrates and
+ * the bin turns red and says [label], and from then on letting go removes the row. A quick flick never gets there.
+ * Then the row leaves and the rows below move up. With [asks], [remove] opens a question instead, so the row goes
+ * back to its place. Only a left swipe that starts on the row is taken, so a right swipe still reaches the Diary's
+ * day pages and vertical drags still scroll.
  */
 @Composable
-fun SwipeRow(remove: () -> Unit, label: String = "Delete", content: @Composable () -> Unit) {
+fun SwipeRow(
+    remove: () -> Unit,
+    label: String = "Delete",
+    asks: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     var x by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableFloatStateOf(1f) }
     var ready by remember { mutableStateOf(false) }
@@ -49,7 +56,9 @@ fun SwipeRow(remove: () -> Unit, label: String = "Delete", content: @Composable 
     val animated by rememberUpdatedState(LocalMotion.current.value == Motion.SUBTLE)
     val action by rememberUpdatedState(remove)
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
+    val question by rememberUpdatedState(asks)
     val returning = remember { arrayOfNulls<Job>(1) }
+    val turning = remember { arrayOfNulls<Job>(1) }
     suspend fun slide(to: Float, time: Int) {
         if (animated) animate(x, to, animationSpec = tween(time, easing = FastOutSlowInEasing)) { value, _ -> x = value }
         else x = to
@@ -83,13 +92,12 @@ fun SwipeRow(remove: () -> Unit, label: String = "Delete", content: @Composable 
             RemovalHint(
                 label,
                 ready,
-                Modifier.matchParentSize().graphicsLayer { alpha = height * (-x / SWIPE_DISTANCE.toPx()).coerceAtMost(1f) },
+                Modifier.matchParentSize().graphicsLayer { alpha = height * (-x / HINT_DISTANCE.toPx()).coerceAtMost(1f) },
             )
         Box(
             Modifier.fillMaxWidth()
                 .offset { IntOffset(x.roundToInt(), 0) }
                 .pointerInput(Unit) {
-                    val threshold = SWIPE_DISTANCE.toPx()
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var moved = Offset.Zero
@@ -108,19 +116,28 @@ fun SwipeRow(remove: () -> Unit, label: String = "Delete", content: @Composable 
                             val released = horizontalDrag(down.id) { change ->
                                 x = (x + change.positionChange().x).coerceIn(-size.width.toFloat(), 0f)
                                 change.consume()
-                                // Letting go now removes the row.
-                                if (!ready && x <= -threshold)
-                                    haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                ready = x <= -threshold
+                                if (x > -size.width / 2f) {
+                                    turning[0]?.cancel()
+                                    turning[0] = null
+                                    ready = false
+                                } else if (turning[0] == null)
+                                    turning[0] = scope.launch {
+                                        delay(FLICK_TIME)
+                                        ready = true
+                                        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                    }
                             }
                             removes = released && ready
                         } finally {
-                            if (removes) {
+                            turning[0]?.cancel()
+                            turning[0] = null
+                            if (removes && !question) {
                                 leaving = true
                                 scope.launch { leave(size.width.toFloat()) }
                             } else {
                                 ready = false
                                 returning[0] = scope.launch { slide(0f, 170) }
+                                if (removes) action()
                             }
                         }
                     }
@@ -132,8 +149,11 @@ fun SwipeRow(remove: () -> Unit, label: String = "Delete", content: @Composable 
     }
 }
 
-/** How far a row moves until letting go removes it. */
-private val SWIPE_DISTANCE = 80.dp
+/** How far a row moves until the bin behind it is fully in sight. */
+private val HINT_DISTANCE = 80.dp
+
+/** How long a finger has to stay beyond the middle of the row, in milliseconds. A flick is over before that. */
+private const val FLICK_TIME = 100L
 
 /** The bin that a moving row uncovers, on the card itself. Its [label] joins it once there is room for both. */
 @Composable

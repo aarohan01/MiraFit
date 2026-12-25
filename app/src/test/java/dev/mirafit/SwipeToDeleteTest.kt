@@ -119,15 +119,21 @@ class SwipeToDeleteTest {
         waitGone("Meal 0")
         ui.reveal(text("Meal 1"))
 
-        // A short drag springs back.
-        text("Meal 1").drag(-(60.dp))
+        // A drag that stays short of the middle springs back, however long the finger rests there.
+        text("Meal 1").pull(140.dp, hold = 600)
+        ui.waitForIdle()
+        text("Meal 1").assertExists()
+        // So does a flick, which is over before anyone has seen what it does.
+        text("Meal 1").pull(hold = 0)
         ui.waitForIdle()
         text("Meal 1").assertExists()
         text("Yesterday").assertIsDisplayed()
 
         text("Meal 1").performTouchInput {
-            down(Offset(200.dp.toPx(), centerY))
-            repeat(6) { moveBy(Offset(-(18.dp).toPx(), 0f)) }
+            down(Offset(250.dp.toPx(), centerY))
+            repeat(12) { moveBy(Offset(-(18.dp).toPx(), 0f)) }
+            advanceEventTime(200)
+            moveBy(Offset(-1f, 0f))
         }
         capture("Diary-swipe-delete")
         text("Meal 1").performTouchInput { up() }
@@ -172,7 +178,7 @@ class SwipeToDeleteTest {
         editGravy()
         val before = ingredients()
         Assert.assertEquals(4, before.size)
-        ui.onNodeWithContentDescription(before[1]).performScrollTo().drag(-(130.dp), from = 0.dp)
+        ui.onNodeWithContentDescription(before[1]).performScrollTo().pull()
         waitFor("Ingredient removed")
         Assert.assertEquals(before - before[1], ingredients())
         text("3 ingredients").assertExists()
@@ -201,7 +207,7 @@ class SwipeToDeleteTest {
         ui.reveal(ui.onNodeWithContentDescription("Add to Breakfast")).performClick()
         ui.onNodeWithContentDescription("Add Egg. • Boiled.").performScrollTo().performClick()
         waitFor("Selected foods")
-        ui.onNodeWithContentDescription("Deselect Egg. • Boiled.").performScrollTo().drag(-(130.dp), from = 0.dp)
+        ui.onNodeWithContentDescription("Deselect Egg. • Boiled.").performScrollTo().pull()
         waitFor("Food removed")
         text("Selected foods").assertDoesNotExist()
         text("Undo").performClick()

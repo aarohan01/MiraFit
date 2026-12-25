@@ -1,5 +1,35 @@
 # MiraFit changelog
 
+## Next version
+
+- Let the calorie goal follow what you burn: rest for the whole day, plus the activity so far, minus a deficit. The Diary shows the sum below the goal, and about where it will be by tonight. A calorie goal typed by hand still works and stays the same every day.
+- Add **Weight goal** to Goals. The target weight, the date, and the deficit follow each other, for losing, keeping, or gaining weight. A pace above 0.9 kg a week, or less than 1,200 kcal to eat, gets a warning.
+- Let fat, carbs, and fiber follow the calories. Protein stays as typed. The switch **Macros follow the calories** turns this off.
+- Add goals for steps and sleep. The Diary shows how far both are, and Reports draws the goals in their graphs.
+- Add **Progress** to Goals. It shows the weight beside the plan, and a calendar of the days that met the goal for calories, steps, or sleep. A day with food missing can be left out there.
+- Ask on Progress for a correction when four weeks of weights don't agree with the meals and the burned calories. Nothing changes without an answer.
+- Keep the goals of earlier days. A new goal counts from the day it is set, in the Diary, in Reports, and on Progress.
+- Rebuild Settings as one list in four groups: Tracking, App, Your data, and About. Each line opens a page of its own and says how things stand, such as the calorie goal, the theme, or the last backup. What needs attention is orange.
+- Show on **Goals** how protein, carbs, and fat share the calories, and whether they add up to a calorie goal typed by hand. The meaning of the colors is drawn instead of described.
+- Change meal names in place on **Meals**, with a switch for each meal and a line that adds one.
+- Offer only the themes of the chosen side on **Appearance**. **Follow phone** takes a theme for the day and one for the night, and picking one of them no longer stops following the phone.
+- Ask for the passphrase only when a file needs one, and let an eye show what is typed. To restore, the file is chosen first, and a wrong passphrase can be tried again without choosing it once more.
+- Say on **Backup** whether the diary is safe, since when, and where the copies are. Automatic backups can move to another place without being turned off, and **Undo the last restore** goes back to the diary from before.
+- Move the file with health readings to the Health page, and requests from Mira to a page of their own.
+- Open Backup straight from the line in the Diary, with Back returning there.
+- Add **Version** at the end of Settings. It opens a page with the versions of MiraFit and MiraFit Debug on this phone, such as "0.6.15 · Preview 1". Previews are now counted for each version, starting at 1.
+- Ask before a saved ingredient or recipe is deleted in Kitchen, and name the recipes that use it. Foods in the Diary and ingredients in a recipe being edited still go with a swipe. Undo stays everywhere.
+- Delete with a longer pull. The row has to come about half its width, where the phone vibrates and the bin turns red. A quick flick slides back.
+- Keep what is deleted in **Trash** for 30 days, with the days left. It opens from Kitchen and Settings. A Diary entry goes back to its own day and meal, and a food goes back to Kitchen with its heart, photo, and units. Delete for good and Empty trash ask first. The trash is part of the backup.
+- Keep the amount level with the unit while a number is typed on the wheels. Done stands below the number instead of pushing it up.
+- Show all nutrients right away when a food in the Diary is tapped, below its calories and protein. **Hide nutrients** closes them until the next visit.
+- List nutrients one per line everywhere, with the amounts lined up on the right and fiber indented below carbs. The bars at the top of the Diary stand one below the other too.
+- Add a unit to an ingredient on a sheet of its own. The ingredient page keeps the nutrition of its first unit, the list of units, and Save ingredient as its only big button. A tap on a unit in the list changes or removes it, also on a saved ingredient.
+- Show every goal in the graphs of **Reports → Nutrition**, now also for carbs, fat, and fiber. The bars take the colors of the Diary: green within the goal, orange close to it, red over it. Protein and fiber turn from orange to green once the goal is reached.
+- Replace the long lists below those graphs with three cards. **Daily average** stands next to the goal and the period before. **By meal** and **By food** show what brings the calories, protein, carbs, fat, or fiber. **Days** compares each day with its goal, and a tap opens its nutrients, the calories burned, the switch **Count in averages**, and the way to that day in the Diary. Totals for a whole period are gone.
+- Stop at today when a food is moved, copied, or added. Foods that already are on a later day have a line above today in the Diary, which leads to a list where they can be moved or deleted.
+- Come back to the end of a page or list where it was left. Back used to show it a little higher when it was scrolled all the way down.
+
 ## 0.6.15
 
 - Make corners squarer everywhere: 3 dp for buttons, fields, chips, and pictures, and 6 dp for cards, dialogs, and bottom sheets. Progress lines use the 2 dp corners of the Reports bars, and pressing a text button no longer shows a pill.

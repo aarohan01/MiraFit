@@ -223,6 +223,16 @@ data class Reading(
     fun deficit(n: Nutrition) = burn?.minus(n.kcal)
 }
 
+/** Something that was deleted on [day] and can still come back: a Diary entry, or a food or recipe of Kitchen. */
+data class Trashed(
+    val key: String = id(),
+    val day: String = "",
+    val entry: Entry? = null,
+    // The key of a food or recipe. The food itself stays in the diary's foods, marked as deleted.
+    val food: String? = null,
+    val favorite: Boolean = false,
+)
+
 data class Diary(
     val version: Int = 1,
     val foods: List<Food>,
@@ -243,6 +253,15 @@ data class Diary(
     val hideDiaryWeek: Boolean? = null,
     val excludedReportDays: Set<String>? = null,
     val reportDates: String? = null,
+    // What was deleted, oldest first. Absent while there is nothing, and on older diaries.
+    val trash: List<Trashed>? = null,
+    // The goals of each time, oldest first. Without them [goal] holds for every day.
+    val plans: List<GoalPlan>? = null,
+    val weightGoal: WeightGoal? = null,
+    // Carbs, fat, and fiber follow the calorie goal of the day.
+    val macrosFollow: Boolean? = null,
+    // The day of the last answer to what the weight says about the burned calories.
+    val weightAnswer: String? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget
@@ -270,19 +289,30 @@ data class Diary(
     fun deleteRecipe(key: String): Diary {
         val target = food(key)
         require(target.recipe && !target.deleted)
-        // Preserve only the deleted versions still needed to reproduce a logged
-        // portion or a saved parent. Ingredients always precede their parents.
-        val needed = log.mapTo(mutableSetOf()) { it.portion.food }
+        return copy(
+            foods = foods.map { if (it.key == key) it.copy(deleted = true) else it },
+            favorites = favorites - key,
+        ).withoutUnusedFoods().validate()
+    }
+
+    /**
+     * Leaves out deleted foods that nothing needs any more. The ones that reproduce a logged portion or a saved
+     * recipe stay, and so do the ones in the trash and those in [inUse].
+     */
+    internal fun withoutUnusedFoods(inUse: Set<String> = emptySet()): Diary {
+        val needed = inUse.toMutableSet()
+        log.forEach { needed += it.portion.food }
+        trash?.forEach { item -> listOfNotNull(item.food, item.entry?.portion?.food).forEach { needed += it } }
         val keep = mutableListOf<Food>()
-        for (item in foods.asReversed()) {
-            val f = if (item.key == key) item.copy(deleted = true) else item
+        // Ingredients always precede their parents.
+        for (f in foods.asReversed()) {
             // Without the deleted one, a starter that updates bring along would come back.
             if (!f.deleted || f.key in needed || namedMilk.any { it.key == f.key }) {
                 keep += f
                 f.parts.forEach { needed.add(it.food) }
             }
         }
-        return copy(foods = keep.reversed(), favorites = favorites - key).validate()
+        return copy(foods = keep.reversed())
     }
 
     /** Takes a recipe or an ingredient out of Kitchen. Meals and recipes that use it keep it. */
@@ -360,6 +390,10 @@ data class Diary(
         validateHealthHistory(health)
         complete.forEach { LocalDate.parse(it) }
         excludedReportDays.orEmpty().forEach { LocalDate.parse(it) }
+        plans.orEmpty().forEach { it.check() }
+        require(plans.orEmpty().zipWithNext().all { (a, b) -> a.from < b.from }) { "Check the goals" }
+        weightGoal?.check()
+        weightAnswer?.let { LocalDate.parse(it) }
         return this
     }
 }
@@ -449,7 +483,5 @@ class Report(
             known(date, nutrient)?.takeIf { it.complete }?.let { date to it.amount }
         }.toMap()
 
-    fun inCategory(c: Int) = entries.filter { it.category == c }.map { it.n }
-
-    fun byCategory(c: Int) = inCategory(c).total()
+    fun byCategory(c: Int) = entries.filter { it.category == c }.map { it.n }.total()
 }

@@ -5,6 +5,9 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -14,10 +17,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -261,6 +269,69 @@ internal fun wheelNumber(amount: Double): String =
             else String.format(Locale.US, "%,.3f", amount).trimEnd('0').trimEnd('.')
     }
 
+/** The height of one line of a wheel. A wheel shows three. */
+@Composable
+private fun wheelRowHeight() = 44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+
+/**
+ * Takes the place of the wheel of amounts while a number is typed. It is as high as the wheel, and the field stands
+ * on the wheel's middle line, so it stays level with the unit beside it. "Done" is below the field.
+ */
+@Composable
+internal fun TypedAmount(
+    unit: String,
+    text: String,
+    valid: Boolean,
+    modifier: Modifier = Modifier,
+    done: () -> Unit,
+    update: (String) -> Unit,
+) {
+    var typed by remember { mutableStateOf(TextFieldValue(text, TextRange(0, text.length))) }
+    val request = remember { FocusRequester() }
+    val rowHeight = wheelRowHeight()
+    val c = MaterialTheme.colorScheme
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Hint("Amount")
+        Spacer(Modifier.height(rowHeight))
+        BasicTextField(
+            typed,
+            {
+                val changed = it.text != typed.text
+                typed = it
+                if (changed) update(it.text)
+            },
+            Modifier.fillMaxWidth()
+                .height(rowHeight)
+                .focusRequester(request)
+                .semantics { contentDescription = "Amount" + if (unit.isEmpty()) "" else " (" + displayUnit(unit) + ")" },
+            textStyle =
+                LocalTextStyle.current.copy(
+                    color = c.onPrimaryContainer,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { done() }),
+            singleLine = true,
+            cursorBrush = SolidColor(c.primary),
+        ) { field ->
+            Box(
+                Modifier.fillMaxSize()
+                    .background(c.primaryContainer, ControlShape)
+                    .border(2.dp, c.primary, ControlShape)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                field()
+            }
+        }
+        Box(Modifier.height(rowHeight), contentAlignment = Alignment.Center) {
+            TextAction(done, enabled = valid, edge = null) { Text("Done") }
+        }
+        StartTyping(request)
+    }
+}
+
 @Composable
 internal fun <T> PortionWheel(
     choices: List<T>,
@@ -290,7 +361,7 @@ internal fun <T> PortionWheel(
                 .filterNotNull()
                 .collect { choose(choices[it]) }
         }
-        val rowHeight = 44.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val rowHeight = wheelRowHeight()
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
             Hint(label)
             Box(Modifier.fillMaxWidth().height(rowHeight * 3)) {
@@ -356,15 +427,22 @@ internal fun <T> PortionWheel(
     }
 }
 
+/** Sets how much of a food. With [open] all nutrients are in sight from the start, on every visit. */
 @Composable
-fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion) -> Unit) {
+fun PortionEditor(
+    f: Food,
+    original: Portion?,
+    action: String,
+    open: Boolean = false,
+    submit: (Portion) -> Unit,
+) {
     var p by remember(f.key, original) { mutableStateOf(original ?: f.standard()) }
     var exact by remember(f.key, original) { mutableDoubleStateOf(p.amount) }
     var qty by remember(f.key, original) { mutableStateOf(precise(p.amount)) }
     var editAmount by remember(f.key, original) { mutableStateOf(false) }
     var waste by remember(f.key, original) { mutableStateOf(p.edible < 100) }
     var edible by remember(f.key, original) { mutableStateOf(precise(p.edible)) }
-    var showNutrients by remember(f.key, original) { mutableStateOf(false) }
+    var showNutrients by remember(f.key, original) { mutableStateOf(open) }
     // Going back to a unit brings back the amount that was set in it.
     val amounts = remember(f.key, original) { mutableMapOf<String, Double>() }
     val cur =
@@ -375,7 +453,6 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
             edible = if (p.unit == "g" && waste) edible.toDoubleOrNull() ?: 0.0 else p.edible,
         )
     val units = remember(f, original) { f.unitChoices(original?.unit) }
-    val request = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     fun finishAmount() {
         keyboard?.hide()
@@ -394,20 +471,7 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (editAmount) {
-            Column(Modifier.weight(1f)) {
-                Input(
-                    "Amount (" + displayUnit(p.unit) + ")",
-                    qty,
-                    true,
-                    Modifier.fillMaxWidth().focusRequester(request),
-                    enter = Enter.CLOSE,
-                    entered = ::finishAmount,
-                ) {
-                    qty = it
-                }
-                TextAction(::finishAmount, enabled = cur.amount.positive()) { Text("Done") }
-                StartTyping(request)
-            }
+            TypedAmount(p.unit, qty, cur.amount.positive(), Modifier.weight(1f), ::finishAmount) { qty = it }
         } else {
             PortionWheel(
                 wheelAmounts(p.unit, exact),
@@ -484,7 +548,7 @@ fun PortionEditor(f: Food, original: Portion?, action: String, submit: (Portion)
                 Text(if (showNutrients) "Hide nutrients" else "All nutrients")
             }
         }
-        if (showNutrients) Nutrients(n.text(), "This portion")
+        if (showNutrients) NutrientList(n.text(), Modifier.semantics { testTag = "Nutrients" }, calories = false)
     } else Hint("Check amount and edible %")
     Hint(f.note)
     Action(action, n != null) {

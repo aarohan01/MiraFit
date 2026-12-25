@@ -44,6 +44,10 @@ fun Diary.applyRequest(r: Request): Diary {
                 require(r.parts.size in 1..40)
                 val cat = categories.indexOf(r.category)
                 require(cat >= 0) { "Unknown category" }
+                // An entry that is already on a later day can be corrected there.
+                require(LocalDate.parse(r.date) <= LocalDate.now() || log.any { it.key == r.target && it.date == r.date }) {
+                    "That day is still to come"
+                }
                 if (r.op == "correct") {
                     require(log.any { it.key == r.target })
                     put(r.date, cat, r.parts.single(), r.target)
@@ -72,8 +76,7 @@ fun Diary.applyRequest(r: Request): Diary {
                 copy(foods = foods + f)
             }
             "remove" -> {
-                require(log.any { it.key == r.target })
-                copy(log = log.filterNot { it.key == r.target })
+                trashEntry(log.first { it.key == r.target }, LocalDate.now())
             }
             else -> error("Unsupported operation")
         }

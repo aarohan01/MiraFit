@@ -76,19 +76,22 @@ class SavedAtOnceTest {
 
     private fun waitSaved(check: (Diary) -> Boolean) = ui.waitUntil(20000) { saved()?.let(check) == true }
 
-    private fun openSettings() {
+    private fun openSettings(page: String) {
         waitFor("Breakfast")
         tap("Settings")
-        waitFor("Daily targets")
+        tap(page)
     }
+
+    private fun goBack() = ui.onNodeWithContentDescription("Back").performClick()
 
     @Test
     fun targetsSaveWithoutAButton() {
-        openSettings()
-        ui.onNodeWithText("Update goals").assertDoesNotExist()
+        openSettings("Goals")
+        waitFor("Protein, carbs and fat add up to 1,800 kcal.")
         // While the cursor is still there.
         field("Calories").performScrollTo().performTextReplacement("2200")
         waitSaved { it.goal == 2200.0 }
+        waitFor("Protein, carbs and fat add up to 1,800 kcal, 400 under your calorie goal.")
         field("Calories").performClick().assertIsFocused()
         field("Calories").performTextReplacement("2200.")
         ui.mainClock.advanceTimeBy(2000)
@@ -108,8 +111,10 @@ class SavedAtOnceTest {
         assertEquals(carbs.f(), typed("Carbs (g)"))
         // Leaving the page in the middle of typing.
         field("Fat (g)").performTextReplacement("64")
-        ui.onNodeWithText("Diary").performClick()
+        goBack()
         waitSaved { it.fatTarget == 64.0 }
+        waitFor("2,200 kcal, 150 g protein")
+        ui.onNodeWithText("Diary").performClick()
         assertEquals(listOf(2200.0, 150.0, carbs), checkNotNull(saved()).let { listOf(it.goal, it.protein, it.carbTarget) })
         waitFor("2,200")
         ui.onNodeWithText("Undo").assertDoesNotExist()
@@ -117,7 +122,7 @@ class SavedAtOnceTest {
 
     @Test
     fun mealNamesSaveWithoutAButton() {
-        openSettings()
+        openSettings("Meals")
         val names = seed().categories
         field("Meal 1").performScrollTo().performTextReplacement(names[1])
         waitFor("Another meal already has this name.")
@@ -127,9 +132,19 @@ class SavedAtOnceTest {
         assertFalse(shown("Another meal already has this name."))
         field("Meal 1").performTextReplacement("First meal ")
         // Hiding a meal at the same moment keeps both changes.
-        ui.onAllNodesWithText("Hide")[1].performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Show ${names[1]} in the Diary").performScrollTo().performClick()
         waitSaved { it.categories.first() == "First meal" && 1 in it.hidden }
         assertEquals(names.drop(1), checkNotNull(saved()).categories.drop(1))
+        // A name that is taken already is not added.
+        field("Add a meal").performScrollTo().performTextInput(names[2])
+        ui.onNodeWithText("Add").assertIsNotEnabled()
+        field("Add a meal").performTextReplacement("Supper ")
+        field("Add a meal").performImeAction()
+        waitSaved { it.categories.last() == "Supper" }
+        waitFor("Meal ${names.size + 1}")
+        assertEquals("", typed("Add a meal"))
+        goBack()
+        waitFor("${names.size} meals, 1 hidden")
         ui.onNodeWithText("Diary").performClick()
         waitFor("First meal")
     }
@@ -146,15 +161,17 @@ class SavedAtOnceTest {
     @Test
     fun aTapOnTheDateOpensTheCalendar() {
         val today = LocalDate.now()
-        val other = today.withDayOfMonth(if (today.dayOfMonth == 12) 13 else 12)
+        val other = today.withDayOfMonth(1)
+        // The first of the month has no earlier day in the same calendar page.
+        if (other == today) return
         waitFor("Breakfast")
         // Add food, here from a page in Kitchen. Days that are still to come can't be picked.
         tap("Kitchen")
         tap("Chicken gravy • example")
         tap("Log portion")
         fun short(day: LocalDate) = day.format(DateTimeFormatter.ofPattern("MMM d"))
-        if (other < today) pick(today, other, ::short)
-        ui.onNodeWithText(short(minOf(today, other))).performClick()
+        pick(today, other, ::short)
+        ui.onNodeWithText(short(other)).performClick()
         ui.onNode(hasText("Today") and hasClickAction()).performClick()
         ui.onNodeWithText(short(today)).assertExists()
         ui.onNodeWithText("Log portion").performClick()
