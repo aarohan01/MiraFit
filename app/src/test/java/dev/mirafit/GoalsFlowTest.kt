@@ -197,10 +197,8 @@ class GoalsFlowTest {
 
     @Test
     fun progressCountsTheDaysAndLetsOneBeLeftOut() {
-        tap("Settings")
-        tap("Goals")
-        waitFor("add up to 1,800 kcal.")
-        tap("Progress")
+        tap("Reports")
+        ui.onNodeWithText("Health").assertIsSelected()
         waitFor("when you ate no more than that day’s goal")
         // Yesterday can lie in the month before.
         val yesterday = today.minusDays(1)
@@ -214,8 +212,39 @@ class GoalsFlowTest {
         ui.onNodeWithContentDescription("$label, no result").assertExists()
         tap("Count this day again")
         waitFor("1,500 of 1,800 kcal")
-        tap("Steps")
+        ui.reveal(ui.onNode(hasText("Steps") and hasClickAction())).performClick()
         waitFor("Set a goal for steps in Goals")
+        // The calendar goes back in time with the rest of the page.
+        val month = java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")
+        waitFor(today.format(month))
+        ui.onNodeWithContentDescription("Earlier").performClick()
+        waitFor(today.minusDays(90).format(month))
+        assertFalse(shown(today.format(month)))
+    }
+
+    @Test
+    fun theWeightChartShowsThePlanAndAsksForACorrection() {
+        // Meals and watch say 600 a day, the weight says 450.
+        val start = today.minusDays(28)
+        val plan = (1L..28L).fold(
+            seed().copy(health = saved().health - today.toString()).withDirection(start, 86.0, Direction.LOSE).withTarget(start, 86.0, 80.0)
+        ) { d, ago ->
+            d.quick(today.minusDays(ago), 0, "Meal $ago", 1500.0, 30.0).recordWeight(today.minusDays(ago), 84 + ago * 450 / 7700.0)
+        }
+        runBlocking(Dispatchers.IO) { db().save(Snapshot(json = encode(plan))) }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        tap("Reports")
+        waitFor(", the plan was ")
+        waitFor(" kg in 4 weeks")
+        // Neither speaks of the days before.
+        ui.onNodeWithContentDescription("Earlier").performClick()
+        ui.waitUntil(20000) { !shown(" kg in 4 weeks") && !shown(", the plan was ") }
+        ui.onNodeWithContentDescription("Later").performClick()
+        waitFor(" kg in 4 weeks")
+        ui.reveal(ui.onNodeWithText("Correct by", substring = true)).performClick()
+        waitSaved { it.planFor(today).correction > 0 }
+        waitFor("Remove the correction")
     }
 
     @Test

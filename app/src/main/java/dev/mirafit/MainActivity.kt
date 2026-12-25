@@ -547,14 +547,13 @@ internal fun Tracker(
                     dismiss()
                     close()
                     val today = clock().toLocalDate()
-                    if (tap.place == Shortcut.REPORTS) {
-                        reports.openWeek(today, today)
+                    if (tap.place == Shortcut.REPORTS || tap.place == Shortcut.WEIGHT) {
+                        if (tap.place == Shortcut.REPORTS) reports.openWeek(today, today) else reports.openHealth()
                         scrolls.remove("" to 2)
                         tab = 2
                     } else {
                         tab = 0
                         selectDate(today)
-                        if (tap.place == Shortcut.PROGRESS) open(PROGRESS)
                         tap.place.start?.let { add(tap.meal ?: firstMeal(), it) }
                     }
                 }
@@ -866,7 +865,6 @@ internal fun Tracker(
                                 }
                                 GOALS -> GoalsPage(d, now, diaryHealth, { open(it) }, change)
                                 PLAN -> PlanPage(d, now, diaryHealth, { open(it) }, change)
-                                PROGRESS -> ProgressPage(d, now, diaryHealth, change)
                                 MEALS -> MealsPage(d, change)
                                 APPEARANCE -> AppearancePage()
                                 DISPLAY -> DisplayPage(d, change)
@@ -938,7 +936,7 @@ internal fun Tracker(
                                                 }
                                             }
                                         }
-                                        2 -> Reports(d, now.toLocalDate(), commit, { open(HEALTH) }, { day ->
+                                        2 -> Reports(d, now, commit, change, { open(HEALTH) }, { day ->
                                             selectDate(day)
                                             scrolls.remove("" to 0)
                                             tab = 0

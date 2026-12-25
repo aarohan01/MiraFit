@@ -175,7 +175,7 @@ class PlacesTest {
         // The Diary's Activity always opens the week of its day.
         tab("Diary")
         tap("Activity")
-        ui.onNodeWithText("Trends").assertIsSelected()
+        ui.onNodeWithText("Health").assertIsSelected()
         ui.onNodeWithText("Week").assertIsSelected()
         ui.onNodeWithText(reportLabel(ReportPeriod.WEEK)).assertExists()
     }
@@ -183,19 +183,19 @@ class PlacesTest {
     @Test
     fun healthHasAWayBackToWhereItWasOpened() {
         waitFor("Breakfast")
-        icon("Open Health")
-        ui.onNodeWithText("Health").assertExists()
+        icon("Open Health Connect")
         ui.onNodeWithText("Health Connect").assertExists()
+        ui.onNodeWithText("Connection").assertExists()
         ui.onNodeWithText("Kitchen").assertDoesNotExist()
         icon("Back")
         waitFor("Calories remaining")
         tab("Settings")
-        tap("Health")
+        tap("Health Connect")
         waitFor("Manual entries")
         icon("Back")
         waitFor("Your data")
         tab("Reports")
-        tap("Open Health")
+        tap("Open Health Connect")
         waitFor("Manual entries")
         icon("Back")
         ui.onNodeWithText("3 mo").assertIsSelected()

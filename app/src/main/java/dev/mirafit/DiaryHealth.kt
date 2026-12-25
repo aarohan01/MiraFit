@@ -164,7 +164,7 @@ internal fun DiaryHealth(
                 }
                 // The drawn heart, not its larger touch area, ends at the edge of the card's text.
                 IconButton(openHealth, Modifier.overhang(Edge.END, 16.dp, 10.dp).offset(y = (-1).dp)) {
-                    Glyph(R.drawable.ic_health, "Open Health")
+                    Glyph(R.drawable.ic_health, "Open Health Connect")
                 }
             }
             if (timeline.samples.values.any { it.isNotEmpty() }) {

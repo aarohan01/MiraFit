@@ -26,9 +26,8 @@ import kotlinx.coroutines.*
 /** The pages behind the lines of Settings. The names are their titles too. */
 internal const val GOALS = "Goals"
 internal const val PLAN = "Weight goal"
-internal const val PROGRESS = "Progress"
 internal const val MEALS = "Meals"
-internal const val HEALTH = "Health"
+internal const val HEALTH = "Health Connect"
 internal const val APPEARANCE = "Appearance"
 internal const val DISPLAY = "Diary and Reports"
 internal const val BACKUP = "Backup"

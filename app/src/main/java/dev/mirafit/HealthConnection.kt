@@ -340,7 +340,7 @@ internal fun HealthConnection(history: Map<String, Reading>, setup: HealthSetup,
         }
     }
     Panel {
-        Heading("Health Connect")
+        Heading("Connection")
         Column {
             Text(access.label, fontWeight = FontWeight.Bold)
             pages.syncedAt(today)?.let { Hint("Last synced " + it.shown()) }

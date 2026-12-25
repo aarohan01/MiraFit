@@ -156,7 +156,7 @@ class SettingsPagesTest {
             mapOf(
                 "Goals" to "What the colors mean",
                 "Meals" to "Tap a name to change it.",
-                "Health" to "Manual entries",
+                "Health Connect" to "Manual entries",
                 "Appearance" to "Motion",
                 "Diary and Reports" to "Dates in Reports",
                 "Backup" to "Not backing up",
