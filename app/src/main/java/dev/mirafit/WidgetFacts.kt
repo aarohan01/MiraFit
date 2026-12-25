@@ -14,6 +14,7 @@ internal class WidgetAmount(
     val value: Double?,
     val goal: Double?,
     private val least: Boolean,
+    private val missing: String = "left",
     private val write: (Double) -> String,
 ) {
     val level: Intake?
@@ -36,9 +37,9 @@ internal class WidgetAmount(
         }
     }
 
-    /** "78 g left", "goal met", or "12 g over". */
+    /** "78 g left", "goal met", or "12 g over". Steps and sleep use the words that Goals has for them. */
     val text: String
-        get() = gap(" left", "goal met") { "$it over" }
+        get() = gap(" $missing", "goal met") { "$it over" }
 
     /** The same where the name above it says enough: "78 g", "Met", or "+12 g". */
     val short: String
@@ -112,14 +113,17 @@ internal class WidgetFacts(
 
     val macros: List<WidgetAmount> =
         listOf(Nutrient.PROTEIN, Nutrient.CARBS, Nutrient.FAT, Nutrient.FIBER).map {
-            WidgetAmount(it.title, foods.known(it).value, goals[it], goals.isLeast(it), grams)
+            WidgetAmount(it.title, foods.known(it).value, goals[it], goals.isLeast(it), write = grams)
         }
 
     val steps = reading(HealthMetric.STEPS, goals.steps)
     val sleep = reading(HealthMetric.SLEEP, goals.sleep)
 
     private fun reading(metric: HealthMetric, goal: Double?) =
-        WidgetAmount(metric.title, health.forDay(d, today, metric)?.value, goal, true, metric::display)
+        WidgetAmount(
+            metric.title, health.forDay(d, today, metric)?.value, goal, true,
+            if (metric == HealthMetric.SLEEP) "short" else "to go", metric::display,
+        )
 
     /** The time of the readings of today, when they are no longer from now. */
     val readAt: String? =
