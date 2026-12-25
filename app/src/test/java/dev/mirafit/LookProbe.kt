@@ -90,11 +90,18 @@ class LookProbe {
     }
 
     /** Gives a shape that the app already uses another corner size. */
-    private fun corners(shape: String, dp: Int) {
+    private fun corners(shape: String, dp: Int, size: CornerSize = CornerSize(dp.dp)) {
         val it = Class.forName("dev.mirafit.StyleKt").getMethod("get$shape").invoke(null)
-        val size = CornerSize(dp.dp)
         val names = if (shape == "BottomSheetShape") listOf("topStart", "topEnd") else listOf("topStart", "topEnd", "bottomEnd", "bottomStart")
         for (n in names) CornerBasedShape::class.java.getDeclaredField(n).apply { isAccessible = true }.set(it, size)
+    }
+
+    /** As in 0.6.12: small squares are rounder than wide buttons and fields. */
+    private val first = object : CornerSize {
+        override fun toPx(shapeSize: androidx.compose.ui.geometry.Size, density: androidx.compose.ui.unit.Density): Float {
+            val side = shapeSize.maxDimension / density.density
+            return density.density * (if (side > 64) 8 else if (side > 44) 15 else 12)
+        }
     }
 
     private fun colors(theme: Int, lines: Boolean, gentle: Boolean) {
@@ -143,9 +150,9 @@ class LookProbe {
         val c = ui.activity.applicationContext
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { LocalDb.open(c).snapshots().save(Snapshot(json = encode(sample()))) }
         if (original) { fresh(theme); screens("$name-first"); return }
-        val corners = listOf("now" to Triple(3, 6, 2), "little" to Triple(6, 10, 3), "cards" to Triple(5, 14, 3), "v14" to Triple(8, 12, 3), "like" to Triple(10, 16, 5))
+        val corners = listOf("og" to Triple(8, 12, 5))
         for ((look, size) in corners) for (extra in listOf("", "l", "c", "lc")) {
-            corners("ControlShape", size.first); corners("CardShape", size.second); corners("BottomSheetShape", size.second); corners("BarShape", size.third)
+            corners("ControlShape", size.first, first); corners("CardShape", size.second); corners("BottomSheetShape", size.second); corners("BarShape", size.third)
             colors(theme, "l" in extra, "c" in extra)
             val started = System.currentTimeMillis()
             step("$name-$look-$extra") { fresh(theme); screens("$name-$look" + if (extra.isEmpty()) "" else "-$extra") }

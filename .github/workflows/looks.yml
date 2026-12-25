@@ -20,8 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: first
-            original: "1"
+          - name: og
+            original: "0"
     name: ${{ matrix.name }}
     env:
       LOOK_ORIGINAL: ${{ matrix.original }}
