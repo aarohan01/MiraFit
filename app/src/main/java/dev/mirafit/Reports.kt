@@ -532,6 +532,7 @@ private fun NutritionReports(
                 note = when {
                     date >= todayKey -> SO_FAR
                     date !in includedDays -> "excluded"
+                    date in report.fasted -> "fasted"
                     unknown > 0 -> itemCount(unknown) + " unknown"
                     else -> null
                 },

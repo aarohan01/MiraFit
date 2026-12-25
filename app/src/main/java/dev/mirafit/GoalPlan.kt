@@ -165,7 +165,9 @@ internal class GoalDays(private val d: Diary, health: HealthTimeline, private va
     private val synced = health.samples.mapValues { (_, values) -> values.associateBy { it.day } }
     private val finished = HashMap<LocalDate, Burn?>()
     private val known = HashMap<LocalDate, DayGoals>()
-    private val eaten by lazy { d.log.groupBy({ it.date }, { it.n.kcal }).mapValues { it.value.sum() } }
+    private val eaten by lazy {
+        d.log.groupBy({ it.date }, { it.n.kcal }).mapValues { it.value.sum() } + d.fastedDays().associateWith { 0.0 }
+    }
 
     private fun reading(day: LocalDate, metric: HealthMetric): Double? =
         chosenSample(d.health[day.toString()]?.let { savedHealthSample(it, metric, day) }, synced[metric]?.get(day))

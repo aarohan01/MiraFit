@@ -387,7 +387,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
         openedDay = currentDay
     }
     fun save(
-        next: Diary,
+        changed: Diary,
         undo: Boolean = false,
         undoMessage: String? = null,
         keepCopy: Boolean = false,
@@ -397,6 +397,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
             say("Diary changed. Please try again.")
             return
         }
+        val next = changed.endBrokenFasts()
         val originTab = tab
         val originDate = date
         val originPage = page
@@ -848,6 +849,7 @@ fun Tracker(clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
                                                 diaryHealth,
                                                 settled,
                                                 { save(it, undoMessage = "Yesterday’s meals added") },
+                                                { save(it) },
                                                 { add(quick = true) },
                                                 { open(HEALTH) },
                                                 {

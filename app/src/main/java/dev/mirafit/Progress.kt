@@ -223,10 +223,12 @@ private fun DaysMet(d: Diary, now: ZonedDateTime, health: HealthPages, change: (
             val key = day.toString()
             val result = results[day]
             val excluded = key in d.excludedReportDays.orEmpty()
+            val fasted = kind == GoalKind.CALORIES && key in d.fastedDays()
             Text(
                 day.named(today) + " · " + when {
-                    result != null -> result.text(kind)
+                    result != null -> (if (fasted) "fasted, " else "") + result.text(kind)
                     kind == GoalKind.CALORIES && excluded -> "left out"
+                    fasted -> "fasted so far"
                     kind == GoalKind.CALORIES && day == today -> "still going"
                     kind == GoalKind.CALORIES -> "no food"
                     else -> "nothing to compare"
@@ -238,7 +240,7 @@ private fun DaysMet(d: Diary, now: ZonedDateTime, health: HealthPages, change: (
             if (kind == GoalKind.CALORIES)
                 remember(d, timeline, day, now.toEpochSecond() / 60) { d.goalsOn(day, now, timeline).why(day == today) }?.let { Hint(it) }
             // A day that was only half logged would look better than it was.
-            if (kind == GoalKind.CALORIES && day < today && (result != null || excluded))
+            if (kind == GoalKind.CALORIES && day < today && (result != null && !fasted || excluded))
                 TextAction({ change { it.includeDayInReports(key, excluded) } }) {
                     Text(if (excluded) "Count this day again" else "Not all food logged? Leave this day out")
                 }

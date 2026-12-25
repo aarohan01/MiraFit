@@ -84,16 +84,21 @@ internal fun HealthMetric.goalText(value: Double, goal: Double): String {
     return display(value) + soFar + ", " + if (left <= 0) "goal met" else display(left) + missing
 }
 
-/** How the calorie goal of a day comes about, or null when it was typed. */
-internal fun DayGoals.why(today: Boolean): String? {
-    if (waiting) return "Without readings of what you burn, the goal stays at your last fixed one."
+/** The sum behind the calorie goal of a day, or null when it was typed. */
+internal fun DayGoals.sum(): String? {
     val l = ledger ?: return null
-    val parts = listOfNotNull(
+    return listOfNotNull(
         if (l.split) whole(l.rest) + " rest + " + whole(l.active) + " active" else whole(l.rest) + " burned",
         if (l.correction != 0.0) signed(l.correction) + " correction" else null,
         if (l.deficit != 0.0) signed(l.deficit) + (if (l.deficit > 0) " deficit" else " extra") else null,
     ).joinToString(" ")
-    return parts + when {
+}
+
+/** How the calorie goal of a day comes about, and where today's is going. */
+internal fun DayGoals.why(today: Boolean): String? {
+    if (waiting) return "Without readings of what you burn, the goal stays at your last fixed one."
+    val l = ledger ?: return null
+    return sum() + when {
         today && l.tonight != null -> "\nAbout " + whole(l.tonight) + " by tonight on a usual day"
         !today && l.usual -> "\nA usual day, because this one has no reading"
         else -> ""

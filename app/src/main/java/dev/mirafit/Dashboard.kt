@@ -164,6 +164,7 @@ internal fun Daily(
     health: HealthPages,
     settled: Boolean,
     save: (Diary) -> Unit,
+    saveFast: (Diary) -> Unit,
     quick: () -> Unit,
     openHealth: () -> Unit,
     openReports: () -> Unit,
@@ -181,7 +182,8 @@ internal fun Daily(
         RepeatMealsDialog(d, date, category, { repeat = null }, save)
     }
     if (date == now.toLocalDate()) note()
-    Overview(d.withGoals(health.goals(d, date, now)), entries.map { it.n })
+    val goals = health.goals(d, date, now)
+    Overview(d.withGoals(goals), entries.map { it.n }, goals.sum())
     DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
@@ -204,9 +206,7 @@ internal fun Daily(
                         Liner {
                             Row(
                                 Modifier.weight(1f)
-                                    .clickable {
-                                        if (items.isEmpty()) open(i, null) else expanded = !expanded
-                                    }
+                                    .clickable { expanded = !expanded }
                                     .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -225,13 +225,12 @@ internal fun Daily(
                                         )
                                     }
                                 }
-                                if (items.isNotEmpty())
-                                    Icon(
-                                        if (expanded) Icons.Default.KeyboardArrowUp
-                                        else Icons.Default.KeyboardArrowDown,
-                                        if (expanded) "Collapse $name" else "Expand $name",
-                                        Modifier.size(19.dp),
-                                    )
+                                Icon(
+                                    if (expanded) Icons.Default.KeyboardArrowUp
+                                    else Icons.Default.KeyboardArrowDown,
+                                    if (expanded) "Collapse $name" else "Expand $name",
+                                    Modifier.size(19.dp),
+                                )
                             }
                             // The box, not its touch area, ends where the other cards' text ends.
                             FilledTonalIconButton(
@@ -242,8 +241,12 @@ internal fun Daily(
                                 Icon(Icons.Default.Add, "Add to $name")
                             }
                         }
-                        if (expanded && items.isNotEmpty()) {
+                        if (expanded) {
                             HorizontalDivider(color = c.outlineVariant)
+                            if (items.isEmpty())
+                                Box(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
+                                    Hint(if (date == now.toLocalDate()) "Nothing logged yet" else "Nothing logged")
+                                }
                             items.forEach { e ->
                                 key(e.key) {
                                     SwipeRow(remove = { removeEntry(e) }) {
@@ -298,6 +301,8 @@ internal fun Daily(
                 }
             }
         }
+    if (entries.isEmpty() && date <= now.toLocalDate())
+        FastLine(today in d.fastedDays(), date == now.toLocalDate()) { saveFast(d.withFast(date, it)) }
     Hint("Starter nutrition is approximate. Check labels and edible weights.")
 }
 
