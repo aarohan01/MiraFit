@@ -256,12 +256,12 @@ class ReviewProbe : ReviewBase() {
         fun end() { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
             .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 9000f) }; ui.waitForIdle() }
         step("goals-diary") {
-            snap("$prefix-moving-diary"); ui.reveal(ui.onNodeWithText("Activity")); snap("$prefix-moving-activity")
-            icon(today.minusDays(1).toString()); snap("$prefix-moving-yesterday"); icon(today.toString())
+            snap("$prefix-moving-diary"); icon(today.minusDays(1).toString()); snap("$prefix-moving-yesterday"); icon(today.toString())
+            ui.reveal(ui.onNodeWithText("Activity")); snap("$prefix-moving-activity")
         }
         step("goals-page") {
             tab("Settings"); snap("$prefix-moving-settings"); tap("Goals"); snap("$prefix-moving-goals"); targets("Goals moving")
-            ui.reveal(ui.onNodeWithText("Steps")); snap("$prefix-moving-goals-middle"); end(); snap("$prefix-moving-goals-end")
+            end(); snap("$prefix-moving-goals-end")
         }
         step("goals-plan") {
             ui.reveal(ui.onNodeWithTag("Plan")).performClick(); snap("$prefix-moving-plan"); targets("Plan")
@@ -269,10 +269,13 @@ class ReviewProbe : ReviewBase() {
         }
         step("goals-progress") {
             tap("Progress"); snap("$prefix-moving-progress"); targets("Progress"); end(); snap("$prefix-moving-progress-end")
+            icon(today.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("MMMM d")) + ", goal met"); end(); snap("$prefix-moving-progress-day")
+            tap("Not all food logged? Leave this day out"); end(); snap("$prefix-moving-progress-out")
             tap("Steps"); end(); snap("$prefix-moving-progress-steps"); back(); back(); back()
         }
         step("goals-reports") {
-            tab("Reports"); tap("Nutrition"); tap("Month"); snap("$prefix-moving-report")
+            tab("Reports"); tap("Nutrition"); tap("Week"); snap("$prefix-moving-week"); tap("Month"); snap("$prefix-moving-report")
+            tap("3 mo"); snap("$prefix-moving-quarter"); tap("Year"); snap("$prefix-moving-year"); tap("Month")
             tap("Trends"); ui.reveal(ui.onNodeWithText("Steps")); snap("$prefix-moving-trends")
         }
     }
