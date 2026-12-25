@@ -167,7 +167,7 @@ class ReviewProbe : ReviewBase() {
                 when (page) {
                     "Meals" -> { ui.onNode(hasSetTextAction() and hasText("Meal 2")).performClick(); snap("$name-typing") }
                     "Appearance" -> { tap("Follow phone"); snap("$name-follow"); tap(if (prefix == "light") "Light" else "Dark") }
-                    "Backup" -> { tap("Save a backup file"); snap("$name-passphrase"); back() }
+                    "Backup" -> { tap("Save a backup file"); snap("$name-passphrase"); closeSheet() }
                     "Mira requests" -> { tap("Paste a request"); snap("$name-paste") }
                 }
                 back()

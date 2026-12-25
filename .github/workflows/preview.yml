@@ -96,6 +96,10 @@ jobs:
       - name: Show why tests failed
         if: ${{ failure() && matrix.name != 'apk' && matrix.name != 'lint' }}
         run: grep -h "<failure" app/build/test-results/testDebugUnitTest/*.xml | cut -c1-1500
+      # Not every place that keeps the uploaded pictures can be reached afterwards. The log always can.
+      - name: Put the pictures in the log
+        if: ${{ !cancelled() && matrix.name == 'probes' }}
+        run: for f in app/build/previews/*.png; do echo "PICTURE $(basename "$f")"; base64 -w 4000 "$f"; done; echo "PICTURE end"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (success() || matrix.name != 'apk') }}
         with:
