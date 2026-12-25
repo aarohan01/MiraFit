@@ -107,6 +107,8 @@ class FastingTest {
         waitFor("400 kcal eaten")
         assertFalse(shown("Record fast"))
         ui.onNodeWithContentDescription(today.minusDays(2).toString()).performClick()
+        waitFor("Record fast")
+        ui.waitForIdle()
         tap("Record fast")
         waitSaved { it.fasts == setOf(today.minusDays(2).toString()) }
         waitFor("Fasted")
