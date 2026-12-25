@@ -52,7 +52,8 @@ class FlowTest {
 
     /** Opens a page of Settings from any tab. */
     fun settings(page: String) {
-        text("Settings").performClick()
+        // On the Settings tab, its title says the same.
+        ui.onNode(hasText("Settings") and hasClickAction()).performClick()
         tap(page)
     }
 

@@ -2,6 +2,14 @@
 
 ## Next version
 
+- Rebuild Settings as one list in four groups: Tracking, App, Your data, and About. Each line opens a page of its own and says how things stand, such as the calorie goal, the theme, or the last backup. What needs attention is orange.
+- Show on **Goals** how protein, carbs, and fat share the calories, and whether they add up to the calorie goal. The meaning of the colors is drawn instead of described.
+- Change meal names in place on **Meals**, with a switch for each meal and a line that adds one.
+- Offer only the themes of the chosen side on **Appearance**. **Follow phone** takes a theme for the day and one for the night, and picking one of them no longer stops following the phone.
+- Ask for the passphrase only when a file needs one, and let an eye show what is typed. To restore, the file is chosen first, and a wrong passphrase can be tried again without choosing it once more.
+- Say on **Backup** whether the diary is safe, since when, and where the copies are. Automatic backups can move to another place without being turned off, and **Undo the last restore** goes back to the diary from before.
+- Move the file with health readings to the Health page, and requests from Mira to a page of their own.
+- Open Backup straight from the line in the Diary, with Back returning there.
 - Add **Version** at the end of Settings. It opens a page with the versions of MiraFit and MiraFit Debug on this phone, such as "0.6.15 · Preview 1". Previews are now counted for each version, starting at 1.
 
 ## 0.6.15

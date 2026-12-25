@@ -119,7 +119,7 @@ class AppearanceTest {
     }
 
     private fun settings(page: String) {
-        ui.onNodeWithText("Settings").performClick()
+        ui.onNode(hasText("Settings") and hasClickAction()).performClick()
         ui.onNodeWithText(page).performScrollTo().performClick()
     }
 

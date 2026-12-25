@@ -6,7 +6,7 @@ See [Build and release](BUILD-AND-RELEASE.md) and the [User guide](USER-GUIDE.md
 
 ## Backups
 
-Under Settings, use a dedicated folder with persistent read and write access. The folder can be on your device or supported by a document provider. A local folder alone cannot protect against loss of the phone. If Drive is only available in the single-file picker, save an additional encrypted backup there manually or configure Drive below.
+Under Settings → Backup, use a dedicated folder with persistent read and write access. The folder can be on your device or supported by a document provider. A local folder alone cannot protect against loss of the phone. If Drive is only available in the single-file picker, save an additional encrypted backup there manually or configure Drive below.
 
 The app schedules an encrypted copy about 90 seconds after changes settle. WorkManager also checks twice daily and Android may defer execution. Unchanged meal data is skipped unless you choose Back up now. There is no automatic backup until a diary change has been saved. Verify the timestamp under Automatic meal backups. A successful read-back allows older files created by this configuration to be rotated. It retains the latest snapshot for each of 14 backup days and 6 backup months, with overlap. Manual copies stay separate. Turning the feature off keeps files and clears the saved local configuration. Re-enabling starts a new retention history. Save old recovery passwords with their dates.
 
