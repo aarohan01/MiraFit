@@ -446,7 +446,8 @@ class FlowTest {
         tap("Nutrition")
         tap("Week")
         // A tap on a day opens its nutrients, and the switch leaves it out of the averages.
-        tap(yesterday.named())
+        // The graphs name the same day, but only its row can be tapped.
+        ui.onNode(hasText(yesterday.named()) and hasClickAction()).reveal().performClick()
         val counts = ui.onNode(hasText("Count in averages") and isToggleable())
         counts.reveal().assertIsOn().performClick()
         ui.waitUntil(20000) { ui.onAllNodes(hasText("Count in averages") and isOff()).fetchSemanticsNodes().isNotEmpty() }
@@ -519,8 +520,9 @@ class FlowTest {
         ui.onNodeWithContentDescription("Calorie intake graph, 6 recorded days").assertExists()
         captureSearch("Reports-nutrition")
         // Today is unfinished, so five of the six logged days count.
-        fun averages() =
-            ui.onAllNodes(hasText("1,270 kcal") and !hasAnyAncestor(hasTestTag("Daily average")))
+        // The cards below the graph show the same average.
+        val inGraph = !hasAnyAncestor(hasTestTag("Daily average") or hasTestTag("Sources") or hasTestTag("Days"))
+        fun averages() = ui.onAllNodes(hasText("1,270 kcal") and inGraph)
         averages().onFirst().assertExists()
         // Both are on at first. Either can go off, but never both.
         chartButton("Calorie intake", "Actual").assertIsOn()
