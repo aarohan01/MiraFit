@@ -571,7 +571,7 @@ class FlowTest {
     }
 
     private fun chartButton(chart: String, name: String) =
-        ui.onNode(hasText(name) and isToggleable() and hasAnyAncestor(hasTestTag("$chart switches")))
+        ui.onNode(hasText(name) and isToggleable() and hasAnyAncestor(hasTestTag("$chart switches"))).reveal()
 
     @Test
     fun reportsCompareWithTheEarlierPeriodAndShortenTheDayList() {
