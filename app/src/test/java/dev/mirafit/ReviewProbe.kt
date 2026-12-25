@@ -155,8 +155,6 @@ class ReviewProbe : ReviewBase() {
 
     private fun press(s: String) { trace("press $s"); first(hasText(s) and hasClickAction()).performClick(); ui.waitForIdle() }
 
-    private fun shut() { ui.onNodeWithTag("unit sheet").performTouchInput { swipeDown(top, bottom, 200) }; ui.waitForIdle() }
-
     private fun tour(prefix: String, theme: Int? = null) {
         val d = sample().quick(today, 3, "Biscuit", 60.0, null)
             .put(today.plusDays(2).toString(), 2, Portion("rice", 200.0, "g")).put(today.plusDays(9).toString(), 4, Portion("gravy", 1.0, "serving"))
@@ -190,18 +188,7 @@ class ReviewProbe : ReviewBase() {
         step("recipe") { tap("Recipes"); tap("Chicken gravy • example"); snap("$prefix-13-recipe"); back() }
         step("food") {
             tap("Foods"); tap("Whole Wheat Atta."); snap("$prefix-14-food"); targets("Food")
-            tap("Add another unit"); snap("$prefix-15-unit"); targets("Unit sheet")
-            ui.onNodeWithText("Calories in 1 cup").performTextInput("455"); snap("$prefix-16-unit-typed")
-            ui.onNodeWithText("Type them myself").performClick(); snap("$prefix-17-unit-own"); press("Work them out")
-            first(hasAnyAncestor(hasTestTag("unit sheet")) and hasAnyAncestor(hasTestTag("Amount wheel")) and isSelected() and hasClickAction()).performClick()
-            snap("$prefix-18-unit-amount"); press("Done"); press("Add 1 cup"); waitFor("Also mL", true); snap("$prefix-19-food-units")
-            tap("1 cup"); snap("$prefix-20-unit-change"); press("Remove this unit"); snap("$prefix-21-unit-removed"); back()
-        }
-        step("ingredient") {
-            icon("Add to Kitchen"); tap("New ingredient"); snap("$prefix-22-ingredient"); targets("Ingredient")
-            for ((k, v) in listOf("Ingredient name" to "Yogurt", "Calories (kcal)" to "60", "Protein (g)" to "10", "Carbs (g)" to "4", "Fat (g)" to "0"))
-                ui.onNode(hasSetTextAction() and hasText(k)).performScrollTo().performTextInput(v)
-            tap("Save ingredient"); waitFor("Ingredient saved")
+            back()
         }
         step("add") {
             tab("Diary"); icon("Add to Breakfast"); icon("Add Protein oats"); ui.onNodeWithTag("Selected nutrition").performScrollTo(); snap("$prefix-23-add"); icon("Close"); press("Discard")
@@ -219,6 +206,50 @@ class ReviewProbe : ReviewBase() {
             ui.onNodeWithContentDescription("Earlier").performClick(); snap("$prefix-32-empty")
         }
     }
+
+    /** The page of an ingredient, from empty to saved, and the same one later. */
+    private fun units(prefix: String, theme: Int? = null) {
+        fun field(s: String) = ui.onNode(hasSetTextAction() and hasText(s)).performScrollTo()
+        fun line(s: String) { ui.onAllNodes(hasText(s) and hasClickAction()).onFirst().performScrollTo().performClick(); ui.waitForIdle() }
+        fun save(s: String = "Save") { ui.onNodeWithText(s).performClick(); ui.waitForIdle() }
+        step("unit-new") {
+            load(sample(2), theme); tab("Kitchen"); icon("Add to Kitchen"); tap("New ingredient"); snap("$prefix-unit-01-new"); targets("New ingredient")
+            field("Ingredient name").performTextInput("Greek yogurt"); field("Calories (kcal)").performTextInput("60"); save(); snap("$prefix-unit-02-missing")
+            for ((k, v) in listOf("Protein (g)" to "10", "Carbs (g)" to "4", "Fat (g)" to "0.4")) field(k).performTextInput(v)
+            save(); snap("$prefix-unit-03-saved"); targets("Units")
+        }
+        step("unit-cup") {
+            line("Volume"); snap("$prefix-unit-04-cup"); field("Calories (kcal)").performTextInput("150"); snap("$prefix-unit-05-cup-typed")
+            line("1 cup"); snap("$prefix-unit-06-amount"); targets("Amount"); line("1 cup"); line("Count"); snap("$prefix-unit-07-waiting")
+            line("1 cup"); save(); line("Your own"); field("Name of your unit, e.g. slice").performTextInput("tub"); snap("$prefix-unit-08-own")
+            field("Calories (kcal)").performTextInput("90"); save(); snap("$prefix-unit-09-three")
+            line("1 cup"); snap("$prefix-unit-10-change"); tap("Remove"); snap("$prefix-unit-11-removed"); tap("Undo")
+            tap("Add brand, details or a photo"); field("Brand (optional)").performTextInput("Acme"); snap("$prefix-unit-12-more")
+            save("Save ingredient"); waitFor("Ingredient saved"); tap("Greek Yogurt. Acme."); snap("$prefix-unit-13-food"); line("1 cup"); snap("$prefix-unit-14-food-cup")
+            tap("Edit"); snap("$prefix-unit-15-edit"); back(); back()
+        }
+        step("unit-egg") {
+            tap("Egg."); snap("$prefix-unit-16-egg"); tap("Edit"); snap("$prefix-unit-17-egg-edit"); line("100 g"); snap("$prefix-unit-18-egg-weight"); back()
+        }
+        step("unit-scan") {
+            icon("Add to Kitchen"); tap("Scan nutrition label"); snap("$prefix-unit-19-scan"); tap("Paste label text")
+            field("Nutrition facts text").performTextInput("Nutrition Facts\nCalories 80\nTotal Fat 1g\nTotal Carbohydrate 7g\nProtein 11g"); tap("Fill fields"); snap("$prefix-unit-20-read")
+        }
+    }
+
+    @Test fun unitsDark() = units("dark")
+    @Test fun unitsLight() = units("light", 6)
+
+    @Test
+    fun unitsLarge() {
+        waitFor("Breakfast")
+        RuntimeEnvironment.setFontScale(1.5f)
+        units("large")
+        RuntimeEnvironment.setFontScale(1f)
+    }
+
+    @Test fun unitsRound() { chooseCorners(RuntimeEnvironment.getApplication(), Corners(12, 12)); units("round", 1); chooseCorners(RuntimeEnvironment.getApplication(), Corners()) }
+    @Test fun unitsSharp() { chooseCorners(RuntimeEnvironment.getApplication(), Corners(1, 1)); units("sharp"); chooseCorners(RuntimeEnvironment.getApplication(), Corners()) }
 
     @Test fun dark() = tour("dark")
     @Test fun light() = tour("light", 6)
