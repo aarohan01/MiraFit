@@ -326,7 +326,8 @@ class ReviewProbe : ReviewBase() {
             val w = (day.toEpochDay() % 5).toInt()
             val over = day.dayOfWeek.value == 6 || day.dayOfWeek.value == 7 && w < 3 || day.toEpochDay() % 11 == 4L
             val f = (health.getValue(e.date).burn!! - 550 + if (over) 90 + 60 * w else -30 - 25 * w) / totals.getValue(e.date)
-            e.copy(n = e.n * f, portion = e.portion.copy(amount = Math.round(e.portion.amount * f * 10) / 10.0))
+            val portion = e.portion.copy(amount = Math.round(e.portion.amount * f * 100) / 100.0)
+            e.copy(portion = portion, n = portion.of(d.food(portion.food)))
         })
     }
 
