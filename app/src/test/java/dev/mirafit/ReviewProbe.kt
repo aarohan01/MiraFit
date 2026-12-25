@@ -312,6 +312,62 @@ class ReviewProbe : ReviewBase() {
         }
     }
 
+    /** Most days a little below the goal, weekends mostly above it, and a weight that follows. */
+    private fun steady(): Diary {
+        val d = losing()
+        val health = d.health.mapValues { (day, r) ->
+            val ago = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(day), today)
+            if (r.kg == null) r else r.copy(kg = 77.0 + ago * .068 + (ago * 7 % 5 - 2) * .08)
+        }
+        val totals = d.log.groupBy { it.date }.mapValues { (_, e) -> e.sumOf { it.n.kcal } }
+        return d.copy(health = health, log = d.log.map { e ->
+            val day = LocalDate.parse(e.date)
+            if (day == today) return@map e
+            val w = (day.toEpochDay() % 5).toInt()
+            val over = day.dayOfWeek.value == 6 || day.dayOfWeek.value == 7 && w < 3 || day.toEpochDay() % 11 == 4L
+            val f = (health.getValue(e.date).burn!! - 550 + if (over) 90 + 60 * w else -30 - 25 * w) / totals.getValue(e.date)
+            e.copy(n = e.n * f, portion = e.portion.copy(amount = Math.round(e.portion.amount * f * 10) / 10.0))
+        })
+    }
+
+    /** The looks that wait for a choice. */
+    private fun drafts(prefix: String) {
+        fun scroll(by: Float) { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }; ui.waitForIdle() }
+        fun draft(calendar: Int, reports: Int) { ui.runOnIdle { Draft.calendar = calendar; Draft.reports = reports }; ui.waitForIdle() }
+        step("draft-days") {
+            tab("Reports"); tap("Month")
+            for (look in 0..3) {
+                draft(look, 0); scroll(9000f); snap("$prefix-moving-look$look"); targets("Look $look")
+                if (look in 1..2) { ui.onAllNodes(hasContentDescription(today.minusDays(6).format(java.time.format.DateTimeFormatter.ofPattern("MMMM d")))).onFirst().performClick()
+                    scroll(9000f); snap("$prefix-moving-look$look-day") }
+            }
+            draft(1, 0); ui.onAllNodes(hasText("Steps") and hasClickAction()).onLast().performClick(); scroll(9000f); snap("$prefix-moving-look1-steps")
+            ui.onAllNodes(hasText("Calories") and hasClickAction()).onLast().performClick()
+        }
+        step("draft-reports") {
+            for (kind in 1..2) {
+                draft(1, kind); tap("Health"); scroll(-9000f); snap("$prefix-moving-short$kind-1"); targets("Short $kind"); scroll(9000f); snap("$prefix-moving-short$kind-1-end")
+                scroll(-9000f); tap("Steps"); snap("$prefix-moving-short$kind-2"); tap("Steps"); tap("Weight"); scroll(-9000f); snap("$prefix-moving-short$kind-3"); tap("Weight")
+                tap("Nutrition"); scroll(-9000f); snap("$prefix-moving-short$kind-4")
+                if (kind == 2) { tap("Protein"); snap("$prefix-moving-short$kind-5"); tap("Protein") }
+                scroll(9000f); snap("$prefix-moving-short$kind-6"); scroll(-1100f); snap("$prefix-moving-short$kind-7")
+            }
+        }
+        step("draft-end") { draft(0, 0) }
+    }
+
+    @Test fun draftsDark() { load(steady()); drafts("dark") }
+    @Test fun draftsLight() { load(steady(), 6); drafts("light") }
+
+    @Test
+    fun draftsLarge() {
+        waitFor("Breakfast")
+        RuntimeEnvironment.setFontScale(1.5f)
+        load(steady()); drafts("large")
+        RuntimeEnvironment.setFontScale(1f)
+    }
+
     /** A day without food, with goals for steps and sleep. */
     private fun fasting(prefix: String, theme: Int? = null) {
         val d = losing().withPlan(today.minusDays(30)) { copy(steps = 10000.0, sleep = 450.0) }.let { it.copy(log = it.log.filter { e -> e.date != today.toString() }) }

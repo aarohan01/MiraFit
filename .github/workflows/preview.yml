@@ -105,7 +105,7 @@ jobs:
       # Not every place that keeps the uploaded pictures can be reached afterwards. The log always can.
       - name: Put the pictures in the log
         if: ${{ !cancelled() && matrix.name == 'probes' }}
-        run: for f in app/build/previews/{dark,light,large,round,sharp}-unit-*.png app/build/previews/failed*.png; do [ -f "$f" ] || continue; echo "PICTURE $(basename "$f")"; base64 -w 4000 "$f"; done; echo "PICTURE end"
+        run: for f in app/build/previews/{dark,light,large}-moving-*.png app/build/previews/failed*.png; do [ -f "$f" ] || continue; echo "PICTURE $(basename "$f")"; base64 -w 4000 "$f"; done; echo "PICTURE end"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (success() || matrix.name != 'apk') }}
         with:
