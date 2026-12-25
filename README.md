@@ -30,7 +30,8 @@ Android Studio sets the SDK directory when it opens the project. From a terminal
 | Portions, unit conversion, and wheels | [Portions.kt](app/src/main/java/dev/mirafit/Portions.kt) |
 | Health permissions, Diary tiles, and import | [HealthConnection.kt](app/src/main/java/dev/mirafit/HealthConnection.kt), [DiaryHealth.kt](app/src/main/java/dev/mirafit/DiaryHealth.kt), [Health.kt](app/src/main/java/dev/mirafit/Health.kt) |
 | Saved data, validation, and migration | [Model.kt](app/src/main/java/dev/mirafit/Model.kt), [Storage.kt](app/src/main/java/dev/mirafit/Storage.kt) |
-| Themes and Settings | [Colors.kt](app/src/main/java/dev/mirafit/Colors.kt), [Settings.kt](app/src/main/java/dev/mirafit/Settings.kt), [SettingsParts.kt](app/src/main/java/dev/mirafit/SettingsParts.kt), [Goals.kt](app/src/main/java/dev/mirafit/Goals.kt), [BackupPage.kt](app/src/main/java/dev/mirafit/BackupPage.kt) |
+| Goals and Progress | [GoalPlan.kt](app/src/main/java/dev/mirafit/GoalPlan.kt), [Goals.kt](app/src/main/java/dev/mirafit/Goals.kt), [Progress.kt](app/src/main/java/dev/mirafit/Progress.kt) |
+| Themes and Settings | [Colors.kt](app/src/main/java/dev/mirafit/Colors.kt), [Settings.kt](app/src/main/java/dev/mirafit/Settings.kt), [SettingsParts.kt](app/src/main/java/dev/mirafit/SettingsParts.kt), [BackupPage.kt](app/src/main/java/dev/mirafit/BackupPage.kt) |
 | Tests | [Android tests](app/src/test/java/dev/mirafit), [Testing guide](docs/TESTING.md) |
 
 ## Project docs

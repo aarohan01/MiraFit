@@ -578,23 +578,23 @@ internal fun ReportChart(
                         }
                         // The goal lies over the bars, so it shows how far each one got. It takes a step where it changes.
                         if (goals != null) {
-                            val line = Path().apply {
-                                goals.forEachIndexed { i, goal ->
-                                    if (goal == null) return@forEachIndexed
-                                    val before = goals.getOrNull(i - 1)
-                                    if (before == null) moveTo(step * i, y(goal))
-                                    else if (goal != before) lineTo(step * i, y(goal))
-                                    if (goal != goals.getOrNull(i + 1)) lineTo(step * (i + 1), y(goal))
-                                }
+                            val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                            var from = 0
+                            goals.forEachIndexed { i, goal ->
+                                if (goal == goals.getOrNull(i + 1) && i < goals.lastIndex) return@forEachIndexed
+                                // A goal of a single day is a mark on its bar. Joining them up would only be a tangle.
+                                val single = from == i && goals.size > 1
+                                val gap = if (single) step * .07f else 0f
+                                if (goal != null)
+                                    drawLine(
+                                        targetColor,
+                                        Offset(step * from + gap, y(goal)),
+                                        Offset(step * (i + 1) - gap, y(goal)),
+                                        (if (single) 2.dp else 1.5.dp).toPx(),
+                                        pathEffect = if (single) null else dashes,
+                                    )
+                                from = i + 1
                             }
-                            drawPath(
-                                line,
-                                targetColor,
-                                style = Stroke(
-                                    1.5.dp.toPx(),
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
-                                ),
-                            )
                         }
                         averaged.forEach { track ->
                             val color = averageColors.getValue(track.name)

@@ -2,8 +2,15 @@
 
 ## Next version
 
+- Let the calorie goal follow what you burn: rest for the whole day, plus the activity so far, minus a deficit. The Diary shows the sum below the goal, and about where it will be by tonight. A calorie goal typed by hand still works and stays the same every day.
+- Add **Weight goal** to Goals. The target weight, the date, and the deficit follow each other, for losing, keeping, or gaining weight. A pace above 0.9 kg a week, or less than 1,200 kcal to eat, gets a warning.
+- Let fat, carbs, and fiber follow the calories. Protein stays as typed. The switch **Macros follow the calories** turns this off.
+- Add goals for steps and sleep. The Diary shows how far both are, and Reports draws the goals in their graphs.
+- Add **Progress** to Goals. It shows the weight beside the plan, and a calendar of the days that met the goal for calories, steps, or sleep. A day with food missing can be left out there.
+- Ask on Progress for a correction when four weeks of weights don't agree with the meals and the burned calories. Nothing changes without an answer.
+- Keep the goals of earlier days. A new goal counts from the day it is set, in the Diary, in Reports, and on Progress.
 - Rebuild Settings as one list in four groups: Tracking, App, Your data, and About. Each line opens a page of its own and says how things stand, such as the calorie goal, the theme, or the last backup. What needs attention is orange.
-- Show on **Goals** how protein, carbs, and fat share the calories, and whether they add up to the calorie goal. The meaning of the colors is drawn instead of described.
+- Show on **Goals** how protein, carbs, and fat share the calories, and whether they add up to a calorie goal typed by hand. The meaning of the colors is drawn instead of described.
 - Change meal names in place on **Meals**, with a switch for each meal and a line that adds one.
 - Offer only the themes of the chosen side on **Appearance**. **Follow phone** takes a theme for the day and one for the night, and picking one of them no longer stops following the phone.
 - Ask for the passphrase only when a file needs one, and let an eye show what is typed. To restore, the file is chosen first, and a wrong passphrase can be tried again without choosing it once more.

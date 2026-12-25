@@ -1,5 +1,6 @@
 package dev.mirafit
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.time.LocalDate
@@ -60,7 +61,12 @@ class GoalsFlowTest {
 
     private fun saved() = decode(runBlocking(Dispatchers.IO) { db().get() }!!.json)
 
-    private fun waitSaved(check: (Diary) -> Boolean) = ui.waitUntil(20000) { check(saved()) }
+    private fun waitSaved(check: (Diary) -> Boolean) =
+        runCatching { ui.waitUntil(20000) { check(saved()) } }.getOrElse {
+            val texts = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+                .joinToString("\n") { it.config[SemanticsProperties.Text].joinToString() + " " + it.boundsInRoot }
+            throw AssertionError("Not saved. The screen has:\n$texts\nLeft out: ${saved().excludedReportDays}", it)
+        }
 
     private fun back() = ui.onNodeWithContentDescription("Back").performClick()
 
@@ -107,7 +113,7 @@ class GoalsFlowTest {
         waitFor("Goal now")
         waitFor("1,800 rest + 0 active − 700 deficit")
         // The days before keep the goal they had.
-        ui.onNodeWithContentDescription("Previous day").performClick()
+        ui.onNodeWithContentDescription(today.minusDays(1).toString()).performClick()
         waitFor("Daily goal")
         waitFor("1,500 kcal eaten")
         assertTrue(shown("1,800 kcal"))

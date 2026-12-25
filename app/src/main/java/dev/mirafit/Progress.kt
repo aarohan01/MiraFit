@@ -10,7 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -214,7 +218,7 @@ private fun DaysMet(d: Diary, now: ZonedDateTime, health: HealthPages, change: (
                 GoalKind.STEPS -> plan.steps?.let { "at " + whole(it) + " steps or more" }
                 GoalKind.SLEEP -> plan.sleep?.let { "at " + HealthMetric.SLEEP.display(it) + " or more" }
             }
-            if (rule != null) Hint("Met $rule. Tap a day for its numbers.")
+            if (rule != null) Hint("Met $rule. Thin boxes are days you missed. Tap a day for its numbers.")
         } else {
             val key = day.toString()
             val result = results[day]
@@ -284,14 +288,22 @@ private fun Day(day: LocalDate, today: Boolean, past: Boolean, met: Boolean?, pi
         false -> "goal missed"
         null -> "no result"
     }
+    // Today is still open.
+    val open = today && met == null
     Box(
         modifier.heightIn(min = 44.dp)
             .clip(ControlShape)
-            .background(if (met == true) c.primaryContainer else Color.Transparent)
+            .background(if (met == true) c.primary else Color.Transparent)
             .then(
                 when {
                     picked -> Modifier.border(2.dp, c.onSurface, ControlShape)
-                    met == false -> Modifier.border(1.dp, c.outline, ControlShape)
+                    met == false -> Modifier.border(1.dp, c.outlineVariant, ControlShape)
+                    open -> Modifier.drawBehind {
+                        val dashes = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                        val outline = ControlShape.createOutline(size, layoutDirection, this)
+                        // Half of the line is outside and clipped away.
+                        drawOutline(outline, c.primary, style = Stroke(2.dp.toPx(), pathEffect = dashes))
+                    }
                     else -> Modifier
                 }
             )
@@ -306,9 +318,8 @@ private fun Day(day: LocalDate, today: Boolean, past: Boolean, met: Boolean?, pi
             lineHeight = 18.sp,
             fontWeight = if (met == true || today) FontWeight.Bold else null,
             color = when {
-                met == true -> c.onPrimaryContainer
+                met == true -> c.onPrimary
                 today -> c.primary
-                met == false -> c.onSurface
                 else -> c.onSurfaceVariant.copy(alpha = if (past) .8f else .45f)
             },
         )

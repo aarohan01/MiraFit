@@ -16,6 +16,19 @@
 12. Below it, switch between **Meals** and **Foods** and pick Protein. The shares should add up to about 100%. A tap should open the nutrients.
 13. Under **Days**, open yesterday, switch **Count in averages** off, and check that the average changes. **Open in Diary** should show that day. Repeat in Day, Month, 3 mo, and Year.
 
+## Goals that follow what you burn
+
+1. In Settings → Goals, tap **Follow what you burn** and choose **Lose**. Type a target weight. The date should follow. Change the deficit, then the date. The other number should follow each time.
+2. Go back to Goals. The lines under **Today's calories** should add up to **Goal now**. Compare rest and activity with the watch.
+3. Open the Diary. The same goal should stand at the top, with its sum below. Walk for a while, sync the watch, and open the Diary again. The goal should be higher.
+4. Open yesterday and a day from before the change. Yesterday's goal should be the fixed one from before.
+5. Turn **Macros follow the calories** off and on. The numbers you typed should come back.
+6. Set goals for steps and sleep. Activity in the Diary should show a bar for each, in Grid and in Row. Reports → Trends should show both as a line.
+7. Open **Progress**. Count the days met in the calendar by hand for one week. Leave a day out and count it again.
+8. Turn off the watch's access to total calories in Health Connect. Goals should say that the goal stays at the last fixed one.
+9. Save a backup, change the plan, and restore the backup. The plan should be back.
+10. Repeat steps 1, 3, and 7 with large text and in a light theme.
+
 ## 0.6.15 Units, editing, one look, and kept places
 
 1. Look at buttons, fields, chips, food pictures, cards, dialogs, menus, and the bottom sheets in a dark and a light theme. Buttons and boxes should have barely rounded corners and cards slightly more.
