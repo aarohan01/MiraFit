@@ -78,19 +78,15 @@ class BarcodeFlowTest {
         ui.waitForIdle()
     }
 
-    private fun saved(): Diary = runBlocking(Dispatchers.IO) { decode(LocalDb.open(ui.activity).snapshots().get()!!.json) }
+    private fun saved(): Diary? {
+        val app = ui.activity.applicationContext
+        return runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().get() }?.let { decode(it.json) }
+    }
 
     /** The ingredient with the barcode, once it is saved. */
     private fun savedFood(): Food {
-        var found: Result<Food?> = Result.success(null)
-        runCatching {
-            ui.waitUntil(20000) {
-                ui.waitForIdle()
-                found = runCatching { saved().withBarcode(code) }
-                found.getOrNull() != null
-            }
-        }
-        return checkNotNull(found.getOrThrow()) { "Not saved" }
+        ui.waitUntil(20000) { saved()?.withBarcode(code) != null }
+        return saved()!!.withBarcode(code)!!
     }
 
     private fun kitchen() = ui.onAllNodes(hasText("Kitchen") and hasClickAction()).onFirst().performClick().let { ui.waitForIdle() }
@@ -105,7 +101,7 @@ class BarcodeFlowTest {
         tap("Select food")
         tap("Log portion")
         val food = savedFood()
-        assertEquals(156.0, saved().log.last().n.kcal, 1e-9)
+        assertEquals(156.0, saved()!!.log.last().n.kcal, 1e-9)
         assertFalse(food.catalogOnly)
         kitchen()
         icon("Add to Kitchen")
