@@ -86,8 +86,9 @@ abstract class MotionBase(effect: CoroutineContext = EmptyCoroutineContext) {
 
     fun shown(s: String, part: Boolean = false) = ui.onAllNodesWithText(s, substring = part).fetchSemanticsNodes().isNotEmpty()
     fun waitFor(s: String, part: Boolean = false) = ui.waitUntil(20000) { shown(s, part) }
-    fun word(s: String) = ui.onAllNodes(hasText(s) and hasClickAction()).onFirst()
-    fun sign(s: String) = ui.onAllNodesWithContentDescription(s).onFirst()
+    private fun seen(n: SemanticsNodeInteraction) = n.also { runCatching { ui.reveal(it) }; ui.waitForIdle() }
+    fun word(s: String) = seen(ui.onAllNodes(hasText(s) and hasClickAction()).onFirst())
+    fun sign(s: String) = seen(ui.onAllNodesWithContentDescription(s).onFirst())
     fun tap(s: String) { word(s).performClick(); ui.waitForIdle() }
     fun icon(s: String) { sign(s).performClick(); ui.waitForIdle() }
     fun tabOf(s: String) = ui.onNode(hasText(s) and hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
@@ -122,6 +123,9 @@ abstract class MotionBase(effect: CoroutineContext = EmptyCoroutineContext) {
     fun size(tag: String) = ui.onAllNodesWithTag(tag).fetchSemanticsNodes().firstOrNull()?.let { (it.size.height / ui.density.density).toInt() }
 
     /** Does [start] and then looks at every frame of 16 ms. Says how much of the screen changed in each, in thousandths. */
+    fun film(name: String, node: SemanticsNodeInteraction, wait: Long = 0, keep: Boolean = true) =
+        film(name, wait = wait, keep = keep) { node.performClick() }
+
     fun film(name: String, frames: Int = 32, wait: Long = 0, keep: Boolean = true, start: () -> Unit) {
         ui.waitForIdle()
         ui.mainClock.autoAdvance = false
@@ -186,37 +190,37 @@ class MotionProbe : MotionBase() {
     fun pages() {
         load(meals())
         step("tabs") {
-            snap("s-diary"); film("tab-kitchen") { tabOf("Kitchen").performClick() }; snap("s-kitchen")
-            tab("Reports"); snap("s-health"); film("section-nutrition") { word("Nutrition").performClick() }; snap("s-nutrition"); tap("Health")
-            film("period-chip") { word("Week").performClick() }
-            film("earlier-arrow") { sign("Earlier").performClick() }
-            film("dates-to-today") { word(reportLabel(ReportPeriod.WEEK, pages = -1)).performClick() }
-            tab("Settings"); snap("s-settings"); film("page-open") { word("Goals").performClick() }; snap("s-goals")
+            snap("s-diary"); film("tab-kitchen", tabOf("Kitchen")); snap("s-kitchen")
+            tab("Reports"); snap("s-health"); film("section-nutrition", word("Nutrition")); snap("s-nutrition"); tap("Health")
+            film("period-chip", word("Week"))
+            film("earlier-arrow", sign("Earlier"))
+            film("dates-to-today", word(reportLabel(ReportPeriod.WEEK, pages = -1)))
+            tab("Settings"); snap("s-settings"); film("page-open", word("Goals")); snap("s-goals")
             film("page-back") { ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() } }
             tab("Diary")
         }
         step("days") {
-            film("strip-tap") { sign(today.minusDays(1).toString()).performClick() }; snap("s-yesterday")
-            film("strip-tap-far") { sign(today.minusDays(5).toString()).performClick() }
+            film("strip-tap", sign(today.minusDays(1).toString())); snap("s-yesterday")
+            film("strip-tap-far", sign(today.minusDays(5).toString()))
             icon(today.toString())
             icon("Select date"); ui.waitForIdle()
             val label = today.minusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy"))
             ui.onAllNodes(hasText(label, substring = true) or hasContentDescription(label, substring = true)).onFirst().performClick(); ui.waitForIdle()
-            film("calendar-pick") { word("Select").performClick() }
+            film("calendar-pick", word("Select"))
             icon(today.toString())
             film("day-swipe") { swipeDay() }
             icon(today.toString())
         }
         step("add") {
-            film("add-open") { sign("Add to Breakfast").performClick() }; snap("s-add")
-            film("add-scan") { sign("Scan package").performClick() }; snap("s-scan"); film("add-scan-back") { sign("Back to foods").performClick() }
-            film("add-quantity") { ui.onAllNodes(hasContentDescription("Change ", substring = true)).onFirst().performClick() }; film("add-quantity-back") { sign("Back to foods").performClick() }
-            film("add-close") { sign("Close").performClick() }
+            film("add-open", sign("Add to Breakfast")); snap("s-add")
+            film("add-scan", sign("Scan package")); snap("s-scan"); film("add-scan-back", sign("Back to foods"))
+            film("add-quantity", ui.onAllNodes(hasContentDescription("Change ", substring = true)).onFirst()); film("add-quantity-back", sign("Back to foods"))
+            film("add-close", sign("Close"))
         }
         step("recipe") {
             tab("Kitchen"); icon("Add to Kitchen"); snap("s-sheet"); tap("New recipe"); snap("s-recipe")
-            film("recipe-scan") { sign("Scan package").performClick() }; film("recipe-scan-back") { sign("Back").performClick() }
-            film("recipe-search") { word("Add ingredient").performClick() }; back(); if (!shown("Settings")) back(); if (shown("Discard")) tap("Discard")
+            film("recipe-scan", sign("Scan package")); film("recipe-scan-back", sign("Back"))
+            film("recipe-search", word("Add ingredient")); back(); if (!shown("Settings")) back(); if (shown("Discard")) tap("Discard")
         }
     }
 
@@ -224,17 +228,17 @@ class MotionProbe : MotionBase() {
     fun sheets() {
         load(meals())
         step("sheet") {
-            tab("Kitchen"); film("sheet-open") { sign("Add to Kitchen").performClick() }
-            film("sheet-choose") { word("New ingredient").performClick() }; snap("s-new")
+            tab("Kitchen"); film("sheet-open", sign("Add to Kitchen"))
+            film("sheet-choose", word("New ingredient")); snap("s-new")
             back(); if (shown("Discard")) tap("Discard")
             icon("Add to Kitchen"); film("sheet-dismiss") { ui.onNodeWithContentDescription("Close sheet").performSemanticsAction(SemanticsActions.OnClick) }
         }
         step("move") {
             tab("Diary"); scroll(560f); icon("Actions for Protein oats"); tap("Move to")
-            film("move-choose", wait = 12) { word("Lunch").performClick() }
+            film("move-choose", ui.onNode(hasText("Lunch") and hasClickAction() and hasAnyAncestor(hasTestTag("entry destination"))), wait = 12)
         }
         step("theme") {
-            scroll(-9000f); icon("Change theme"); snap("s-themes"); film("theme-pick") { ui.onAllNodesWithText("Midnight").onFirst().performClick() }
+            scroll(-9000f); icon("Change theme"); snap("s-themes"); film("theme-pick", ui.onAllNodesWithText("Midnight").onFirst())
         }
     }
 
@@ -242,23 +246,32 @@ class MotionProbe : MotionBase() {
     fun inPlace() {
         load(meals())
         step("meal") {
-            scroll(560f); snap("s-meal-open"); film("meal-close") { ui.onAllNodes(hasText("Breakfast") and hasClickAction()).onFirst().performClick() }; snap("s-meal-closed")
-            film("meal-open") { ui.onAllNodes(hasText("Breakfast") and hasClickAction()).onFirst().performClick() }
+            scroll(560f); snap("s-meal-open"); film("meal-close", ui.onAllNodes(hasText("Breakfast") and hasClickAction()).onFirst()); snap("s-meal-closed")
+            film("meal-open", ui.onAllNodes(hasText("Breakfast") and hasClickAction()).onFirst())
         }
         step("delete") {
             note("page height before " + size("tracker viewport"))
             film("swipe-delete", frames = 44, wait = 12) {
                 word("Protein oats").performTouchInput { down(Offset(260.dp.toPx(), centerY)); repeat(12) { moveBy(Offset(-18.dp.toPx(), 0f)) }; advanceEventTime(200); moveBy(Offset(-1f, 0f)); up() }
             }
-            waitFor("Food deleted"); ui.waitForIdle(); note("page height with Undo " + size("tracker viewport")); snap("s-deleted")
-            film("undo", wait = 12) { word("Undo").performClick() }
+            waitFor("Food deleted"); ui.waitForIdle(); snap("s-deleted-end"); note("page height with Undo " + size("tracker viewport")); snap("s-deleted")
+            film("undo", word("Undo"), wait = 12)
             waitFor("Protein oats"); ui.waitForIdle(); note("page height after " + size("tracker viewport"))
-            icon("Actions for Protein oats"); film("menu-delete", wait = 12) { word("Delete").performClick() }; waitFor("Food deleted")
+            icon("Actions for Protein oats"); film("menu-delete", word("Delete"), wait = 12); waitFor("Food deleted")
         }
-        step("sum") { scroll(-9000f); film("sum-open") { runCatching { sign("How the daily goal adds up").performClick() } } }
+        step("end") {
+            ui.waitUntil(30000) { ui.mainClock.advanceTimeBy(500); !shown("Food deleted") }; scroll(-9000f); snap("s-meal-gone-top"); scroll(560f); snap("s-meal-gone")
+        }
+        step("charts") {
+            tab("Reports"); tap("Health"); tap("Month")
+            val chart = ui.onAllNodes(hasContentDescription("Steps graph", substring = true)).onFirst().also { runCatching { ui.reveal(it) }; ui.waitForIdle() }
+            chart.performTouchInput { click(Offset(width * .2f, centerY)) }; ui.waitForIdle()
+            film("chart-guide", keep = false) { chart.performTouchInput { click(Offset(width * .7f, centerY)) } }; tab("Diary")
+        }
+        step("sum") { scroll(-9000f); film("sum-open", sign("How the daily goal adds up")) }
         step("report-row") {
             tab("Reports"); tap("Nutrition"); tap("Week"); ui.reveal(ui.onNode(hasText(today.minusDays(1).named(today)) and hasClickAction()))
-            film("report-row") { ui.onNode(hasText(today.minusDays(1).named(today)) and hasClickAction()).performClick() }
+            film("report-row", ui.onNode(hasText(today.minusDays(1).named(today)) and hasClickAction()))
         }
     }
 
@@ -266,10 +279,9 @@ class MotionProbe : MotionBase() {
     fun logging() {
         load(meals()); snap("s-log-before")
         step("log") {
-            icon("Add food"); ui.onAllNodes(hasContentDescription("Add ", substring = true) and hasClickAction()).fetchSemanticsNodes()
-            ui.onAllNodes(hasContentDescription("Add Tikka", substring = true)).onFirst().performScrollTo().performClick(); ui.waitForIdle()
-            film("log", wait = 12) { ui.onAllNodes(hasClickAction() and hasText("Log", substring = true)).onLast().performClick() }
-            waitFor("Breakfast"); ui.waitForIdle(); snap("s-log-after")
+            icon("Add to Lunch"); tap("Recipes"); snap("s-log-list"); icon("Add Tikka • example"); snap("s-log-ticked")
+            film("log", ui.onAllNodes(hasClickAction() and hasText("Log", substring = true)).onLast(), wait = 12)
+            waitFor("Breakfast"); ui.waitForIdle(); scroll(-9000f); snap("s-log-after")
         }
     }
 
@@ -285,7 +297,7 @@ class MotionProbe : MotionBase() {
         step("add-keyboard") {
             tab("Diary"); icon("Add to Breakfast"); snap("s-add-key-0"); keyboard(1); snap("s-add-key-1"); keyboard(600); snap("s-add-key-600"); keyboard(0)
             count("Add food", up); count("Add food again", up.reversed()); keyboard(0)
-            ui.onAllNodes(hasContentDescription("Add ", substring = true) and hasClickAction()).onFirst().performClick(); ui.waitForIdle()
+            icon("Add Protein oats")
             count("Add food with one ticked", up); keyboard(0)
         }
     }
@@ -304,12 +316,12 @@ class MotionProbe : MotionBase() {
     fun off() {
         load(meals(), Motion.OFF)
         step("off") {
-            film("off-tab", keep = false) { tabOf("Kitchen").performClick() }; tab("Diary")
-            scroll(700f); film("off-to-top", keep = false) { tabOf("Diary").performClick() }
-            film("off-strip-tap", keep = false) { sign(today.minusDays(1).toString()).performClick() }; icon(today.toString())
+            film("off-tab", tabOf("Kitchen"), keep = false); tab("Diary")
+            scroll(700f); film("off-to-top", tabOf("Diary"), keep = false)
+            film("off-strip-tap", sign(today.minusDays(1).toString()), keep = false); icon(today.toString())
             film("off-day-swipe", keep = false) { swipeDay() }; icon(today.toString())
-            tap("Protein oats"); film("off-wheel", keep = false) { ui.onAllNodes(hasAnyAncestor(hasTestTag("Unit wheel")) and hasClickAction() and isNotSelected()).onFirst().performClick() }; back()
-            tab("Kitchen"); film("off-sheet", keep = false) { sign("Add to Kitchen").performClick() }
+            tap("Protein oats"); film("off-wheel", ui.onAllNodes(hasAnyAncestor(hasTestTag("Unit wheel")) and hasClickAction() and isNotSelected()).onFirst(), keep = false); back()
+            tab("Kitchen"); film("off-sheet", sign("Add to Kitchen"), keep = false)
         }
     }
 }
@@ -323,11 +335,11 @@ class StillProbe : MotionBase(Still) {
     fun still() {
         load(meals())
         step("still") {
-            film("still-tab", keep = false) { tabOf("Kitchen").performClick() }; tab("Diary")
-            scroll(700f); film("still-to-top", keep = false) { tabOf("Diary").performClick() }
-            film("still-strip-tap", keep = false) { sign(today.minusDays(1).toString()).performClick() }; icon(today.toString())
+            film("still-tab", tabOf("Kitchen"), keep = false); tab("Diary")
+            scroll(700f); film("still-to-top", tabOf("Diary"), keep = false)
+            film("still-strip-tap", sign(today.minusDays(1).toString()), keep = false); icon(today.toString())
             film("still-day-swipe", keep = false) { swipeDay() }; icon(today.toString())
-            tab("Kitchen"); film("still-sheet", keep = false) { sign("Add to Kitchen").performClick() }
+            tab("Kitchen"); film("still-sheet", sign("Add to Kitchen"), keep = false)
         }
     }
 }
