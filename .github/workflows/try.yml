@@ -22,6 +22,8 @@ jobs:
       ANDROID_AVD_HOME: /home/runner/avd
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -46,11 +48,14 @@ jobs:
           } }
           END
           ./gradlew --no-daemon -q -I "$RUNNER_TEMP/mirror.gradle" assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/new.apk"
+          git worktree add -q "$RUNNER_TEMP/released" e7f13f7765a0b3252352d636b6a67dde8719ce6e
+          (cd "$RUNNER_TEMP/released" && ./gradlew --no-daemon -q -I "$RUNNER_TEMP/mirror.gradle" assembleDebug)
+          cp "$RUNNER_TEMP/released/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/old.apk"
           python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow
       - name: Try
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' ||
             { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
-          adb install -r app/build/outputs/apk/debug/app-debug.apk
-          "$RUNNER_TEMP/py/bin/python" .github/try/try.py
+          "$RUNNER_TEMP/py/bin/python" .github/try/update.py "$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/new.apk"
