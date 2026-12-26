@@ -152,6 +152,7 @@ internal fun Daily(
     note: @Composable () -> Unit = {},
     open: (Int, Entry?) -> Unit,
 ) {
+    SideEffect { Counts.hit("day " + date) }
     val today = now.toLocalDate()
     val entries = d.log.filter { it.date == date.toString() }
     val prev = d.log.filter { it.date == date.minusDays(1).toString() }

@@ -1,0 +1,69 @@
+# TESTING ONLY. Never merge. Films what moves in 0.6.18.
+name: Motion checks
+"on":
+  push:
+    branches: ["claude/project-thread-ge7gds"]
+    paths: ["app/**", ".github/workflows/preview.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: motion-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: motion
+            task: testDebugUnitTest --tests *MotionProbe --tests *StillProbe
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-android-14
+      - name: Fetch Android for the tests
+        run: |
+          path=org/robolectric/android-all-instrumented/14-robolectric-10818077-i7
+          jar=android-all-instrumented-14-robolectric-10818077-i7.jar
+          mkdir -p ~/.m2/repository/$path && cd ~/.m2/repository/$path
+          [ -f "$jar" ] && exit 0
+          for repo in https://maven-central.storage-download.googleapis.com/maven2 https://repo.maven.apache.org/maven2; do
+            curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o new.sha512 "$repo/$path/$jar.sha512" &&
+              curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o new.jar "$repo/$path/$jar" &&
+              echo "$(cut -c1-128 new.sha512)  new.jar" | sha512sum -c && mv new.jar "$jar" && exit 0
+          done
+          exit 1
+      - run: |
+          cat > "$RUNNER_TEMP/log.gradle" <<'END'
+          gradle.beforeSettings { it.dependencyResolutionManagement.repositories {
+            maven { url = "https://maven-central.storage-download.googleapis.com/maven2" }
+          } }
+          allprojects { tasks.withType(Test).configureEach { testLogging { events "failed", "standardOut"; exceptionFormat "full" } } }
+          END
+          ./gradlew --no-daemon -Dorg.gradle.internal.repository.max.tentatives=8 \
+            -Dorg.gradle.internal.repository.initial.backoff=2000 -I "$RUNNER_TEMP/log.gradle" ${{ matrix.task }}
+      - if: ${{ !cancelled() }}
+        run: |
+          pip install --quiet --break-system-packages pillow
+          python3 - <<'END'
+          import base64, glob, io, os, textwrap
+          from PIL import Image
+          for f in sorted(glob.glob("app/build/previews/*.png")):
+              n = os.path.basename(f)[:-4]
+              if not n.startswith(("s-", "failed-", "film-")): continue
+              im = Image.open(f).convert("RGB")
+              if not n.startswith("film-"): im = im.resize((412, 850), Image.LANCZOS)
+              b = io.BytesIO(); im.save(b, "WEBP", quality=80, method=6)
+              print("PICTURE " + n + ".webp"); print("\n".join(textwrap.wrap(base64.b64encode(b.getvalue()).decode(), 4000)))
+          print("PICTURE end")
+          END
