@@ -132,7 +132,10 @@ internal fun CopyList(copies: List<DiaryCopy>, enabled: Boolean = true, choose: 
                         }
                     }
                     SettingRow(
-                        copy.kind.title + ", " + copy.at.shown(), holds, R.drawable.ic_history, enabled,
+                        copy.kind.title,
+                        listOf(copy.at.shown(), holds).filter { it.isNotEmpty() }.joinToString("\n"),
+                        R.drawable.ic_history,
+                        enabled,
                     ) {
                         choose(copy)
                     }
