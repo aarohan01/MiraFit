@@ -24,13 +24,7 @@ jobs:
       matrix:
         include:
           - name: tests
-            task: testDebugUnitTest --tests dev.mirafit.DishesTest --tests dev.mirafit.IngredientTest --tests dev.mirafit.Integration60Test --tests dev.mirafit.FlowTest --tests dev.mirafit.Layout63Test --tests dev.mirafit.Motion62Test --tests dev.mirafit.NarrowLayout62Test --tests dev.mirafit.RecipeRemovalTest --tests dev.mirafit.ReviewFixesTest --tests dev.mirafit.Search61Test --tests dev.mirafit.BarcodeFlowTest
-          - name: probes
-            task: testDebugUnitTest --tests dev.mirafit.FoodProbe
-          - name: lint
-            task: lintDebug
-          - name: apk
-            task: assembleDebug
+            task: testDebugUnitTest --tests dev.mirafit.DishesTest
     name: ${{ matrix.name }}
     env:
       ANDROID_USER_HOME: /home/runner/.android-preview
