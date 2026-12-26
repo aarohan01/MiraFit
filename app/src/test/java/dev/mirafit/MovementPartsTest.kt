@@ -35,7 +35,7 @@ class MovementPartsTest {
 
     private fun height(tag: String) = ui.onNodeWithTag(tag).getUnclippedBoundsInRoot().let { (it.bottom - it.top).value }
 
-    private fun wait(millis: Long) {
+    private fun pass(millis: Long) {
         ui.mainClock.advanceTimeBy(millis)
         ui.waitForIdle()
     }
@@ -95,12 +95,12 @@ class MovementPartsTest {
         assertFalse(shown("Body"))
         ui.mainClock.autoAdvance = false
         open = true
-        wait(100)
+        pass(100)
         assertTrue("${height("page")}", height("page") in 30f..115f)
-        wait(200)
+        pass(200)
         assertEquals(120f, height("page"), 1f)
         open = false
-        wait(100)
+        pass(100)
         assertTrue("${height("page")}", height("page") in 25f..115f)
         ui.mainClock.autoAdvance = true
         ui.waitForIdle()
@@ -127,14 +127,14 @@ class MovementPartsTest {
         val top = ui.onNodeWithText("Move to Lunch?").fetchSemanticsNode().positionOnScreen.y
         ui.mainClock.autoAdvance = false
         ui.runOnUiThread { asked = null }
-        wait(100)
+        pass(100)
         // The page is up to date and can be used while the card is still on its way.
         assertTrue(shown("Saved: Dinner"))
         assertTrue("The card is still there", shown("Move to Lunch?"))
         val now = ui.onNodeWithText("Move to Lunch?").fetchSemanticsNode().positionOnScreen.y
         assertTrue("$top $now", now > top)
         ui.onNodeWithText("Below").performClick()
-        wait(200)
+        pass(200)
         assertEquals(1, taps)
         assertFalse(shown("Move to Lunch?"))
         ui.mainClock.autoAdvance = true
@@ -153,17 +153,17 @@ class MovementPartsTest {
                 .fetchSemanticsNodes().isNotEmpty()
         ui.mainClock.autoAdvance = false
         busy = true
-        wait(300)
+        pass(300)
         assertFalse(spins())
         busy = false
-        wait(300)
+        pass(300)
         busy = true
-        wait(400)
+        pass(400)
         assertFalse("The time starts again with each save", spins())
-        wait(200)
+        pass(200)
         assertTrue(spins())
         busy = false
-        wait(50)
+        pass(50)
         assertFalse(spins())
     }
 
@@ -173,11 +173,11 @@ class MovementPartsTest {
         var part = 0f
         ui.mainClock.autoAdvance = false
         ui.setContent { CompositionLocalProvider(LocalFills provides fills) { part = smoothProgress("Calories", .8f) } }
-        wait(32)
+        pass(32)
         assertTrue("$part", part in .2f..(.4f))
-        wait(130)
+        pass(130)
         assertTrue("$part", part in .3f..(.75f))
-        wait(300)
+        pass(300)
         assertEquals(.8f, part, .001f)
         assertEquals(.8f, fills["Calories"])
     }
@@ -197,9 +197,9 @@ class MovementPartsTest {
         assertTrue("$dark", dark < 60)
         ui.mainClock.autoAdvance = false
         ui.runOnUiThread { look.pick(6) }
-        wait(100)
+        pass(100)
         val between = background
-        wait(300)
+        pass(300)
         val light = background
         assertTrue("$dark $between $light", light > 200 && between > dark + 10 && between < light - 10)
     }
