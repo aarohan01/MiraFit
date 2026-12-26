@@ -1,4 +1,4 @@
-# TESTING ONLY. Never merge. Uploads the pictures of the last run again.
+# TESTING ONLY. Never merge. Prints the pictures of the last run into the log, small.
 name: Send pictures
 "on":
   push:
@@ -15,8 +15,18 @@ jobs:
           path: app/build/previews
           key: motion-pictures-none
           restore-keys: motion-pictures-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pictures
-          path: app/build/previews
-# try 0
+      - run: |
+          pip install --quiet --break-system-packages pillow
+          python3 - <<'END'
+          import base64, glob, io, os, textwrap
+          from PIL import Image
+          films = ("tab-kitchen", "page-open", "add-open", "sheet-choose", "sheet-dismiss", "swipe-delete", "menu-delete", "undo", "log")
+          for f in sorted(glob.glob("app/build/previews/*.png")):
+              n = os.path.basename(f)[:-4]
+              if not (n.startswith(("s-", "failed-")) or n.startswith("film-") and n[5:] in films): continue
+              im = Image.open(f).convert("RGB")
+              if n.startswith("s-"): im = im.resize((618, 1275), Image.LANCZOS)
+              b = io.BytesIO(); im.save(b, "WEBP", quality=82, method=6)
+              print("PICTURE " + n + ".webp"); print("\n".join(textwrap.wrap(base64.b64encode(b.getvalue()).decode(), 4000)))
+          print("PICTURE end")
+          END
