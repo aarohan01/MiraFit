@@ -24,6 +24,14 @@ def clock():
     return sh("date '+%m-%d %H:%M:%S'").strip()
 
 
+def widget_page():
+    home()
+    for _ in range(4):
+        if today(): return
+        sh("input swipe 940 1500 140 1500 200"); time.sleep(1.2)
+    say("NO WIDGET ON ANY PAGE")
+
+
 def today():
     """What the Today widget says."""
     n = next((n for n in nodes() if ". Calories " in n["desc"]), None)
@@ -70,10 +78,11 @@ def light():
 
 def tapping():
     """Presses every part of the widget that says it can be pressed."""
-    for word in [n["desc"] for n in nodes() if n["click"] and n["desc"] and n["box"][3] < 1800 and n["box"][1] > 200]:
-        home(1); n = find(word)
-        if not n:
-            say("GONE", word); continue
+    widget_page()
+    parts = [n for n in nodes() if n["click"] and n["box"][3] < 1800 and n["box"][1] > 200]
+    say([(n["desc"][:40], n["box"]) for n in parts])
+    for n in parts:
+        word = n["desc"]; widget_page()
         l, t, r, b = n["box"]; say("PRESS", word[:70], n["box"]); at((l + r) // 2, (t + b) // 2, 4)
         shot("tap-" + word.split(".")[0].replace(" ", "-")[:20]); texts()
         for _ in range(3): back(.6)
@@ -138,7 +147,8 @@ def midnight_saving_power():
     set_clock("1227", "23:58:00"); fill_today()
     sh("dumpsys battery unplug"); say(sh("cmd power set-mode 1"), sh("settings get global low_power"))
     watch("1228", 240); jobs(); shot("saving-power")
-    sh("cmd power set-mode 0; dumpsys battery reset"); say("power saving off", clock()); watch("1228", 60)
+    sh("cmd power set-mode 0; dumpsys battery reset"); say("power saving off", clock()); time.sleep(5)
+    say("tree", len(nodes()), today()); shot("saving-off"); widget_page(); say(clock(), today()); shot("saving-off-page")
 
 
 def after_an_update():
@@ -161,7 +171,7 @@ def after_a_restart():
     say(clock(), today()); shot("restarted")
 
 
-for f in (filling, larger, light, tapping, midnight_saving_power, midnight_asleep, midnight_in_use, others):
+for f in (filling, larger, tapping, midnight_saving_power):
     step(f)
 say(sh("logcat -d | grep -E 'MiraFit|TRY|RemoteViews|AppWidgetHostView|FATAL' | tail -40"))
 finish()
