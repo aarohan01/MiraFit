@@ -202,6 +202,7 @@ private fun Diary.mended(kept: MutableList<String>, lost: MutableList<String>): 
         fasts = fasts?.filter(::isDay)?.toSet(),
         planAnswer = planAnswer?.takeIf(::isDay),
         planChange = planChange?.takeIf { change -> runCatching { change.check() }.isSuccess },
+        mealLooks = mealLooks?.filter { (meal, look) -> meal in meals.indices && look.or(MealLook()) != MealLook() }?.ifEmpty { null },
     )
 }
 

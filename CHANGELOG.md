@@ -1,5 +1,10 @@
 # MiraFit changelog
 
+## Next version, in preview
+
+- Give every meal a color of its own again: gold, green, blue, brown, pink, and violet, in the Diary, in Settings, and on the **Meals** widget. None of them is the green, orange, or red of the goals.
+- Tap the icon of a meal in **Settings → Meals** to choose one of 24 icons and one of nine colors, or the color of the theme.
+
 ## 0.7.2
 
 Everything that moves in MiraFit now follows the same rules. How it works and what is saved stay the same.

@@ -2,6 +2,16 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## Next version: colored meal icons
+
+1. Open the Diary. Every meal should have its own color. Breakfast and Dinner should not look like the orange of a goal.
+2. In **Settings → Meals**, tap the icon of Dinner. Choose another icon and then another color. The sheet should stay open without moving, and all icons on it should take the color at once.
+3. Go back to the Diary, and open **Move to** in the menu of a food. Both should show the new icon.
+4. Put the **Meals** widget on the home screen, or look at the one there. It should show the same icons and colors.
+5. Tap the icon of Dinner again and choose **Use the first icon and color**. The pink sunset should be back.
+6. Look at the Diary in a light theme, in one from the wallpaper, and with large text.
+7. Save a backup with a chosen icon and restore it. The icon should come back.
+
 ## 0.7.2 Smoother movement
 
 1. Close MiraFit and open it in a dark and in a light theme. The start should have the color of the theme, without a white flash. The first start after the update can still be dark, because Android learns the theme from the app.

@@ -79,27 +79,6 @@ fun Artwork(f: Food, size: Int = 38) {
     Picture(f.icon, remember(f.name, f.recipe) { foodIcon(f) }, size)
 }
 
-private val mealPictures =
-    listOf(
-        R.drawable.ic_sunrise, R.drawable.ic_apple, R.drawable.ic_sun, R.drawable.ic_coffee, R.drawable.ic_sunset, R.drawable.ic_moonstar,
-    )
-
-internal fun mealPicture(i: Int): Int = mealPictures[i % mealPictures.size]
-
-/** How strong the box behind the picture of a meal is. */
-internal const val MEAL_BOX = .11f
-
-@Composable
-fun MealBadge(i: Int) {
-    val tint = MaterialTheme.colorScheme.primary
-    Box(
-        Modifier.size(38.dp).background(tint.copy(alpha = MEAL_BOX), ControlShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Glyph(mealPicture(i), tint = tint)
-    }
-}
-
 @Composable
 internal fun RepeatMealsDialog(
     diary: Diary,
@@ -183,7 +162,7 @@ internal fun Daily(
                 val c = MaterialTheme.colorScheme
                 Surface(shape = CardShape) {
                     Column {
-                        MealLine(i, name, items, expanded, { expanded = !expanded }) { open(i, null) }
+                        MealLine(d, i, name, items, expanded, { expanded = !expanded }) { open(i, null) }
                         Fold(expanded) {
                             val arrives = rememberArrivals()
                             val repeats = prev.any { it.category == i }
@@ -222,7 +201,7 @@ internal fun Daily(
 
 /** The name of a meal with what was eaten. All of it opens and closes the meal, except the plus on top of it. */
 @Composable
-private fun MealLine(i: Int, name: String, items: List<Entry>, expanded: Boolean, toggle: () -> Unit, add: () -> Unit) {
+private fun MealLine(d: Diary, i: Int, name: String, items: List<Entry>, expanded: Boolean, toggle: () -> Unit, add: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth()
@@ -233,7 +212,7 @@ private fun MealLine(i: Int, name: String, items: List<Entry>, expanded: Boolean
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        MealBadge(i)
+        MealBadge(d, i)
         Column(Modifier.weight(1f)) {
             Text(name, fontWeight = FontWeight.Bold)
             if (items.isNotEmpty()) {
@@ -418,7 +397,7 @@ internal fun EntryDestination(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MealBadge(i)
+                        MealBadge(diary, i)
                         Text(
                             name,
                             Modifier.weight(1f),

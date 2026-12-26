@@ -200,7 +200,7 @@ Press and hold an empty place on the home screen, choose **Widgets**, and look f
 
 Settings is a list. Each line opens a page and says how things stand, such as your calorie goal or the last backup. Orange means that something needs attention. Everything saves by itself. If something can't be saved, the earlier value comes back when you leave the field.
 
-- **Meals:** tap a name to change it, and switch a meal off to take it out of the Diary. Its foods stay saved. Two meals can't have the same name, and one meal always stays on.
+- **Meals:** tap the icon of a meal to choose another icon and color for it. **Theme** gives it the main color of your theme. Widgets show the same icons. Tap a name to change it, and switch a meal off to take it out of the Diary. Its foods stay saved. Two meals can't have the same name, and one meal always stays on.
 - **Appearance:** all dark and light themes are shown at once. Tap one to use it. **Wallpaper dark** and **Wallpaper light** take their colors from the wallpaper of your phone and follow when you change it. Widgets follow the next time MiraFit is opened or the widget changes. With **Follow phone** on, one of each is marked, and MiraFit changes between them with the phone.
 - **Appearance → Corners** has a slider for buttons, fields, and pictures, and one for cards and sheets. The app changes while you slide. **Reset** goes back to 3 and 6. The main plus button keeps its own shape.
 - **Appearance → Motion:** **Subtle**, **Reduced** with short fades only, or **Off**. Android may still move its own controls. When **Remove animations** is on in the accessibility settings of Android, nothing moves in MiraFit either.

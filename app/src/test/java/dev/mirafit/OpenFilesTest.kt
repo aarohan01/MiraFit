@@ -189,7 +189,7 @@ class ExportTest {
             type.declaredFields.filterNot { it.isSynthetic || java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.name }.toSet()
         val open =
             "version foods log categories hidden favorites goal protein complete applied carbohydrateGoal fatGoal fiberGoal " +
-                "diaryHealthLayout hideDiaryWeek excludedReportDays reportDates plans macrosFollow fasts"
+                "diaryHealthLayout hideDiaryWeek excludedReportDays reportDates plans macrosFollow fasts mealLooks"
         val away = "health trash weightGoal weightAnswer planSelf planAnswer planChange"
         assertEquals((open + " " + away).split(" ").toSet(), parts(Diary::class.java))
         assertEquals("from goal deficit correction steps sleep kg".split(" ").toSet(), parts(GoalPlan::class.java))
