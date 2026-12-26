@@ -38,8 +38,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow
           # A webcam that shows a picture, for the camera of the emulator.
           frame="$RUNNER_TEMP/frame.png"; "$RUNNER_TEMP/py/bin/python" .github/try/cam.py wall "$frame"
-          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg v4l2loopback-dkms v4l-utils "linux-modules-extra-$(uname -r)" "linux-headers-$(uname -r)" > /dev/null || true
-          sudo modprobe v4l2loopback video_nr=0 card_label=package || true
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg v4l-utils > /dev/null
+          sudo modprobe v4l2loopback video_nr=0 card_label=package
           ls -l /dev/video* || true; sudo chmod 666 /dev/video0 || true
           nohup ffmpeg -nostdin -loglevel warning -re -f image2 -loop 1 -framerate 10 -i "$frame" -vf format=yuyv422 -f v4l2 /dev/video0 > "$RUNNER_TEMP/ffmpeg.log" 2>&1 &
           sleep 3; cat "$RUNNER_TEMP/ffmpeg.log"; v4l2-ctl -d /dev/video0 --all | head -40 || true
@@ -58,7 +58,7 @@ jobs:
           } }
           END
           ./gradlew --no-daemon -q -I "$RUNNER_TEMP/mirror.gradle" assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/new.apk" "$RUNNER_TEMP/frame.png"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/new.apk"
           git worktree add -q "$RUNNER_TEMP/released" 3435ef3c7e1fad176ffba0ff4d9f57ad20da56c7
           (cd "$RUNNER_TEMP/released" && ./gradlew --no-daemon -q -I "$RUNNER_TEMP/mirror.gradle" assembleDebug)
           cp "$RUNNER_TEMP/released/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/old.apk"

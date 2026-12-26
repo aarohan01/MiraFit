@@ -24,13 +24,7 @@ jobs:
       matrix:
         include:
           - name: tests
-            task: testDebugUnitTest
-          - name: probes
-            task: testDebugUnitTest --tests *ReviewProbe --tests *WidgetProbe --tests *SafetyProbe --tests *FoodProbe --tests *PrivacyProbe
-          - name: lint
-            task: lintDebug
-          - name: apk
-            task: assembleDebug
+            task: testDebugUnitTest --tests dev.mirafit.DamagedDiaryTest
     name: ${{ matrix.name }}
     env:
       ANDROID_USER_HOME: /home/runner/.android-preview
@@ -89,9 +83,12 @@ jobs:
           ( sleep 270; for i in 1 2 3; do for p in $(jps -l | grep -i GradleWorkerMain | cut -d' ' -f1); do
               jstack "$p" > "$RUNNER_TEMP/stack"; awk '/^"SDK 34 Main Thread" #17/{on=1} on&&/^$/{exit} on' "$RUNNER_TEMP/stack" | tee "$RUNNER_TEMP/main" | head -25
               grep -E "dev.mirafit|compose.ui.test|compose.runtime.Recomposer" "$RUNNER_TEMP/main" | head -40; echo ---; done; sleep 25; done ) &
-          # Gradle gives up on a refused download after 3 seconds unless it is told to wait longer.
-          ./gradlew --no-daemon -Dorg.gradle.internal.repository.max.tentatives=8 \
-            -Dorg.gradle.internal.repository.initial.backoff=2000 -I "$RUNNER_TEMP/log.gradle" ${{ matrix.task }}
+          # The same tests many times on a busy machine.
+          for n in 1 2 3 4; do ( while :; do :; done ) & done
+          for i in $(seq 12); do
+            ./gradlew -q -I "$RUNNER_TEMP/log.gradle" ${{ matrix.task }} --rerun > "$RUNNER_TEMP/turn" 2>&1 && echo "TURN $i fine" ||
+              { echo "TURN $i failed"; grep -A3 "FAILED$" "$RUNNER_TEMP/turn"; }
+          done
       - name: Check the preview signature
         if: matrix.name == 'apk'
         run: |
