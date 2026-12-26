@@ -201,6 +201,9 @@ private val foodsWithoutWaste =
         )
         .toSet()
 
+fun Portion.label() =
+    amount.shown() + " " + displayUnit(unit) + if (edible < 100) " • " + edible.f() + "% edible" else ""
+
 fun Portion.shortLabel() =
     amount.shown() + " " + displayUnit(unit) + if (edible < 100) " edible" else ""
 

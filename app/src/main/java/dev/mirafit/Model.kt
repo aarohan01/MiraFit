@@ -37,6 +37,8 @@ fun kcalText(x: Double) = whole(x) + " kcal"
 
 fun Double.positive() = isFinite() && this > 0 && this <= 1e8
 
+fun <T> Set<T>.toggle(x: T) = if (x in this) this - x else this + x
+
 data class Nutrition(
     val kcal: Double = 0.0,
     val protein: Double = 0.0,
