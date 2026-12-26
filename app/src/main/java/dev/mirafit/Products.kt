@@ -14,7 +14,7 @@ private const val PRODUCTS = "https://world.openfoodfacts.org/api/v2/product/"
 internal const val PRODUCT_PAGE = "https://world.openfoodfacts.org/product/"
 
 /** Open Food Facts asks every app to say what it is. This names no person and no phone. */
-private const val CALLER = "FoodDiary/1.0 (Android)"
+private const val CALLER = "MiraFit (Android)"
 
 /** Where the numbers of a scanned product come from. Its license asks for the name. */
 const val PRODUCT_SOURCE = "Open Food Facts"
