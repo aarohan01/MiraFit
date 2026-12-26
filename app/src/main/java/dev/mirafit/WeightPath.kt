@@ -219,6 +219,7 @@ private fun PathGraph(path: WeightPath, day: LocalDate, days: List<LocalDate>, p
     val lower = all.min() - room
     fun place(day: LocalDate) = (ChronoUnit.DAYS.between(path.start, day) + .5f) / slots
     fun height(kg: Double) = ((upper - kg) / (upper - lower)).toFloat()
+    val guide = guide(place(day))
     val haptics = LocalHapticFeedback.current
     val touch by rememberUpdatedState { fraction: Float ->
         val nearest = days.minByOrNull { abs(place(it) - fraction) }
@@ -263,7 +264,7 @@ private fun PathGraph(path: WeightPath, day: LocalDate, days: List<LocalDate>, p
                     val edge = gap.days.map { (day, kg) -> at(day, kg) } + gap.days.asReversed().map { (day, _, kg) -> at(day, kg) }
                     drawPath(through(edge), (if (gap.behind) behind else ahead).copy(alpha = .28f))
                 }
-                val x = size.width * place(day)
+                val x = size.width * guide.value
                 drawLine(c.onSurfaceVariant.copy(alpha = .45f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
                 path.parts.forEach { part -> goalLine(plan, part.map { at(it.day, it.value) }) }
                 drawCircle(plan, 3.5.dp.toPx(), at(path.until, goal.target))

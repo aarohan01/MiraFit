@@ -2,11 +2,19 @@ package dev.mirafit
 
 import android.content.Context
 import android.net.Uri
+import android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+import android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -21,17 +29,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.DialogWindowProvider
 import kotlinx.coroutines.*
 
 /** Where the words start in a card whose lines begin with an icon. */
@@ -183,13 +195,17 @@ internal fun PictureChoice(
     choose: () -> Unit,
     picture: @Composable BoxScope.() -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Column(
-        modifier.selectable(on, onClick = choose).padding(bottom = 4.dp),
+        // The picture shows the touch, in its own shape.
+        modifier.pressMotion(interaction).selectable(on, interaction, null, onClick = choose).padding(bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             Modifier.fillMaxWidth()
                 .height(54.dp)
+                .clip(CardShape)
+                .indication(interaction, LocalIndication.current)
                 .background(background, CardShape)
                 .border(if (on) 2.dp else 1.dp, if (on) accent else MaterialTheme.colorScheme.outline, CardShape)
                 .padding(8.dp)
@@ -212,16 +228,61 @@ internal fun PictureChoice(
     }
 }
 
-/** A card from the bottom of the screen that asks for one thing. */
+/** What a sheet that was closed does once it is out of sight. Until then it is null. */
+private val LocalLeaving = compositionLocalOf<(() -> Unit)?> { null }
+
+/**
+ * Shows [sheet] for what is [asked], and lets it slide away once nothing is asked any more. The page below goes on at
+ * once: a sheet that leaves takes no touches and no keyboard.
+ */
+@Composable
+internal fun <T : Any> Passing(asked: T?, sheet: @Composable (T) -> Unit) {
+    var shown by remember { mutableStateOf(asked) }
+    if (asked != null && shown != asked) shown = asked
+    val now = shown ?: return
+    val gone = remember { { shown = null } }
+    key(now) { CompositionLocalProvider(LocalLeaving provides gone.takeIf { asked == null }) { sheet(now) } }
+}
+
+/** A card from the bottom of the screen. Inside [Passing] it slides away after a choice instead of vanishing. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AskSheet(title: String, close: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
+internal fun BottomCard(close: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
+    val moves = moves()
+    val usual = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val density = LocalDensity.current
+    // Without motion the card is there at once.
+    val state =
+        if (moves) usual else remember { SheetState(skipPartiallyExpanded = true, density = density, initialValue = SheetValue.Expanded) }
+    val gone = LocalLeaving.current
+    val left = remember { Animatable(0f) }
+    LaunchedEffect(gone) {
+        if (gone == null) return@LaunchedEffect left.snapTo(0f)
+        if (moves && state.isVisible) left.animateTo(1f, tween(NORMAL, easing = FastOutLinearInEasing))
+        gone()
+    }
     ModalBottomSheet(
         onDismissRequest = close,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        modifier = Modifier.graphicsLayer { translationY = size.height * left.value },
+        sheetState = state,
         containerColor = MaterialTheme.colorScheme.surface,
         shape = BottomSheetShape,
+        scrimColor = BottomSheetDefaults.ScrimColor.let { it.copy(alpha = it.alpha * (1f - left.value)) },
     ) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        DisposableEffect(window, gone != null) {
+            val aside = FLAG_NOT_FOCUSABLE or FLAG_NOT_TOUCHABLE
+            if (gone != null) window?.addFlags(aside)
+            onDispose { if (gone != null) window?.clearFlags(aside) }
+        }
+        body()
+    }
+}
+
+/** A card from the bottom of the screen that asks for one thing. */
+@Composable
+internal fun AskSheet(title: String, close: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
+    BottomCard(close) {
         Column(
             Modifier.fillMaxWidth()
                 .verticalScroll(rememberScrollState())

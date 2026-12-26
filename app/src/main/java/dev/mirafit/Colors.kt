@@ -2,6 +2,9 @@ package dev.mirafit
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.drawable.ColorDrawable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -11,6 +14,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
@@ -240,7 +244,15 @@ fun MiraTheme(background: Color? = null, content: @Composable () -> Unit) {
     val day = palettes[selected].light
     // With a new wallpaper, Android starts the page again and the colors are read anew.
     val configuration = LocalConfiguration.current
-    val colors = remember(c, configuration, selected) { palettes[selected].colors(c) }
+    val chosen = remember(c, configuration, selected) { palettes[selected].colors(c) }
+    val still = phoneStandsStill()
+    val colors = fading(chosen, !still && motion != Motion.OFF)
+    LaunchedEffect(c, mode, chosen) {
+        (c as? MainActivity)?.let {
+            it.startsIn(mode)
+            it.window.setBackgroundDrawable(ColorDrawable(chosen.background.toArgb()))
+        }
+    }
     val view = LocalView.current
     SideEffect {
         (c as? Activity)?.let {
@@ -266,7 +278,7 @@ fun MiraTheme(background: Color? = null, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalLook provides look,
         LocalMotion provides
-            MotionLook(motion) {
+            MotionLook(motion, still) {
                 motion = it
                 prefs.edit().putInt("motion", it.ordinal).apply()
             },
@@ -288,6 +300,60 @@ fun MiraTheme(background: Color? = null, content: @Composable () -> Unit) {
             }
         }
     }
+}
+
+/** Tells Android the color that it shows while MiraFit starts, before any of the app runs. It keeps that for the next time. */
+private fun Activity.startsIn(mode: Int) {
+    val theme = if (mode == FOLLOW_PHONE) R.style.StartAsPhone else if (mode == 0) R.style.StartLight else R.style.StartDark
+    // The app works the same without it.
+    runCatching { splashScreen.setSplashScreenTheme(theme) }
+}
+
+/** The colors [to] which the screen changes, by way of those that it had before. The first ones are there at once. */
+@Composable
+private fun fading(to: ColorScheme, fades: Boolean): ColorScheme {
+    val before = remember { arrayOf(to) }
+    val way = remember(to) { Pair(before[0], Animatable(if (before[0] === to) 1f else 0f)) }
+    LaunchedEffect(way) { way.second.animateTo(1f, tween(NORMAL)) }
+    val part = way.second.value
+    val shown = if (!fades || part >= 1f) to else remember(way, part) { mixed(way.first, to, part) }
+    SideEffect { before[0] = shown }
+    return shown
+}
+
+/** The colors between [a] and [b]. */
+private fun mixed(a: ColorScheme, b: ColorScheme, part: Float): ColorScheme {
+    fun of(color: (ColorScheme) -> Color) = lerp(color(a), color(b), part)
+    return b.copy(
+        primary = of { it.primary },
+        onPrimary = of { it.onPrimary },
+        primaryContainer = of { it.primaryContainer },
+        onPrimaryContainer = of { it.onPrimaryContainer },
+        inversePrimary = of { it.inversePrimary },
+        secondary = of { it.secondary },
+        onSecondary = of { it.onSecondary },
+        secondaryContainer = of { it.secondaryContainer },
+        onSecondaryContainer = of { it.onSecondaryContainer },
+        tertiary = of { it.tertiary },
+        background = of { it.background },
+        onBackground = of { it.onBackground },
+        surface = of { it.surface },
+        onSurface = of { it.onSurface },
+        surfaceVariant = of { it.surfaceVariant },
+        onSurfaceVariant = of { it.onSurfaceVariant },
+        inverseSurface = of { it.inverseSurface },
+        inverseOnSurface = of { it.inverseOnSurface },
+        error = of { it.error },
+        outline = of { it.outline },
+        outlineVariant = of { it.outlineVariant },
+        surfaceBright = of { it.surfaceBright },
+        surfaceDim = of { it.surfaceDim },
+        surfaceContainer = of { it.surfaceContainer },
+        surfaceContainerHigh = of { it.surfaceContainerHigh },
+        surfaceContainerHighest = of { it.surfaceContainerHighest },
+        surfaceContainerLow = of { it.surfaceContainerLow },
+        surfaceContainerLowest = of { it.surfaceContainerLowest },
+    )
 }
 
 /** Light, dark, or as the phone is, with every theme below. The theme of each side that is in use has a check. */

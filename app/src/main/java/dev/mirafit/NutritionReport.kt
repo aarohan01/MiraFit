@@ -221,6 +221,13 @@ private fun AverageCard(report: Report, before: Report?, goals: GoalDays) {
     }
 }
 
+/** The first [few] of the [rows], and below them the rest once [all] are shown. */
+@Composable
+private fun <T> Growing(rows: List<T>, few: Int, all: Boolean, row: @Composable (Int, T) -> Unit) {
+    rows.take(few).forEachIndexed { i, x -> row(i, x) }
+    if (rows.size > few) Fold(all) { rows.drop(few).forEachIndexed { i, x -> row(few + i, x) } }
+}
+
 /** A row that opens what is behind it: a [name] with its amount, and a bar below both. */
 @Composable
 private fun OpeningRow(
@@ -235,9 +242,9 @@ private fun OpeningRow(
 ) {
     val c = MaterialTheme.colorScheme
     Column(
-        Modifier.fillMaxWidth()
+        Modifier.toEdges().fillMaxWidth()
             .clickable(role = Role.Button, onClickLabel = if (open) "Close $label" else "Open $label", onClick = toggle)
-            .padding(vertical = 9.dp),
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Liner {
@@ -309,7 +316,7 @@ private fun SourcesCard(report: Report, choice: SourceChoice) {
         Chips(nutrients.map { it?.title ?: "Calories" }, nutrients.indexOf(nutrient)) { choice.nutrient = nutrients[it] }
         if (report.countedDays.size > 1) Hint("A day on average")
         Column {
-            (if (all || !choice.foods) sources else sources.take(FOODS_SHOWN)).forEachIndexed { i, source ->
+            Growing(sources, if (choice.foods) FOODS_SHOWN else sources.size, all) { i, source ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 val id = source.food?.key ?: source.name
                 key(id) {
@@ -326,7 +333,7 @@ private fun SourcesCard(report: Report, choice: SourceChoice) {
                     ) {
                         ShareBar(if (most > 0) (source.amount ?: 0.0) / most else 0.0, intakeColor(Intake.OPEN, bar = true))
                     }
-                    if (open == id) NutrientList(source.n.text(), Modifier.padding(bottom = 6.dp))
+                    Fold(open == id) { NutrientList(source.n.text(), Modifier.padding(bottom = 6.dp)) }
                 }
             }
         }
@@ -373,7 +380,7 @@ private fun DaysCard(
             Hint("Line = goal" + if (steady != null) ", " + kcalText(steady) else "")
         }
         Column {
-            (if (all) days else days.take(DAYS_SHOWN)).forEachIndexed { i, day ->
+            Growing(days, DAYS_SHOWN, all) { i, day ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 key(day) {
                     val n = report.days.getValue(day.toString())
@@ -396,7 +403,7 @@ private fun DaysCard(
                             else dayText(n.kcal, goal, today, counts) + " · " + foods.known(Nutrient.PROTEIN).proteinText()
                         )
                     }
-                    if (open == day)
+                    Fold(open == day) {
                         Column(Modifier.padding(bottom = 6.dp)) {
                             val line = MaterialTheme.colorScheme.outlineVariant
                             NutrientList(foods.text(), calories = false)
@@ -415,6 +422,7 @@ private fun DaysCard(
                             }
                             TextAction({ openDay(day) }) { Text("Open in Diary") }
                         }
+                    }
                 }
             }
         }

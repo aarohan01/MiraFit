@@ -8,7 +8,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.*
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
@@ -236,27 +237,35 @@ internal fun LabelScanner(
             }
         }
         if (recognized.isNotEmpty()) {
-            TextAction({ show = !show }) { Text(if (show) "Hide text" else "Review detected text") }
-            if (show) Hint(recognized)
+            Column {
+                TextAction({ show = !show }) { Text(if (show) "Hide text" else "Review detected text") }
+                Fold(show) {
+                    Spacer(Modifier.height(9.dp))
+                    Hint(recognized)
+                }
+            }
         }
         if (!front) {
-            TextAction({ paste = !paste }, enabled = !busy) {
-                Text(if (paste) "Close text entry" else "Paste label text")
-            }
-            if (paste) {
-                val field = remember { FocusRequester() }
-                OutlinedTextField(
-                    raw,
-                    { raw = it.take(6000) },
-                    Modifier.fillMaxWidth().focusRequester(field),
-                    label = { Text("Nutrition facts text") },
-                    maxLines = 6,
-                    shape = ControlShape,
-                )
-                StartTyping(field)
-                Action("Fill fields", raw.isNotBlank() && !busy) {
-                    use(raw)
-                    paste = false
+            Column {
+                TextAction({ paste = !paste }, enabled = !busy) {
+                    Text(if (paste) "Close text entry" else "Paste label text")
+                }
+                Fold(paste) {
+                    val field = remember { FocusRequester() }
+                    OutlinedTextField(
+                        raw,
+                        { raw = it.take(6000) },
+                        Modifier.padding(top = 9.dp).fillMaxWidth().focusRequester(field),
+                        label = { Text("Nutrition facts text") },
+                        maxLines = 6,
+                        shape = ControlShape,
+                    )
+                    StartTyping(field)
+                    Spacer(Modifier.height(9.dp))
+                    Action("Fill fields", raw.isNotBlank() && !busy) {
+                        use(raw)
+                        paste = false
+                    }
                 }
             }
         }

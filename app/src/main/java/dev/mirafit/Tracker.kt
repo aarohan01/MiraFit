@@ -129,10 +129,10 @@ private fun OpenTracker(
     place.deleting?.let { f ->
         DeleteFoodDialog(d, f, { place.deleting = null }) { diary.save(d.trashFood(f.key, today), after = place::close) }
     }
+    Passing(place.over.takeIf { it == Over.NEW_IN_KITCHEN }) { NewInKitchen(place) }
+    Passing(place.transfer.takeIf { place.over == Over.DESTINATION }) { Destination(diary, place, it, today) }
     when (place.over) {
-        Over.NEW_IN_KITCHEN -> NewInKitchen(place)
-        Over.DESTINATION -> Destination(diary, place, today)
-        Over.CALENDAR -> DayCalendar(place.date, today, place::dismiss) { place.selectDate(it) }
+        Over.CALENDAR -> DayCalendar(place.date, today, place::dismiss) { place.selectDate(it, slide = true) }
         // These two fill the screen, so the page below them is not drawn.
         Over.THEMES -> {
             ThemeSheet(place::dismiss)
@@ -142,54 +142,68 @@ private fun OpenTracker(
             AddFood(diary, place, today, guards)
             return
         }
-        null -> {}
+        else -> {}
     }
 
     val add: (Int?, AddStart, Food?) -> Unit = { meal, start, food -> place.add(d, clock().hour, meal, start, food) }
-    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val keyboard by keyboardShown()
+    val moves = moves()
     Scaffold(
         bottomBar = {
             BottomBar(
-                place, snackbars, keyboardVisible,
-                toTop = { tab -> scope.launch { place.scrollOf(tab)?.animateScrollTo(0) } },
+                place,
+                toTop = { tab -> scope.launch { place.scrollOf(tab)?.toTop(moves) } },
                 add = { add(null, AddStart.FOODS, null) },
             )
         }
     ) { pad ->
-        Column(
-            Modifier.fillMaxSize()
-                .padding(pad)
-                .consumeWindowInsets(pad)
-                .imePadding()
-                .semantics { testTag = "tracker viewport" }
-                .padding(horizontal = 16.dp)
-                .enterMotion(place.tab to place.page)
-        ) {
-            Spacer(Modifier.height(9.dp))
-            when (place.page) {
-                // These have a header of their own.
-                RECIPE_FORM -> RecipeForm(diary, place, guards)
-                SCAN_PAGE -> KitchenScan(d, place)
-                FOOD_FORM -> IngredientForm(diary, place, guards, leavePage)
-                else -> {
-                    val kitchen = place.page == "" && place.tab == Tabs.KITCHEN
-                    if (!(kitchen && keyboardVisible))
-                        TrackerHeader(place, today, keeper.busy, if (place.page == "") null else leavePage)
-                    if (kitchen) KitchenTab(diary, place, keyboardVisible)
-                    else
-                        ScrollingPage(place, today) { scroll ->
-                            when {
-                                place.page != "" -> OpenedPage(diary, place, now, health, setup, guards, add)
-                                place.tab == Tabs.DIARY -> DiaryTab(diary, place, now, health, setup, news, add)
-                                place.tab == Tabs.REPORTS -> ReportsTab(diary, place, now, scroll)
-                                else ->
-                                    Settings(d, today, keeper.backup, setup.access, health.syncedAt(today), { place.open(it) })
-                            }
+        // The keyboard lies over the tabs, and the page ends above whichever is higher.
+        val room = Modifier.padding(pad).consumeWindowInsets(pad).imePadding()
+        Box(Modifier.fillMaxSize()) {
+            Column(
+                room.fillMaxSize()
+                    .semantics { testTag = "tracker viewport" }
+                    .padding(horizontal = 16.dp)
+                    .enterMotion(place.tab to place.page, place.came)
+            ) {
+                Spacer(Modifier.height(9.dp))
+                when (place.page) {
+                    // These have a header of their own.
+                    RECIPE_FORM -> RecipeForm(diary, place, guards)
+                    SCAN_PAGE -> KitchenScan(d, place)
+                    FOOD_FORM -> IngredientForm(diary, place, guards, leavePage)
+                    else -> {
+                        val kitchen = place.page == "" && place.tab == Tabs.KITCHEN
+                        // While someone types in Kitchen, the title makes room for the results.
+                        Fold(!(kitchen && keyboard)) {
+                            TrackerHeader(place, today, keeper.busy, if (place.page == "") null else leavePage)
                         }
+                        if (kitchen) KitchenTab(diary, place, keyboard)
+                        else
+                            ScrollingPage(place) { scroll ->
+                                when {
+                                    place.page != "" -> OpenedPage(diary, place, now, health, setup, guards, add)
+                                    place.tab == Tabs.DIARY -> DiaryTab(diary, place, now, health, setup, news, add)
+                                    place.tab == Tabs.REPORTS -> ReportsTab(diary, place, now, scroll)
+                                    else ->
+                                        Settings(d, today, keeper.backup, setup.access, health.syncedAt(today), { place.open(it) })
+                                }
+                            }
+                    }
                 }
             }
+            // It lies over the page, which keeps its size.
+            SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).then(room))
         }
     }
+}
+
+/** Whether the keyboard is open. The screen is only drawn anew when that changes, not while the keyboard moves. */
+@Composable
+internal fun keyboardShown(): State<Boolean> {
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    return remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
 }
 
 /** Shows the bar with Undo for the last change, for as long as the page where it was made stays in view. */
@@ -216,29 +230,23 @@ private fun OfferUndo(diary: OpenDiary, place: AppPlace, snackbars: SnackbarHost
     }
 }
 
-/** The tabs with the plus. While someone types they make room for the page. */
+/** The tabs with the plus. */
 @Composable
-private fun BottomBar(place: AppPlace, snackbars: SnackbarHostState, keyboardVisible: Boolean, toTop: (Int) -> Unit, add: () -> Unit) {
-    Column {
-        SnackbarHost(snackbars, Modifier.imePadding())
-        if (place.page == "" && !keyboardVisible)
-            BottomTabs(
-                place.tab,
-                {
-                    // A tap on the tab in view goes to its top.
-                    if (it == place.tab) toTop(it)
-                    place.tab = it
-                },
-                {
-                    if (place.tab == Tabs.KITCHEN) place.over = Over.NEW_IN_KITCHEN else add()
-                },
-            )
-        // The tabs clear the phone's navigation bar themselves. Without them the page must.
-        else
-            Spacer(
-                Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars.exclude(WindowInsets.ime))
-            )
-    }
+private fun BottomBar(place: AppPlace, toTop: (Int) -> Unit, add: () -> Unit) {
+    if (place.page == "")
+        BottomTabs(
+            place.tab,
+            {
+                // A tap on the tab in view goes to its top.
+                if (it == place.tab) toTop(it)
+                place.tab = it
+            },
+            {
+                if (place.tab == Tabs.KITCHEN) place.over = Over.NEW_IN_KITCHEN else add()
+            },
+        )
+    // The tabs clear the phone's navigation bar themselves. Without them the page must.
+    else Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
 }
 
 /** The title, with what belongs beside it. Large text moves that to a line of its own in the Diary and in Reports. */
@@ -260,7 +268,7 @@ private fun TrackerHeader(place: AppPlace, today: LocalDate, busy: Boolean, leav
                     }
                 else Tabs.names.getValue(tab)
             PageHeader(title, leave, enabled = !busy) {
-                if (busy) CircularProgressIndicator(Modifier.size(20.dp))
+                Busy(busy)
                 if (diary && !compact) DiaryControls(place, false)
                 if (tab == Tabs.KITCHEN)
                     EdgeIcon({ place.open(TRASH) }, Edge.END, 4.dp) { Glyph(R.drawable.ic_trash, "Trash") }
@@ -307,33 +315,22 @@ private fun Ring(size: Int, color: Color, modifier: Modifier = Modifier, inside:
 
 /** A page that scrolls as a whole. It is still where it was when the way back leads to it. */
 @Composable
-private fun ScrollingPage(place: AppPlace, today: LocalDate, content: @Composable ColumnScope.(ScrollState) -> Unit) {
-    val diary = place.page == "" && place.tab == Tabs.DIARY
-    // A swipe can come long after the page was drawn.
-    val latest by rememberUpdatedState(today)
+private fun ScrollingPage(place: AppPlace, content: @Composable ColumnScope.(ScrollState) -> Unit) {
     key(place.page, place.tab) {
         val scroll = remember { place.scroll() }
         val foot = remember { PageFoot() }
+        val side = remember { SidePages() }
         KeepPlace(scroll)
         Column(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalPageFoot provides foot) {
+            CompositionLocalProvider(LocalPageFoot provides foot, LocalSidePages provides side) {
                 Column(
-                    Modifier.weight(1f)
-                        .fillMaxWidth()
-                        .then(
-                            // The day pages take their own swipes. This covers the space below a short day.
-                            if (diary) Modifier.horizontalSwipe(place.date) { right ->
-                                val day = place.date.plusDays(if (right) -1 else 1)
-                                if (right || place.date < latest) place.selectDate(minOf(day, latest), slide = true)
-                            }
-                            else Modifier
-                        )
-                        .verticalScroll(scroll)
-                        .padding(vertical = 8.dp),
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     content(scroll)
-                    Spacer(Modifier.height(24.dp))
+                    // What is left of the screen below a short day or report turns the page too.
+                    if (side.pager != null) Spacer(Modifier.fillMaxWidth().weight(1f).turns(side.pager))
+                    Spacer(Modifier.height(if (side.pager != null) 14.dp else 24.dp))
                 }
             }
             foot.Show()

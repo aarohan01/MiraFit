@@ -2,7 +2,6 @@ package dev.mirafit
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
@@ -10,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
@@ -39,6 +37,7 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 internal const val DAY_MS = 86400000L
@@ -142,6 +141,9 @@ internal data class ReportPages(
         if (single) custom else period.dates(day(page), today, style)
 }
 
+/** The [page] beside the one for today that shows the [dates] in view while they slide away. */
+private class LeavingPeriod(val page: Int, val dates: Pair<LocalDate, LocalDate>, val day: LocalDate)
+
 private val healthMetrics =
     setOf(HealthMetric.TOTAL, HealthMetric.ACTIVE, HealthMetric.STEPS, HealthMetric.WEIGHT, HealthMetric.SLEEP)
 private val nutritionMetrics = setOf(HealthMetric.TOTAL)
@@ -215,26 +217,49 @@ fun Reports(
     val switches = place.switches
     val weightEdit = remember(section) { mutableStateOf<LocalDate?>(null) }
     val pages = remember(period, style, base, today, custom) { ReportPages(period, style, base, today, custom) }
-    val pager = remember(pages, returns) { PagerState(pages.first) { pages.count } }
+    // On the way back to today, the period in view stands beside today's until it is out of sight.
+    var leaving by remember { mutableStateOf<LeavingPeriod?>(null) }
+    val pager = remember(pages, returns) { PagerState(leaving?.page ?: pages.first) { pages.count } }
+    fun datesOf(page: Int) = leaving?.takeIf { it.page == page }?.dates ?: pages.dates(page)
+    fun dayOf(page: Int) = leaving?.takeIf { it.page == page }?.day ?: pages.day(page)
+    LaunchedEffect(pager) {
+        if (leaving == null) return@LaunchedEffect
+        try {
+            pager.animateScrollToPage(pages.first, animationSpec = tween(SLIDE, easing = FastOutSlowInEasing))
+        } finally {
+            leaving = null
+        }
+    }
     val health = rememberHealthPages()
     val scope = rememberCoroutineScope()
-    val slide = LocalMotion.current.value == Motion.SUBTLE
+    val slide = moves()
     LaunchedEffect(section) {
         if (section != place.scrolled) scroll.scrollTo(0)
         place.scrolled = section
     }
-    val shownDay by rememberUpdatedState { pages.day(pager.currentPage).takeIf { it < today } }
+    val shownDay by rememberUpdatedState { dayOf(pager.currentPage).takeIf { it < today } }
     DisposableEffect(place) { onDispose { if (place.period != ReportPeriod.CUSTOM) place.day = shownDay() } }
-    val (start, end) = pages.dates(pager.currentPage)
+    val (start, end) = datesOf(pager.currentPage)
     val turn: (Boolean) -> Unit = { earlier ->
         val page = pager.targetPage + if (earlier) -1 else 1
         weightEdit.value = null
         if (page in 0 until pages.count) scope.launch {
-            if (slide) pager.animateScrollToPage(page, animationSpec = tween(320, easing = FastOutSlowInEasing))
+            if (slide) pager.animateScrollToPage(page, animationSpec = tween(SLIDE, easing = FastOutSlowInEasing))
             else pager.scrollToPage(page)
         }
     }
-    val swiped by rememberUpdatedState(turn)
+    fun showToday() {
+        weightEdit.value = null
+        val next = ReportPages(period, style, today, today, custom)
+        val here = start to end
+        if (slide && next.dates(next.first) != here) leaving = LeavingPeriod(next.first - 1, here, dayOf(pager.currentPage))
+        base = today
+        returns++
+    }
+    // A form for a weight belongs to the page it was opened on.
+    LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.drop(1).collect { weightEdit.value = null } }
+    val turned = pager.takeIf { period != ReportPeriod.CUSTOM }
+    LocalSidePages.current?.Hold(turned)
     // Read this page first, then its neighbours, so they slide in with their charts filled.
     LaunchedEffect(pages, pager.settledPage, section, health.visit) {
         for (page in listOf(pager.settledPage, pager.settledPage - 1, pager.settledPage + 1)) {
@@ -255,7 +280,7 @@ fun Reports(
     Column(
         Modifier.fillMaxWidth().zIndex(1f)
             // Same finger directions as the Diary: right goes back in time.
-            .horizontalSwipe(Unit) { right -> swiped(right) },
+            .turns(turned),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val presets = ReportPeriod.entries.dropLast(1)
@@ -270,7 +295,8 @@ fun Reports(
         ) {
             Chips(presets.map { it.label }, presets.indexOf(period), flat = true) {
                 weightEdit.value = null
-                base = pages.day(pager.currentPage)
+                base = dayOf(pager.currentPage)
+                leaving = null
                 period = presets[it]
             }
             Liner {
@@ -293,11 +319,7 @@ fun Reports(
                     TextAction(
                         {
                             if (period == ReportPeriod.CUSTOM) picking = true
-                            else {
-                                weightEdit.value = null
-                                base = today
-                                returns++
-                            }
+                            else showToday()
                         },
                         Modifier.weight(1f, fill = false),
                         edge = null,
@@ -312,6 +334,7 @@ fun Reports(
         }
         if (picking) {
             ReportDateDialog(custom, today, { picking = false }) { first, last ->
+                leaving = null
                 place.custom = first to last
                 period = ReportPeriod.CUSTOM
                 picking = false
@@ -325,15 +348,13 @@ fun Reports(
             pageSpacing = 16.dp,
             verticalAlignment = Alignment.Top,
             userScrollEnabled = period != ReportPeriod.CUSTOM && weightEdit.value == null,
-            flingBehavior =
-                if (slide) PagerDefaults.flingBehavior(pager, snapPositionalThreshold = .3f)
-                else PagerDefaults.flingBehavior(pager, snapAnimationSpec = snap(), snapPositionalThreshold = .3f),
+            flingBehavior = pageFling(pager),
         ) { page ->
-            val (from, until) = pages.dates(page)
+            val (from, until) = datesOf(page)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (section) {
                     0 -> {
-                        HealthReports(d, from, until, today, pages.day(page), period, style, health, switches, weightEdit, save)
+                        HealthReports(d, from, until, today, dayOf(page), period, style, health, switches, weightEdit, save)
                         TextAction(openHealth) { Text("Open Health Connect") }
                     }
                     1 -> {
@@ -715,17 +736,21 @@ private fun WeightReports(
             }
         }
         if (readings.isNotEmpty()) {
-            TextAction({ expanded = !expanded }) { Text(if (expanded) "Hide weigh-ins" else "Show weigh-ins") }
-            if (expanded)
-                readings.asReversed().forEach { point ->
-                    Liner {
-                        Column(Modifier.weight(1f)) {
-                            NameAndValue(point.day.shown(), point.value.f() + " kg")
-                            point.source?.let { Hint(it) }
+            Column {
+                TextAction({ expanded = !expanded }) { Text(if (expanded) "Hide weigh-ins" else "Show weigh-ins") }
+                Fold(expanded) {
+                    readings.asReversed().forEach { point ->
+                        Spacer(Modifier.height(9.dp))
+                        Liner {
+                            Column(Modifier.weight(1f)) {
+                                NameAndValue(point.day.shown(), point.value.f() + " kg")
+                                point.source?.let { Hint(it) }
+                            }
+                            TextAction({ edit = point.day }, edge = Edge.END) { Text("Edit") }
                         }
-                        TextAction({ edit = point.day }, edge = Edge.END) { Text("Edit") }
                     }
                 }
+            }
         }
     }
 }

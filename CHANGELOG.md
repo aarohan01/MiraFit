@@ -1,5 +1,23 @@
 # MiraFit changelog
 
+## 0.7.2
+
+Everything that moves in MiraFit now follows the same rules. How it works and what is saved stay the same.
+
+- Come from the right when a page opens and from the left on the way back. **Add food** rises as one page, and the Diary comes back below it.
+- Let sheets slide away after a choice instead of vanishing. The page below goes on at once.
+- Unfold what opens in place: meals, the sum behind the goal, nutrients, filters, forms, and longer lists.
+- Delete from the menu with the same movement as a swipe. **Undo** unfolds the food again, and its bar lies over the page instead of pushing it up.
+- Slide to every day and period, also from the calendar and with a tap on the dates in Reports. A swipe on the dates or on the empty space below a short day turns the page too.
+- Keep the tabs below the keyboard, and draw the page anew only once when the keyboard opens.
+- Fill the bars of a day from where they stood before a meal was logged.
+- Start in the color of your theme instead of flashing white.
+- Tick when a wheel turns to the next amount or unit.
+- Light up a whole row when it is touched, up to the edges of its card and below its plus, dots, or heart. The highlight of tabs and buttons keeps to their shape.
+- Slide the line under tabs, and fade from one theme to the next.
+- Show a spinner only when saving takes longer than half a second.
+- Move nothing with **Motion → Off**, and nothing when **Remove animations** is on in Android. **Reduced** only fades.
+
 ## 0.7.1
 
 MiraFit looks clearer, above all in light themes. How it works and what is saved stay the same.

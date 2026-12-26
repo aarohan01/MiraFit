@@ -253,71 +253,72 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
             "The two exports leave out health readings, Trash, and your weight goal."
     )
 
-    when (sheet) {
-        null -> {}
-        BackupSheet.SAVE ->
-            AskSheet(SAVE_FILE, { sheet = null }) {
-                PassphraseForm(Passphrase.NEW) { pass ->
-                    Action("Choose where to save", pass != null) {
-                        sheet = null
-                        saver.save(SAVE_FILE, "MiraFit-" + System.currentTimeMillis() + ".mfit", { place ->
-                            noteBackupSaved(c, staysOnPhone(place))
-                            saves++
-                        }) {
-                            provenBackup(d, pass!!, FoodPhotos.read(c, encode(d)))
+    Passing(sheet) { shown ->
+        when (shown) {
+            BackupSheet.SAVE ->
+                AskSheet(SAVE_FILE, { sheet = null }) {
+                    PassphraseForm(Passphrase.NEW) { pass ->
+                        Action("Choose where to save", pass != null) {
+                            sheet = null
+                            saver.save(SAVE_FILE, "MiraFit-" + System.currentTimeMillis() + ".mfit", { place ->
+                                noteBackupSaved(c, staysOnPhone(place))
+                                saves++
+                            }) {
+                                provenBackup(d, pass!!, FoodPhotos.read(c, encode(d)))
+                            }
                         }
                     }
                 }
-            }
-        BackupSheet.SAVE_PREVIOUS ->
-            AskSheet(SAVE_PREVIOUS, { sheet = null }) {
-                PassphraseForm(Passphrase.NEW) { pass ->
-                    Action("Choose where to save", pass != null) {
-                        sheet = null
-                        saver.save(SAVE_PREVIOUS, "MiraFit-recovery-$today.mfr") {
-                            val raw = previous!!.json()
-                            encryptedRecoveryCopy(raw, pass!!, FoodPhotos.read(c, raw))
+            BackupSheet.SAVE_PREVIOUS ->
+                AskSheet(SAVE_PREVIOUS, { sheet = null }) {
+                    PassphraseForm(Passphrase.NEW) { pass ->
+                        Action("Choose where to save", pass != null) {
+                            sheet = null
+                            saver.save(SAVE_PREVIOUS, "MiraFit-recovery-$today.mfr") {
+                                val raw = previous!!.json()
+                                encryptedRecoveryCopy(raw, pass!!, FoodPhotos.read(c, raw))
+                            }
                         }
                     }
                 }
-            }
-        BackupSheet.TURN_ON -> {
-            LaunchedEffect(on != null) { if (on != null) sheet = null }
-            AskSheet("Turn on automatic backups", {
-                sheet = null
-                auto.forget()
-            }) {
-                PassphraseForm(Passphrase.NEW, auto.problem) { pass ->
-                    Action("Back up to Google Drive", pass != null && !auto.working) { auto.useDrive(pass) }
-                    SecondAction("Back up to a folder", pass != null && !auto.working) { auto.useFolder(pass) }
+            BackupSheet.TURN_ON -> {
+                LaunchedEffect(on != null) { if (on != null) sheet = null }
+                AskSheet("Turn on automatic backups", {
+                    sheet = null
+                    auto.forget()
+                }) {
+                    PassphraseForm(Passphrase.NEW, auto.problem) { pass ->
+                        Action("Back up to Google Drive", pass != null && !auto.working) { auto.useDrive(pass) }
+                        SecondAction("Back up to a folder", pass != null && !auto.working) { auto.useFolder(pass) }
+                    }
                 }
             }
+            BackupSheet.COPIES ->
+                AskSheet(COPIES, { sheet = null }) {
+                    Hint(
+                        "MiraFit keeps a second copy of your diary, and the diary from before each restore or repair for " +
+                            "$COPY_DAYS days. They are lost with the phone, so they don’t replace a backup."
+                    )
+                    CopyList(copies) { copy ->
+                        sheet = null
+                        show(COPIES, copy)
+                    }
+                }
+            BackupSheet.PLACE ->
+                AskSheet("Where to back up", { sheet = null }) {
+                    Hint("The passphrase stays the same, and so do the copies that are already there.")
+                    Action("Google Drive", on?.drive == false) {
+                        sheet = null
+                        auto.useDrive(null)
+                    }
+                    SecondAction(if (on?.drive == false) "Another folder" else "A folder") {
+                        sheet = null
+                        auto.useFolder(null)
+                    }
+                }
         }
-        BackupSheet.COPIES ->
-            AskSheet(COPIES, { sheet = null }) {
-                Hint(
-                    "MiraFit keeps a second copy of your diary, and the diary from before each restore or repair for " +
-                        "$COPY_DAYS days. They are lost with the phone, so they don’t replace a backup."
-                )
-                CopyList(copies) { copy ->
-                    sheet = null
-                    show(COPIES, copy)
-                }
-            }
-        BackupSheet.PLACE ->
-            AskSheet("Where to back up", { sheet = null }) {
-                Hint("The passphrase stays the same, and so do the copies that are already there.")
-                Action("Google Drive", on?.drive == false) {
-                    sheet = null
-                    auto.useDrive(null)
-                }
-                SecondAction(if (on?.drive == false) "Another folder" else "A folder") {
-                    sheet = null
-                    auto.useFolder(null)
-                }
-            }
     }
-    file?.let { uri ->
+    Passing(file) { uri ->
         OpenWithPassphrase(
             RESTORE,
             uri,
