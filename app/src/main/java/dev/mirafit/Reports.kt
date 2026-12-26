@@ -358,23 +358,28 @@ private fun ReportDateDialog(
     close: () -> Unit,
     apply: (LocalDate, LocalDate) -> Unit,
 ) {
-    val picker = rememberDateRangePickerState(
-        initialSelectedStartDateMillis = initial.first.toEpochDay() * DAY_MS,
-        initialSelectedEndDateMillis = initial.second.toEpochDay() * DAY_MS,
-        selectableDates = remember(today) {
-            object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis < (today.toEpochDay() + 1) * DAY_MS
-                override fun isSelectableYear(year: Int) = year <= today.year
-            }
-        },
-    )
+    val choices = remember(today) {
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis < (today.toEpochDay() + 1) * DAY_MS
+            override fun isSelectableYear(year: Int) = year <= today.year
+        }
+    }
+    val picker = remember {
+        DateRangePickerState(
+            mondayFirst(),
+            initialSelectedStartDateMillis = initial.first.toEpochDay() * DAY_MS,
+            initialSelectedEndDateMillis = initial.second.toEpochDay() * DAY_MS,
+            selectableDates = choices,
+        )
+    }
     val first = picker.selectedStartDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY_MS)) }
     val last = picker.selectedEndDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY_MS)) }
     val tooLong = first != null && last != null && ChronoUnit.DAYS.between(first, last) >= 366
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
+            val width = minOf(maxWidth, 480.dp)
             Surface(
-                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(max = minOf(maxHeight, 640.dp)),
+                modifier = Modifier.width(width).heightIn(max = minOf(maxHeight, 640.dp)),
                 shape = CardShape,
                 color = MaterialTheme.colorScheme.surface,
             ) {
@@ -405,14 +410,17 @@ private fun ReportDateDialog(
                         if (tooLong) Text("Choose up to 366 days", color = MaterialTheme.colorScheme.error)
                     }
                     HorizontalDivider()
-                    DateRangePicker(
-                        picker,
-                        modifier = Modifier.weight(1f, fill = false),
-                        title = null,
-                        headline = null,
-                        showModeToggle = false,
-                        colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                    )
+                    Box(Modifier.weight(1f, fill = false)) {
+                        FittedCalendar(width) {
+                            DateRangePicker(
+                                picker,
+                                title = null,
+                                headline = null,
+                                showModeToggle = false,
+                                colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                            )
+                        }
+                    }
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.End,
@@ -510,7 +518,7 @@ internal fun chartAverage(
 }
 
 internal fun Diary.recordWeight(day: LocalDate, kg: Double): Diary {
-    require(kg.isFinite() && kg > 0 && kg <= 1000)
+    require(kg > 0 && kg <= MOST_KG)
     val key = day.toString()
     val existing = health[key] ?: Reading()
     return copy(health = health + (key to existing.copy(kg = kg, weightSource = "Manual")))
@@ -591,7 +599,10 @@ private fun NutritionReports(
         listOf(ChartTrack(name, foodPoints(nutrient), c.primary, bars = true,
             average = chartAverage(kind, included(wide, nutrient), start, end), summary = summary(nutrient),
             // The same colors as the bars at the top of the Diary.
-            tint = { intakeShade(level(it.value, goal(it.day, nutrient), goals.on(it.day).isLeast(nutrient)), dark, bar = true) })),
+            tint = {
+                val finished = monthly || it.day < today
+                intakeShade(level(it.value, goal(it.day, nutrient), goals.on(it.day).isLeast(nutrient), finished), dark, bar = true)
+            })),
         label,
         if (monthly && report.days.isNotEmpty()) "Monthly averages use completed, included days." else empty,
         target = { goal(it, nutrient) },
@@ -630,7 +641,7 @@ private fun NutritionReports(
         listOf(
             ChartTrack("Intake", shown(compared), c.primary, bars = true,
                 average = chartAverage(kind, compared, start, end)),
-            ChartTrack("Total burned", shown(burned), c.tertiary, bars = true,
+            ChartTrack("Total burned", shown(burned), c.burnPassive, bars = true,
                 average = chartAverage(kind, burned, start, end)),
         ),
         ::kcalText,
@@ -731,7 +742,7 @@ private fun WeightEntry(
         remember(day) {
             mutableStateOf(readings.firstOrNull { it.day == day }?.value?.f().orEmpty())
         }
-    val weight = text.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 && it <= 1000 }
+    val weight = text.toDoubleOrNull()?.takeIf { it > 0 && it <= MOST_KG }
     var calendar by remember { mutableStateOf(false) }
     BackHandler(!calendar, close)
     Panel {
@@ -833,9 +844,9 @@ private fun HealthReports(
     ReportChart(
         "Calories burned", start, end,
         listOf(
-            ChartTrack("Total", displayedTotal, BurnPassiveColor, bars = true, average = average(HealthMetric.TOTAL),
+            ChartTrack("Total", displayedTotal, MaterialTheme.colorScheme.burnPassive, bars = true, average = average(HealthMetric.TOTAL),
                 summary = summary(HealthMetric.TOTAL)),
-            ChartTrack("Active", displayedActive, BurnActiveColor, bars = true,
+            ChartTrack("Active", displayedActive, MaterialTheme.colorScheme.burnActive, bars = true,
                 average = average(HealthMetric.ACTIVE),
                 summary = summary(HealthMetric.ACTIVE)),
         ),
@@ -852,7 +863,7 @@ private fun HealthReports(
     ReportChart(
         "Sleep", start, end,
         listOf(ChartTrack("Sleep", if (monthly) monthlyHealthAverage(sleep) else sleep,
-            MaterialTheme.colorScheme.tertiary, bars = true, average = average(HealthMetric.SLEEP),
+            MaterialTheme.colorScheme.sleep, bars = true, average = average(HealthMetric.SLEEP),
             summary = summary(HealthMetric.SLEEP, HealthMetric.SLEEP::display))),
         HealthMetric.SLEEP::display, timeline.missing(HealthMetric.SLEEP),
         monthLabels = monthLabels, monthlyValues = monthly,

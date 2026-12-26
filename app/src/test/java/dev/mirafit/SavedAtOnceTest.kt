@@ -74,7 +74,7 @@ class SavedAtOnceTest {
         return runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().get() }?.let { decode(it.json) }
     }
 
-    private fun waitSaved(check: (Diary) -> Boolean) = ui.waitUntil(20000) { saved()?.let(check) == true }
+    private fun waitSaved(check: (Diary) -> Boolean) = ui.waitForSave { saved()?.let(check) == true }
 
     private fun openSettings(page: String) {
         waitFor("Breakfast")
@@ -95,10 +95,10 @@ class SavedAtOnceTest {
         field("Calories").performClick().assertIsFocused()
         field("Calories").performTextReplacement("2200.")
         ui.mainClock.advanceTimeBy(2000)
-        assertEquals("2200.", typed("Calories"))
+        assertEquals("2,200.", typed("Calories"))
         // On Enter, before the pause.
         field("Calories").performImeAction()
-        assertEquals("2200", typed("Calories"))
+        assertEquals("2,200", typed("Calories"))
         field("Protein (g)").performTextReplacement("150")
         field("Protein (g)").performImeAction()
         waitSaved { it.protein == 150.0 }

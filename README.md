@@ -62,7 +62,7 @@ Android Studio sets the SDK directory when it opens the project. From a terminal
 
 ## Current version
 
-`main` holds MiraFit 0.6.18. It scans barcodes and nutrition labels with one button, finds 221 Indian dishes offline, has one choice for the calorie goal, fixed or by weight, and shows on the widgets how much is done and of how much. The passphrase of new backups is harder to guess, and a Privacy page says what can leave the phone. The [changelog](CHANGELOG.md) has the details. Signed APKs are built from `main` with the owner's key and aren't published in this repository.
+`main` holds MiraFit 0.7.1, which makes every theme clearer and adds six new ones, two of them in the colors of the wallpaper. 0.7.0 fixed what a full review of 0.6.18 found. The [changelog](CHANGELOG.md) has the details. Signed APKs are built from `main` with the owner's key and aren't published in this repository.
 
 ## License
 

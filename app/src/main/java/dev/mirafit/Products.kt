@@ -4,6 +4,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -71,7 +72,13 @@ private fun download(code: String): String? {
 
 /** Looks a barcode up. Null when Open Food Facts doesn't list it. */
 internal suspend fun findProduct(code: String): Product? {
-    val text = askForProduct(code) ?: return null
+    val text =
+        try {
+            askForProduct(code) ?: return null
+        } catch (e: SocketTimeoutException) {
+            // There is a connection, only no answer.
+            throw ProductsBusy()
+        }
     return try {
         readProduct(code, text)
     } catch (e: RuntimeException) {

@@ -1,6 +1,5 @@
 package dev.mirafit
 
-import androidx.compose.ui.graphics.luminance
 import java.time.LocalDate
 import kotlin.math.*
 import org.junit.Assert.*
@@ -17,13 +16,9 @@ class UpgradeTest {
                 if (state in listOf(Intake.APPROACHING, Intake.BUILDING) && palette.light) {
                     assertEquals(vivid, bar)
                     assertEquals(androidx.compose.ui.graphics.Color(0xFF943D02), label)
-                    assertTrue(
-                        (palette.colors.surface.luminance() + .05f) / (bar.luminance() + .05f) >= 3
-                    )
-                    assertTrue(
-                        (palette.colors.surface.luminance() + .05f) / (label.luminance() + .05f) >=
-                            4.5
-                    )
+                    val card = palette.fixed?.surface ?: continue
+                    assertTrue(contrast(card, bar) >= 3)
+                    assertTrue(contrast(card, label) >= 4.5)
                 } else assertEquals(label, bar)
             }
         }
@@ -113,28 +108,5 @@ class UpgradeTest {
         assertTrue(next.suggestions(0, "", 2).all { it.recipe })
         assertTrue(next.suggestions(0, "", 3).all { it.key in d.favorites })
         assertEquals("thigh", d.suggestions(0, "skinless raw", 0).single().key)
-    }
-
-    @Test
-    fun contrast() {
-        assertEquals(12, palettes.distinctBy { it.name }.size)
-        palettes.forEach { p ->
-            with(p.colors) {
-                listOf(
-                        background to onBackground,
-                        surface to onSurface,
-                        surface to onSurfaceVariant,
-                        primary to onPrimary,
-                        primaryContainer to onPrimaryContainer,
-                        background to primary,
-                        surface to primary,
-                    )
-                    .forEach { pair ->
-                        val a = pair.first.luminance()
-                        val b = pair.second.luminance()
-                        assertTrue(p.name, (max(a, b) + .05) / (min(a, b) + .05) >= 4.5)
-                    }
-            }
-        }
     }
 }

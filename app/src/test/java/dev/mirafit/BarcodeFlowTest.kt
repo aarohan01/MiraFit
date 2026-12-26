@@ -85,7 +85,7 @@ class BarcodeFlowTest {
 
     /** The ingredient with the barcode, once it is saved. */
     private fun savedFood(): Food {
-        ui.waitUntil(20000) { saved()?.withBarcode(code) != null }
+        ui.waitForSave { saved()?.withBarcode(code) != null }
         return saved()!!.withBarcode(code)!!
     }
 

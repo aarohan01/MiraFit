@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -300,9 +301,10 @@ internal fun TypedAmount(
         BasicTextField(
             typed,
             {
-                val changed = it.text != typed.text
-                typed = it
-                if (changed) update(it.text)
+                val next = withDot(it.text, typed.text)
+                val changed = next != typed.text
+                typed = if (next == it.text) it else TextFieldValue(next, if (next.length == it.text.length) it.selection else TextRange(next.length))
+                if (changed) update(next)
             },
             Modifier.fillMaxWidth()
                 .height(rowHeight)
@@ -440,13 +442,13 @@ fun PortionEditor(
     open: Boolean = false,
     submit: (Portion) -> Unit,
 ) {
-    var p by remember(f.key, original) { mutableStateOf(original ?: f.standard()) }
-    var exact by remember(f.key, original) { mutableDoubleStateOf(p.amount) }
-    var qty by remember(f.key, original) { mutableStateOf(precise(p.amount)) }
-    var editAmount by remember(f.key, original) { mutableStateOf(false) }
-    var waste by remember(f.key, original) { mutableStateOf(p.edible < 100) }
-    var edible by remember(f.key, original) { mutableStateOf(precise(p.edible)) }
-    var showNutrients by remember(f.key, original) { mutableStateOf(open) }
+    var p by rememberSaveable(f.key, original, saver = keptState(Portion::class.java)) { mutableStateOf(original ?: f.standard()) }
+    var exact by rememberSaveable(f.key, original) { mutableDoubleStateOf(p.amount) }
+    var qty by rememberSaveable(f.key, original) { mutableStateOf(precise(p.amount)) }
+    var editAmount by rememberSaveable(f.key, original) { mutableStateOf(false) }
+    var waste by rememberSaveable(f.key, original) { mutableStateOf(p.edible < 100) }
+    var edible by rememberSaveable(f.key, original) { mutableStateOf(precise(p.edible)) }
+    var showNutrients by rememberSaveable(f.key, original) { mutableStateOf(open) }
     // Going back to a unit brings back the amount that was set in it.
     val amounts = remember(f.key, original) { mutableMapOf<String, Double>() }
     val cur =
@@ -555,7 +557,7 @@ fun PortionEditor(
         if (showNutrients) NutrientList(n.text(), Modifier.semantics { testTag = "Nutrients" }, calories = false)
     } else Hint("Check amount and edible %")
     Hint(f.note)
-    Action(action, n != null) {
+    PageAction(action, n != null) {
         keyboard?.hide()
         submit(cur)
     }
@@ -582,7 +584,6 @@ fun FoodSearchRow(
     selected: Boolean = false,
     related: Boolean = false,
 ) {
-    SideEffect { Counts.hit("food row") }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact =
             maxWidth < 278.dp ||

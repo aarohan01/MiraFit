@@ -35,4 +35,16 @@ internal class NewIngredient(scanning: Boolean = false) {
     fun close() {
         step = null
     }
+
+    internal companion object {
+        private class Kept(val step: Step?, val scanned: Scanned?)
+
+        val saver =
+            keptAs<NewIngredient, Kept>(Kept::class.java, { Kept(it.step, it.scanned) }) { kept ->
+                NewIngredient().apply {
+                    step = kept.step
+                    scanned = kept.scanned
+                }
+            }
+    }
 }

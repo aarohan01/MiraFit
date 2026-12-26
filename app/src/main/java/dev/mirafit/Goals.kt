@@ -18,7 +18,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -128,7 +127,7 @@ internal fun LoadGoals(d: Diary, date: LocalDate, now: ZonedDateTime, health: He
     }
 }
 
-/** A small field for an amount, at the right end of its line. */
+/** A filled box for an amount, at the right end of its line. [unitWidth] is the room for the [unit] in it. */
 @Composable
 internal fun AmountField(
     label: String,
@@ -149,20 +148,19 @@ internal fun AmountField(
         saved,
         tidy,
         num = true,
-        m = Modifier.width(width * scale.coerceAtMost(1.25f)),
-        look = FieldLook.COMPACT,
+        m = Modifier.width(width * scale.coerceAtMost(1.25f) + unitWidth * scale),
+        look = FieldLook.CELL,
         textStyle =
             TextStyle(
                 fontSize = if (large) 26.sp else 16.sp,
                 lineHeight = if (large) 32.sp else 21.sp,
                 fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.End,
             ),
+        unit = unit,
         enter = if (last) Enter.CLOSE else Enter.NEXT,
         typing = typing,
         save = save,
     )
-    Box(Modifier.width(unitWidth * scale), contentAlignment = Alignment.CenterEnd) { Hint(unit) }
 }
 
 /** The page behind Goals in Settings. */
@@ -180,8 +178,8 @@ internal fun GoalsPage(
     val weights = health.weights(today)
     val weight = remember(d, weights, today) { d.weightNow(today, weights) }
     val follow = d.macrosFollow == true
-    val primary = MaterialTheme.colorScheme.primary
-    val shades = listOf(primary, primary.copy(alpha = .62f), primary.copy(alpha = .36f))
+    val colors = MaterialTheme.colorScheme
+    val shades = remember(colors) { colors.threeShades() }
     val macros = goals.macroCalories()
     val others = setOf(HealthMetric.STEPS, HealthMetric.SLEEP)
     LaunchedEffect(today, health.visit) { health.load(today, today, others) }
@@ -203,7 +201,7 @@ internal fun GoalsPage(
             }
         }
         add {
-            ValueRow("Sleep", note(HealthMetric.SLEEP, plan.sleep, "Every night")) {
+            WideValueRow("Sleep", note(HealthMetric.SLEEP, plan.sleep, "Every night"), 240.dp) {
                 val minutes = plan.sleep?.roundToInt()
                 fun set(hours: Int?, rest: Int?) = change {
                     it.withPlan(today) {
@@ -280,7 +278,7 @@ internal fun GoalsPage(
     }
     Panel {
         Subheading("What the colors mean")
-        Hint("Calories, carbs and fat")
+        Hint("Calories, carbs and fat. Finished days are green up to the goal.")
         Samples(
             Triple("Below 85%", .55f, Intake.OPEN),
             Triple("From 85%", .9f, Intake.APPROACHING),
@@ -319,7 +317,7 @@ private fun CalorieGoal(
                 Subheading("Calorie goal")
                 Chips(listOf("Fixed", "By weight"), if (fixed) 0 else 1) { i ->
                     asking = i == 1 && !d.hadGoalByWeight(today)
-                    if (!asking) change { if (i == 0) it.withFixedGoal(today) else it.withGoalByWeight(today) }
+                    if (!asking) change { if (i == 0) it.withFixedGoal(today) else it.withGoalByWeight(today, now) }
                 }
                 Hint(if (fixed) "The same number every day." else "It follows what you burn each day, to bring you to the weight you want.")
             }
@@ -338,9 +336,13 @@ private fun CalorieGoal(
                 }
             else ->
                 add {
-                    ValueRow("Calories") {
-                        AmountField("Calories", typed.f(), "kcal", ::targetText, 128.dp, 40.dp, large = true) { text ->
-                            change { it.withPlan(today) { copy(goal = text.toDouble()) } }
+                    BoxWithConstraints {
+                        // Beside the large number a narrow screen has no room for the word. The card says it already.
+                        val room = maxWidth >= 280.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                        ValueRow(if (room) "Calories" else "") {
+                            AmountField("Calories", typed.f(), "kcal", ::targetText, 128.dp, 40.dp, large = true) { text ->
+                                change { it.withPlan(today) { copy(goal = text.toDouble()) } }
+                            }
                         }
                     }
                 }
@@ -389,7 +391,7 @@ private fun WeightGoalLine(d: Diary, today: LocalDate, now: Double?, open: () ->
                 val done = (if (goal.losing) goal.kg - (now ?: goal.kg) else (now ?: goal.kg) - goal.kg).coerceAtLeast(0.0)
                 Box(
                     Modifier.fillMaxWidth().height(6.dp).clip(BarShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .105f))
+                        .background(MaterialTheme.colorScheme.track)
                 ) {
                     Box(
                         Modifier.fillMaxHeight().fillMaxWidth((done / all).coerceIn(0.0, 1.0).toFloat()).clip(BarShape)
@@ -621,7 +623,9 @@ private const val LIGHT = 40.0
 /** Says when a plan is harder than is good. [eat] is what it leaves to eat on a usual day, and [target] the weight by its date. */
 internal fun paceWarning(deficit: Double, eat: Double?, target: Double? = null): String? {
     val reason = when {
-        deficit <= 0 -> return null
+        deficit <= 0 ->
+            return if (-deficit * 7 / KCAL_PER_KG <= FASTEST) null
+            else "That is gaining faster than $FASTEST kg a week. Pick " + (if (target == null) "" else "a later date or ") + "less extra a day."
         target != null && target < LIGHT ->
             return "Below " + kgText(LIGHT) + " is underweight for almost every adult. Pick a higher target or a smaller deficit."
         eat != null && eat < 1200 -> "That leaves less than 1,200 kcal to eat."
@@ -642,7 +646,7 @@ private fun Samples(vararg samples: Triple<String, Float, Intake>?) {
                     Modifier.fillMaxWidth()
                         .height(6.dp)
                         .clip(BarShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .105f))
+                        .background(MaterialTheme.colorScheme.track)
                         .clearAndSetSemantics {}
                 ) {
                     Box(

@@ -48,7 +48,7 @@ Pages that open over a tab have a Back arrow on the left or a cross on the right
 - Move and copy open over the Diary. Pick the date if it changes, then tap the meal. The portion and its nutrition stay as logged.
 - To swap a food for another, tap it and choose **Replace food**. The same page shows all its nutrients, one per line.
 - **Undo** appears for a few seconds after delete, move, and copy. What was deleted stays in **Trash** for 30 days.
-- Food can be on today or an earlier day. If an older version put some on a later day, today starts with a line that leads to it.
+- Food can be on today or an earlier day. If an older version put some on a later day, today starts with a line that leads to it. Move it from there, or delete it from its menu.
 
 ### Days without food
 
@@ -141,7 +141,7 @@ The text is read on your phone. MiraFit deletes its own camera file afterwards a
 
 ### Calorie goal
 
-Choose at the top of the page how your calorie goal is set. Only what belongs to your choice stands below it. Switching keeps the numbers of the other one, so you can go back without typing them again.
+Choose at the top of the page how your calorie goal is set. Only what belongs to your choice stands below it. Switching keeps the numbers of the other one, so you can go back without typing them again. When you go back to **By weight** after some days, the way starts again from your weight of that day, so the date moves.
 
 - **Fixed** is one number for every day.
 - **By weight** follows what you burn, for the weight you want. The first time, choose whether to lose, keep, or gain weight. A tap on the line below it opens **Weight goal**.
@@ -169,10 +169,10 @@ If catching up would take more than 0.9 kg a week or leave less than 1,200 kcal 
 Reports has three tabs: **Health**, **Nutrition**, and **Goals**. Choose Day, Week, Month, 3 mo, Year, or Custom, and swipe or use the arrows to go to an earlier period. Periods end today unless you choose calendar weeks and months under **Settings → Diary and Reports → Dates in Reports**. Slide a finger along a graph to read its values. **Actual** and **Average** under the title of a graph switch each on or off. Missing readings are gaps.
 
 - **Health** has steps, calories burned, sleep, and weight. **Log weight** adds a weigh-in.
-- **Nutrition** starts with numbers. **Daily average** compares your average day with your goals and the period before. **Meals** and **Foods** show what brings the most of the calories or nutrient you pick. **Days** lists every day, and **Open in Diary** leads to it. The graphs follow, each with its goal. A green bar is within the goal, an orange one close to it, and a red one over it. For protein and fiber, orange means the goal is not reached yet.
+- **Nutrition** starts with numbers. **Daily average** compares your average day with your goals and the period before. **Meals** and **Foods** show what brings the most of the calories or nutrient you pick. **Days** lists every day, and **Open in Diary** leads to it. The graphs follow, each with its goal. A green bar is within the goal and a red one over it. Orange means that today is close to its goal. For protein and fiber, orange means the goal is not reached yet.
 - Averages count past days with food, not today. To leave out a day with food missing, tap it under **Days** and switch **Count in averages** off. It stays visible in the graphs and in the list.
 - **Goals** shows the whole way from your starting weight to your target, whichever dates are chosen above. The dashed line is the plan, and the solid line is your average weight of the last 7 days. Between them it is orange when you are behind and green when you are ahead. Slide a finger along the graph to read a day, also one that is still to come. **Your pace** goes on from today the way your weight moved in the last four weeks, and the line above the graph says when that reaches the target. With a fixed calorie goal, this graph rests.
-- **Days met** below it is a calendar. A day counts for calories when you ate no more than that day's final goal. The line under a day is green when it met the goal and red when you ate more. A day that fell short, such as one with too few steps, has an orange line that shows how far it came. Tap a day for its numbers.
+- **Days met** below it is a calendar. A day counts for calories when you ate no more than that day's final goal. The line under a day is green when it met the goal and has a red dot instead when you ate more. A day that fell short, such as one with too few steps, has an orange line that shows how far it came. Tap a day for its numbers.
 - After four weeks, a question below the weight may offer to correct the burned calories, because your weight shows that you burn more or less than the watch says. Nothing changes until you answer. It comes before any change of the plan.
 
 ## Health Connect
@@ -201,7 +201,7 @@ Press and hold an empty place on the home screen, choose **Widgets**, and look f
 Settings is a list. Each line opens a page and says how things stand, such as your calorie goal or the last backup. Orange means that something needs attention. Everything saves by itself. If something can't be saved, the earlier value comes back when you leave the field.
 
 - **Meals:** tap a name to change it, and switch a meal off to take it out of the Diary. Its foods stay saved. Two meals can't have the same name, and one meal always stays on.
-- **Appearance:** all dark and light themes are shown at once. Tap one to use it. With **Follow phone** on, one of each is marked, and MiraFit changes between them with the phone.
+- **Appearance:** all dark and light themes are shown at once. Tap one to use it. **Wallpaper dark** and **Wallpaper light** take their colors from the wallpaper of your phone and follow when you change it. Widgets follow the next time MiraFit is opened or the widget changes. With **Follow phone** on, one of each is marked, and MiraFit changes between them with the phone.
 - **Appearance → Corners** has a slider for buttons, fields, and pictures, and one for cards and sheets. The app changes while you slide. **Reset** goes back to 3 and 6. The main plus button keeps its own shape.
 - **Appearance → Motion:** **Subtle**, **Reduced** with short fades only, or **Off**. Android may still move its own controls.
 - **Diary and Reports:** the look of Activity, the week strip, and the dates in Reports.

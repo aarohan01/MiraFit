@@ -212,6 +212,49 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
             it.opened = it.content
         }
 
+    internal companion object {
+        /** All of a form as Android can keep it. */
+        internal class Kept(
+            val own: Boolean,
+            val unit: String,
+            val name: String,
+            val shown: String,
+            val amount: Double,
+            val amountText: String,
+            val exact: List<Double?>,
+            val fields: List<String>,
+            val unknown: Set<Int>,
+            val saved: Nutrition?,
+            val savedContent: List<String>,
+            val opened: List<String>,
+            val place: Int,
+        )
+
+        internal fun keep(form: ServingForm) =
+            with(form) {
+                Kept(
+                    own, unit, name, exactAmount.first, exactAmount.second, amountText, exact, fields.toList(), unknown, saved,
+                    savedContent, opened, place,
+                )
+            }
+
+        internal fun open(kept: Kept) =
+            ServingForm(if (kept.own) "" else kept.unit).apply {
+                unit = kept.unit
+                name = kept.name
+                exactAmount = kept.shown to kept.amount
+                amountText = kept.amountText
+                exact = kept.exact
+                fields.clear()
+                fields.addAll(kept.fields)
+                unknown = kept.unknown
+                saved = kept.saved
+                savedContent = kept.savedContent
+                opened = kept.opened
+                place = kept.place
+            }
+    }
+
     fun set(amount: Double) {
         exactAmount = shownAmount(amount) to amount
         amountText = exactAmount.first
@@ -559,6 +602,38 @@ class ServingForms(base: Food? = null) {
     /** Takes over the numbers of the first unit, when the open one is the same serving. */
     fun copyFirst() {
         open?.fill(nutrition(first))
+    }
+
+    internal companion object {
+        /** A unit that is not saved, and the place in [Kept.kept] of the one that it changes. */
+        internal class Typed(val form: ServingForm.Companion.Kept, val changing: Int)
+
+        internal class Kept(
+            val following: Map<String, Double>,
+            val kept: List<ServingForm.Companion.Kept>,
+            val aside: List<Typed>,
+            val open: Typed?,
+            val places: Int,
+        )
+
+        internal fun keep(forms: ServingForms) =
+            with(forms) {
+                fun typed(form: ServingForm, changing: ServingForm?) =
+                    Typed(ServingForm.keep(form), kept.indexOfFirst { it === changing })
+                Kept(following, kept.map(ServingForm::keep), aside.map { typed(it.form, it.changing) }, open?.let { typed(it, changing) }, places)
+            }
+
+        /** The units of [base] as they were kept. */
+        internal fun open(base: Food?, from: Kept) =
+            ServingForms(base).apply {
+                following = from.following
+                kept.clear()
+                kept += from.kept.map(ServingForm::open)
+                aside += from.aside.map { Aside(ServingForm.open(it.form), kept.getOrNull(it.changing)) }
+                open = from.open?.let { ServingForm.open(it.form) }
+                changing = from.open?.let { kept.getOrNull(it.changing) }
+                places = from.places
+            }
     }
 }
 

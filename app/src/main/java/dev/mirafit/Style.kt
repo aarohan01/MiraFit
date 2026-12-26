@@ -153,16 +153,20 @@ enum class Intake {
     REACHED,
 }
 
-fun level(value: Double, goal: Double, minimum: Boolean = false): Intake {
+/** How a [value] stands to its [goal]. A day that is [finished] below its limit kept to it, however close it came. */
+fun level(value: Double, goal: Double, minimum: Boolean = false, finished: Boolean = false): Intake {
     val ratio = value / goal
     return when {
         minimum && ratio >= 1.0 - 1e-9 -> Intake.REACHED
         minimum -> Intake.BUILDING
         ratio > 1.0 + 1e-9 -> Intake.ABOVE
-        ratio >= .85 - 1e-9 -> Intake.APPROACHING
+        !finished && ratio >= .85 - 1e-9 -> Intake.APPROACHING
         else -> Intake.OPEN
     }
 }
+
+/** The orange of a thin bar on a light theme. */
+internal val BarOrange = Color(0xFFEB6000)
 
 @Composable
 fun intakeColor(state: Intake, bar: Boolean = false): Color =
@@ -177,16 +181,12 @@ fun intakeShade(state: Intake, dark: Boolean, bar: Boolean): Color {
         Intake.BUILDING ->
             when {
                 dark -> Color(0xFFFFAC50)
-                bar -> Color(0xFFEB6000)
+                bar -> BarOrange
                 else -> Color(0xFF943D02)
             }
         Intake.ABOVE -> if (dark) Color(0xFFFF6D75) else Color(0xFFAE2439)
     }
 }
-
-/** What is still empty of a bar in this [color]. */
-internal fun intakeTrack(color: Color, onSurface: Color): Color =
-    if (color == Color(0xFFEB6000)) Color(0xFFF4F4F4) else onSurface.copy(alpha = .105f)
 
 @Composable
 fun IntakeLine(
@@ -195,17 +195,19 @@ fun IntakeLine(
     name: String,
     minimum: Boolean = false,
     large: Boolean = false,
+    finished: Boolean = false,
 ) {
     val fraction = ((value ?: 0.0) / goal).toFloat().coerceIn(0f, 1f)
     val fill = smoothProgress(fraction)
-    val state = level(value ?: 0.0, goal, minimum)
+    val state = level(value ?: 0.0, goal, minimum, finished)
     val color = intakeColor(state, bar = true)
-    val track = intakeTrack(color, MaterialTheme.colorScheme.onSurface)
+    val track = MaterialTheme.colorScheme.track
     val description =
         when {
             value == null -> "Unknown"
             value > goal && !minimum -> "Over target"
             minimum && value >= goal -> "Goal reached"
+            !minimum && finished -> "Within target"
             !minimum && value >= goal * .85 -> "Near target"
             else -> "In progress"
         }
@@ -232,11 +234,12 @@ fun Measure(
     target: Double,
     minimum: Boolean,
     modifier: Modifier,
+    finished: Boolean = false,
 ) {
     val amount = known.value
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(name, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp)
-        IntakeLine(amount, target, name, minimum)
+        IntakeLine(amount, target, name, minimum, finished = finished)
         Text(
             if (amount == null) "Unknown"
             else
@@ -263,7 +266,7 @@ fun Measure(
 
 /**
  * What was eaten on a day beside its goals. A tap on the daily goal opens and closes [sum], which says how it comes
- * about. Without [toggle] there is nothing to say.
+ * about. Without [toggle] there is nothing to say. On a [finished] day nothing is close to its goal any more.
  */
 @Composable
 fun Overview(
@@ -271,11 +274,12 @@ fun Overview(
     foods: List<Nutrition>,
     open: Boolean = false,
     toggle: (() -> Unit)? = null,
+    finished: Boolean = false,
     sum: @Composable () -> Unit = {},
 ) {
     val n = foods.total()
     val left = d.goal - n.kcal
-    val state = level(n.kcal, d.goal)
+    val state = level(n.kcal, d.goal, finished = finished)
     val tint = intakeColor(state)
     Panel {
         Box {
@@ -326,7 +330,7 @@ fun Overview(
                     )
                 }
         }
-        IntakeLine(n.kcal, d.goal, "Calories", large = true)
+        IntakeLine(n.kcal, d.goal, "Calories", large = true, finished = finished)
         Liner {
             Text(
                 if (abs(left) < 0.000001) "Goal reached" else kcalText(n.kcal) + " eaten",
@@ -343,12 +347,12 @@ fun Overview(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            Measure("Protein", foods.known(Nutrient.PROTEIN), d.protein, true, Modifier.weight(1f))
-            Measure("Carbs", foods.known(Nutrient.CARBS), d.carbTarget, false, Modifier.weight(1f))
+            Measure("Protein", foods.known(Nutrient.PROTEIN), d.protein, true, Modifier.weight(1f), finished)
+            Measure("Carbs", foods.known(Nutrient.CARBS), d.carbTarget, false, Modifier.weight(1f), finished)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            Measure("Fat", foods.known(Nutrient.FAT), d.fatTarget, false, Modifier.weight(1f))
-            Measure("Fiber", foods.known(Nutrient.FIBER), d.fiberTarget, true, Modifier.weight(1f))
+            Measure("Fat", foods.known(Nutrient.FAT), d.fatTarget, false, Modifier.weight(1f), finished)
+            Measure("Fiber", foods.known(Nutrient.FIBER), d.fiberTarget, true, Modifier.weight(1f), finished)
         }
     }
 }

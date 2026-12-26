@@ -42,7 +42,7 @@ class UpdateFrom0615Test {
         waitFor("1 food is on a later day")
         val before = decode(json)
         ui.reveal(ui.onNodeWithText("Record fast")).performClick()
-        ui.waitUntil(20000) { saved().fasts != null }
+        ui.waitForSave { saved().fasts != null }
         assertEquals(before.copy(fasts = setOf(LocalDate.now().toString())), saved())
         ui.onNode(hasText("Kitchen") and hasClickAction()).performClick()
         waitFor("Oat bowl")

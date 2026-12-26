@@ -36,7 +36,7 @@ async function use(name,a,d,pending,save){
  return {uploaded,totals:totals(rows),days:group(rows,e=>e.date),categories:group(rows,e=>categories[e.category]),complete:d.complete.filter(x=>a.start<=x&&x<=a.end),count:rows.length,entries:rows.slice(0,100).map(e=>({...e,category:categories[e.category],name:foods.find(f=>f.key===e.portion.food)?.name}))}
  }
  if(a.parts)for(const p of a.parts){
- const food=foods.find(f=>!f.deleted&&f.key===p.food);check(food&&Object.hasOwn(food.units,p.unit),"Unknown food ID or unit.");p.edible??=100
+ const food=foods.find(f=>!f.deleted&&f.key===p.food);check(food,"Unknown food ID "+p.food+".");check(Object.hasOwn(food.units,p.unit),p.food+" has no unit "+p.unit+", only "+Object.keys(food.units).join(", ")+".");p.edible??=100
  }
  const target=a.correct_entry||a.entry_id;
  const expected=target?log.find(e=>e.key===target):undefined;
@@ -46,7 +46,7 @@ async function use(name,a,d,pending,save){
  check(categories.includes(a.category)&&(!target||a.parts.length===1));
  r={op:target?"correct":"log",target,expected,date:date(a.day),category:a.category,parts:a.parts}
  }else if(name==="create_recipe"){
- check(!["batch","g"].includes(a.unit),"Use a serving or pack unit, with measured grams separately.");
+ check(!["batch","g","oz"].includes(a.unit.trim().toLowerCase()),"Use a serving or pack unit, with measured grams separately.");
  r={op:"recipe",...a}
  }else if(name==="create_food")r={op:"food",...a};
  else r={op:"remove",target,expected};
@@ -62,8 +62,20 @@ function snapshot(d){
  const n=x=>pick(x,"kcal protein carbs fat fiber missing");
  const part=x=>pick(x,"food amount unit edible");
  const foods=d.foods.map(f=>{check(typeof f.name==="string"&&typeof f.key==="string"&&f.units&&Object.values(f.units).every(Number.isFinite));return {...pick(f,"name key units deleted note"),n:n(f.n),parts:(f.parts||[]).map(part)}});
- const log=d.log.map(e=>{check(d.categories[e.category]&&date(e.date));return {...pick(e,"date key category"),n:n(e.n),portion:part(e.portion)}});
+ const log=d.log.map(e=>{check(Number.isInteger(e.category)&&Object.hasOwn(d.categories,e.category)&&date(e.date));return {...pick(e,"date key category"),n:n(e.n),portion:part(e.portion)}});
  return {uploaded:new Date().toISOString(),foods,log,...pick(d,"categories applied complete")}
+}
+class TooLarge extends Error{}
+// Stops reading at the limit, because a request doesn't have to say how long it is.
+async function read(req,most){
+ if(+req.headers.get("content-length")>most)throw new TooLarge();
+ const text=new TextDecoder(),reader=req.body?.getReader();let all="",size=0;
+ while(reader){
+ const {done,value}=await reader.read();if(done)break;
+ size+=value.byteLength;if(size>most){await reader.cancel();throw new TooLarge()}
+ all+=text.decode(value,{stream:true})
+ }
+ return JSON.parse(all+text.decode())
 }
 export default {async fetch(req,{BUCKET}){
  const {pathname,origin}=new URL(req.url);
@@ -72,12 +84,14 @@ export default {async fetch(req,{BUCKET}){
  const rpc=pathname==="/mcp"&&req.method==="POST";
  try{
  if(!rpc&&req.method==="POST"&&(req.headers.get("origin")!==origin||req.headers.get("x-mirafit")!=="1"))return json({error:"Origin denied"},403);
- if(+req.headers.get("content-length")>8e6)return json({error:"File too large"},413);
- const body=req.method==="POST"?await req.json():{};
+ // The list of tools is open to all, and every request for a tool is small. All else is only read for its owner.
+ const open=()=>json({error:"Sign in to your private MiraFit site."},401);
+ if(!user&&!rpc)return open();
+ const body=req.method==="POST"?await read(req,user&&pathname==="/upload"?8e6:1e5):{};
  const result=result=>json({jsonrpc:"2.0",id:body.id,result});
  if(rpc&&body.method==="server/discover")return result({supportedVersions:["2026-07-28"],capabilities:{tools:{}}});
  if(rpc&&body.method==="tools/list")return result({tools});
- if(!user)return json({error:"Sign in to your private MiraFit site."},401);
+ if(!user)return open();
  const key=encodeURIComponent(user)+"/", file=key+"meal", prefix=key+"pending/";
  const put=async r=>BUCKET.put(prefix+r.id,JSON.stringify(r));
  if(req.method==="POST"&&pathname==="/dismiss"){check(/^[a-zA-Z0-9_-]{6,80}$/.test(body.id));await BUCKET.delete(prefix+body.id);return json({ok:true})}
@@ -95,7 +109,7 @@ export default {async fetch(req,{BUCKET}){
  if(body.method!=="tools/call")return json({jsonrpc:"2.0",id:body.id,error:{code:-32601,message:"Unknown method"}});
  try{return result({content:[{type:"text",text:JSON.stringify(await use(body.params.name,body.params.arguments||{},d,pending,put))}]})}
  catch(e){return result({isError:true,content:[{type:"text",text:e.message}]})}
- }catch{return json({error:"Choose an unmodified meal-only export under 8 MB."},400)}
+ }catch(e){if(e instanceof TooLarge)return json({error:"File too large"},413);return json({error:"Choose an unmodified meal-only export under 8 MB."},400)}
 }};
 const page=`<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>MiraFit · Meal inbox</title>
 <style>

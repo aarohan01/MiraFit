@@ -3,6 +3,7 @@ package dev.mirafit
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -183,7 +184,8 @@ internal fun DaysMet(
                 GoalKind.STEPS -> plan.steps?.let { "at " + whole(it) + " steps or more" }
                 GoalKind.SLEEP -> plan.sleep?.let { "at " + HealthMetric.SLEEP.display(it) + " or more" }
             }
-            if (rule != null && told.isNotEmpty()) Hint("Met $rule.")
+            val above = told.any { !it.met && it.value > it.goal }
+            if (rule != null && told.isNotEmpty()) Hint("Met $rule." + if (above) " A dot is a day above it." else "")
         } else {
             val key = day.toString()
             val result = results[day]
@@ -270,7 +272,7 @@ private fun Day(day: LocalDate, today: LocalDate, result: DayResult?, picked: Bo
             )
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             day.dayOfMonth.toString(),
@@ -281,22 +283,27 @@ private fun Day(day: LocalDate, today: LocalDate, result: DayResult?, picked: Bo
             color = when {
                 picked -> c.onPrimaryContainer
                 past -> c.onSurface
-                else -> c.onSurfaceVariant.copy(alpha = .45f)
+                else -> c.onSurfaceVariant.copy(alpha = .6f)
             },
         )
-        // As in the week at the top of the Diary. A day that fell short shows how far it came.
+        // A full line for a met goal, as in the week at the top of the Diary. A day that fell short shows how far it
+        // came, with an end that is always in sight, and a day above its goal is a dot. So no day needs its color.
         val state = result?.let { if (it.met) Intake.REACHED else if (it.value > it.goal) Intake.ABOVE else Intake.BUILDING }
         val color = state?.let { intakeColor(it, bar = true) }
-        Box(
-            Modifier.width(22.dp).height(3.dp).clip(BarShape)
-                .background(if (!past) Color.Transparent else if (color == Color(0xFFEB6000)) Color.White else c.outlineVariant)
-        ) {
-            if (result != null && color != null)
+        Box(Modifier.size(22.dp, 6.dp), contentAlignment = Alignment.Center) {
+            if (state == Intake.ABOVE && color != null) Box(Modifier.size(6.dp).background(color, CircleShape))
+            else
                 Box(
-                    Modifier.fillMaxHeight()
-                        .fillMaxWidth(if (result.met) 1f else (result.value / result.goal).coerceIn(.04, 1.0).toFloat())
-                        .background(color)
-                )
+                    Modifier.fillMaxWidth().height(3.dp).clip(BarShape)
+                        .background(if (!past) Color.Transparent else c.track)
+                ) {
+                    if (result != null && color != null)
+                        Box(
+                            Modifier.fillMaxHeight()
+                                .fillMaxWidth(if (result.met) 1f else (result.value / result.goal).coerceIn(.04, .8).toFloat())
+                                .background(color)
+                        )
+                }
         }
     }
 }

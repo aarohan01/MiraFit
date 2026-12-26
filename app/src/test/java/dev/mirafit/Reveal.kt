@@ -9,6 +9,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
+/** Waits for something in the database. That can't tell the screen to go on, so this lets the screen finish first. */
+internal fun ComposeTestRule.waitForSave(saved: () -> Boolean) = waitUntil(20000) {
+    waitForIdle()
+    saved()
+}
+
 /**
  * Scrolls the screen to [node]. performScrollTo only moves the nearest scroller, which inside a
  * report or a Diary day is the sideways page swipe.

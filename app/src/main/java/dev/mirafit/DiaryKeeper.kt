@@ -65,7 +65,9 @@ internal class OpenDiary(val d: Diary, val keeper: DiaryKeeper) {
 
     fun commit(changed: Diary) = save(changed.catalogUpdate())
 
-    fun trashEntry(entry: Entry, today: LocalDate) = save(d.trashEntry(entry, today))
+    /** The next one can be swiped away while this one is still being saved, so they wait for each other. */
+    fun trashEntry(entry: Entry, today: LocalDate) =
+        keeper.change { d -> if (d.log.any { it.key == entry.key }) d.trashEntry(entry, today) else d }
 
     /** Puts a new ingredient in Kitchen. One that is there already only takes over the barcode. */
     fun keepIngredient(f: Food, after: () -> Unit) {
@@ -107,7 +109,7 @@ internal class DiaryKeeper(
 
     var undo by mutableStateOf<DiaryUndo?>(null)
 
-    /** Settings save by themselves, so a change waits for the one before it instead of being refused. */
+    /** Settings, hearts and swipes follow each other quickly, so a change waits for the one before it instead of being refused. */
     var changes by mutableStateOf(emptyList<(Diary) -> Diary>())
         private set
 
@@ -191,7 +193,8 @@ internal class DiaryKeeper(
     }
 
     /** Saves the waiting changes together, once nothing else is being saved. */
-    fun saveChanges(diary: OpenDiary) {
+    fun saveChanges() {
+        val diary = open ?: return
         if (busy || changes.isEmpty()) return
         val next = changes.fold(diary.d) { d, change -> change(d) }
         changes = emptyList()
@@ -225,6 +228,8 @@ internal class DiaryKeeper(
                     if (message != null && latest && stillThere && place.page in undoPages && place.over == null)
                         DiaryUndo(from.d, place.spot, message)
                     else null
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 say("Could not save. " + (e.message ?: "Verify values."))
             } finally {

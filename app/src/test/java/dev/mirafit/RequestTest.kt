@@ -31,6 +31,7 @@ class RequestTest {
                     op = "correct",
                     id = "correct-1",
                     target = new.log.first().key,
+                    expected = new.log.first(),
                     parts = listOf(Portion("egg", 2.0, "egg")),
                 )
             )
@@ -39,7 +40,7 @@ class RequestTest {
             0,
             modified
                 .applyRequest(
-                    req.copy(op = "remove", id = "remove-1", target = new.log.first().key)
+                    req.copy(op = "remove", id = "remove-1", target = new.log.first().key, expected = modified.log.first())
                 )
                 .log
                 .size,
@@ -53,10 +54,38 @@ class RequestTest {
         assertTrue(runCatching { d.applyRequest(later) }.isFailure)
         // One that is there already can still be corrected.
         val old = d.put(tomorrow, 0, Portion("egg", 1.0, "egg"), "there")
-        val correct = later.copy(op = "correct", target = "there", parts = listOf(Portion("egg", 2.0, "egg")))
+        val correct =
+            later.copy(op = "correct", target = "there", expected = old.log.single(), parts = listOf(Portion("egg", 2.0, "egg")))
         assertEquals(2.0, old.applyRequest(correct).log.single().portion.amount, 0.0)
         val moved = old.put("2026-12-18", 0, Portion("egg", 1.0, "egg"), "there")
         assertTrue(runCatching { moved.applyRequest(correct) }.isFailure)
+    }
+
+    @Test
+    fun aCorrectionSaysWhatItReplaces() {
+        val new = d.applyRequest(request(json))
+        val entry = new.log.single()
+        val there =
+            """{"key":"${entry.key}","date":"2026-12-18","category":0,"portion":{"food":"cup","amount":2,"unit":"cup","edible":100}}"""
+        fun remove(expected: String) =
+            request("""{"id":"remove-2","op":"remove","target":"${entry.key}"$expected}""")
+        // As the Diary tab of the Sheet has it, without nutrition, and as an export has it.
+        for (expected in listOf(there, com.google.gson.Gson().toJson(entry)))
+            assertTrue(new.applyRequest(remove(""","expected":$expected""")).log.isEmpty())
+        for (wrong in listOf("", ""","expected":${there.replace(":2,", ":3,")}""", ""","expected":${there.replace("-18", "-17")}""")) {
+            assertTrue(wrong, runCatching { new.applyRequest(remove(wrong)) }.isFailure)
+            assertTrue(wrong, runCatching { new.applyRequest(remove(wrong).copy(op = "correct")) }.isFailure)
+        }
+        assertTrue(runCatching { d.applyRequest(request(json).copy(expected = entry)) }.isFailure)
+    }
+
+    @Test
+    fun aNewFoodHasEveryUnitThatFollows() {
+        val food =
+            request(
+                """{"op":"food","name":"Sample","id":"sample-food","count":100,"unit":"g","nutrition":{"kcal":60,"protein":5,"carbs":10,"fat":0},"source":"example"}"""
+            )
+        assertEquals(setOf("g", "oz"), d.applyRequest(food).foods.last().units.keys)
     }
 
     @Test

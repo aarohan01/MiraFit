@@ -25,8 +25,20 @@ assert.equal((await call('log_meal',{...req,correct_entry:'e'})).request.expecte
 assert.equal((await call('remove_entry',{entry_id:'e'})).request.expected.key,'e')
 assert.ok(await call('create_food',{name:'Yogurt',unit:'g',count:100,nutrition:n,source:'label'}))
 assert.ok(await call('create_recipe',{name:'Drink',unit:'glass',count:1,parts:[p]}))
+for(const unit of ['oz','g','batch'])assert.equal(await call('create_recipe',{name:'Drink',unit,count:1,parts:[p]}),false)
 assert.equal((await get('/state',undefined,'b')).pending.length,0)
+// Nothing is read for someone who isn't signed in, or beyond the limit, whether or not the size is announced.
+async function send(path,size,user){
+ let sent=0;const body=new ReadableStream({pull(c){if(sent>=size)return c.close();sent+=65536;c.enqueue(new Uint8Array(65536).fill(32))}},{highWaterMark:0})
+ const headers={origin,'x-mirafit':'1',...user&&{'oai-authenticated-user-id':user}}
+ const {status}=await worker.fetch(new Request(origin+path,{method:'POST',headers,body,duplex:'half'}),{BUCKET});return {status,sent}
+}
+assert.deepEqual(await send('/upload',2e7),{status:401,sent:0})
+const big=await send('/upload',2e7,'a');assert.equal(big.status,413);assert.ok(big.sent<8.2e6)
+const tool=await send('/mcp',2e7);assert.equal(tool.status,413);assert.ok(tool.sent<3e5)
+for(const category of ['length','constructor',-1,1,0.5])assert.ok((await get('/upload',{...diary,log:[{...diary.log[0],category}]})).error)
+
 assert.equal((await get('/state')).pending.length,5)
 await get('/upload',{...diary,applied:[log.request.id]});assert.equal((await get('/state')).pending.length,4)
 await get('/clear',{});assert.equal(storage.size,0)
-console.log("Passed discovery, all 7 MCP tools, privacy, request replay, invalid portions and dates, user isolation, acknowledgments and deletion.")
+console.log("Passed discovery, all 7 MCP tools, privacy, sizes, categories, units, request replay, invalid portions and dates, user isolation, acknowledgments and deletion.")

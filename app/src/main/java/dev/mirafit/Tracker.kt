@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -31,7 +32,7 @@ internal fun Tracker(
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     val elsewhere by DiaryStore.elsewhere.collectAsState()
-    val place = remember { AppPlace(clock().toLocalDate()) }
+    val place = rememberSaveable(saver = AppPlace.saver { clock().toLocalDate() }) { AppPlace(clock().toLocalDate()) }
     val keeper = remember { DiaryKeeper(c, scope, place, elsewhere) }
     LaunchedEffect(keeper.attempt, elsewhere) { keeper.read(elsewhere) { clock().toLocalDate() } }
     LaunchedEffect(keeper.open != null) { keeper.open?.let { keeper.tidyFiles(it.d) } }
@@ -81,7 +82,6 @@ private fun OpenTracker(
     val scope = rememberCoroutineScope()
     val d = diary.d
     val keeper = diary.keeper
-    SideEffect { Counts.hit("app") }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         place.sumOpen = false
         keeper.keepSecondCopy()
@@ -104,7 +104,7 @@ private fun OpenTracker(
     LaunchedEffect(today, place.over, place.page) { place.newDay(today) }
     val snackbars = remember { SnackbarHostState() }
     OfferUndo(diary, place, snackbars)
-    LaunchedEffect(keeper.busy, keeper.changes) { keeper.saveChanges(diary) }
+    LaunchedEffect(keeper.busy, keeper.changes) { keeper.saveChanges() }
     val news = health.planNews(d, now)
     AdjustPlan(d, news, today, keeper::change)
     val setup = rememberHealthSetup(d, keeper.busy) { next, after -> diary.save(next, undo = true, after = after) }
@@ -313,23 +313,30 @@ private fun ScrollingPage(place: AppPlace, today: LocalDate, content: @Composabl
     val latest by rememberUpdatedState(today)
     key(place.page, place.tab) {
         val scroll = remember { place.scroll() }
+        val foot = remember { PageFoot() }
         KeepPlace(scroll)
-        Column(
-            Modifier.fillMaxSize()
-                .then(
-                    // The day pages take their own swipes. This covers the space below a short day.
-                    if (diary) Modifier.horizontalSwipe(place.date) { right ->
-                        val day = place.date.plusDays(if (right) -1 else 1)
-                        if (right || place.date < latest) place.selectDate(minOf(day, latest), slide = true)
-                    }
-                    else Modifier
-                )
-                .verticalScroll(scroll)
-                .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            content(scroll)
-            Spacer(Modifier.height(24.dp))
+        Column(Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalPageFoot provides foot) {
+                Column(
+                    Modifier.weight(1f)
+                        .fillMaxWidth()
+                        .then(
+                            // The day pages take their own swipes. This covers the space below a short day.
+                            if (diary) Modifier.horizontalSwipe(place.date) { right ->
+                                val day = place.date.plusDays(if (right) -1 else 1)
+                                if (right || place.date < latest) place.selectDate(minOf(day, latest), slide = true)
+                            }
+                            else Modifier
+                        )
+                        .verticalScroll(scroll)
+                        .padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    content(scroll)
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+            foot.Show()
         }
     }
 }

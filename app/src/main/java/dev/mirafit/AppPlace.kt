@@ -215,4 +215,52 @@ internal class AppPlace(today: LocalDate) {
             }
         }
     }
+
+    internal companion object {
+        /** Everything but the choices in Kitchen and Reports, and how far the pages were scrolled. */
+        private class Kept(
+            val tab: Int,
+            val page: String,
+            val food: Food?,
+            val behind: List<PageBelow>,
+            val over: Over?,
+            val date: String,
+            val openedDay: String,
+            val entry: Entry?,
+            val transfer: EntryTransfer?,
+            val adding: Adding,
+            val form: FoodForm,
+        )
+
+        /** What each page and what lies over it can't be shown without. */
+        private val AppPlace.whole: Boolean
+            get() = shows(page, food) && behind.all { shows(it.page, it.food) } && (over != Over.DESTINATION || transfer != null)
+
+        private fun AppPlace.shows(page: String, food: Food?) =
+            when (page) {
+                EDIT_ENTRY, REPLACE_FOOD -> entry != null && food != null
+                RECIPE_PAGE, FOOD_PAGE -> food != null
+                else -> true
+            }
+
+        /** Lets Android keep the place. When nothing was open, MiraFit starts on [today] on the next day. */
+        fun saver(today: () -> LocalDate) =
+            keptAs<AppPlace, Kept>(
+                Kept::class.java,
+                { Kept(it.tab, it.page, it.food, it.behind, it.over, "${it.date}", "${it.openedDay}", it.entry, it.transfer, it.adding, it.form) },
+            ) { kept ->
+                AppPlace(LocalDate.parse(kept.openedDay)).apply {
+                    tab = kept.tab
+                    page = kept.page
+                    food = kept.food
+                    behind = kept.behind
+                    over = kept.over
+                    date = LocalDate.parse(kept.date)
+                    entry = kept.entry
+                    transfer = kept.transfer
+                    adding = kept.adding
+                    form = kept.form
+                }.takeIf { it.whole && (it.openedDay == today() || it.page != "" || it.over != null) }
+            }
+    }
 }

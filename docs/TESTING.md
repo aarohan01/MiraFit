@@ -2,6 +2,31 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.1 Clearer themes
+
+1. Update over 0.7.0. The theme from before should still be chosen, in the app and on each widget with a theme of its own.
+2. In **Settings → Appearance**, go through all themes. Look at the Diary, Goals, Kitchen, and Reports in a few of them. Cards, empty bars, fields, and selected buttons should be easy to see.
+3. Choose **Wallpaper dark** or **Wallpaper light**, change the wallpaper of the phone, and come back. The colors should follow, and the widgets too once MiraFit was open.
+4. In the week at the top of the Diary and in **Reports → Nutrition**, a finished day within its calorie goal should be green, also when it was close to it. Only today can be orange.
+5. In **Reports → Goals**, a day above its calorie goal should be a dot.
+6. In **Add food**, open a food with the keyboard up and down. **Log portion** should stay in view at the bottom. Do the same with an entry, a recipe, and a scanned product.
+7. In **Goals**, type a number above 999 for the calories and the steps. The comma should come and go by itself, and the cursor should stay where you type.
+
+## 0.7.0 The points of the review
+
+1. In Kitchen, start a new ingredient and type a name and some numbers. Open the camera or a game that needs a lot of memory for a few minutes and come back. The text should still be there. Do the same with ticked foods in **Add food** and with a typed Quick add. Change the text size or dark mode while a form is open. Nothing should be lost.
+2. In **Goals**, choose **Fixed**, and the next day or later **By weight**. The target and the deficit should be the ones from before, the date should be later, and **Reports → Goals** should start again from today's weight instead of showing you far behind.
+3. Search for **strawberry**, **strawberries**, **jalapeno**, and **creme fraiche**.
+4. Tick five foods and log them. They should stand in the meal in the order in which you ticked them. Swipe three foods away quickly, and tap three hearts in Kitchen quickly. All of them should be saved.
+5. Type an amount with a comma, such as **1,5**. It should turn into 1.5.
+6. Open the calendar in the Diary and in Reports. The week should begin on Monday.
+7. Choose a backup with photos to restore and cancel. Then restore it. The pictures should be there.
+8. Turn on automatic backups to a folder, move them to Google Drive, and look at Backup after the next change.
+9. Ask Mira to correct an entry. With the new instructions and the inbox page put online again, the request should be accepted. Change the entry on the phone first, and it should be refused.
+10. Look at Goals and at a new ingredient with the largest text and display size.
+
+`RestartTest.kt` and `Fixes070Test.kt` cover the rest, and `OpenFilesTest.kt` opens files written by the released 0.6.18.
+
 ## 0.6.18 Scan and Indian dishes
 
 1. In **Add food**, tap the scan icon. MiraFit asks for the camera the first time. Point at a barcode: the phone vibrates and the product comes up. Compare the numbers with the package, log it, and scan it again. The second time it says that you already have it.

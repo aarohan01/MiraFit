@@ -71,6 +71,28 @@ class FileKindTest {
     }
 
     @Test
+    fun filesFromTheReleased0618Open() {
+        val json = file("diary0618.json").decodeToString()
+        val old = decode(json)
+        // Nothing of it changes when it is opened, kept up to date, and saved again.
+        assertEquals(JsonParser.parseString(json), JsonParser.parseString(encode(old)))
+        assertEquals(old, openDiary(json).diary)
+        assertTrue(openDiary(json).repairs.let { it.kept.isEmpty() && it.lost.isEmpty() })
+        assertEquals(old, old.catalogUpdate().tidyTrash(LocalDate.of(2026, 12, 26)))
+        val opened = openBackup(file("diary0618.mfit"), PASS)
+        assertEquals(old, opened.diary)
+        assertFalse(opened.repaired)
+        assertArrayEquals(byteArrayOf(7, 8, 9), opened.photos.getValue("photo"))
+        assertEquals(old, restore(file("diary0618.mfr"), PASS, seed()))
+        assertEquals(old.health, readHealthFile(file("diary0618.mfh"), PASS))
+        // What 0.6.18 brought is in it: a scanned product, a dish, and a day with a fixed goal.
+        assertNotNull(old.withBarcode("8901234567890"))
+        assertTrue(old.foods.any { it.dish })
+        assertEquals(1, old.plans!!.count { it.goal != null })
+        assertNotNull(old.activeWeightGoal(LocalDate.of(2026, 12, 26)))
+    }
+
+    @Test
     fun filesFromEveryOtherVersionOpen() {
         for (name in listOf("saved0615.mfit", "saved0616.mfit", "diary0616.mfit")) {
             assertEquals("MF01", kind(file(name)))

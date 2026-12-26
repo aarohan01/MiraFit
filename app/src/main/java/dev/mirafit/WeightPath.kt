@@ -197,7 +197,7 @@ internal fun WeightProgress(d: Diary, today: LocalDate, health: HealthPages) {
         path.paceText()?.let { Hint(it) }
         PathGraph(path, day, days) { picked = it }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            GoalKey("Plan", c.goalLine())
+            GoalKey("Plan", c.goalLine)
             if (path.arrival != null) GoalKey("Your pace", c.primary, dots = true)
         }
         chartSources(path.weighed.takeLast(1).map { "Weight" to it.source })?.let { Hint(it) }
@@ -207,7 +207,7 @@ internal fun WeightProgress(d: Diary, today: LocalDate, health: HealthPages) {
 @Composable
 private fun PathGraph(path: WeightPath, day: LocalDate, days: List<LocalDate>, pick: (LocalDate) -> Unit) {
     val c = MaterialTheme.colorScheme
-    val plan = c.goalLine()
+    val plan = c.goalLine
     val behind = intakeColor(Intake.APPROACHING, bar = true)
     val ahead = intakeColor(Intake.REACHED, bar = true)
     val gaps = remember(path) { path.gaps() }
@@ -261,7 +261,7 @@ private fun PathGraph(path: WeightPath, day: LocalDate, days: List<LocalDate>, p
                 }
                 gaps.forEach { gap ->
                     val edge = gap.days.map { (day, kg) -> at(day, kg) } + gap.days.asReversed().map { (day, _, kg) -> at(day, kg) }
-                    drawPath(through(edge), (if (gap.behind) behind else ahead).copy(alpha = .2f))
+                    drawPath(through(edge), (if (gap.behind) behind else ahead).copy(alpha = .28f))
                 }
                 val x = size.width * place(day)
                 drawLine(c.onSurfaceVariant.copy(alpha = .45f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
@@ -269,7 +269,7 @@ private fun PathGraph(path: WeightPath, day: LocalDate, days: List<LocalDate>, p
                 drawCircle(plan, 3.5.dp.toPx(), at(path.until, goal.target))
                 // A day to come is read on the plan.
                 if (path.trend.none { it.day == day }) path.planned[day]?.let { drawCircle(plan, 4.dp.toPx(), at(day, it)) }
-                path.weighed.forEach { drawCircle(c.primary.copy(alpha = .35f), 1.6.dp.toPx(), at(it.day, it.value)) }
+                path.weighed.forEach { drawCircle(c.primary.copy(alpha = .55f), 1.6.dp.toPx(), at(it.day, it.value)) }
                 val last = path.trend.lastOrNull() ?: return@Canvas
                 path.arrival?.let { arrival ->
                     val whole = ChronoUnit.DAYS.between(last.day, arrival)

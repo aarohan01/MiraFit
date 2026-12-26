@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.*
@@ -28,19 +29,19 @@ private class RecipeFields(first: RecipeDraft) {
         private set
 
     /** Foods of a catalog or a scan that are not in the diary before the recipe is saved. */
-    private val staged = mutableStateMapOf<String, Food>().apply { first.foods.forEach { put(it.key, it) } }
+    private var staged by mutableStateOf(first.foods)
     val notice = RemovalNotice()
 
     fun draft() = RecipeDraft(name, count, weight, parts, foods(), icon)
 
-    fun foods(): List<Food> = staged.values.toList()
+    fun foods(): List<Food> = staged
 
     /** [d] with the foods that it doesn't have yet. */
-    fun foodsWith(d: Diary): Diary = d.copy(foods = d.foods + staged.values.filter { s -> d.foods.none { it.key == s.key } })
+    fun foodsWith(d: Diary): Diary = d.copy(foods = d.foods + staged.filter { s -> d.foods.none { it.key == s.key } })
 
     /** Keeps [f] for later when [d] doesn't have it, and adds it. A recipe can't be a part of its own [base]. */
     fun add(d: Diary, base: Food?, f: Food, p: Portion) {
-        if (d.foods.none { it.key == f.key }) staged[f.key] = f
+        if (d.foods.none { it.key == f.key }) staged = staged.filter { it.key != f.key } + f
         if (parts.none { it.food == f.key } && f.key != base?.key) parts = parts + p
     }
 
@@ -108,6 +109,19 @@ private class IngredientSearch {
         open = false
         query = ""
     }
+
+    companion object {
+        private class Kept(val open: Boolean, val query: String, val kind: Int)
+
+        val saver =
+            keptAs<IngredientSearch, Kept>(Kept::class.java, { Kept(it.open, it.query, it.kind) }) { kept ->
+                IngredientSearch().apply {
+                    open = kept.open
+                    query = kept.query
+                    kind = kept.kind
+                }
+            }
+    }
 }
 
 /**
@@ -133,9 +147,9 @@ fun RecipeEditor(
     }
     val parts = recipe.parts
     val d = recipe.foodsWith(original)
-    val search = remember { IngredientSearch() }
-    val ingredient = remember { NewIngredient() }
-    var quantity by remember { mutableStateOf<Quantity?>(null) }
+    val search = rememberSaveable(saver = IngredientSearch.saver) { IngredientSearch() }
+    val ingredient = rememberSaveable(saver = NewIngredient.saver) { NewIngredient() }
+    var quantity by rememberSaveable(saver = keptOrNull(Quantity::class.java)) { mutableStateOf(null) }
     var discard by remember { mutableStateOf(false) }
     var weigh by remember { mutableStateOf(false) }
     var nutrients by remember { mutableStateOf(false) }
@@ -340,25 +354,29 @@ private fun QuantityPage(quantity: Quantity, recipe: RecipeFields, add: (Food, P
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         PageHeader("Set quantity", close, "Cancel quantity")
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Panel {
-                PortionEditor(quantity.food, quantity.portion, if (index < 0) "Add ingredient" else "Apply amount") { q ->
-                    if (index < 0) add(quantity.food, q) else recipe.change(index, q)
-                    close()
-                }
-                if (index >= 0)
-                    TextAction({
-                        recipe.remove(index)
+        val foot = remember { PageFoot() }
+        CompositionLocalProvider(LocalPageFoot provides foot) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Panel {
+                    PortionEditor(quantity.food, quantity.portion, if (index < 0) "Add ingredient" else "Apply amount") { q ->
+                        if (index < 0) add(quantity.food, q) else recipe.change(index, q)
                         close()
-                    }) {
-                        Text("Remove ingredient", color = MaterialTheme.colorScheme.error)
                     }
-                TextAction(close) { Text("Cancel") }
+                    if (index >= 0)
+                        TextAction({
+                            recipe.remove(index)
+                            close()
+                        }) {
+                            Text("Remove ingredient", color = MaterialTheme.colorScheme.error)
+                        }
+                    TextAction(close) { Text("Cancel") }
+                }
             }
         }
+        foot.Show()
     }
 }
 

@@ -28,10 +28,15 @@ Example for two cups, replacing the ID and date each time a new log is requested
     {"id":"coffee-20261218-7e93","op":"log","date":"2026-12-18","category":"Breakfast","parts":[{"food":"cup","amount":2,"unit":"cup","edible":100}]}
 
 - log supports up to 40 parts in one category on one day.
-- correct uses the same fields with one part plus target equal to the exact existing diary entry ID.
-- remove requires id, op and target. Resolve ambiguous matches first.
+- correct uses the same fields with one part plus target equal to the exact existing diary entry ID, and expected.
+- remove requires id, op, target and expected. Resolve ambiguous matches first.
+- expected is the entry as it is now, so that the phone can refuse the change when the entry was edited since. It holds key, date, category as a number and portion with food, amount, unit and edible. The number is the place of the meal in the full list of meal names, starting at 0, so Breakfast is 0 and Lunch is 2 in the default list. Copy the values from the same export or Diary row as the ID, and never guess them. The inbox tools add expected by themselves. The phone refuses correct and remove without it.
 - food requires id, op, name, count, unit, source and nutrition containing kcal, protein, carbs, fat and optional fiber for that reference count. Label estimates and preserve unknown fiber.
-- recipe requires id, op, name, parts, count and unit such as pack or serving. Add grams for the entire measured edible yield only when known. The user logs a recipe in grams, ounces or as a part of it. Never use g or batch as the portion name. A created recipe or food gets ID req_ followed by the request ID. Apply dependencies first.
+- recipe requires id, op, name, parts, count and unit such as pack or serving. Add grams for the entire measured edible yield only when known. The user logs a recipe in grams, ounces or as a part of it. Never use g, oz or batch as the portion name. A created recipe or food gets ID req_ followed by the request ID. Apply dependencies first.
+
+Example that removes the coffee again:
+
+    {"id":"remove-20261218-4c10","op":"remove","target":"ENTRY_ID","expected":{"key":"ENTRY_ID","date":"2026-12-18","category":0,"portion":{"food":"cup","amount":2,"unit":"cup","edible":100}}}
 
 Without a live catalog use only unambiguous starter IDs. cup uses cup for the usual coffee with 120 ml whole milk and 6 g skim powder, bowl uses serving for protein oats, egg uses egg for boiled eggs, rice uses g for cooked white rice, dry uses g for dry basmati and thigh uses g for raw edible skinless thigh. Default meal names are Breakfast, Morning snack, Lunch, Evening snack, Dinner and Late snack. Tikka and gravy examples are illustrative. Verify the user's actual batch before using them.
 

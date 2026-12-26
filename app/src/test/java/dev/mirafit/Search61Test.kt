@@ -54,6 +54,44 @@ class Search61Test {
     }
 
     @Test
+    fun oneAndManyAreTheSameWord() {
+        for ((one, many) in
+            listOf(
+                "strawberry" to "Strawberries", "cherry" to "Cherries", "blueberry" to "Blueberries", "peach" to "Peaches",
+                "mango" to "Mangos", "radish" to "Radishes", "curry" to "Curries",
+            )) {
+            val f = item("many", "$many. • Raw.", 32.0)
+            val syrup = item("syrup", "Syrup. • $many.", 300.0)
+            for (typed in listOf(one, many.lowercase(), one.dropLast(1)))
+                assertEquals(typed, f, listOf(syrup, f).matched(typed).first())
+        }
+        val mango = item("mango", "Mangos.")
+        assertEquals(mango, listOf(mango).matched("mangoes").single())
+        val f = item("berry", "Strawberries.")
+        for (typed in listOf("strawberri", "strawberrie")) assertEquals(f, listOf(f).matched(typed).single())
+        // Some words with the same ending are no such pair.
+        assertEquals(listOf("cookies", "brownies", "pies", "species"), tokens("Cookies, brownies, pies, species"))
+        val cookies = item("cookies", "Cookies.")
+        assertEquals(cookies, listOf(cookies).matched("cookie").single())
+    }
+
+    @Test
+    fun accentsAndOtherScriptsCount() {
+        val pepper = item("hot", "Peppers. • Jalapeno, Raw.")
+        val own = item("own", "Crème fraîche.")
+        assertEquals(pepper, listOf(pepper, own).matched("jalapeño").single())
+        assertEquals(own, listOf(pepper, own).matched("creme fraiche").single())
+        assertEquals(own, listOf(pepper, own).matched("crème").single())
+        val dal = item("dal", "दाल.")
+        val rice = item("rice2", "चावल.")
+        assertEquals(dal, listOf(rice, dal).matched("दाल").single())
+        assertFalse(sameName(dal.name, rice.name))
+        assertTrue(sameName("दाल", dal.name))
+        assertFalse(sameName("🍎", "🍌"))
+        assertTrue(sameName("Strawberry", "strawberries"))
+    }
+
+    @Test
     fun groupedResultsAndExclusions() {
         val groups = groupFoodSearch(local, catalog.matched("egg"), "egg")
         assertEquals("egg", groups.saved.first().key)

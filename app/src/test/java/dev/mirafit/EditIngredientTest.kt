@@ -188,7 +188,7 @@ class EditIngredientTest {
         assertEquals(400.0, Portion(atta.key, 100.0, "g").of(atta).kcal, 1e-9)
         assertEquals(before.food("atta").n.knownProtein!!, atta.n.knownProtein!!, 1e-9)
         ui.onNodeWithText("Undo").performClick()
-        ui.waitUntil(20000) { saved().foods == before.foods }
+        ui.waitForSave { saved().foods == before.foods }
         // The three dots lead to the same page.
         icon("Actions for Whole Wheat Atta.")
         ui.onNodeWithText("Edit").performClick()
