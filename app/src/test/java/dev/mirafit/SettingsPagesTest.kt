@@ -179,10 +179,11 @@ class SettingsPagesTest {
         page("Backup")
         val file = ByteArrayOutputStream()
         shadowOf(ui.activity.contentResolver).registerOutputStream(uri, file)
+        shadowOf(ui.activity.contentResolver).registerInputStreamSupplier(uri) { ByteArrayInputStream(file.toByteArray()) }
         tap("Export for a spreadsheet")
         choose()
-        waitFor("Saved")
-        ui.onNode(hasText("Export for a spreadsheet") and hasText("Saved")).assertExists()
+        waitFor("Saved and checked")
+        ui.onNode(hasText("Export for a spreadsheet") and hasText("Saved and checked")).assertExists()
         assertEquals(csv(seed().catalogUpdate()).lines().first(), file.toString().lines().first())
         assertTrue(shown("JSON file, not encrypted"))
     }

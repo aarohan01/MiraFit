@@ -12,6 +12,8 @@ The USDA asset in `app/src/main/assets/usda.tsv` works offline. `Ingredient.kt` 
 
 The home screen widgets are drawn as pictures, because a home screen can't load the app's font. `WidgetFacts.kt` works out what they show, with the same functions as the Diary and Reports. `WidgetLayouts.kt` lists the layouts of each widget from the one that shows the most to the smallest, and `drawWidget` takes the first that fits. `WidgetPieces.kt` holds the parts they are made of. Themes come from `palettes`, corners from `savedCorners` in `Corners.kt`, and goal colors from `intakeShade`, so the widgets follow every change made there. Call `Widgets.changed` wherever something they show is saved. `WidgetViews.kt` puts a picture and its places to press into the views that Android hands to the home screen. `Widgets.kt` holds what Android calls, the taps, and the times at which they are drawn again: at the next meal or at midnight, and every half hour where Health Connect may be read in the background. The names of its receivers must stay, or widgets in use disappear. `DiaryStore` in `Storage.kt` is the only way to save the diary. It counts the changes made by widgets, so an open app reads the diary again before it saves its own.
 
+`DiaryStore` in `Storage.kt` is the only way to the saved diary. `DiaryRepair.kt` opens a diary with broken parts and finds the parts of a backup that this version doesn't know, by comparing the file with what Gson understands of it. New fields of `Diary` need no registration in either, as long as they are optional. `DiaryCopies.kt` keeps the second copy, the replaced diaries, and the one from before a repair in the private files of the app.
+
 ## Data flow
 
 ```mermaid
@@ -24,7 +26,7 @@ flowchart TD
     Diary --> Backup["Meal backups and optional Mira exchange"]
 ```
 
-Health history stays on the device unless the user explicitly exports a health backup. Meal exports supply the optional Mira exchange. Use synthetic fixtures in tests and keep actual diary snapshots and account credentials outside Git.
+Health history stays on the device, except in the encrypted backups and health files that the user saves or turns on. Meal exports supply the optional Mira exchange. Use synthetic fixtures in tests and keep actual diary snapshots and account credentials outside Git.
 
 ## Integration source
 

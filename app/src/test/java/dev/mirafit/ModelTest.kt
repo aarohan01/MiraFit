@@ -141,7 +141,7 @@ class ModelTest {
         val x = d.put(day, 0, rice).copy(health = mapOf(day to Reading(85.0)))
         val pass = "synthetic password"
         val b = backup(x, pass)
-        assertEquals(x.copy(health = emptyMap()), restore(b, pass, d))
+        assertEquals(x, restore(b, pass, d))
         assertEquals(x, restore(b, pass, x))
         assertTrue(runCatching { restore(b, "wrong password", d) }.isFailure)
         b[40] = (b[40] + 1).toByte()

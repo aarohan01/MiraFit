@@ -228,7 +228,10 @@ internal enum class Passphrase(val hint: String) {
     KNOWN("Enter the passphrase you chose when you saved it."),
 }
 
-/** Asks for a passphrase. [buttons] get it once it is long enough, and null until then. */
+/**
+ * Asks for a passphrase, and for a new one twice, because a typing mistake in it would lock the file for good. [buttons]
+ * get it once it is long enough and both are the same, and null until then.
+ */
 @Composable
 internal fun PassphraseForm(
     kind: Passphrase,
@@ -236,11 +239,17 @@ internal fun PassphraseForm(
     buttons: @Composable (pass: String?) -> Unit,
 ) {
     var pass by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    val twice = kind == Passphrase.NEW
     val field = remember { FocusRequester() }
     Hint(kind.hint)
-    Input("Passphrase", pass, m = Modifier.fillMaxWidth().focusRequester(field), secret = true, enter = Enter.CLOSE) {
+    Input(
+        "Passphrase", pass, m = Modifier.fillMaxWidth().focusRequester(field), secret = true,
+        enter = if (twice) Enter.NEXT else Enter.CLOSE,
+    ) {
         pass = it
     }
+    if (twice) Input("Same passphrase again", again, secret = true, enter = Enter.CLOSE) { again = it }
     StartTyping(field)
     if (problem.isNotEmpty()) Problem(problem)
     else {
@@ -250,11 +259,14 @@ internal fun PassphraseForm(
                 pass.isEmpty() -> "$PASSPHRASE_LENGTH characters or more"
                 left > 1 -> "$left more characters"
                 left == 1 -> "1 more character"
-                else -> "Long enough"
+                !twice -> "Long enough"
+                again.isEmpty() -> "Long enough. Type it once more"
+                again != pass -> "The two are not the same"
+                else -> "Both are the same"
             }
         )
     }
-    buttons(pass.takeIf { it.length >= PASSPHRASE_LENGTH })
+    buttons(pass.takeIf { it.length >= PASSPHRASE_LENGTH && (!twice || again == it) })
 }
 
 /** Something that went wrong and needs attention. */
@@ -272,19 +284,33 @@ internal fun TaskRow(title: String, note: String, icon: Int, told: Told?, enable
     SettingRow(title, news?.text ?: note, icon, enabled, news?.problem == true, open = tap)
 }
 
-/** Saves files where the person chooses. The line that was tapped then says how it went. */
+private const val READ_TRIES = 4
+
+/** Reads the file at [uri] back and compares it with [bytes]. Some places need a moment before a file can be read. */
+private suspend fun checkSaved(c: Context, uri: Uri, bytes: ByteArray): Boolean {
+    repeat(READ_TRIES) { i ->
+        if (i > 0) delay(700L * i)
+        val same = runCatching {
+            checkNotNull(c.contentResolver.openInputStream(uri)).use { it.readNBytes(bytes.size + 1) }.contentEquals(bytes)
+        }
+        if (same.getOrDefault(false)) return true
+    }
+    return false
+}
+
+/** Saves files where the person chooses, and reads them back. The line that was tapped then says how it went. */
 @Stable
 internal class FileSaver(
     private val c: Context,
     private val scope: CoroutineScope,
     private val tell: (Told) -> Unit,
 ) {
-    private class Waiting(val title: String, val saved: () -> Unit, val bytes: () -> ByteArray)
+    private class Waiting(val title: String, val saved: (Uri) -> Unit, val bytes: () -> ByteArray)
 
     private var waiting: Waiting? = null
     var choosePlace: (String) -> Unit = {}
 
-    fun save(title: String, name: String, saved: () -> Unit = {}, bytes: () -> ByteArray) {
+    fun save(title: String, name: String, saved: (Uri) -> Unit = {}, bytes: () -> ByteArray) {
         waiting = Waiting(title, saved, bytes)
         choosePlace(name)
     }
@@ -296,12 +322,17 @@ internal class FileSaver(
         scope.launch {
             tell(Told(file.title, "Saving…"))
             try {
-                withContext(Dispatchers.IO) {
-                    val bytes = file.bytes()
-                    checkNotNull(c.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
-                }
-                file.saved()
-                tell(Told(file.title, "Saved"))
+                val good =
+                    withContext(Dispatchers.IO) {
+                        val bytes = file.bytes()
+                        checkNotNull(c.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+                        checkSaved(c, uri, bytes)
+                    }
+                if (good) file.saved(uri)
+                tell(
+                    if (good) Told(file.title, "Saved and checked")
+                    else Told(file.title, "The saved file could not be read back. Save it again, or in another place.", problem = true)
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

@@ -29,6 +29,30 @@ internal fun Reading.typed(
     )
 }
 
+/** These readings, with the gaps filled from [other]. What is filled in keeps its own source. */
+internal fun Reading.filledFrom(other: Reading): Reading {
+    val more = other.source
+    return copy(
+        kg = kg ?: other.kg,
+        steps = steps ?: other.steps,
+        active = active ?: other.active,
+        burn = burn ?: other.burn,
+        sleepMinutes = sleepMinutes ?: other.sleepMinutes,
+        workoutCalories = workoutCalories ?: other.workoutCalories,
+        weightSource = if (kg == null && other.kg != null) other.weightSource ?: more else weightSource,
+        stepsSource = if (steps == null && other.steps != null) other.stepsSource ?: more else stepsSource,
+        activeSource = if (active == null && other.active != null) other.activeSource ?: more else activeSource,
+        burnSource = if (burn == null && other.burn != null) other.burnSource ?: more else burnSource,
+        sleepSource = if (sleepMinutes == null && other.sleepMinutes != null) other.sleepSource ?: more else sleepSource,
+        workoutSource =
+            if (workoutCalories == null && other.workoutCalories != null) other.workoutSource ?: more else workoutSource,
+    )
+}
+
+/** The readings of all days in either, where the ones here come first. */
+internal fun Map<String, Reading>.filledFrom(other: Map<String, Reading>): Map<String, Reading> =
+    other + mapValues { (day, reading) -> other[day]?.let(reading::filledFrom) ?: reading }
+
 /** Saves one day's readings, or removes the day when nothing is left of it. */
 internal fun Diary.withReadings(day: LocalDate, reading: Reading): Diary {
     val key = day.toString()
