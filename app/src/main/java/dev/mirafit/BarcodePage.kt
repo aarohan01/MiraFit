@@ -179,6 +179,7 @@ fun BarcodePage(
 }
 
 /** The two things on a package that can be scanned. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScanChoice(close: () -> Unit, barcode: () -> Unit, label: () -> Unit) =
     ModalBottomSheet(onDismissRequest = close, containerColor = MaterialTheme.colorScheme.background, shape = BottomSheetShape) {
