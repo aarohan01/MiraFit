@@ -198,7 +198,7 @@ fun IntakeLine(
     finished: Boolean = false,
 ) {
     val fraction = ((value ?: 0.0) / goal).toFloat().coerceIn(0f, 1f)
-    val fill = smoothProgress(fraction)
+    val fill = smoothProgress(name, fraction)
     val state = level(value ?: 0.0, goal, minimum, finished)
     val color = intakeColor(state, bar = true)
     val track = MaterialTheme.colorScheme.track
@@ -331,17 +331,22 @@ fun Overview(
                 }
         }
         IntakeLine(n.kcal, d.goal, "Calories", large = true, finished = finished)
-        Liner {
-            Text(
-                if (abs(left) < 0.000001) "Goal reached" else kcalText(n.kcal) + " eaten",
-                Modifier.weight(1f),
-                color = if (n.kcal > 0) tint else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            Hint("${(n.kcal/d.goal*100).roundToInt()}%")
+        Column {
+            Liner {
+                Text(
+                    if (abs(left) < 0.000001) "Goal reached" else kcalText(n.kcal) + " eaten",
+                    Modifier.weight(1f),
+                    color = if (n.kcal > 0) tint else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Hint("${(n.kcal/d.goal*100).roundToInt()}%")
+            }
+            Fold(open && toggle != null) {
+                Spacer(Modifier.height(9.dp))
+                sum()
+            }
         }
-        if (open && toggle != null) sum()
         HorizontalDivider(
             Modifier.padding(vertical = 3.dp),
             color = MaterialTheme.colorScheme.outlineVariant,

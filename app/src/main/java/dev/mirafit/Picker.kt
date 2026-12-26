@@ -1,6 +1,7 @@
 package dev.mirafit
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
@@ -29,6 +30,8 @@ fun Sheet(
     header: @Composable () -> Unit = {},
     scrollKey: Any? = null,
     innerPage: Boolean = false,
+    /** What lies over the page that this sheet began with, or null. It comes and goes like a page of a tab. */
+    inner: Any? = null,
     whole: (@Composable ColumnScope.() -> Unit)? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
@@ -37,11 +40,13 @@ fun Sheet(
     LaunchedEffect(scrollKey) { scroll.scrollTo(0) }
     // Android Back first dismisses the IME, then navigates to the parent.
     androidx.activity.compose.BackHandler(onBack = close)
+    val way = rememberWay(inner, if (inner == null) 0 else 1, From.WHOLE)
     Column(
         Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 16.dp)
+            .enterMotion(inner to title, way)
             .semantics { testTag = "full screen page" }
     ) {
         Spacer(Modifier.height(9.dp))
@@ -58,7 +63,6 @@ fun Sheet(
         CompositionLocalProvider(LocalPageFoot provides foot) {
             Column(
                 Modifier.weight(1f)
-                    .enterMotion(title)
                     .verticalScroll(scroll)
                     .padding(top = 10.dp, bottom = 14.dp)
                     .semantics { testTag = "page content" },
@@ -76,7 +80,13 @@ fun MealChoice(d: Diary, cat: Int, select: (Int) -> Unit, modifier: Modifier = M
     val visible = d.categories.indices.filter { it !in d.hidden }
     var show by remember { mutableStateOf(false) }
     Box(modifier) {
-        FilledTonalButton({ show = true }, Modifier.heightIn(min = 48.dp), shape = ControlShape) {
+        val interaction = remember { MutableInteractionSource() }
+        FilledTonalButton(
+            { show = true },
+            Modifier.heightIn(min = 48.dp).pressMotion(interaction),
+            shape = ControlShape,
+            interactionSource = interaction,
+        ) {
             Text(d.categories[cat], Modifier.weight(1f, fill = false))
             Icon(Icons.Default.KeyboardArrowDown, "Meal category", Modifier.padding(start = 4.dp).size(20.dp))
         }
@@ -102,12 +112,7 @@ internal val foodLists = listOf("Frequent", "Recent", "Recipes", "Favorites")
 internal fun SuggestedFoods(foods: List<Food>, list: Any, row: @Composable (Food) -> Unit) {
     var limit by remember(list) { mutableIntStateOf(30) }
     if (foods.isEmpty()) return
-    Panel {
-        foods.take(limit).forEachIndexed { i, f ->
-            if (i > 0) HorizontalDivider()
-            key(f.key) { row(f) }
-        }
-    }
+    RowCard(foods, { it.key }, limit = limit, page = 30, row = row)
     if (foods.size > limit) TextAction({ limit += 30 }) { Text("Show more") }
 }
 
@@ -276,7 +281,7 @@ fun AddSheet(
     val priorMeals = d.log.filter { it.date == day.minusDays(1).toString() }
     var repeatAll by remember { mutableStateOf(false) }
     if (repeatAll) RepeatMealsDialog(original, day, null, { repeatAll = false }) { repeated(it, day) }
-    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val keyboardVisible by keyboardShown()
     guard.Watch(selected.changed || typed.started)
     guard.Question(
         if (typed.started) "What you typed in Quick add has not been logged."
@@ -294,6 +299,7 @@ fun AddSheet(
         },
         scrollKey = find,
         innerPage = editing != null,
+        inner = if (editing != null) "quantity" else ingredient.step,
         whole =
             if (ingredient.step == null || editing != null) null
             else if (ingredient.step == NewIngredient.Step.SCAN) ({
@@ -324,7 +330,7 @@ fun AddSheet(
         footer = {
             if (editing == null) {
                 selected.notice.Host()
-                if (!keyboardVisible || quick || parts.isNotEmpty())
+                Fold(!keyboardVisible || quick || parts.isNotEmpty()) {
                     Column(
                         Modifier.padding(top = 6.dp, bottom = 9.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -338,18 +344,20 @@ fun AddSheet(
                                 done(d.addMeal(day, category, parts), day)
                             }
                     }
+                }
             }
         },
         header = {
             if (editing == null) {
                 Spacer(Modifier.height(8.dp))
-                if (!keyboardVisible || quick)
+                Fold(!keyboardVisible || quick) {
                     MealAndDay(
                         d, category, { category = it }, day, { calendar = true }, quick,
                         if (parts.isEmpty()) ({ quick = !quick }) else null,
                     )
+                    if (!quick) Spacer(Modifier.height(10.dp))
+                }
                 if (!quick) {
-                    if (!keyboardVisible) Spacer(Modifier.height(10.dp))
                     InlineSearch(
                         find,
                         { find = it },
@@ -538,16 +546,12 @@ private fun FoundFoods(
 }
 
 @Composable
-private fun SelectedList(d: Diary, selected: SelectedFoods, edit: (Food, Portion) -> Unit) =
-    Panel {
-        Heading("Selected foods")
-        selected.parts.forEachIndexed { i, p ->
-            if (i > 0) HorizontalDivider()
-            val f = d.food(p.food)
-            key(f.key) {
-                SwipeRow({ selected.remove(f) }, "Remove") {
-                    FoodSearchRow(f, p, { edit(f, p) }, { selected.deselect(f) }, true)
-                }
-            }
+private fun SelectedList(d: Diary, selected: SelectedFoods, edit: (Food, Portion) -> Unit) {
+    val arrives = rememberArrivals()
+    RowCard(selected.parts, { it.food }, "Selected foods") { p ->
+        val f = d.food(p.food)
+        SwipeRow({ selected.remove(f) }, "Remove", arrives = arrives()) {
+            FoodSearchRow(f, p, { edit(f, p) }, { selected.deselect(f) }, true)
         }
     }
+}

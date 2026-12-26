@@ -12,13 +12,8 @@ import java.time.ZonedDateTime
 
 /** What the plus adds in Kitchen. */
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
-internal fun NewInKitchen(place: AppPlace) {
-    ModalBottomSheet(
-        onDismissRequest = place::dismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = BottomSheetShape,
-    ) {
+internal fun NewInKitchen(place: AppPlace) =
+    BottomCard(place::dismiss) {
         Column(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -32,13 +27,12 @@ internal fun NewInKitchen(place: AppPlace) {
             }
         }
     }
-}
 
 /** Where a logged food is moved or copied to. */
 @Composable
-internal fun Destination(diary: OpenDiary, place: AppPlace, today: LocalDate) {
+internal fun Destination(diary: OpenDiary, place: AppPlace, transfer: EntryTransfer, today: LocalDate) {
     val d = diary.d
-    val (entry, duplicate) = place.transfer ?: return
+    val (entry, duplicate) = transfer
     EntryDestination(d, entry, duplicate, !diary.keeper.busy, today, place::dismiss) { day, category ->
         val updated = d.transferEntry(entry, day, category, duplicate)
         diary.save(updated, undoMessage = if (duplicate) "Food copied" else "Food moved") { place.dismiss() }
@@ -174,25 +168,27 @@ internal fun DiaryTab(
     val d = diary.d
     val today = now.toLocalDate()
     DiaryPages(d, place.date, today, place.slides, place::selectDate, { day -> health.goals(d, day, now) }) { day, settled ->
-        Daily(
-            d,
-            day,
-            now,
-            health,
-            settled,
-            { diary.save(it, undoMessage = "Yesterday’s meals added") },
-            { diary.save(it) },
-            { add(null, AddStart.QUICK, null) },
-            { place.open(HEALTH) },
-            { place.openReports { openWeek(day, today) } },
-            { diary.trashEntry(it, today) },
-            place::move,
-            setup,
-            place.sumOpen,
-            { place.sumOpen = !place.sumOpen },
-            note = { DiaryNotes(diary, place, today, news) },
-        ) { meal, entry ->
-            if (entry == null) add(meal, AddStart.FOODS, null) else place.editEntry(entry, d.food(entry.portion.food))
+        CompositionLocalProvider(LocalFills provides place.fills(day)) {
+            Daily(
+                d,
+                day,
+                now,
+                health,
+                settled,
+                { diary.save(it, undoMessage = "Yesterday’s meals added") },
+                { diary.save(it) },
+                { add(null, AddStart.QUICK, null) },
+                { place.open(HEALTH) },
+                { place.openReports { openWeek(day, today) } },
+                { diary.trashEntry(it, today) },
+                place::move,
+                setup,
+                place.sumOpen,
+                { place.sumOpen = !place.sumOpen },
+                note = { DiaryNotes(diary, place, today, news) },
+            ) { meal, entry ->
+                if (entry == null) add(meal, AddStart.FOODS, null) else place.editEntry(entry, d.food(entry.portion.food))
+            }
         }
     }
 }

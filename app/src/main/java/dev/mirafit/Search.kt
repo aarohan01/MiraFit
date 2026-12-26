@@ -157,14 +157,18 @@ fun GroupedFoodResults(
             if (groups.usda.isEmpty() && groups.saved.isEmpty() && groups.dishes.isEmpty()) {
                 SearchSection("Other USDA matches", groups.other, 12) { row(it, false) }
             } else {
-                TextAction({ expanded = !expanded }) {
-                    Text(
-                        if (expanded) "Hide other USDA matches"
-                        else "Other USDA matches (" + groups.other.size + ")"
-                    )
+                Column {
+                    TextAction({ expanded = !expanded }) {
+                        Text(
+                            if (expanded) "Hide other USDA matches"
+                            else "Other USDA matches (" + groups.other.size + ")"
+                        )
+                    }
+                    Fold(expanded) {
+                        Spacer(Modifier.height(10.dp))
+                        SearchSection("Other USDA matches", groups.other, 12) { row(it, false) }
+                    }
                 }
-                if (expanded)
-                    SearchSection("Other USDA matches", groups.other, 12) { row(it, false) }
             }
         }
     }
@@ -179,29 +183,21 @@ private fun SearchSection(
 ) {
     if (foods.isEmpty()) return
     var limit by remember(title) { mutableIntStateOf(pageSize) }
-    Panel {
-        Heading(title)
-        foods.take(limit).forEachIndexed { i, f ->
-            if (i > 0) HorizontalDivider()
-            key(f.key) { row(f) }
-        }
-        if (foods.size > limit) TextAction({ limit += pageSize }) { Text("Show more · " + title) }
-    }
+    val more = @Composable { TextAction({ limit += pageSize }) { Text("Show more · " + title) } }
+    RowCard(foods, { it.key }, title, limit, pageSize, more.takeIf { foods.size > limit }, row)
 }
 
 @Composable
 fun CatalogSearchRow(f: Food, choose: (() -> Unit)?, action: @Composable () -> Unit) {
     val p = f.standard()
     val n = p.of(f)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // The whole row opens the food, except what [action] puts on top of it.
+    val touch = if (choose != null) Modifier.clickable(onClick = choose) else Modifier
+    BoxWithConstraints(Modifier.fillMaxWidth().then(touch).padding(LocalRowRoom.current)) {
         val compact = maxWidth < 270.dp || LocalDensity.current.fontScale > 1.25f
         @Composable
         fun Identity(modifier: Modifier) {
-            Column(
-                modifier.then(
-                    if (choose != null) Modifier.clickable(onClick = choose) else Modifier
-                )
-            ) {
+            Column(modifier) {
                 FoodName(f)
                 Hint(p.shortLabel() + " · " + kcalText(n.kcal))
             }

@@ -22,8 +22,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -39,34 +41,43 @@ import kotlinx.coroutines.launch
  * the bin turns red and says [label], and from then on letting go removes the row. A quick flick never gets there.
  * Then the row leaves and the rows below move up. With [asks], [remove] opens a question instead, so the row goes
  * back to its place. Only a left swipe that starts on the row is taken, so a right swipe still reaches the Diary's
- * day pages and vertical drags still scroll.
+ * day pages and vertical drags still scroll. [content] gets the same way to delete for its menu, and a row that
+ * [arrives] in a list in view, as after Undo, unfolds there.
  */
 @Composable
 fun SwipeRow(
     remove: () -> Unit,
     label: String = "Delete",
     asks: Boolean = false,
-    content: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    arrives: Boolean = false,
+    content: @Composable (delete: () -> Unit) -> Unit,
 ) {
+    val moves = moves()
     var x by remember { mutableFloatStateOf(0f) }
-    var height by remember { mutableFloatStateOf(1f) }
+    var height by remember { mutableFloatStateOf(if (arrives && moves) 0f else 1f) }
+    var width by remember { mutableIntStateOf(0) }
     var ready by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val animated by rememberUpdatedState(LocalMotion.current.value == Motion.SUBTLE)
+    val animated by rememberUpdatedState(moves)
     val action by rememberUpdatedState(remove)
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     val question by rememberUpdatedState(asks)
     val returning = remember { arrayOfNulls<Job>(1) }
+    val room = LocalRowRoom.current.calculateEndPadding(LocalLayoutDirection.current)
     val turning = remember { arrayOfNulls<Job>(1) }
     suspend fun slide(to: Float, time: Int) {
         if (animated) animate(x, to, animationSpec = tween(time, easing = FastOutSlowInEasing)) { value, _ -> x = value }
         else x = to
     }
-    suspend fun leave(width: Float) {
+    LaunchedEffect(Unit) {
+        if (height == 0f) animate(0f, 1f, animationSpec = tween(NORMAL)) { value, _ -> height = value }
+    }
+    suspend fun leave() {
         try {
-            slide(-width, 170)
-            if (animated) animate(1f, 0f, animationSpec = tween(150)) { value, _ -> height = value }
+            slide(-width.toFloat(), NORMAL)
+            if (animated) animate(1f, 0f, animationSpec = tween(QUICK)) { value, _ -> height = value }
         } finally {
             // Leaving the page in the middle of it still removes the row.
             action()
@@ -76,10 +87,18 @@ fun SwipeRow(
         height = 1f
         ready = false
         leaving = false
-        slide(0f, 170)
+        slide(0f, NORMAL)
+    }
+    fun delete() {
+        if (leaving) return
+        if (question) return action()
+        leaving = true
+        returning[0]?.cancel()
+        scope.launch { leave() }
     }
     Box(
-        Modifier.fillMaxWidth()
+        modifier.fillMaxWidth()
+            .onSizeChanged { width = it.width }
             .then(
                 if (height == 1f) Modifier
                 else Modifier.clipToBounds().layout { measurable, constraints ->
@@ -92,7 +111,7 @@ fun SwipeRow(
             RemovalHint(
                 label,
                 ready,
-                Modifier.matchParentSize().graphicsLayer { alpha = height * (-x / HINT_DISTANCE.toPx()).coerceAtMost(1f) },
+                Modifier.matchParentSize().padding(end = room).graphicsLayer { alpha = height * (-x / HINT_DISTANCE.toPx()).coerceAtMost(1f) },
             )
         Box(
             Modifier.fillMaxWidth()
@@ -132,11 +151,10 @@ fun SwipeRow(
                             turning[0]?.cancel()
                             turning[0] = null
                             if (removes && !question) {
-                                leaving = true
-                                scope.launch { leave(size.width.toFloat()) }
+                                delete()
                             } else {
                                 ready = false
-                                returning[0] = scope.launch { slide(0f, 170) }
+                                returning[0] = scope.launch { slide(0f, NORMAL) }
                                 if (removes) action()
                             }
                         }
@@ -144,7 +162,7 @@ fun SwipeRow(
                 }
                 .background(MaterialTheme.colorScheme.surface, CardShape)
         ) {
-            content()
+            content(::delete)
         }
     }
 }
@@ -159,8 +177,8 @@ private const val FLICK_TIME = 100L
 @Composable
 private fun RemovalHint(label: String, ready: Boolean, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
-    val animated = LocalMotion.current.value == Motion.SUBTLE
-    val turned by animateFloatAsState(if (ready) 1f else 0f, if (animated) tween(120) else snap(), label = "swipe bin")
+    val animated = moves()
+    val turned by animateFloatAsState(if (ready) 1f else 0f, if (animated) tween(QUICK) else snap(), label = "swipe bin")
     Row(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
@@ -209,5 +227,14 @@ internal class RemovalNotice {
         }
     }
 
-    @Composable fun Host() = SnackbarHost(host)
+    /** The notice lies over what is above it, so that the page keeps its size. */
+    @Composable
+    fun Host() =
+        SnackbarHost(
+            host,
+            Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, 0) { placeable.place(0, -placeable.height) }
+            },
+        )
 }

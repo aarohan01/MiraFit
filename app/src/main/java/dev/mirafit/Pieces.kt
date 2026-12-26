@@ -8,7 +8,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +56,64 @@ fun Liner(body: @Composable RowScope.() -> Unit) {
     )
 }
 
+/** As wide as the card around it, whose text keeps [room] to its edges. What is in it needs that room of its own. */
+internal fun Modifier.toEdges(room: Dp = 16.dp): Modifier =
+    layout { measurable, constraints ->
+        val side = room.roundToPx()
+        val width = constraints.maxWidth + 2 * side
+        val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+        layout(constraints.maxWidth, placeable.height) { placeable.place(-side, 0) }
+    }
+
+/** The space around the words of a row in a card. The row fills it, so that a touch lights up all of the row. */
+internal val LocalRowRoom = compositionLocalOf { PaddingValues(0.dp) }
+
+/**
+ * A card of [rows] that go from edge to edge, with a [title] above them if it has one. Only [limit] of them are shown.
+ * When that grows by a [page], the new rows unfold. [more] stands below the last one.
+ */
+@Composable
+internal fun <T> RowCard(
+    rows: List<T>,
+    id: (T) -> Any,
+    title: String? = null,
+    limit: Int = rows.size,
+    page: Int = maxOf(1, rows.size),
+    more: (@Composable () -> Unit)? = null,
+    row: @Composable (T) -> Unit,
+) {
+    val shown = rows.take(limit)
+    val arrives = rememberArrivals()
+    @Composable
+    fun Rows(part: Int, items: List<T>) =
+        items.forEachIndexed { i, item ->
+            val place = part * page + i
+            key(id(item)) {
+                if (place > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                val room =
+                    PaddingValues(
+                        start = 16.dp,
+                        top = if (place == 0 && title == null) 16.dp else 9.dp,
+                        end = 16.dp,
+                        bottom = if (place == shown.lastIndex && more == null) 16.dp else 9.dp,
+                    )
+                CompositionLocalProvider(LocalRowRoom provides room) { row(item) }
+            }
+        }
+    Surface(Modifier.fillMaxWidth(), shape = CardShape, color = MaterialTheme.colorScheme.surface) {
+        Column {
+            if (title != null) Box(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) { Heading(title) }
+            shown.chunked(page).forEachIndexed { part, items ->
+                key(part) {
+                    if (part == 0) Rows(part, items)
+                    else Fold(true, opened = remember { !arrives() }) { Rows(part, items) }
+                }
+            }
+            if (more != null) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { more() }
+        }
+    }
+}
+
 // Compact, wrapping chips instead of an invisible horizontally scrolling row.
 // Text is measured at the current font scale, so larger accessibility text wraps.
 @OptIn(ExperimentalLayoutApi::class)
@@ -74,8 +134,11 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
         val columns =
             if (total <= maxWidth) labels.size.coerceAtLeast(1)
             else if (labels.size == 4) 2 else labels.size.coerceAtLeast(1)
+        val line = remember { Underline() }
         FlowRow(
-            Modifier.fillMaxWidth().selectableGroup(),
+            Modifier.fillMaxWidth()
+                .selectableGroup()
+                .underlined(line, sel.takeIf { flat && it in labels.indices }, 22.dp, MaterialTheme.colorScheme.primary),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             maxItemsInEachRow = columns,
@@ -85,10 +148,11 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
                 val active = i == sel
                 Surface(
                     modifier =
-                        Modifier.widthIn(max = availableWidth)
+                        line.of(i).widthIn(max = availableWidth)
                             .then(if (flat) Modifier.weight(widths[i].value) else Modifier)
                             .heightIn(min = 44.dp)
                             .pressMotion(interaction)
+                            .clip(ControlShape)
                             .selectable(
                                 active,
                                 interactionSource = interaction,
@@ -120,13 +184,6 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
                             textAlign = TextAlign.Center,
                             lineHeight = 17.sp,
                         )
-                        if (flat && active)
-                            Spacer(
-                                Modifier.align(Alignment.BottomCenter)
-                                    .width(22.dp)
-                                    .height(2.5.dp)
-                                    .background(MaterialTheme.colorScheme.primary, BarShape)
-                            )
                     }
                 }
             }

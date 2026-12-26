@@ -6,9 +6,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
@@ -109,7 +113,7 @@ internal class DiaryDays(initial: LocalDate, today: LocalDate) {
         try {
             if (slide) {
                 if (standIn != null) pager.scrollToPage(standIn)
-                pager.animateScrollToPage(to, animationSpec = tween(320, easing = FastOutSlowInEasing))
+                pager.animateScrollToPage(to, animationSpec = tween(SLIDE, easing = FastOutSlowInEasing))
             } else pager.scrollToPage(to)
             if (move === current) swiped = day
         } finally {
@@ -122,6 +126,39 @@ internal class DiaryDays(initial: LocalDate, today: LocalDate) {
         if (move == null && pager.settledPage <= lastPage && pager.currentPage <= lastPage) later = null
     }
 }
+
+/** The pages of days or periods in view, for the space around them that turns them too. */
+@OptIn(ExperimentalFoundationApi::class)
+@Stable
+internal class SidePages {
+    var pager by mutableStateOf<PagerState?>(null)
+        private set
+
+    /** Tells that [pager] is in view for now. */
+    @Composable
+    fun Hold(pager: PagerState?) {
+        DisposableEffect(pager) {
+            this@SidePages.pager = pager
+            onDispose { if (this@SidePages.pager === pager) this@SidePages.pager = null }
+        }
+    }
+}
+
+internal val LocalSidePages = staticCompositionLocalOf<SidePages?> { null }
+
+/** How a day or a period comes to rest after a swipe. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun pageFling(pager: PagerState): TargetedFlingBehavior =
+    if (moves()) PagerDefaults.flingBehavior(pager, snapPositionalThreshold = .3f)
+    else PagerDefaults.flingBehavior(pager, snapAnimationSpec = snap(), snapPositionalThreshold = .3f)
+
+/** Turns the pages of [pager] with a finger here, just as on the pages themselves. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Modifier.turns(pager: PagerState?): Modifier =
+    if (pager == null) this
+    else scrollable(pager, Orientation.Horizontal, reverseDirection = true, flingBehavior = pageFling(pager))
 
 /** The week strip and the day pages. They scroll sideways separately and share the selected day. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -136,21 +173,20 @@ internal fun DiaryPages(
     page: @Composable (day: LocalDate, settled: Boolean) -> Unit,
 ) {
     val days = remember { DiaryDays(date, today) }
-    val animated = LocalMotion.current.value == Motion.SUBTLE
+    val animated = moves()
     val choose by rememberUpdatedState(select)
     SideEffect { days.today = today }
     LaunchedEffect(date) { days.open(date, slide && animated) }
     LaunchedEffect(days) { days.follow { choose(it, true) } }
     LaunchedEffect(days.pager.settledPage) { days.settled() }
+    LocalSidePages.current?.Hold(days.pager)
     if (d.hideDiaryWeek != true) Week(d, date, today, days, animated, goal, select)
     HorizontalPager(
         days.pager,
         Modifier.fillMaxWidth().semantics { testTag = "Diary day navigation" },
         pageSpacing = 16.dp,
         verticalAlignment = Alignment.Top,
-        flingBehavior =
-            if (animated) PagerDefaults.flingBehavior(days.pager, snapPositionalThreshold = .3f)
-            else PagerDefaults.flingBehavior(days.pager, snapAnimationSpec = snap(), snapPositionalThreshold = .3f),
+        flingBehavior = pageFling(days.pager),
     ) { index ->
         val day = days.day(index)
         key(day) {
@@ -258,7 +294,8 @@ private fun Week(
             // A drag past the end can stop between two days.
             if (first.offset != 0 && !state.isScrollInProgress) {
                 val rest = if (-first.offset < first.size / 2) first.offset else first.offset + first.size
-                state.animateScrollBy(rest.toFloat())
+                if (animated) state.animateScrollBy(rest.toFloat(), tween(NORMAL, easing = FastOutSlowInEasing))
+                else state.scrollBy(rest.toFloat())
             }
             return@LaunchedEffect
         }
@@ -266,7 +303,7 @@ private fun Week(
         if (animated && abs(start - first.index) <= 31)
             state.animateScrollBy(
                 first.offset + (start - first.index) * first.size.toFloat(),
-                tween(320, easing = FastOutSlowInEasing),
+                tween(SLIDE, easing = FastOutSlowInEasing),
             )
         else state.scrollToItem((selected - 6).coerceAtLeast(0))
     }

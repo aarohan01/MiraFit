@@ -672,6 +672,11 @@ private fun ChartReadings(
     }
 }
 
+/** Where the guide line of a graph stands. It glides between readings while the finger moves. */
+@Composable
+internal fun guide(place: Float): State<Float> =
+    animateFloatAsState(place, if (moves()) tween(QUICK, easing = LinearOutSlowInEasing) else snap(), label = "chart marker")
+
 /**
  * The graph with its scale on the left and [dates] below it. [place] is where the guide stands, and [pick] gets where the
  * finger is, both as a part of the width.
@@ -690,12 +695,7 @@ private fun ChartGraph(
     dates: @Composable () -> Unit,
 ) {
     val latest by rememberUpdatedState(pick)
-    // The guide line glides between readings while the finger moves.
-    val marker = animateFloatAsState(
-        place,
-        if (LocalMotion.current.value == Motion.SUBTLE) tween(90, easing = LinearOutSlowInEasing) else snap(),
-        label = "chart marker",
-    )
+    val marker = guide(place)
     val painter = ChartPainter(view, slots, scale, goals, selected, MaterialTheme.colorScheme)
     Row(Modifier.fillMaxWidth()) {
         Column(

@@ -199,13 +199,16 @@ fun RecipeEditor(
             clearDraft(c, k)
             close()
         }
+    // The recipe itself comes with its page. What lies over it comes and goes like a page of its own.
+    val inner = if (quantity != null) "quantity" else ingredient.step ?: "search".takeIf { search.open }
+    val way = rememberWay(inner, if (inner == null) 0 else if (inner == "search") 1 else 2, null)
     val excluded = base?.let { if (replace) original.dependents(it.key) else setOf(it.key) }.orEmpty()
     val groups = sharedFoodSearch(d.foods, if (search.open) search.query else "", excluded)
     val scroll = remember(search.open) { ScrollState(0) }
     LaunchedEffect(search.query) { if (search.open) scroll.scrollTo(0) }
     when (ingredient.step) {
         NewIngredient.Step.SCAN -> {
-            Column(Modifier.fillMaxSize().enterMotion("scan")) {
+            Column(Modifier.fillMaxSize().enterMotion("scan", way)) {
                 ScanPage(
                     d, ingredient::close,
                     fill = { ingredient.fillIn(it) },
@@ -222,7 +225,7 @@ fun RecipeEditor(
         }
         NewIngredient.Step.FORM -> {
             val scanned = ingredient.scanned
-            Column(Modifier.fillMaxSize().enterMotion("ingredient")) {
+            Column(Modifier.fillMaxSize().enterMotion("ingredient", way)) {
                 FoodEditor(
                     scanned?.food, { guard.leave(ingredient::close) }, scanned?.label == true, original.foods, guard,
                     backLabel = "Cancel new ingredient", scanned = scanned,
@@ -242,13 +245,13 @@ fun RecipeEditor(
     }
     val sum = recipe.sum(d, base)
     quantity?.let {
-        QuantityPage(it, recipe, ::add) { quantity = null }
+        QuantityPage(it, recipe, way, ::add) { quantity = null }
         return
     }
     if (weigh) TotalWeight(recipe, sum.estimated) { weigh = false }
     if (nutrients && sum.total != null) AllNutrients(d, parts, sum.mass) { nutrients = false }
     Column(
-        Modifier.fillMaxSize().padding(bottom = 8.dp),
+        Modifier.fillMaxSize().padding(bottom = 8.dp).enterMotion(search.open, way),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (search.open)
@@ -347,10 +350,10 @@ private fun DiscardDraft(close: () -> Unit, discard: () -> Unit) =
 
 /** The page for the amount of one ingredient. */
 @Composable
-private fun QuantityPage(quantity: Quantity, recipe: RecipeFields, add: (Food, Portion) -> Unit, close: () -> Unit) {
+private fun QuantityPage(quantity: Quantity, recipe: RecipeFields, way: From?, add: (Food, Portion) -> Unit, close: () -> Unit) {
     val index = quantity.index
     Column(
-        Modifier.fillMaxSize().enterMotion("quantity"),
+        Modifier.fillMaxSize().enterMotion("quantity", way),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         PageHeader("Set quantity", close, "Cancel quantity")
@@ -446,41 +449,38 @@ private fun RecipeIngredients(
         Box(Modifier.weight(1f)) { Heading("Ingredients") }
         Hint(ingredientCount(parts))
     }
-    Panel {
-        if (parts.isEmpty()) Hint("No ingredients yet")
-        parts.forEachIndexed { i, p ->
-            val f = d.food(p.food)
-            if (i > 0) HorizontalDivider()
-            key(p.food) {
-                SwipeRow({ recipe.remove(p) }, "Remove") {
-                    Liner {
-                        Artwork(f)
-                        Column(
-                            Modifier.weight(1f).clickable {
-                                if (f.recipe) expanded[f.key] = expanded[f.key] != true
-                                else openQuantity(i, f, p)
-                            }
-                        ) {
-                            FoodName(f)
-                            Hint(kcalText(d.calc(p).kcal))
-                            if (f.recipe)
-                                Hint(
-                                    if (expanded[f.key] == true) "Hide ingredients"
-                                    else "View ingredients"
-                                )
-                        }
-                        Column(
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            RecipeMark(f)
-                            PortionChip(f.offered(p), f) { openQuantity(i, f, p) }
-                        }
-                    }
+    if (parts.isEmpty()) return Panel { Hint("No ingredients yet") }
+    val arrives = rememberArrivals()
+    RowCard(parts, { it.food }) { p ->
+        val f = d.food(p.food)
+        val open = f.recipe && expanded[f.key] == true
+        fun change() = openQuantity(parts.indexOf(p), f, p)
+        SwipeRow({ recipe.remove(p) }, "Remove", arrives = arrives()) {
+            Row(
+                Modifier.fillMaxWidth()
+                    .clickable { if (f.recipe) expanded[f.key] = !open else change() }
+                    .padding(LocalRowRoom.current),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Artwork(f)
+                Column(Modifier.weight(1f)) {
+                    FoodName(f)
+                    Hint(kcalText(d.calc(p).kcal))
+                    if (f.recipe) Hint(if (open) "Hide ingredients" else "View ingredients")
+                }
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    RecipeMark(f)
+                    PortionChip(f.offered(p), f, click = ::change)
                 }
             }
-            if (f.recipe && expanded[f.key] == true)
-                Breakdown(d, f, p.amount / f.units.getValue(p.unit) * p.edible / 100)
+        }
+        Fold(open, Modifier.padding(horizontal = 16.dp)) {
+            Breakdown(d, f, p.amount / f.units.getValue(p.unit) * p.edible / 100)
+            Spacer(Modifier.height(9.dp))
         }
     }
 }
@@ -490,9 +490,10 @@ private fun RecipeIngredients(
 private fun RecipeWeight(recipe: RecipeFields, start: RecipeDraft, estimated: Double?, change: () -> Unit) {
     val weight = recipe.weight
     val parts = recipe.parts
-    Panel {
+    // The whole card changes the weight.
+    Panel(Modifier.clip(CardShape).clickable(onClick = change)) {
         Liner {
-            Column(Modifier.weight(1f).clickable(onClick = change)) {
+            Column(Modifier.weight(1f)) {
                 Text("Total weight", fontWeight = FontWeight.Bold)
                 Hint(
                     when {
@@ -599,6 +600,7 @@ private fun IngredientPicker(
     newIngredient: () -> Unit,
     scan: () -> Unit,
 ) {
+    val arrives = rememberArrivals()
     if (query.isNotBlank()) {
         val nothing = groups.empty && !groups.loading
         if (nothing)
@@ -622,16 +624,10 @@ private fun IngredientPicker(
         return
     }
     if (parts.isNotEmpty())
-        Panel {
-            Heading("Ingredients")
-            parts.forEachIndexed { i, p ->
-                if (i > 0) HorizontalDivider()
-                val f = d.food(p.food)
-                key(p.food) {
-                    SwipeRow({ remove(p) }, "Remove") {
-                        FoodSearchRow(f, f.offered(p), { openQuantity(i, f, p) }, { remove(p) }, true)
-                    }
-                }
+        RowCard(parts, { it.food }, "Ingredients") { p ->
+            val f = d.food(p.food)
+            SwipeRow({ remove(p) }, "Remove", arrives = arrives()) {
+                FoodSearchRow(f, f.offered(p), { openQuantity(parts.indexOf(p), f, p) }, { remove(p) }, true)
             }
         }
     Chips(foodLists, kind, flat = true, action = selectKind)

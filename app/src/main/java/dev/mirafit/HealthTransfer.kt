@@ -58,7 +58,7 @@ internal fun HealthTransfer(d: Diary, save: (Diary) -> Unit) {
             }
         }
     }
-    if (asking)
+    Passing(true.takeIf { asking }) {
         AskSheet(SAVE_READINGS, { asking = false }) {
             PassphraseForm(Passphrase.NEW) { pass ->
                 Action("Choose where to save", pass != null) {
@@ -67,7 +67,8 @@ internal fun HealthTransfer(d: Diary, save: (Diary) -> Unit) {
                 }
             }
         }
-    file?.let { uri ->
+    }
+    Passing(file) { uri ->
         OpenWithPassphrase(LOAD_READINGS, uri, ::readHealthFile, { file = null }) { readings ->
             val new = readings.filterKeys { it !in d.health }
             if (new.isEmpty()) told = Told(LOAD_READINGS, "You already have every day in this file")
