@@ -26,8 +26,8 @@ def clock():
 
 def today():
     """What the Today widget says."""
-    n = next((n for n in nodes() if " eaten" in n["desc"]), None)
-    return n and n["desc"][:44]
+    n = next((n for n in nodes() if ". Calories " in n["desc"]), None)
+    return n and n["desc"][:60]
 
 
 def set_clock(day, time_):
@@ -54,13 +54,42 @@ def filling():
 
 
 def larger():
-    n = next(n for n in nodes() if " eaten" in n["desc"])
+    n = next(n for n in nodes() if ". Calories " in n["desc"])
     l, t, r, b = n["box"]; x, y = (l + r) // 2, (t + b) // 2
     say("before", n["box"])
     sh(f"input swipe {x} {y} {x} {y} 1200"); time.sleep(1.5); shot("held"); texts()
     sh(f"input swipe {x} {b} {x} {min(b + 700, 1900)} 900"); time.sleep(2); shot("pulled")
     back(); back(); time.sleep(1)
-    n = next((n for n in nodes() if " eaten" in n["desc"]), None); say("after", n and n["box"]); shot("larger")
+    n = next((n for n in nodes() if ". Calories " in n["desc"]), None); say("after", n and n["box"]); shot("larger")
+
+
+def light():
+    sh(HELP + "--ei corners 12 --ei mode 0 --ei day 6"); time.sleep(3); home(); shot("light")
+    sh(HELP + "--ei corners 3 --ei mode 1 --ei night 0"); time.sleep(3); home()
+
+
+def tapping():
+    """Presses every part of the widget that says it can be pressed."""
+    for word in [n["desc"] for n in nodes() if n["click"] and n["desc"] and n["box"][3] < 1800 and n["box"][1] > 200]:
+        home(1); n = find(word)
+        if not n:
+            say("GONE", word); continue
+        l, t, r, b = n["box"]; say("PRESS", word[:70], n["box"]); at((l + r) // 2, (t + b) // 2, 4)
+        shot("tap-" + word.split(".")[0].replace(" ", "-")[:20]); texts()
+        for _ in range(3): back(.6)
+    home()
+
+
+def others():
+    for name in ("Macros", "Activity"):
+        sh(HELP + f"--es pin {name}"); time.sleep(3)
+        for word in ("Add automatically", "Add to home screen", "Add to Home screen"):
+            n = find(word)
+            if n:
+                l, t, r, b = n["box"]; at((l + r) // 2, (t + b) // 2, 2.5); break
+        home()
+    home(); sh("input swipe 940 1500 140 1500 200"); time.sleep(1.5); shot("macros-and-steps"); texts()
+    sh("input swipe 940 1500 140 1500 200"); time.sleep(1.5); shot("macros-and-steps-2"); home(); home()
 
 
 def watch(day, seconds):
@@ -68,7 +97,7 @@ def watch(day, seconds):
     end = time.time() + seconds
     while time.time() < end:
         said = today()
-        if said and ". 0 of" in said:
+        if said and ". Calories 0 of" in said:
             say(clock(), "NEW DAY SHOWN", said); return True
         time.sleep(1)
     say(clock(), "STILL THE OLD DAY", today())
@@ -91,8 +120,8 @@ def jobs():
 
 
 def midnight_in_use():
-    set_clock("1227", "23:58:40"); fill_today(); jobs()
-    watch("1228", 150); shot("in-use")
+    set_clock("1229", "23:58:40"); fill_today(); jobs()
+    watch("1230", 150); shot("in-use")
 
 
 def midnight_asleep():
@@ -106,10 +135,10 @@ def midnight_asleep():
 
 
 def midnight_saving_power():
-    set_clock("1229", "23:58:00"); fill_today()
+    set_clock("1227", "23:58:00"); fill_today()
     sh("dumpsys battery unplug"); say(sh("cmd power set-mode 1"), sh("settings get global low_power"))
-    watch("1230", 240); jobs(); shot("saving-power")
-    sh("cmd power set-mode 0; dumpsys battery reset"); say("power saving off", clock()); watch("1230", 60)
+    watch("1228", 240); jobs(); shot("saving-power")
+    sh("cmd power set-mode 0; dumpsys battery reset"); say("power saving off", clock()); watch("1228", 60)
 
 
 def after_an_update():
@@ -132,7 +161,7 @@ def after_a_restart():
     say(clock(), today()); shot("restarted")
 
 
-for f in (filling, larger, midnight_in_use, midnight_asleep, midnight_saving_power, after_an_update, after_a_restart):
+for f in (filling, larger, light, tapping, midnight_saving_power, midnight_asleep, midnight_in_use, others):
     step(f)
 say(sh("logcat -d | grep -E 'MiraFit|TRY|RemoteViews|AppWidgetHostView|FATAL' | tail -40"))
 finish()
