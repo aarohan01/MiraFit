@@ -12,6 +12,12 @@ The newest version comes first. Use MiraFit Debug with made-up data for anything
 6. Look at the Diary in a light theme, in one from the wallpaper, and with large text.
 7. Save a backup with a chosen icon and restore it. The icon should come back.
 
+## Next version: new app icons
+
+1. Look at MiraFit and MiraFit Debug on the home screen, in the app list, and among the recent apps. Both should fill the shape of the other icons, with nothing cut off, and be easy to tell apart.
+2. Turn on themed icons in the wallpaper settings, in light and in dark mode. Both should take the color of the wallpaper, and MiraFit Debug should still say DEV.
+3. Close MiraFit and open it again. The icon should be easy to see while it starts.
+
 ## 0.7.2 Smoother movement
 
 1. Close MiraFit and open it in a dark and in a light theme. The start should have the color of the theme, without a white flash. The first start after the update can still be dark, because Android learns the theme from the app.

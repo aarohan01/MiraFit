@@ -4,6 +4,7 @@
 
 - Give every meal a color of its own again: gold, green, blue, brown, pink, and violet, in the Diary, in Settings, and on the **Meals** widget. None of them is the green, orange, or red of the goals.
 - Tap the icon of a meal in **Settings → Meals** to choose one of 24 icons and one of nine colors, or the color of the theme.
+- Give MiraFit and MiraFit Debug new icons: two leaves over a bowl. MiraFit is green and white on dark gray. MiraFit Debug is orange, with DEV on the bowl. Both fill the shape your phone gives to icons and follow Android's themed icons.
 
 ## 0.7.2
 
