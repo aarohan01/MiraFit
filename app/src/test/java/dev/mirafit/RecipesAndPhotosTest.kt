@@ -217,6 +217,8 @@ class FoodPicturesTest {
         ui.onNodeWithText("Save recipe").performClick()
         waitFor("Recipe saved")
         assertEquals("coffee", saved().foods.last().icon)
+        // The notice lies over the end of the page for a moment.
+        ui.waitUntil(20000) { !shown("Recipe saved") }
 
         // The same for an ingredient that is already saved.
         ui.onNodeWithText("Foods").performClick()
