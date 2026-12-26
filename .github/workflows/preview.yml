@@ -23,17 +23,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [before, after]
+        name: [commits, tests, lint]
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Put the clean-up on
-        if: matrix.name != 'before'
-        run: |
-          git config user.name try && git config user.email try@example.com
-          git am -q .github/try/series/*.patch && git log --oneline "$BASE..HEAD"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -102,13 +97,6 @@ jobs:
       - name: Pictures
         if: matrix.name == 'before' || matrix.name == 'after'
         run: $RUNNER_TEMP/build testDebugUnitTest --tests '*CleanupProbe*'
-      - name: Try the probe
-        if: matrix.name == 'probe'
-        run: |
-          $RUNNER_TEMP/build testDebugUnitTest --tests '*CleanupProbe*' || true
-          grep -h "<failure" app/build/test-results/testDebugUnitTest/*.xml | cut -c1-1500 || true
-          pip install -q pillow
-          python3 .github/try/show.py app/build/previews 9
       - name: Show why tests failed
         if: ${{ failure() && matrix.name != 'lint' && matrix.name != 'commits' }}
         run: grep -h "<failure" app/build/test-results/testDebugUnitTest/*.xml | cut -c1-1500
@@ -117,13 +105,3 @@ jobs:
         with:
           name: ${{ matrix.name }}
           path: app/build/previews/*
-  compare:
-    needs: check
-    if: ${{ !cancelled() && needs.check.result == 'success' }}
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: pictures
-      - run: pip install -q pillow && python3 .github/try/compare.py pictures/before pictures/after 12
