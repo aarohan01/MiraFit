@@ -81,6 +81,7 @@ private fun OpenTracker(
     val scope = rememberCoroutineScope()
     val d = diary.d
     val keeper = diary.keeper
+    SideEffect { Counts.hit("app") }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         place.sumOpen = false
         keeper.keepSecondCopy()

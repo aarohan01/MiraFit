@@ -582,6 +582,7 @@ fun FoodSearchRow(
     selected: Boolean = false,
     related: Boolean = false,
 ) {
+    SideEffect { Counts.hit("food row") }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact =
             maxWidth < 278.dp ||
