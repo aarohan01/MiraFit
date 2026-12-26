@@ -26,7 +26,7 @@ jobs:
           - name: tests
             task: testDebugUnitTest
           - name: probes
-            task: testDebugUnitTest --tests dev.mirafit.ReviewProbe --tests dev.mirafit.WidgetProbe
+            task: testDebugUnitTest --tests dev.mirafit.ReviewProbe --tests dev.mirafit.WidgetProbe --tests dev.mirafit.SafetyProbe
           - name: lint
             task: lintDebug
           - name: apk
@@ -105,7 +105,7 @@ jobs:
       # Not every place that keeps the uploaded pictures can be reached afterwards. The log always can.
       - name: Put the pictures in the log
         if: ${{ !cancelled() && matrix.name == 'probes' }}
-        run: for f in app/build/previews/{dark,light,large}-unit-0*.png app/build/previews/*-unit-2*.png app/build/previews/failed*.png; do [ -f "$f" ] || continue; echo "PICTURE $(basename "$f")"; base64 -w 4000 "$f"; done; echo "PICTURE end"
+        run: for f in app/build/previews/{safe-*,*-moving-way-*,dark-moving-*,dark-unit-0*,dark-0*,dark-version*}.png app/build/previews/failed*.png; do [ -f "$f" ] || continue; echo "PICTURE $(basename "$f")"; base64 -w 4000 "$f"; done; echo "PICTURE end"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (success() || matrix.name != 'apk') }}
         with:
