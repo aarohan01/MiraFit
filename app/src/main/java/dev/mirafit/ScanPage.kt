@@ -161,72 +161,77 @@ fun ScanPage(
                 label = { label(null, FoodTitle("")) },
                 type = { step = Step.Typing },
             )
-        else
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                when (val now = step) {
-                    Step.Scanning -> {}
-                    Step.Typing -> {
-                        val field = remember { FocusRequester() }
-                        val code = productCode(typed)
-                        Panel {
-                            Input("Number below the barcode", typed, true, Modifier.fillMaxWidth().focusRequester(field), enter = Enter.CLOSE) {
-                                typed = it
-                            }
-                            StartTyping(field)
-                            if (code == null && typed.count { it.isDigit() } >= 12) Problem("One of the digits isn’t right.")
-                            Action("Look up", code != null) { look(code!!) }
-                        }
-                    }
-                    is Step.Looking ->
-                        Row(
-                            Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CircularProgressIndicator(Modifier.size(20.dp))
-                            Text("Looking up " + now.code + "…")
-                        }
-                    is Step.Found -> {
-                        Panel { PortionEditor(now.food, now.portion, action, open = true) { use?.invoke(now.food, it) } }
-                        now.food.servingSize()?.let { Hint(it) }
-                        if (now.saved) Hint("You already have this one, so it wasn’t looked up.")
-                        else {
-                            SourceHint(now.food.barcode.orEmpty(), now.doubt)
-                            TextAction({ fill(Scanned(now.food.barcode, parseTitle(now.food.name), now.food, now.doubt)) }) {
-                                Text("Correct the numbers")
+        else {
+            val foot = remember { PageFoot() }
+            CompositionLocalProvider(LocalPageFoot provides foot) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    when (val now = step) {
+                        Step.Scanning -> {}
+                        Step.Typing -> {
+                            val field = remember { FocusRequester() }
+                            val code = productCode(typed)
+                            Panel {
+                                Input("Number below the barcode", typed, true, Modifier.fillMaxWidth().focusRequester(field), enter = Enter.CLOSE) {
+                                    typed = it
+                                }
+                                StartTyping(field)
+                                if (code == null && typed.count { it.isDigit() } >= 12) Problem("One of the digits isn’t right.")
+                                Action("Look up", code != null) { look(code!!) }
                             }
                         }
-                    }
-                    is Step.Unknown -> {
-                        Panel {
-                            Heading(now.title.main.ifBlank { "Not listed yet" })
-                            Text(
-                                when (now.doubt) {
-                                    null -> "$PRODUCT_SOURCE doesn’t know the barcode ${now.code}."
-                                    Doubt.NO_NUMBERS -> "$PRODUCT_SOURCE lists this product without its calories."
-                                    else -> "The numbers that $PRODUCT_SOURCE lists for this product can’t be right."
-                                } + " Add it once, and MiraFit knows the barcode from then on.",
-                                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            )
-                            Action("Scan nutrition label") { label(now.code, now.title) }
-                            SecondAction("Type the numbers") { fill(Scanned(now.code, now.title)) }
+                        is Step.Looking ->
+                            Row(
+                                Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                CircularProgressIndicator(Modifier.size(20.dp))
+                                Text("Looking up " + now.code + "…")
+                            }
+                        is Step.Found -> {
+                            Panel { PortionEditor(now.food, now.portion, action, open = true) { use?.invoke(now.food, it) } }
+                            now.food.servingSize()?.let { Hint(it) }
+                            if (now.saved) Hint("You already have this one, so it wasn’t looked up.")
+                            else {
+                                SourceHint(now.food.barcode.orEmpty(), now.doubt)
+                                TextAction({ fill(Scanned(now.food.barcode, parseTitle(now.food.name), now.food, now.doubt)) }) {
+                                    Text("Correct the numbers")
+                                }
+                            }
                         }
-                        TextAction({ step = Step.Typing }) { Text("Type another barcode") }
-                    }
-                    is Step.Failed -> {
-                        Panel {
-                            Heading(now.title)
-                            Text(now.text, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                            Action("Try again") { look(now.code) }
-                            SecondAction("Scan nutrition label") { label(now.code, FoodTitle("")) }
+                        is Step.Unknown -> {
+                            Panel {
+                                Heading(now.title.main.ifBlank { "Not listed yet" })
+                                Text(
+                                    when (now.doubt) {
+                                        null -> "$PRODUCT_SOURCE doesn’t know the barcode ${now.code}."
+                                        Doubt.NO_NUMBERS -> "$PRODUCT_SOURCE lists this product without its calories."
+                                        else -> "The numbers that $PRODUCT_SOURCE lists for this product can’t be right."
+                                    } + " Add it once, and MiraFit knows the barcode from then on.",
+                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                )
+                                Action("Scan nutrition label") { label(now.code, now.title) }
+                                SecondAction("Type the numbers") { fill(Scanned(now.code, now.title)) }
+                            }
+                            TextAction({ step = Step.Typing }) { Text("Type another barcode") }
                         }
-                        TextAction({ step = Step.Typing }) { Text("Type another barcode") }
+                        is Step.Failed -> {
+                            Panel {
+                                Heading(now.title)
+                                Text(now.text, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                                Action("Try again") { look(now.code) }
+                                SecondAction("Scan nutrition label") { label(now.code, FoodTitle("")) }
+                            }
+                            TextAction({ step = Step.Typing }) { Text("Type another barcode") }
+                        }
                     }
                 }
             }
+            foot.Show()
+        }
     }
 }
 

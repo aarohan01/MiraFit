@@ -42,7 +42,7 @@ class WidgetDrawingTest {
         shapes: WidgetShapes = WidgetShapes(Corners()),
     ) =
         drawWidget(
-            kind, facts, look, palette, widgetFonts(c), shapes, w.toFloat(), h.toFloat(), 2f, scale, 16f,
+            kind, facts, look, palette.colors(c), widgetFonts(c), shapes, w.toFloat(), h.toFloat(), 2f, scale, 16f,
             { checkNotNull(c.getDrawable(it)).mutate() },
         )
 
@@ -206,7 +206,7 @@ class WidgetDrawingTest {
     @Test
     fun theyFollowTheThemeTheCornersAndTheBackground() {
         fun Bitmap.color(x: Int, y: Int) = getPixel(x, y)
-        fun surface(p: Palette) = p.colors.surface.let { android.graphics.Color.rgb(Math.round(it.red * 255), Math.round(it.green * 255), Math.round(it.blue * 255)) }
+        fun surface(p: Palette) = p.colors(c).surface.let { android.graphics.Color.rgb(Math.round(it.red * 255), Math.round(it.green * 255), Math.round(it.blue * 255)) }
         for (p in palettes) assertEquals(p.name, surface(p), draw(WidgetKind.MACROS, 176, 184, palette = p).image.color(176, 6))
         val usual = draw(WidgetKind.MACROS, 176, 184).image
         assertEquals(0, usual.color(0, 0))

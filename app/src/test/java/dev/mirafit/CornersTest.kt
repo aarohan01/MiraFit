@@ -64,7 +64,7 @@ class CornersTest {
                 Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
             }
         assertEquals(96f, at.width, .5f)
-        val c = palettes[0].colors
+        val c = palettes[0].colors(ui.activity)
         assertEquals(c.background.toArgb(), image.getPixel(at.left.toInt() + 5, at.top.toInt() + 5))
         assertEquals(c.primary.toArgb(), image.getPixel(at.left.toInt() + 10, at.top.toInt() + 10))
     }

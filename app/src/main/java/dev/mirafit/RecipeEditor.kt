@@ -354,25 +354,29 @@ private fun QuantityPage(quantity: Quantity, recipe: RecipeFields, add: (Food, P
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         PageHeader("Set quantity", close, "Cancel quantity")
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Panel {
-                PortionEditor(quantity.food, quantity.portion, if (index < 0) "Add ingredient" else "Apply amount") { q ->
-                    if (index < 0) add(quantity.food, q) else recipe.change(index, q)
-                    close()
-                }
-                if (index >= 0)
-                    TextAction({
-                        recipe.remove(index)
+        val foot = remember { PageFoot() }
+        CompositionLocalProvider(LocalPageFoot provides foot) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Panel {
+                    PortionEditor(quantity.food, quantity.portion, if (index < 0) "Add ingredient" else "Apply amount") { q ->
+                        if (index < 0) add(quantity.food, q) else recipe.change(index, q)
                         close()
-                    }) {
-                        Text("Remove ingredient", color = MaterialTheme.colorScheme.error)
                     }
-                TextAction(close) { Text("Cancel") }
+                    if (index >= 0)
+                        TextAction({
+                            recipe.remove(index)
+                            close()
+                        }) {
+                            Text("Remove ingredient", color = MaterialTheme.colorScheme.error)
+                        }
+                    TextAction(close) { Text("Cancel") }
+                }
             }
         }
+        foot.Show()
     }
 }
 

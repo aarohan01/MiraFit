@@ -234,16 +234,15 @@ class SwipeToDeleteTest {
     }
 
     @Test
-    fun heartsSitBetweenTheCaloriesAndTheMenuAndLineUp() {
+    fun heartsSitBetweenTheTextAndTheMenuAndLineUp() {
         text("Kitchen").performClick()
         val menu = ui.onNodeWithContentDescription("Actions for Chicken gravy • example").performScrollTo()
         val dots = menu.getUnclippedBoundsInRoot()
         val heart = ui.onNodeWithContentDescription("Favorite Chicken gravy • example").getUnclippedBoundsInRoot()
-        val calories = ui.onAllNodesWithText("kcal", useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
-        val center = (heart.left + heart.right) / 2
-        val before = center - calories.right
-        val after = (dots.left + dots.right) / 2 - center
-        Assert.assertTrue("$before $after", abs((after - before).value) <= 5f)
+        // The calories stand in the line below the name, as in every other list.
+        val calories = ui.onAllNodesWithText(" kcal · ", substring = true, useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
+        Assert.assertTrue("$calories $heart", calories.right <= heart.left)
+        Assert.assertTrue("$heart $dots", (heart.left + heart.right) / 2 < dots.left)
         capture("Diary-kitchen-recipes")
 
         text("Favorites").performClick()

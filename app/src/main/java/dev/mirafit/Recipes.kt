@@ -197,28 +197,15 @@ fun Kitchen(
                                 Column(Modifier.weight(1f)) {
                                     FoodName(f)
                                     Text(
-                                        p.label() +
-                                            " · " +
-                                            (if (f.recipe) ""
-                                            else kcalText(n.kcal) + " · ") +
-                                            grams(n.protein) +
-                                            " protein",
+                                        p.label() + " · " + kcalText(n.kcal) + " · " + grams(n.protein) + " protein",
                                         fontSize = 13.sp,
                                         lineHeight = 17.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                if (f.recipe)
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            whole(n.kcal),
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Hint("kcal")
-                                    }
+                                // The list of recipes says it already.
+                                if (section != 0) RecipeMark(f)
                             }
-                            // The same gap on both sides of the heart.
-                            if (f.recipe) Spacer(Modifier.width(14.dp))
                             KitchenActions(d, f, change, edit, delete)
                         }
                     }
@@ -305,7 +292,7 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
                         .fillMaxWidth()
                         .height(4.dp)
                         .clip(BarShape)
-                        .background(MaterialTheme.colorScheme.outlineVariant)
+                        .background(MaterialTheme.colorScheme.track)
                 ) {
                     Box(
                         Modifier.fillMaxHeight()
@@ -361,7 +348,7 @@ fun Detail(
         }
         NutrientList(n.text(), calories = false)
     }
-    Action("Log portion", click = log)
+    PageAction("Log portion", click = log)
     if (f.recipe) {
         Liner {
             Column(Modifier.weight(1f)) {

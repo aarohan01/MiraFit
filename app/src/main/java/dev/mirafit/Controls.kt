@@ -92,6 +92,34 @@ fun TextAction(
     )
 }
 
+/** Where a page keeps its main button, below everything that scrolls. */
+@Stable
+internal class PageFoot {
+    var button by mutableStateOf<(@Composable () -> Unit)?>(null)
+
+    /** The button, if what is on the page has one. */
+    @Composable
+    fun Show(modifier: Modifier = Modifier) {
+        button?.let { Box(modifier.fillMaxWidth().padding(top = 6.dp, bottom = 9.dp)) { it() } }
+    }
+}
+
+internal val LocalPageFoot = staticCompositionLocalOf<PageFoot?> { null }
+
+/** The one main button of a page. It stays at the bottom of the screen, or stands right here on a page without a foot. */
+@Composable
+internal fun PageAction(text: String, enabled: Boolean = true, click: () -> Unit) {
+    val foot = LocalPageFoot.current ?: return Action(text, enabled, click)
+    val name by rememberUpdatedState(text)
+    val on by rememberUpdatedState(enabled)
+    val run by rememberUpdatedState(click)
+    DisposableEffect(foot) {
+        val button = @Composable { Action(name, on) { run() } }
+        foot.button = button
+        onDispose { if (foot.button === button) foot.button = null }
+    }
+}
+
 /** An answer at the bottom of a dialog. */
 @Composable
 fun DialogAction(click: () -> Unit, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
@@ -248,9 +276,6 @@ enum class FieldLook {
     /** A box with its name in the frame. */
     LABELED,
 
-    /** A small box for an amount. Its name stands beside it. */
-    COMPACT,
-
     /** Plain text on the page. The box around it shows while it is typed. */
     IN_PLACE,
 
@@ -343,8 +368,7 @@ fun Input(
         )
     if (look != FieldLook.LABELED) {
         val interaction = remember { MutableInteractionSource() }
-        if (look in listOf(FieldLook.COMPACT, FieldLook.IN_PLACE))
-            SmallInput(label, shown, change, field, textStyle, keyboard, keys, look, interaction)
+        if (look == FieldLook.IN_PLACE) InPlaceInput(label, shown, change, field, textStyle, keyboard, keys, interaction)
         else PlainInput(label, shown, change, field, textStyle, keyboard, keys, look, hint, unit, wrong, focused, interaction)
         return
     }
@@ -375,10 +399,10 @@ fun Input(
     )
 }
 
-/** A field without its name in the frame. Screen readers still hear the [label]. */
+/** Text that shows a frame while it is typed. Screen readers still hear the [label]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SmallInput(
+private fun InPlaceInput(
     label: String,
     value: TextFieldValue,
     change: (TextFieldValue) -> Unit,
@@ -386,18 +410,15 @@ private fun SmallInput(
     style: TextStyle,
     keyboard: KeyboardOptions,
     keys: KeyboardActions,
-    look: FieldLook,
     interaction: MutableInteractionSource,
 ) {
     val c = MaterialTheme.colorScheme
-    val colors =
-        if (look == FieldLook.IN_PLACE) OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent)
-        else OutlinedTextFieldDefaults.colors()
+    val colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent)
     val written = LocalTextStyle.current.merge(style)
     BasicTextField(
         value,
         change,
-        modifier.defaultMinSize(minHeight = if (look == FieldLook.COMPACT) 44.dp else 48.dp)
+        modifier.defaultMinSize(minHeight = 48.dp)
             .semantics(mergeDescendants = true) { text = AnnotatedString(label) },
         textStyle = written.copy(color = written.color.takeOrElse { c.onSurface }),
         keyboardOptions = keyboard,
@@ -413,10 +434,7 @@ private fun SmallInput(
                 singleLine = true,
                 visualTransformation = VisualTransformation.None,
                 interactionSource = interaction,
-                // An amount's name stands beside it already.
-                placeholder =
-                    if (look == FieldLook.COMPACT) null
-                    else ({ Text(label, Modifier.clearAndSetSemantics {}, style = written, color = c.primary) }),
+                placeholder = { Text(label, Modifier.clearAndSetSemantics {}, style = written, color = c.primary) },
                 colors = colors,
                 contentPadding = PaddingValues(horizontal = FieldPadding, vertical = 6.dp),
                 container = {
@@ -431,6 +449,28 @@ private fun SmallInput(
             )
         },
     )
+}
+
+/** Shows 8000 as 8,000, like every other number. What is typed and saved stays without the comma. */
+internal object Thousands : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val whole = text.text.takeWhile { it.isDigit() }.length
+        // A comma stands before every three digits, except at the beginning.
+        val commas = (1 until whole).filter { (whole - it) % 3 == 0 }
+        if (commas.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
+        val shown = buildString {
+            text.text.forEachIndexed { i, digit ->
+                if (i in commas) append(',')
+                append(digit)
+            }
+        }
+        val places = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = offset + commas.count { it < offset }
+
+            override fun transformedToOriginal(offset: Int) = offset - shown.take(offset).count { it == ',' }
+        }
+        return TransformedText(AnnotatedString(shown), places)
+    }
 }
 
 /** A field without a frame: text on a line, or a number in a filled cell. Screen readers still hear the [label]. */
@@ -469,6 +509,7 @@ private fun PlainInput(
         keyboardOptions = keyboard,
         keyboardActions = keys,
         singleLine = true,
+        visualTransformation = if (line) VisualTransformation.None else Thousands,
         interactionSource = interaction,
         cursorBrush = SolidColor(c.primary),
         decorationBox = { inner ->
@@ -479,7 +520,7 @@ private fun PlainInput(
                     Modifier.fillMaxWidth().drawBehind {
                         val width = (if (marked) 2.dp else 1.dp).toPx()
                         val y = size.height - width / 2
-                        drawLine(if (marked) edge else c.outline.copy(alpha = .5f), Offset(0f, y), Offset(size.width, y), width)
+                        drawLine(if (marked) edge else c.outline, Offset(0f, y), Offset(size.width, y), width)
                     },
                     contentAlignment = Alignment.CenterStart,
                 ) {

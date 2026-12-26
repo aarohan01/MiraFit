@@ -49,6 +49,7 @@ internal fun SavedInput(
     m: Modifier = Modifier.fillMaxWidth(),
     look: FieldLook = FieldLook.LABELED,
     textStyle: TextStyle = LocalTextStyle.current,
+    unit: String = "",
     enter: Enter = Enter.NEXT,
     typing: (String) -> Unit = {},
     save: (String) -> Unit,
@@ -82,6 +83,7 @@ internal fun SavedInput(
         textStyle = textStyle,
         enter = enter,
         look = look,
+        unit = unit,
     ) {
         text = it
         fresh = true

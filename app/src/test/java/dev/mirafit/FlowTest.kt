@@ -1145,7 +1145,7 @@ class FlowTest {
 
         // Changing an added amount changes that ingredient and does not add another.
         ui.onNodeWithContentDescription("Change Egg. • Boiled.").performScrollTo().performClick()
-        text("Apply amount").performScrollTo().performClick()
+        text("Apply amount").assertIsDisplayed().performClick()
         ui.onNodeWithText("2 ingredients · ", substring = true).assertIsDisplayed()
         text("Done").performClick()
         text("2 ingredients").assertExists()

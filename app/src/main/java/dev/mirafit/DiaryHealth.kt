@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -30,8 +31,8 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-internal val BurnActiveColor = Color(0xFFFF881D)
-internal val BurnPassiveColor = Color(0xFF0092D9)
+internal val ColorScheme.burnActive get() = if (surface.luminance() < .5) Color(0xFFFF881D) else Color(0xFFDB6300)
+internal val ColorScheme.burnPassive get() = if (surface.luminance() < .5) Color(0xFF36A9E6) else Color(0xFF0079B8)
 
 internal enum class DiaryHealthLayout(val label: String) {
     OFF("Off"),
@@ -264,7 +265,7 @@ private fun String.withGoal(goal: String): AnnotatedString = buildAnnotatedStrin
 
 @Composable
 private fun BurnBar(share: BurnShare?, modifier: Modifier) {
-    val track = MaterialTheme.colorScheme.outlineVariant
+    val track = MaterialTheme.colorScheme.track
     val active = share?.active ?: 0f
     val blue = share?.passive ?: 0f
     Row(
@@ -279,10 +280,10 @@ private fun BurnBar(share: BurnShare?, modifier: Modifier) {
             },
     ) {
         if (active > 0f) {
-            Spacer(Modifier.weight(active).fillMaxHeight().background(BurnActiveColor))
+            Spacer(Modifier.weight(active).fillMaxHeight().background(MaterialTheme.colorScheme.burnActive))
         }
         if (blue > 0f) {
-            Spacer(Modifier.weight(blue).fillMaxHeight().background(BurnPassiveColor))
+            Spacer(Modifier.weight(blue).fillMaxHeight().background(MaterialTheme.colorScheme.burnPassive))
         }
         val gray = (1f - active - blue).coerceAtLeast(0f)
         if (gray > 0f) Spacer(Modifier.weight(gray))

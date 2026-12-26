@@ -18,7 +18,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -128,7 +127,7 @@ internal fun LoadGoals(d: Diary, date: LocalDate, now: ZonedDateTime, health: He
     }
 }
 
-/** A small field for an amount, at the right end of its line. */
+/** A filled box for an amount, at the right end of its line. [unitWidth] is the room for the [unit] in it. */
 @Composable
 internal fun AmountField(
     label: String,
@@ -149,20 +148,19 @@ internal fun AmountField(
         saved,
         tidy,
         num = true,
-        m = Modifier.width(width * scale.coerceAtMost(1.25f)),
-        look = FieldLook.COMPACT,
+        m = Modifier.width(width * scale.coerceAtMost(1.25f) + unitWidth * scale),
+        look = FieldLook.CELL,
         textStyle =
             TextStyle(
                 fontSize = if (large) 26.sp else 16.sp,
                 lineHeight = if (large) 32.sp else 21.sp,
                 fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.End,
             ),
+        unit = unit,
         enter = if (last) Enter.CLOSE else Enter.NEXT,
         typing = typing,
         save = save,
     )
-    Box(Modifier.width(unitWidth * scale), contentAlignment = Alignment.CenterEnd) { Hint(unit) }
 }
 
 /** The page behind Goals in Settings. */
@@ -180,8 +178,8 @@ internal fun GoalsPage(
     val weights = health.weights(today)
     val weight = remember(d, weights, today) { d.weightNow(today, weights) }
     val follow = d.macrosFollow == true
-    val primary = MaterialTheme.colorScheme.primary
-    val shades = listOf(primary, primary.copy(alpha = .62f), primary.copy(alpha = .36f))
+    val colors = MaterialTheme.colorScheme
+    val shades = remember(colors) { colors.threeShades() }
     val macros = goals.macroCalories()
     val others = setOf(HealthMetric.STEPS, HealthMetric.SLEEP)
     LaunchedEffect(today, health.visit) { health.load(today, today, others) }
@@ -280,7 +278,7 @@ internal fun GoalsPage(
     }
     Panel {
         Subheading("What the colors mean")
-        Hint("Calories, carbs and fat")
+        Hint("Calories, carbs and fat. Finished days are green up to the goal.")
         Samples(
             Triple("Below 85%", .55f, Intake.OPEN),
             Triple("From 85%", .9f, Intake.APPROACHING),
@@ -393,7 +391,7 @@ private fun WeightGoalLine(d: Diary, today: LocalDate, now: Double?, open: () ->
                 val done = (if (goal.losing) goal.kg - (now ?: goal.kg) else (now ?: goal.kg) - goal.kg).coerceAtLeast(0.0)
                 Box(
                     Modifier.fillMaxWidth().height(6.dp).clip(BarShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .105f))
+                        .background(MaterialTheme.colorScheme.track)
                 ) {
                     Box(
                         Modifier.fillMaxHeight().fillMaxWidth((done / all).coerceIn(0.0, 1.0).toFloat()).clip(BarShape)
@@ -648,7 +646,7 @@ private fun Samples(vararg samples: Triple<String, Float, Intake>?) {
                     Modifier.fillMaxWidth()
                         .height(6.dp)
                         .clip(BarShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .105f))
+                        .background(MaterialTheme.colorScheme.track)
                         .clearAndSetSemantics {}
                 ) {
                     Box(

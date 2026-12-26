@@ -101,8 +101,8 @@ class AppearanceTest {
         val saved = ui.activity.getSharedPreferences("appearance", 0)
         Assert.assertEquals(0, saved.getInt("theme", -1))
         ui.onNodeWithText("Follow phone").performScrollTo().performClick().assertIsSelected()
-        ui.onNodeWithText(palettes[11].name).assertIsSelected()
-        ui.onNodeWithText(palettes[5].name).performScrollTo().assertIsSelected()
+        ui.onNodeWithText(palettes[lightThemes.last()].name).assertIsSelected()
+        ui.onNodeWithText(palettes[darkThemes.last()].name).performScrollTo().assertIsSelected()
         // Picking one of them keeps following the phone.
         ui.onNodeWithText(palettes[3].name).performScrollTo().performClick().assertIsSelected()
         ui.onNodeWithText(palettes[8].name).performScrollTo().performClick().assertIsSelected()
