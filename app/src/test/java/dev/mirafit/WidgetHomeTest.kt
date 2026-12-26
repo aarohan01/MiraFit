@@ -1,5 +1,6 @@
 package dev.mirafit
 
+import android.app.AlarmManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -154,6 +155,17 @@ class WidgetHomeTest {
         val now = ZonedDateTime.now()
         assertNotNull(Widgets.added(app, id, now))
         assertNull(Widgets.added(app, id, now.plusMinutes(2)))
+    }
+
+    @Test
+    fun anAlarmStandsInWhileThePhoneSavesBattery() {
+        place(1, TodayWidget::class.java)
+        val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)!!).scheduledAlarms
+            .single { shadowOf(it.operation).savedIntent.action == DUE }
+        assertTrue(alarm.allowWhileIdle)
+        assertEquals(WidgetTaps::class.java.name, shadowOf(alarm.operation).savedIntent.component!!.className)
+        val next = nextChange(ZonedDateTime.now()).toInstant().toEpochMilli()
+        assertTrue("${alarm.triggerAtTime - next}", alarm.triggerAtTime - next in 0..60_000L)
     }
 
     @Test

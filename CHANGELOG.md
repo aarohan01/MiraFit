@@ -14,6 +14,7 @@
 - Keep the widgets in step with what changed in MiraFit since they were made. A hidden meal with food today stands on **Meals** again, as in the Diary. A tap on **Last 7 days** opens the calories of the week in **Reports → Nutrition**. **Weight** draws a changed plan from the day of the change. The calories left are rounded as in the Diary.
 - Say on **Today** from when the readings are as soon as they are an hour old, also with a calorie goal that stays the same all day.
 - Show the macros on **Today** with large text or on a narrow widget wherever there is room for them, and steps beside sleep on a low **Steps and sleep**.
+- Start the widgets at zero after midnight also while the phone saves battery. They kept showing yesterday until battery saver was off or MiraFit was opened.
 - Take **Undo** off **Usual foods** when the food was deleted in MiraFit in the meantime.
 - Draw the widgets again right after a damaged diary was recovered.
 
