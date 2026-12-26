@@ -224,10 +224,10 @@ class FoodPicturesTest {
         ui.onNodeWithContentDescription("Change icon").performClick()
         waitFor("Choose an icon")
         ui.onNodeWithContentDescription("Leaf").performClick()
-        ui.waitUntil(20000) { saved().food("atta").icon == "leaf" }
+        ui.waitForSave { saved().food("atta").icon == "leaf" }
         ui.onNodeWithContentDescription("Change icon").performClick()
         ui.onNodeWithText("Use the automatic icon").performClick()
-        ui.waitUntil(20000) { saved().food("atta").icon == null }
+        ui.waitForSave { saved().food("atta").icon == null }
     }
 
     /** The box of a field, without the half of its label that stands above it. */

@@ -234,7 +234,7 @@ class PlacesTest {
         waitFor("Save entry")
         ui.onNodeWithText("Recipe").assertExists()
         tap("Save entry")
-        ui.waitUntil(20000) { saved().log.single().portion.food == "gravy" }
+        ui.waitForSave { saved().log.single().portion.food == "gravy" }
         assertEquals(key, saved().log.single().key)
         assertEquals(0, saved().log.single().category)
         waitFor("Meals")

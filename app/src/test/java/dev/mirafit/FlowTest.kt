@@ -1190,7 +1190,7 @@ class FlowTest {
         waitFor("My Greek Yogurt.")
         val c = ui.activity.applicationContext
         // UI idling does not await Room IO; explicitly await the committed ingredient.
-        ui.waitUntil(20000) {
+        ui.waitForSave {
             kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                 LocalDb.open(c)
                     .snapshots()
