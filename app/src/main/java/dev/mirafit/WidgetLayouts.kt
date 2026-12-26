@@ -322,7 +322,7 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
                 Tile(
                     ink,
                     Tall(Beside(listOf(Glyphic(ink, R.drawable.ic_search, 20f, quiet), unit(words)), px(10), setOf(1))),
-                    c.surfaceVariant, px(110), px(48), px(14), leastCorner = corner,
+                    ink.box, px(110), px(48), px(14), leastCorner = corner,
                 ),
                 meal, WidgetTap.Open(Shortcut.SEARCH, facts.meal), px(48),
             )

@@ -45,6 +45,10 @@ internal class WidgetInk(
 ) {
     private val dark = colors.surface.luminance() < .5
 
+    /** The empty part of a bar, and the box of the search. A wallpaper that shows through can have their own color. */
+    val track = if (surface < 1f) colors.onSurface.copy(alpha = .16f) else colors.track
+    val box = if (surface < 1f) colors.onSurface.copy(alpha = .1f) else colors.surfaceVariant
+
     fun px(dp: Float) = dp * density
 
     fun intake(level: Intake, bar: Boolean = true): Color = intakeShade(level, dark, bar)
@@ -158,7 +162,7 @@ internal class Bar(
     override fun draw(sheet: WidgetSheet, x: Float, y: Float, w: Float, h: Float) {
         val round = ink.corner(BarShape, w, height)
         val canvas = sheet.canvas
-        canvas.drawRoundRect(x, y, x + w, y + height, round, round, fill(ink.colors.track))
+        canvas.drawRoundRect(x, y, x + w, y + height, round, round, fill(ink.track))
         if (share <= 0) return
         canvas.save()
         canvas.clipPath(Path().apply { addRoundRect(RectF(x, y, x + w, y + height), round, round, Path.Direction.CW) })

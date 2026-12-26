@@ -23,7 +23,7 @@ jobs:
           - name: light
             task: --tests *ThemeProbe.light --tests *WidgetProbe.themes
           - name: all
-            task: --tests *ReviewProbe.light --tests *ReviewProbe.unitsLight --tests *ReviewProbe.settingsLight --tests *ReviewProbe.goalsLight --tests *ReviewProbe.fastingLight --tests *ReviewProbe.wayLight --tests *FoodProbe.light --tests *PrivacyProbe.light --tests *SafetyProbe.light --tests *WidgetProbe.light
+            task: --tests *ReviewProbe.light --tests *ReviewProbe.unitsLight --tests *ReviewProbe.settingsLight --tests *ReviewProbe.goalsLight --tests *ReviewProbe.fastingLight --tests *ReviewProbe.wayLight --tests *FoodProbe.light --tests *PrivacyProbe.light --tests *SafetyProbe.light --tests *WidgetProbe.light --tests *WidgetProbe.dark
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
