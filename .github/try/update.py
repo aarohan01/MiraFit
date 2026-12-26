@@ -140,19 +140,29 @@ def restore(age):
     tap("Replace diary", scroll=False, wait=4); quiet(); must("Diary", scroll=False); shot("restored-" + age); texts()
 
 
-step(fill_old)
-step(saving)
-step(update)
-step(scan)
-step(scan_label)
-step(dishes)
-step(goals)
-step(privacy)
-step(saving)
-step(restore, "old")
-step(restore, "new")
-step(damage, "damaged", "head -c 20000 /dev/urandom > databases/mirafit.db; rm -f databases/mirafit.db-wal databases/mirafit.db-shm")
-step(recover)
-step(damage, "gone", "rm -f databases/mirafit.db*")
-step(recover)
+def backup_takes():
+    """How long a new backup takes, and whether it opens again."""
+    say(adb("install", "-r", NEW).strip()); start(); quiet()
+    must("Add to Breakfast"); must("Add Protein oats"); must("Log portion", scroll=False); time.sleep(1)
+    must("Settings", scroll=False); must("Backup"); must("Save a backup file")
+    type_("sample-key-1"); enter(); type_("sample-key-1")
+    must("Choose where to save", scroll=False); time.sleep(3)
+    save = find("SAVE") or find("Save"); l, t, r, b = save["box"]
+    began = time.time(); at((l + r) // 2, (t + b) // 2, 0)
+    done = wait("Saved and checked", 90); say("SAVED" if done else "NOT SAVED", "after", round(time.time() - began, 1), "s"); shot("saved-new"); texts()
+    say(sh("ls -la /sdcard/Download").replace("\n", " / "))
+    fresh(); must("Settings", scroll=False); must("Backup"); must("Restore from a backup"); time.sleep(3)
+    n = next(n for n in nodes() if n["text"].endswith(".mfit")); l, t, r, b = n["box"]; at((l + r) // 2, (t + b) // 2, 3)
+    type_("sample-key-1"); enter(); began = time.time(); tap("Open the file", scroll=False, wait=0)
+    done = wait("Replace diary?", 60); say("OPENED" if done else "NOT OPENED", "after", round(time.time() - began, 1), "s"); shot("opened-new"); texts()
+    tap("Replace diary", scroll=False, wait=5); fresh(); shot("restored-new"); texts()
+
+
+def dishes_later():
+    fresh(); must("Add to Dinner"); must("Search foods and recipes", scroll=False); type_("rajma", 3)
+    began = time.time(); wait("Indian dishes", 90); say("DISHES after", round(time.time() - began, 1), "s"); shot("rajma"); texts()
+
+
+step(backup_takes)
+step(dishes_later)
 finish()
