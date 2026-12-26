@@ -43,10 +43,18 @@ jobs:
               echo "$(cut -c1-128 new.sha512)  new.jar" | sha512sum -c && mv new.jar "$jar" && exit 0
           done
           exit 1
+      # The same mirror for everything else that Gradle takes from Maven Central, which stays the second choice.
+      - name: Ask the mirror first
+        run: |
+          cat > "$RUNNER_TEMP/mirror.gradle" <<'END'
+          gradle.beforeSettings { it.dependencyResolutionManagement.repositories {
+            maven { url = "https://maven-central.storage-download.googleapis.com/maven2" }
+          } }
+          END
       # Gradle gives up on a refused download after 3 seconds unless it is told to wait longer.
       - name: Test, lint and build debug
         run: >-
-          ./gradlew --no-daemon
+          ./gradlew --no-daemon -I "$RUNNER_TEMP/mirror.gradle"
           -Dorg.gradle.internal.repository.max.tentatives=8
           -Dorg.gradle.internal.repository.initial.backoff=2000
           testDebugUnitTest lintDebug assembleDebug
