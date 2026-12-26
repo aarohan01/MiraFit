@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [probe]
+        name: [before, after]
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -101,7 +101,7 @@ jobs:
           cp "$RUNNER_TEMP"/probes/*.kt app/src/test/java/dev/mirafit/ && mkdir -p app/src/test/resources && cp "$RUNNER_TEMP/package.jpg" app/src/test/resources/
       - name: Pictures
         if: matrix.name == 'before' || matrix.name == 'after'
-        run: $RUNNER_TEMP/build testDebugUnitTest --tests '*Probe'
+        run: $RUNNER_TEMP/build testDebugUnitTest --tests '*CleanupProbe*'
       - name: Try the probe
         if: matrix.name == 'probe'
         run: |

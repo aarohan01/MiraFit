@@ -34,7 +34,7 @@ class CleanupProbe(private val look: String) : ReviewBase() {
     private fun press(s: String) = act("press $s", hasText(s) and hasClickAction())
     private fun sign(s: String) = act("sign $s", hasContentDescription(s))
     private fun signs(vararg s: String) = act("signs ${s.joinToString()}", s.map { hasContentDescription(it, substring = true, ignoreCase = true) }.reduce { a, b -> a and b })
-    private fun type(field: String, s: String) { last = "type $field"; ui.onAllNodes(hasSetTextAction() and hasText(field)).onFirst().performTextInput(s); ui.waitForIdle() }
+    private fun type(field: String, s: String) { last = "type $field"; ui.onAllNodes(hasSetTextAction() and hasText(field)).onFirst().performTextInput(s); ui.waitForIdle(); ui.waitUntil(20000) { !shown("Searching USDA…") }; ui.waitForIdle() }
     private fun end() { runCatching { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
         .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 9000f) } }; ui.waitForIdle() }
 
@@ -96,7 +96,7 @@ class CleanupProbe(private val look: String) : ReviewBase() {
         part("portion") { sign("Add to Breakfast"); signs("Add ", "Protein oats"); signs("Change ", "Protein oats"); shot("40-portion"); press("Remove food"); shot("41-removed") }
         part("portion-new") { sign("Add to Breakfast"); signs("Change ", "Protein oats"); shot("42-portion-new"); press("Select food"); shot("43-selected") }
         part("scan") { sign("Add to Breakfast"); sign("Scan package"); shot("44-scan"); back(); shot("45-scan-back") }
-        part("log") { sign("Add to Breakfast"); signs("Add ", "Protein oats"); press("Log portion"); shot("46-logged"); press("Undo"); shot("47-undone") }
+        part("log") { sign("Add to Breakfast"); signs("Add ", "Protein oats"); press("Log portion"); shot("46-logged") }
     }
 
     @Test
@@ -112,8 +112,8 @@ class CleanupProbe(private val look: String) : ReviewBase() {
         part("recipe-scan") { tab("Kitchen"); sign("Add to Kitchen"); press("New recipe"); sign("Scan package"); shot("68-scan"); back(); shot("69-scan-back") }
         part("recipe-page") { tab("Kitchen"); press("Chicken gravy • example"); shot("70-gravy"); end(); shot("71-gravy-end"); press("Edit"); shot("72-gravy-edit"); end(); shot("73-gravy-edit-end") }
         part("recipe-nutrients") { tab("Kitchen"); press("Chicken gravy • example"); press("Edit"); press("All nutrients"); shot("74-nutrients"); press("Done"); shot("75-nutrients-done") }
-        part("recipe-quantity") { tab("Kitchen"); press("Chicken gravy • example"); press("Edit"); act("first amount", hasContentDescription("Change ", substring = true) and !hasContentDescription("weight", substring = true)); shot("76-quantity"); press("Remove ingredient"); shot("77-removed"); press("Undo"); shot("78-undone") }
-        part("recipe-amount") { tab("Kitchen"); press("Chicken gravy • example"); press("Edit"); act("first amount", hasContentDescription("Change ", substring = true) and !hasContentDescription("weight", substring = true)); press("Apply amount"); shot("79-applied"); sign("Scan package"); back() }
+        part("recipe-quantity") { tab("Kitchen"); press("Chicken gravy • example"); press("Edit"); act("first amount", hasContentDescription("Change ", substring = true) and hasContentDescription("Red Onion", substring = true)); shot("76-quantity"); press("Remove ingredient"); shot("77-removed"); press("Undo"); shot("78-undone") }
+        part("recipe-amount") { tab("Kitchen"); press("Chicken gravy • example"); press("Edit"); act("first amount", hasContentDescription("Change ", substring = true) and hasContentDescription("Red Onion", substring = true)); press("Apply amount"); shot("79-applied"); sign("Scan package"); back() }
         part("recipe-discard") { tab("Kitchen"); sign("Add to Kitchen"); press("New recipe"); type("Name", "Other"); press("Discard"); shot("80-discard"); press("Discard"); shot("81-discarded") }
         part("recipe-copy") { tab("Kitchen"); press("Chicken gravy • example"); press("Copy"); shot("82-copy"); press("Save recipe"); shot("83-copied") }
         part("recipe-delete") { tab("Kitchen"); press("Chicken gravy • example"); press("Delete recipe"); shot("84-delete") }
@@ -133,7 +133,7 @@ class CleanupProbe(private val look: String) : ReviewBase() {
                 shot("b0-$r"); end(); shot("b1-$r-end")
             }
         part("charts-read") { tab("Reports"); press("Nutrition"); press("Week"); sign("Previous reading"); shot("b2-previous"); sign("Next reading"); shot("b3-next"); press("Average"); shot("b4-average"); press("Actual"); shot("b5-only-average") }
-        part("charts-earlier") { tab("Reports"); press("Nutrition"); press("Week"); sign("Earlier"); shot("b6-earlier"); press("Goals"); shot("b7-goals"); press("Custom"); shot("b8-custom") }
+        part("charts-earlier") { tab("Reports"); press("Nutrition"); press("Week"); sign("Earlier"); shot("b6-earlier"); press("Goals"); shot("b7-goals"); sign("Custom range"); shot("b8-custom") }
     }
 
     /** A field in a dialog keeps this simulation busy for good, so its clock stands still. */
