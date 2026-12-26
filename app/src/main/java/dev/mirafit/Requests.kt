@@ -26,14 +26,20 @@ fun request(json: String): Request {
     }
 }
 
+/** Whether this is still the entry that a request was made for. The nutrition only counts when the request has it. */
+private fun Entry.isStill(expected: Entry): Boolean =
+    key == expected.key &&
+        date == expected.date &&
+        category == expected.category &&
+        portion == expected.portion &&
+        n == expected.n.or(n)
+
 fun Diary.applyRequest(r: Request): Diary {
     if (r.id in applied) return this
-    if (r.expected != null)
-        require(
-            r.op in setOf("correct", "remove") && log.find { it.key == r.target } == r.expected
-        ) {
-            "Entry changed since export"
-        }
+    // A correction replaces what is there, so it has to say what that was.
+    if (r.op in setOf("correct", "remove"))
+        require(r.expected != null && log.find { it.key == r.target }?.isStill(r.expected) == true) { "Entry changed since export" }
+    else require(r.expected == null) { "Only an entry that is there can be expected" }
     if (r.op in listOf("log", "correct", "recipe")) {
         require(r.parts.none { food(it.food).deleted }) { "A food in it was deleted" }
     }
@@ -73,6 +79,7 @@ fun Diary.applyRequest(r: Request): Diary {
                         mapOf(r.unit to r.count),
                         note = r.source,
                     )
+                        .withPortions()
                 copy(foods = foods + f)
             }
             "remove" -> {

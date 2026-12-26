@@ -138,7 +138,7 @@ internal fun KitchenTab(diary: OpenDiary, place: AppPlace, keyboardVisible: Bool
     if (!remember { kitchen.elsewhere() }) KeepPlace(kitchen.scroll)
     Kitchen(
         diary.d,
-        diary::commit,
+        diary.keeper::change,
         { f -> place.open(if (f.recipe) RECIPE_PAGE else FOOD_PAGE, f) },
         { scan -> if (scan) place.open(SCAN_PAGE) else place.newIngredient() },
         place::editFood,
@@ -251,7 +251,7 @@ internal fun OpenedPage(
                 { guards.page.leave { add(null, AddStart.FOODS, f) } },
                 { copy -> guards.page.leave { place.editFood(f, copy) } },
                 if (saved == null || saved.catalogOnly || saved.deleted) null else ({ place.deleting = f }),
-                if (saved == null) null else ({ icon -> diary.save(d.withIcon(f.key, icon)) }),
+                if (saved == null) null else ({ icon -> change { it.withIcon(f.key, icon) } }),
             )
         }
         HEALTH -> {

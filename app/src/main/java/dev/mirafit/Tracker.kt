@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -31,7 +32,7 @@ internal fun Tracker(
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     val elsewhere by DiaryStore.elsewhere.collectAsState()
-    val place = remember { AppPlace(clock().toLocalDate()) }
+    val place = rememberSaveable(saver = AppPlace.saver { clock().toLocalDate() }) { AppPlace(clock().toLocalDate()) }
     val keeper = remember { DiaryKeeper(c, scope, place, elsewhere) }
     LaunchedEffect(keeper.attempt, elsewhere) { keeper.read(elsewhere) { clock().toLocalDate() } }
     LaunchedEffect(keeper.open != null) { keeper.open?.let { keeper.tidyFiles(it.d) } }
@@ -103,7 +104,7 @@ private fun OpenTracker(
     LaunchedEffect(today, place.over, place.page) { place.newDay(today) }
     val snackbars = remember { SnackbarHostState() }
     OfferUndo(diary, place, snackbars)
-    LaunchedEffect(keeper.busy, keeper.changes) { keeper.saveChanges(diary) }
+    LaunchedEffect(keeper.busy, keeper.changes) { keeper.saveChanges() }
     val news = health.planNews(d, now)
     AdjustPlan(d, news, today, keeper::change)
     val setup = rememberHealthSetup(d, keeper.busy) { next, after -> diary.save(next, undo = true, after = after) }

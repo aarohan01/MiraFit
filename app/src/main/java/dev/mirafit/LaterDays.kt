@@ -2,6 +2,8 @@ package dev.mirafit
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -51,7 +53,20 @@ internal fun LaterDays(d: Diary, today: LocalDate, move: (Entry) -> Unit, remove
                                 FoodName(f)
                                 Hint(d.categories[e.category] + " · " + e.portion.label() + " · " + kcalText(e.n.kcal))
                             }
-                            TextAction({ move(e) }, edge = Edge.END) { Text("Move") }
+                            TextAction({ move(e) }, edge = null) { Text("Move") }
+                            Box {
+                                var menu by remember { mutableStateOf(false) }
+                                IconButton({ menu = true }, Modifier.overhang(Edge.END, 4.dp)) {
+                                    Icon(Icons.Default.MoreVert, "Actions for " + f.name, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                DropdownMenu(menu, { menu = false }) {
+                                    DropdownMenuItem({ Text("Move to") }, { menu = false; move(e) })
+                                    DropdownMenuItem(
+                                        { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                                        { menu = false; remove(e) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -343,7 +343,7 @@ private fun Week(
                         .width(22.dp)
                         .height(3.dp)
                         .clip(BarShape)
-                        .background(if (progress == Color(0xFFEB6000)) Color.White else c.outlineVariant)
+                        .background(if (progress == BarOrange) Color.White else c.outlineVariant)
                 ) {
                     if (v > 0)
                         Box(

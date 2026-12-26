@@ -378,14 +378,27 @@ class GoalPlanTest {
         assertNull(fixed.planFor(today.minusDays(1)).goal)
         assertEquals(d.weightGoal, fixed.weightGoal)
         assertNull(fixed.activeWeightGoal(today))
-        val back = fixed.withGoalByWeight(today).validate()
+        val back = fixed.withGoalByWeight(today, 78.0).validate()
         assertEquals(550.0, back.planFor(today).deficit, 0.0)
         assertEquals(d.weightGoal, back.activeWeightGoal(today))
         assertEquals(d.planParts(today), back.planParts(today))
-        // Another number, and the plan again ten days later. The target, the date and the deficit are the same.
+        // Another number, and the plan again ten days later. The target and the deficit are the same, and the date moves.
         val other = fixed.withPlan(today) { copy(goal = 2000.0) }
-        val later = other.withGoalByWeight(today.plusDays(10)).validate()
-        assertEquals(d.weightGoal, later.activeWeightGoal(today.plusDays(10)))
+        val again = today.plusDays(10)
+        val later = other.withGoalByWeight(again, 78.0).validate()
+        assertEquals(d.weightGoal!!.copy(until = again.plusDays(56).toString()), later.activeWeightGoal(again))
+        // The way goes on from the weight of that day, and stood still until then.
+        val parts = later.planParts(again)
+        assertEquals(2, parts.size)
+        assertEquals(again to 78.0, parts[1].first())
+        assertEquals(again.plusDays(56) to 74.0, parts[1].last())
+        assertEquals(1, parts[0].filter { it.first >= today }.map { it.second }.distinct().size)
+        // Without a weight the date moves on by the ten days.
+        val blind = other.withGoalByWeight(again, null).validate()
+        assertEquals(LocalDate.parse(d.weightGoal!!.until).plusDays(10).toString(), blind.weightGoal!!.until)
+        assertEquals(1, blind.planParts(again).size)
+        // A target that was reached in between stays reached.
+        assertEquals(d.weightGoal, other.withGoalByWeight(again, 73.5).weightGoal)
         assertEquals(550.0, later.planFor(today.plusDays(10)).deficit, 0.0)
         assertEquals(2000.0, later.planFor(today.plusDays(9)).goal!!, 0.0)
         assertEquals(2000.0, later.withFixedGoal(today.plusDays(11)).planFor(today.plusDays(11)).goal!!, 0.0)
@@ -394,9 +407,9 @@ class GoalPlanTest {
         val brief = seed().withDirection(today, 85.0, Direction.LOSE).withFixedGoal(today).validate()
         assertFalse(brief.goalMoves)
         assertTrue(brief.hadGoalByWeight(today))
-        assertEquals(500.0, brief.withGoalByWeight(today).planFor(today).deficit, 0.0)
+        assertEquals(500.0, brief.withGoalByWeight(today, 85.0).planFor(today).deficit, 0.0)
         // Tapping the one that is on already changes nothing.
-        assertEquals(d, d.withGoalByWeight(today))
+        assertEquals(d, d.withGoalByWeight(today, 78.0))
         assertEquals(fixed, fixed.withFixedGoal(today))
     }
 
@@ -411,6 +424,12 @@ class GoalPlanTest {
     fun aHardPlanIsNamed() {
         assertNull(paceWarning(500.0, 1500.0))
         assertNull(paceWarning(-300.0, 2500.0))
+        assertNull(paceWarning(-990.0, 2500.0))
+        assertEquals("That is gaining faster than 0.9 kg a week. Pick less extra a day.", paceWarning(-1500.0, 3500.0))
+        assertEquals(
+            "That is gaining faster than 0.9 kg a week. Pick a later date or less extra a day.",
+            paceWarning(-1500.0, 3500.0, 90.0),
+        )
         assertTrue(paceWarning(500.0, 1100.0)!!.startsWith("That leaves less than 1,200 kcal"))
         assertTrue(paceWarning(1100.0, 1500.0)!!.startsWith("That is faster"))
         assertEquals("That is faster than 0.9 kg a week. Pick a smaller deficit.", paceWarning(1100.0, null))

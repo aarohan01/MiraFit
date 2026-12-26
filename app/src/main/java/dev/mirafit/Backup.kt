@@ -27,11 +27,20 @@ internal enum class FileKind(private val rounds: Int, private val headerChecked:
 
     private fun cipher(pass: String, salt: ByteArray, iv: ByteArray, mode: Int): Cipher {
         require(pass.length >= 10) { "Use at least 10 characters" }
-        val spec = PBEKeySpec(pass.toCharArray(), salt, rounds, 256)
-        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-        spec.clearPassword()
+        // What the key comes from doesn't stay in memory longer than it is needed.
+        val chars = pass.toCharArray()
+        val spec = PBEKeySpec(chars, salt, rounds, 256)
+        chars.fill(' ')
+        val bytes =
+            try {
+                SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            } finally {
+                spec.clearPassword()
+            }
+        val key = SecretKeySpec(bytes, "AES")
+        bytes.fill(0)
         return Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+            init(mode, key, GCMParameterSpec(128, iv))
             if (headerChecked) updateAAD(name.toByteArray())
         }
     }

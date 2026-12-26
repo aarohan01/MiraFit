@@ -109,7 +109,7 @@ private fun partName(key: String, part: JsonElement): String {
 }
 
 /** Gson leaves null where a file has nothing, also in fields that can't be null anywhere else. */
-private fun <T> T?.or(other: T): T = this ?: other
+internal fun <T> T?.or(other: T): T = this ?: other
 
 private fun isDay(day: String?): Boolean = runCatching { LocalDate.parse(day) }.isSuccess
 
@@ -130,12 +130,12 @@ private fun Diary.mended(kept: MutableList<String>, lost: MutableList<String>): 
         val name = runCatching { f.name.or("") }.getOrDefault("").ifBlank { "A food without a name" }
         if (runCatching { f == good[f.key] }.getOrDefault(false)) continue
         // A recipe that no longer adds up stays as a food with the numbers it had.
-        val next = listOf({ f }, { f.copy(parts = emptyList()) }, { f.copy(parts = emptyList(), servings = null) })
+        val next = listOf({ f.whole() }, { f.whole().copy(parts = emptyList()) }, { f.whole().copy(parts = emptyList(), servings = null) })
             .firstNotNullOfOrNull { version -> runCatching(version).getOrNull()?.takeIf(::whole) }
         if (next == null) lost += name
         else {
             good[next.key] = next
-            if (next != f) kept += name
+            if (runCatching { next != f.whole() }.getOrDefault(true)) kept += name
         }
     }
     val alone = mutableListOf<Food>()

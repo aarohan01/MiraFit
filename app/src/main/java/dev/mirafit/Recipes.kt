@@ -82,7 +82,7 @@ private fun FoodActions(recipe: Food, edit: (Food, Boolean) -> Unit, delete: () 
 private fun KitchenActions(
     d: Diary,
     f: Food,
-    save: (Diary) -> Unit,
+    change: ((Diary) -> Diary) -> Unit,
     edit: (Food, Boolean) -> Unit,
     delete: (Food) -> Unit,
     modifier: Modifier = Modifier,
@@ -90,7 +90,7 @@ private fun KitchenActions(
     val favorite = f.key in d.favorites
     val c = MaterialTheme.colorScheme
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ save(d.copy(favorites = d.favorites.toggle(f.key))) }, Modifier.size(40.dp)) {
+        IconButton({ change { it.copy(favorites = it.favorites.toggle(f.key)) } }, Modifier.size(40.dp)) {
             Icon(
                 if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                 "Favorite " + f.name,
@@ -106,7 +106,7 @@ private fun KitchenActions(
 @Composable
 fun Kitchen(
     d: Diary,
-    save: (Diary) -> Unit,
+    change: ((Diary) -> Diary) -> Unit,
     view: (Food) -> Unit,
     create: (Boolean) -> Unit,
     edit: (Food, Boolean) -> Unit,
@@ -133,7 +133,7 @@ fun Kitchen(
                 action = place::open,
             )
         if (section == 3) {
-            Lookup(d, place, save, view)
+            Lookup(d, place, change, view)
             return@Column
         }
         InlineSearch(search, { place.search = it }, label = "Search your kitchen")
@@ -151,11 +151,11 @@ fun Kitchen(
                     if (saved) {
                         SwipeRow(remove = { delete(f) }, asks = true) {
                             CatalogSearchRow(f, { view(f) }) {
-                                KitchenActions(d, f, save, edit, delete, Modifier.overhang(Edge.END, 16.dp))
+                                KitchenActions(d, f, change, edit, delete, Modifier.overhang(Edge.END, 16.dp))
                             }
                         }
                     } else {
-                        CatalogSearchRow(f, { view(f) }) { SaveCatalogFood(d, f, save) }
+                        CatalogSearchRow(f, { view(f) }) { SaveCatalogFood(d, f, change) }
                     }
                 }
                 TextAction({ create(true) }) { Text("Scan a missing ingredient") }
@@ -219,7 +219,7 @@ fun Kitchen(
                             }
                             // The same gap on both sides of the heart.
                             if (f.recipe) Spacer(Modifier.width(14.dp))
-                            KitchenActions(d, f, save, edit, delete)
+                            KitchenActions(d, f, change, edit, delete)
                         }
                     }
                 }

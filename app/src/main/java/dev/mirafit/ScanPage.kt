@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,6 +85,22 @@ private sealed interface Step {
     data class Failed(val code: String, val title: String, val text: String) : Step
 }
 
+/** A step that waits for the person. While something is looked up, the camera opens again instead. */
+private class KeptStep(val typing: Boolean = false, val found: Step.Found? = null, val unknown: Step.Unknown? = null)
+
+private val stepSaver =
+    keptAs<MutableState<Step>, KeptStep>(
+        KeptStep::class.java,
+        {
+            when (val step = it.value) {
+                Step.Typing -> KeptStep(typing = true)
+                is Step.Found -> KeptStep(found = step)
+                is Step.Unknown -> KeptStep(unknown = step)
+                else -> null
+            }
+        },
+    ) { kept -> (if (kept.typing) Step.Typing else kept.found ?: kept.unknown)?.let { mutableStateOf(it) } }
+
 /**
  * Points the camera at a package and sees by itself whether that is a barcode or a nutrition label. A product in
  * Kitchen is used as it is saved there. Others are looked up at Open Food Facts, which receives nothing but the number.
@@ -103,8 +120,8 @@ fun ScanPage(
 ) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    var step by remember { mutableStateOf<Step>(Step.Scanning) }
-    var typed by remember { mutableStateOf("") }
+    var step by rememberSaveable(saver = stepSaver) { mutableStateOf<Step>(Step.Scanning) }
+    var typed by rememberSaveable { mutableStateOf("") }
 
     fun look(code: String) {
         step = Step.Looking(code)
