@@ -3,6 +3,8 @@ package dev.mirafit
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -329,7 +331,14 @@ class DamagedDiaryTest {
 
     private fun shown(s: String) = ui.onAllNodesWithText(s, substring = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun waitFor(s: String) = ui.waitUntil(20000) { shown(s) }
+    private fun waitFor(s: String) =
+        try {
+            ui.waitUntil(20000) { shown(s) }
+        } catch (e: ComposeTimeoutException) {
+            val there = ui.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes()
+                .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+            throw AssertionError("No “$s” among $there", e)
+        }
 
     private fun saved() = decode(runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().get()!!.json })
 
@@ -399,6 +408,21 @@ class DamagedDiaryTest {
         val back = runBlocking { DiaryStore.recover(c, openDiary(diaryCopies(c).single().json()).diary) }
         assertEquals(back, runBlocking { DiaryStore.open(c) })
         assertEquals(d.log, back.log)
+    }
+
+    @Test
+    fun aDiaryThatIsGoneComesBackFromTheSecondCopy() {
+        keepSecondCopy(c, encode(d))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("Your saved diary is no longer on this phone")
+            ui.onNodeWithText("Second copy").performScrollTo().performClick()
+            waitFor("Restore this diary?")
+            // Nothing is left that could stay.
+            assertFalse(shown("can’t be opened"))
+            ui.onNodeWithText("Restore diary").performClick()
+            waitFor("Breakfast")
+            assertEquals(d.log, saved().log)
+        }
     }
 
     @Test

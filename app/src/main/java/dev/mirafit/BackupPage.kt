@@ -103,7 +103,7 @@ internal fun RestoreQuestion(
                         "This diary was saved by a newer MiraFit, and parts of it are unknown to this version. " +
                             "They would be lost. Update MiraFit first to keep them."
                     )
-                Text("The other diary has ${next.diary.contents()}. $before")
+                Text("The other diary has ${next.diary.contents()}. $before".trim())
                 if (next.repairs.any) {
                     Text("Parts of it were damaged.")
                     RepairText(next.repairs)

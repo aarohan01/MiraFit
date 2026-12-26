@@ -319,7 +319,8 @@ internal class FileSaver(
         val file = waiting ?: return
         waiting = null
         if (uri == null) return
-        scope.launch {
+        // Tests can resume elsewhere, and the page is told on the main thread.
+        scope.launch(Dispatchers.Main.immediate) {
             tell(Told(file.title, "Saving…"))
             try {
                 val good =

@@ -130,7 +130,8 @@ internal fun DiaryRecovery(trouble: Throwable, retry: () -> Unit, recovered: (Di
         }
     }
     found?.let { next ->
-        RestoreQuestion(next, "Restore this diary?", "Restore diary", "The one that can’t be opened stays on this phone.", { found = null }) {
+        val before = if (trouble is DiaryGone) "" else "The one that can’t be opened stays on this phone."
+        RestoreQuestion(next, "Restore this diary?", "Restore diary", before, { found = null }) {
             busy = true
             problem = ""
             scope.launch {
