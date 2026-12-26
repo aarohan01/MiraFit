@@ -1,8 +1,10 @@
 package dev.mirafit
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import org.junit.*
 import org.junit.Assert.*
@@ -63,6 +65,7 @@ class MovementTest {
         val start = left("Meal 0")!!
         val lunch = top("Lunch")
         ui.onNodeWithContentDescription("Actions for Meal 0").performClick()
+        ui.waitForIdle()
         ui.mainClock.autoAdvance = false
         ui.onNodeWithText("Delete").performClick()
         val way = frames(9) { left("Meal 0") ?: Float.NEGATIVE_INFINITY }
@@ -125,10 +128,13 @@ class MovementTest {
         assertFalse("A swipe on the dates goes to the period before", shown(now))
         ui.mainClock.autoAdvance = false
         ui.onNode(hasAnyAncestor(hasTestTag("Report dates bar")) and hasText("–", substring = true)).performClick()
-        val pages = frames(30) { ui.onAllNodes(hasAnyAncestor(hasTestTag("Report pages")) and hasText("Calories")).fetchSemanticsNodes().map { it.positionInRoot.x.toInt() } }
+        val pages = frames(30) {
+            ui.onAllNodes(hasAnyAncestor(hasTestTag("Report pages")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text))
+                .fetchSemanticsNodes().map { it.positionInRoot.x.toInt() }.toSet()
+        }
         ui.mainClock.autoAdvance = true
         ui.waitForIdle()
-        assertTrue("A tap on the dates slides back to today: $pages", pages.flatten().distinct().size > 5)
+        assertTrue("A tap on the dates slides back to today: $pages", pages.distinct().size > 5)
         assertTrue(shown(now))
     }
 
@@ -141,7 +147,7 @@ class MovementTest {
         val view = ui.onNodeWithTag("tracker viewport")
         val end = ui.onNodeWithTag("Diary day navigation").getUnclippedBoundsInRoot().bottom
         assertTrue("There is space below the day", end < view.getUnclippedBoundsInRoot().bottom)
-        view.performTouchInput { swipe(Offset(width * .1f, bottom - 20f), Offset(width * .9f, bottom - 20f)) }
+        view.performTouchInput { swipe(Offset(width * .1f, bottom - 80.dp.toPx()), Offset(width * .9f, bottom - 80.dp.toPx())) }
         waitFor("Yesterday")
         waitFor("Meal 1")
         assertFalse(shown("Meal 0"))

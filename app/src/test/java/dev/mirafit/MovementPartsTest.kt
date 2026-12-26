@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.platform.testTag
@@ -35,7 +36,9 @@ class MovementPartsTest {
 
     private fun height(tag: String) = ui.onNodeWithTag(tag).getUnclippedBoundsInRoot().let { (it.bottom - it.top).value }
 
+    /** While the clock is stopped, the screen has to be told that something changed. */
     private fun pass(millis: Long) {
+        ui.runOnUiThread { Snapshot.sendApplyNotifications() }
         ui.mainClock.advanceTimeBy(millis)
         ui.waitForIdle()
     }
@@ -72,10 +75,10 @@ class MovementPartsTest {
         ui.setContent { way = rememberWay(page.first, page.second, From.WHOLE) }
         ui.runOnIdle { assertEquals(From.WHOLE, way) }
         for ((next, from) in listOf(("eggs" to 1) to From.DEEPER, ("unit" to 2) to From.DEEPER, ("eggs" to 1) to From.BACK, ("foods" to 0) to From.BACK)) {
-            page = next
             // It is read when the page changes, which is the first time that the page is drawn.
             ui.mainClock.autoAdvance = false
-            ui.mainClock.advanceTimeByFrame()
+            page = next
+            pass(16)
             ui.runOnUiThread { assertEquals("$next", from, way) }
             ui.mainClock.autoAdvance = true
             ui.waitForIdle()
@@ -284,9 +287,11 @@ private fun nothingMoves(
     show {
         moves = moves()
         bar = smoothProgress("Calories", if (open) .8f else .2f)
-        Column(Modifier.testTag("page")) {
-            Text("Title", Modifier.height(20.dp))
-            Fold(open) { Box(Modifier.size(100.dp)) }
+        Box {
+            Column(Modifier.testTag("page")) {
+                Text("Title", Modifier.height(20.dp))
+                Fold(open) { Box(Modifier.size(100.dp)) }
+            }
         }
         Passing(true.takeIf { open }) { BottomCard({ open = false }) { Text("Card") } }
     }
@@ -294,7 +299,7 @@ private fun nothingMoves(
     assertFalse(moves)
     ui.mainClock.autoAdvance = false
     fun height() = ui.onAllNodesWithTag("page").onFirst().getUnclippedBoundsInRoot().let { (it.bottom - it.top).value }
-    ui.runOnUiThread { open = true }
+    ui.runOnUiThread { open = true; Snapshot.sendApplyNotifications() }
     repeat(3) { ui.mainClock.advanceTimeByFrame(); ui.waitForIdle() }
     assertEquals(120f, height(), 1f)
     assertEquals(.8f, bar, .001f)
@@ -302,7 +307,7 @@ private fun nothingMoves(
     ui.mainClock.advanceTimeBy(500)
     ui.waitForIdle()
     assertEquals("The card doesn't travel", card, ui.onNodeWithText("Card").fetchSemanticsNode().positionOnScreen.y, 1f)
-    ui.runOnUiThread { open = false }
+    ui.runOnUiThread { open = false; Snapshot.sendApplyNotifications() }
     repeat(3) { ui.mainClock.advanceTimeByFrame(); ui.waitForIdle() }
     assertEquals(20f, height(), 1f)
     assertEquals(.2f, bar, .001f)
