@@ -189,19 +189,8 @@ internal fun GoalsPage(
     /** What stands below the name of a goal for [metric]. */
     fun note(metric: HealthMetric, goal: Double?, every: String): String =
         if (goal == null) "No goal yet" else readings.forDay(d, today, metric)?.let { metric.goalText(it.value, goal) } ?: every
-    if (plan.goal != null)
-        ListCard {
-            add {
-                ValueRow("Calories", "The same every day") {
-                    AmountField("Calories", plan.goal.f(), "kcal", ::targetText, 128.dp, 40.dp, large = true) { typed ->
-                        change { it.withPlan(today) { copy(goal = typed.toDouble()) } }
-                    }
-                }
-            }
-            add { SettingRow("Follow what you burn", "Rest plus activity, minus your deficit") { open(PLAN) } }
-        }
-    else {
-        PlanCard(d, today, weight?.kg) { open(PLAN) }
+    CalorieGoal(d, today, weight?.kg, { open(PLAN) }, change)
+    if (plan.goal == null) {
         val burns = health.timeline(today.minusDays(USUAL_DAYS), today, burnMetrics)
         if (goals.waiting && HealthMetric.TOTAL !in burns.pending) NothingBurned(d) { open(HEALTH) }
     }
@@ -311,59 +300,105 @@ internal fun HealthPages.weights(today: LocalDate): HealthTimeline {
     return timeline(from, today, setOf(HealthMetric.WEIGHT))
 }
 
-/** The plan behind the calorie goal in short. A tap opens it. */
+/** The calorie goal is either typed or goes by the weight. Only what belongs to the choice stands below it. */
+@Composable
+private fun CalorieGoal(
+    d: Diary,
+    today: LocalDate,
+    now: Double?,
+    open: () -> Unit,
+    change: ((Diary) -> Diary) -> Unit,
+) {
+    val typed = d.planFor(today).goal
+    // The first time, By weight has to know the direction. Until then the typed goal holds.
+    var asking by remember(typed == null) { mutableStateOf(false) }
+    val fixed = typed != null && !asking
+    ListCard {
+        add {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Subheading("Calorie goal")
+                Chips(listOf("Fixed", "By weight"), if (fixed) 0 else 1) { i ->
+                    asking = i == 1 && !d.hadGoalByWeight(today)
+                    if (!asking) change { if (i == 0) it.withFixedGoal(today) else it.withGoalByWeight(today) }
+                }
+                Hint(if (fixed) "The same number every day." else "It follows what you burn each day, to bring you to the weight you want.")
+            }
+        }
+        when {
+            typed == null -> add { WeightGoalLine(d, today, now, open) }
+            asking ->
+                add {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Do you want to lose, keep, or gain weight?")
+                        Chips(Direction.entries.map { it.label }, -1) { i ->
+                            change { it.withDirection(today, now, Direction.entries[i]) }
+                        }
+                        Hint("Until you choose, your goal stays at " + kcalText(typed) + ".")
+                    }
+                }
+            else ->
+                add {
+                    ValueRow("Calories") {
+                        AmountField("Calories", typed.f(), "kcal", ::targetText, 128.dp, 40.dp, large = true) { text ->
+                            change { it.withPlan(today) { copy(goal = text.toDouble()) } }
+                        }
+                    }
+                }
+        }
+    }
+}
+
+/** The weight goal in short. A tap opens it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlanCard(d: Diary, today: LocalDate, now: Double?, open: () -> Unit) {
+private fun WeightGoalLine(d: Diary, today: LocalDate, now: Double?, open: () -> Unit) {
     val plan = d.planFor(today)
     val goal = d.weightGoal
     val losing = plan.deficit > 0
     val daily = whole(abs(plan.deficit)) + " kcal " + if (losing) "deficit a day" else "extra a day"
-    Surface(
-        Modifier.fillMaxWidth().clip(CardShape).clickable(role = Role.Button, onClickLabel = "Change the plan", onClick = open)
-            .semantics { testTag = "Plan" },
-        shape = CardShape,
-        color = MaterialTheme.colorScheme.surface,
+    Column(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Change the plan", onClick = open)
+            .semantics { testTag = "Plan" }
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Hint(PLAN)
-                    Heading(
-                        when {
-                            plan.direction == Direction.KEEP -> "Keep your weight"
-                            goal == null -> daily.replaceFirstChar(Char::uppercase)
-                            now != null && goal.reached(now) -> "You reached " + kgText(goal.target)
-                            else -> kgText(goal.target) + " by " + LocalDate.parse(goal.until).ahead(today)
-                        }
-                    )
-                }
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    null,
-                    Modifier.overhang(Edge.END, 6.dp).size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Hint(PLAN)
+                Heading(
+                    when {
+                        plan.direction == Direction.KEEP -> "Keep your weight"
+                        goal == null -> daily.replaceFirstChar(Char::uppercase)
+                        now != null && goal.reached(now) -> "You reached " + kgText(goal.target)
+                        else -> kgText(goal.target) + " by " + LocalDate.parse(goal.until).ahead(today)
+                    }
                 )
             }
-            when {
-                plan.direction == Direction.KEEP -> Hint("Your calorie goal is what you burn.")
-                goal == null -> Hint("About " + perWeek(plan.deficit) + " a week. Add a target weight and a date.")
-                else -> {
-                    val all = abs(goal.kg - goal.target)
-                    val done = (if (goal.losing) goal.kg - (now ?: goal.kg) else (now ?: goal.kg) - goal.kg).coerceAtLeast(0.0)
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                null,
+                Modifier.overhang(Edge.END, 6.dp).size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        when {
+            plan.direction == Direction.KEEP -> Hint("Your calorie goal is what you burn.")
+            goal == null -> Hint("About " + perWeek(plan.deficit) + " a week. Add a target weight and a date.")
+            else -> {
+                val all = abs(goal.kg - goal.target)
+                val done = (if (goal.losing) goal.kg - (now ?: goal.kg) else (now ?: goal.kg) - goal.kg).coerceAtLeast(0.0)
+                Box(
+                    Modifier.fillMaxWidth().height(6.dp).clip(BarShape)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .105f))
+                ) {
                     Box(
-                        Modifier.fillMaxWidth().height(6.dp).clip(BarShape)
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .105f))
-                    ) {
-                        Box(
-                            Modifier.fillMaxHeight().fillMaxWidth((done / all).coerceIn(0.0, 1.0).toFloat()).clip(BarShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                        )
-                    }
-                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Hint((kotlin.math.round(done * 10) / 10).shown() + " of " + kgText(all) + if (goal.losing) " lost" else " gained")
-                        Hint(daily)
-                    }
+                        Modifier.fillMaxHeight().fillMaxWidth((done / all).coerceIn(0.0, 1.0).toFloat()).clip(BarShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
+                }
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Hint((kotlin.math.round(done * 10) / 10).shown() + " of " + kgText(all) + if (goal.losing) " lost" else " gained")
+                    Hint(daily)
                 }
             }
         }
@@ -428,11 +463,11 @@ internal fun PlanPage(
 ) {
     val today = now.toLocalDate()
     val plan = d.planFor(today)
-    val direction = plan.direction
+    // A fixed calorie goal has no use for this page.
+    val direction = plan.direction ?: return
     val weights = health.weights(today)
     val weight = remember(d, weights, today) { d.weightNow(today, weights) }
     val kg = weight?.kg
-    // The usual day is of interest before the goal follows it, too.
     LaunchedEffect(today, health.visit) { health.load(today.minusDays(USUAL_DAYS), today, burnMetrics) }
     val burns = health.timeline(today.minusDays(USUAL_DAYS), today, burnMetrics)
     val usual = remember(d, burns, today) { GoalDays(d, burns, now).usual(today) }
@@ -440,111 +475,109 @@ internal fun PlanPage(
     var tooMuch by remember(direction) { mutableStateOf(false) }
     var calendar by remember { mutableStateOf(false) }
     Panel {
-        Chips(Direction.entries.map { it.label }, direction?.ordinal ?: -1) { i ->
+        Chips(Direction.entries.map { it.label }, direction.ordinal) { i ->
             change { it.withDirection(today, kg, Direction.entries[i]) }
         }
         Hint(
             when (direction) {
-                null -> "Choose one, and your calorie goal follows what you burn: rest for the whole day, plus the activity so far, minus a deficit."
                 Direction.LOSE -> "Your calorie goal is what you burn, minus the deficit."
                 Direction.KEEP -> "Your calorie goal is what you burn."
                 Direction.GAIN -> "Your calorie goal is what you burn, plus the extra."
             }
         )
     }
-    if (direction != null && usual == null && HealthMetric.TOTAL !in burns.pending)
+    if (usual == null && HealthMetric.TOTAL !in burns.pending)
         NothingBurned(d) { open(HEALTH) }
-    if (direction != null)
-        ListCard {
-            add {
-                if (kg == null)
-                    ValueRow("Weight now", "Type it once, or connect a scale") {
-                        AmountField("Weight now", "", "kg", ::weightText, 84.dp, 34.dp) { typed ->
-                            change { it.recordWeight(today, typed.toDouble()) }
-                        }
-                    }
-                else
-                    ValueRow(
-                        "Weight now",
-                        if (weight.last > today.minusDays(7)) "Average of the last 7 days" else "From " + weight.last.shown(),
-                    ) {
-                        Text(kgText(kg), fontWeight = FontWeight.Bold)
-                    }
-            }
-            if (direction != Direction.KEEP) {
-                val losing = direction == Direction.LOSE
-                val goal = d.weightGoal
-                if (kg != null) {
-                    add {
-                        fun fits(typed: String) = weightText(typed)?.takeIf { (it.toDouble() < kg) == losing && it.toDouble() != kg }
-                        ValueRow(
-                            "Target weight",
-                            if (wrongSide) (if (losing) "Below " else "Above ") + kgText(kg) else if (goal == null) "If you like" else null,
-                        ) {
-                            AmountField(
-                                "Target weight",
-                                goal?.target?.f().orEmpty(),
-                                "kg",
-                                { if (it.isBlank()) "" else fits(it) },
-                                84.dp,
-                                34.dp,
-                                last = true,
-                                typing = { wrongSide = weightText(it) != null && fits(it) == null },
-                            ) { typed ->
-                                change {
-                                    if (typed.isEmpty()) it.copy(weightGoal = null) else it.withTarget(today, kg, typed.toDouble())
-                                }
-                            }
-                        }
-                    }
-                    add {
-                        val until = goal?.let { LocalDate.parse(it.until) }
-                        when {
-                            goal == null || until == null -> ValueRow("Reach it by", "Type a target weight first") {}
-                            goal.reached(kg) -> ValueRow("You reached it", "Choose Keep, or type a new target weight") {}
-                            else ->
-                                ValueRow(
-                                    "Reach it by",
-                                    when {
-                                        until <= today -> "This day has passed. Pick a new one"
-                                        abs(plan.deficit) >= MOST_DEFICIT -> "The soonest, at " + kcalText(MOST_DEFICIT) + " a day"
-                                        else -> null
-                                    },
-                                ) {
-                                    TextAction({ calendar = true }, edge = Edge.END) { Text(until.shown(), fontWeight = FontWeight.Bold) }
-                                }
-                        }
-                        if (calendar && until != null)
-                            DayCalendar(maxOf(until, today.plusDays(1)), close = { calendar = false }, first = today.plusDays(1)) { day ->
-                                change { it.withUntil(today, kg, day) }
-                            }
+    ListCard {
+        add {
+            if (kg == null)
+                ValueRow("Weight now", "Type it once, or connect a scale") {
+                    AmountField("Weight now", "", "kg", ::weightText, 84.dp, 34.dp) { typed ->
+                        change { it.recordWeight(today, typed.toDouble()) }
                     }
                 }
+            else
+                ValueRow(
+                    "Weight now",
+                    if (weight.last > today.minusDays(7)) "Average of the last 7 days" else "From " + weight.last.shown(),
+                ) {
+                    Text(kgText(kg), fontWeight = FontWeight.Bold)
+                }
+        }
+        if (direction != Direction.KEEP) {
+            val losing = direction == Direction.LOSE
+            val goal = d.weightGoal
+            if (kg != null) {
                 add {
-                    val name = if (losing) "Deficit a day" else "Extra a day"
-                    fun deficit(typed: String) = if (losing) typed.toDouble() else -typed.toDouble()
-                    /** A deficit moves the target, which has to stay a weight that somebody can have. */
-                    fun fits(typed: String) =
-                        goal == null || kg == null || !goal.ahead(today, kg) || goal.targetWith(today, kg, deficit(typed)) != null
-                    fun tidy(typed: String) = wholeText(typed, MOST_DEFICIT.toInt())?.ifEmpty { null }
-                    ValueRow(name, if (tooMuch) "Too much until this date" else null) {
+                    fun fits(typed: String) = weightText(typed)?.takeIf { (it.toDouble() < kg) == losing && it.toDouble() != kg }
+                    ValueRow(
+                        "Target weight",
+                        if (wrongSide) (if (losing) "Below " else "Above ") + kgText(kg) else if (goal == null) "If you like" else null,
+                    ) {
                         AmountField(
-                            name,
-                            abs(plan.deficit).f(),
-                            "kcal",
-                            { typed -> tidy(typed)?.takeIf(::fits) },
+                            "Target weight",
+                            goal?.target?.f().orEmpty(),
+                            "kg",
+                            { if (it.isBlank()) "" else fits(it) },
                             84.dp,
                             34.dp,
                             last = true,
-                            typing = { typed -> tooMuch = tidy(typed)?.let(::fits) == false },
+                            typing = { wrongSide = weightText(it) != null && fits(it) == null },
                         ) { typed ->
-                            change { it.withDeficit(today, kg, deficit(typed)) }
+                            change {
+                                if (typed.isEmpty()) it.copy(weightGoal = null) else it.withTarget(today, kg, typed.toDouble())
+                            }
                         }
+                    }
+                }
+                add {
+                    val until = goal?.let { LocalDate.parse(it.until) }
+                    when {
+                        goal == null || until == null -> ValueRow("Reach it by", "Type a target weight first") {}
+                        goal.reached(kg) -> ValueRow("You reached it", "Choose Keep, or type a new target weight") {}
+                        else ->
+                            ValueRow(
+                                "Reach it by",
+                                when {
+                                    until <= today -> "This day has passed. Pick a new one"
+                                    abs(plan.deficit) >= MOST_DEFICIT -> "The soonest, at " + kcalText(MOST_DEFICIT) + " a day"
+                                    else -> null
+                                },
+                            ) {
+                                TextAction({ calendar = true }, edge = Edge.END) { Text(until.shown(), fontWeight = FontWeight.Bold) }
+                            }
+                    }
+                    if (calendar && until != null)
+                        DayCalendar(maxOf(until, today.plusDays(1)), close = { calendar = false }, first = today.plusDays(1)) { day ->
+                            change { it.withUntil(today, kg, day) }
+                        }
+                }
+            }
+            add {
+                val name = if (losing) "Deficit a day" else "Extra a day"
+                fun deficit(typed: String) = if (losing) typed.toDouble() else -typed.toDouble()
+                /** A deficit moves the target, which has to stay a weight that somebody can have. */
+                fun fits(typed: String) =
+                    goal == null || kg == null || !goal.ahead(today, kg) || goal.targetWith(today, kg, deficit(typed)) != null
+                fun tidy(typed: String) = wholeText(typed, MOST_DEFICIT.toInt())?.ifEmpty { null }
+                ValueRow(name, if (tooMuch) "Too much until this date" else null) {
+                    AmountField(
+                        name,
+                        abs(plan.deficit).f(),
+                        "kcal",
+                        { typed -> tidy(typed)?.takeIf(::fits) },
+                        84.dp,
+                        34.dp,
+                        last = true,
+                        typing = { typed -> tooMuch = tidy(typed)?.let(::fits) == false },
+                    ) { typed ->
+                        change { it.withDeficit(today, kg, deficit(typed)) }
                     }
                 }
             }
         }
-    if (direction == Direction.LOSE || direction == Direction.GAIN) {
+    }
+    if (direction != Direction.KEEP) {
         val eat = usual?.let { it.total - plan.correction - plan.deficit }
         val goal = d.weightGoal?.takeIf { kg != null && it.ahead(today, kg) }
         CardNote(
@@ -577,14 +610,6 @@ internal fun PlanPage(
             )
         }
     }
-    if (direction != null)
-        ListCard {
-            add {
-                SettingRow("Use a fixed calorie goal", "The same number every day, " + kcalText(d.goal)) {
-                    change { it.withPlan(today) { copy(goal = it.goal) } }
-                }
-            }
-        }
 }
 
 /** A typed weight the way it is saved, or null when it can't be one. */

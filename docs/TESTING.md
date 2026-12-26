@@ -24,13 +24,23 @@ The newest version comes first. Use MiraFit Debug with made-up data for anything
 ## Next version: widgets in step with the app
 
 1. Hide a meal in Settings and log a food in it. It should stand on **Meals** as long as that food is there, as in the Diary.
-2. Tap each widget beside its buttons. **Last 7 days** should open the week in Reports → Nutrition, **Steps and sleep** the week in Reports → Health, and **Weight** Reports → Goals, or Health without a weight goal. All others should open the Diary.
+2. Tap each widget beside its buttons. **Last 7 days** should open the week in Reports → Nutrition, **Steps and sleep** the week in Reports → Health, and **Weight** Reports → Goals, or Health with a fixed calorie goal or without a target weight. All others should open the Diary.
 3. Without **Readings while MiraFit is closed**, leave MiraFit closed for a little over an hour. **Today** should say from when your activity is, or show that time beside Steps when the calorie goal stays the same all day.
 4. Log a food from **Usual foods** and delete it in the Diary within a minute. The widget should offer the plus again, and it should work.
 5. Change the target weight and look at **Weight**. The dashed plan should go on from today's average weight, without a line that joins it to the old one.
 6. Make **Today** three rows high, and then as high as it goes. Calories, macros, steps, and sleep should each say how much is done and of how much, with the numbers of the Diary. The higher one should have a line for each.
 7. Turn on battery saver, don't open MiraFit, and look at **Today** a few minutes after midnight. It should start at zero.
 8. Repeat step 6 with the largest text on the phone. Macros should still stand below the calories.
+
+## Next version: a calorie goal that is fixed or by weight
+
+1. Open **Settings → Goals**. **Calorie goal** at the top has **Fixed** and **By weight**. Only one is on, and only what belongs to it stands below: the number, or the weight goal with its target, date, and deficit.
+2. With **By weight**, open **Weight goal**. It has target, date, and deficit, and nothing about a fixed goal.
+3. Choose **Fixed** and type another number. The Diary should show that number, and a tap on it should do nothing. The Goals line in Settings should name it. **Reports → Goals** should say that the goal is fixed, and the **Weight** widget should show only the weight.
+4. Choose **By weight** again. Target, date, and deficit should be the ones from before, and the graph and the plan on the widget should be back. Choose **Fixed** once more. The number from step 3 should be back.
+5. Look at yesterday in the Diary after each step. Its goal should stay.
+6. In an app without a weight goal, choose **By weight**. It should ask whether to lose, keep, or gain weight, and the goal should stay until you answer.
+7. Repeat steps 1 and 6 with large text and in a light theme.
 
 ## 0.6.17 A diary that can't get lost
 
@@ -81,7 +91,7 @@ Damaged files, broken entries, newer backups, and files that don't arrive are co
 
 ## 0.6.16 Goals that follow what you burn
 
-1. In Settings → Goals, tap **Follow what you burn** and choose **Lose**. Type a target weight, then pick a date. The deficit should follow each time. Change the deficit. The date should stay and the target weight should follow. Try a deficit that is far too high for a date in a year. It should be refused.
+1. In Settings → Goals, tap **By weight** and choose **Lose**. Open **Weight goal** below it. Type a target weight, then pick a date. The deficit should follow each time. Change the deficit. The date should stay and the target weight should follow. Try a deficit that is far too high for a date in a year. It should be refused.
 2. Go back to Goals. The first card should show the target, the date, and the deficit, and no sum of today's calories.
 3. Open the Diary. The same goal should stand in the card at the top. Tap **Daily goal** or its number. The sum should open below the calories eaten and add up to the goal. Compare rest and activity with the watch. It should stay open on the day before, and be closed after leaving MiraFit and coming back. With a fixed goal, nothing should happen. Walk for a while, sync the watch, and open the Diary again. The goal should be higher.
 4. Open yesterday and a day from before the change. Yesterday's goal should be the fixed one from before.

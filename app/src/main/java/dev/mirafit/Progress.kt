@@ -39,10 +39,13 @@ internal fun GoalReports(
     val today = now.toLocalDate()
     val news = health.planNews(d, now)
     if (news != null && end == today) PlanQuestion(d, news, today, change)
-    if (d.weightGoal == null)
+    if (d.activeWeightGoal(today) == null)
         Panel {
             Heading("Weight progress")
-            Hint("No weight goal yet. Set one in Goals, and the way to it shows here.")
+            Hint(
+                if (d.planFor(today).goal != null) "Your calorie goal is fixed. Choose By weight in Goals, and the way to your target shows here."
+                else "No target weight yet. Set one in Goals, and the way to it shows here."
+            )
         }
     else WeightProgress(d, today, health)
     if (end == today) WeightQuestion(d, now, health, change)

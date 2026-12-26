@@ -4,7 +4,7 @@ MiraFit is a personal, offline-first Android diary for food, recipes, nutrition,
 
 - **Diary** with meals, a week strip, and the steps, sleep, and burned calories of the day.
 - **Kitchen** for ingredients with several units, recipes inside recipes, 7,793 USDA foods and 221 Indian dishes offline, and one scanner for barcodes and nutrition labels.
-- **Goals** for calories, macros, steps, sleep, and weight. The calorie goal can follow what you burn minus a deficit.
+- **Goals** for calories, macros, steps, sleep, and weight. The calorie goal is a fixed number, or goes by the weight you want: what you burn minus a deficit.
 - **Reports** for health, nutrition, and the way to the target weight.
 - **Eight widgets** for the home screen.
 - **Encrypted backups** to a folder or Google Drive, with copies on the phone and Trash for 30 days.

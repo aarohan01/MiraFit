@@ -566,7 +566,7 @@ internal fun Tracker(
                     val report: (() -> Unit)? = when (tap.place) {
                         Shortcut.ACTIVITY -> { -> reports.openWeek(today, today) }
                         Shortcut.WEEK -> reports::openCalories
-                        Shortcut.WEIGHT -> { -> reports.openWeight(d.weightGoal != null) }
+                        Shortcut.WEIGHT -> { -> reports.openWeight(d.activeWeightGoal(today) != null) }
                         else -> null
                     }
                     if (report != null) {
