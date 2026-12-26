@@ -143,13 +143,13 @@ def tree(age):
 def starting():
     """What Android shows before MiraFit is there, in a light and in a dark theme."""
     for name in ("Sky", "Graphite"):
-        appearance(name); sh("am force-stop " + APP); time.sleep(1)
-        sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/dev.mirafit.MainActivity; for i in 1 2 3 4 5 6; do screencap -p /sdcard/s$i.png; done")
-        for i in range(1, 7):
+        fresh(); appearance(name); sh("am force-stop " + APP); time.sleep(1)
+        sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/dev.mirafit.MainActivity; for i in 1 2 3 4 5 6 7 8; do screencap -p /sdcard/s$i.png; done")
+        for i in range(1, 9):
             adb("pull", f"/sdcard/s{i}.png", f"/tmp/s{i}.png")
             from PIL import Image
             im = Image.open(f"/tmp/s{i}.png").convert("RGB")
-            say("START", name, i, im.size, "corner", im.getpixel((60, im.size[1] - 300)), "top", im.getpixel((60, 400)))
+            say("START", name, i, im.size, "corner", im.getpixel((60, im.size[1] - 300)), "top", im.getpixel((60, 400)), "middle", im.getpixel((im.size[0] // 2, im.size[1] // 2)))
         time.sleep(3)
 
 
@@ -170,11 +170,6 @@ def moving():
     fields(["Greek yogurt"]); say("TYPED AFTER A SHEET", bool(find("Greek yogurt")))
 
 
-say(adb("install", "-r", OLD).strip()); start(); quiet()
-step(tree, "released")
-say(adb("install", "-r", NEW).strip())
-step(tree, "new")
+say(adb("install", "-r", NEW).strip()); start(); quiet()
 step(starting)
-step(still)
-step(moving)
 finish()

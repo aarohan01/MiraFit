@@ -51,9 +51,7 @@ jobs:
           END
           ./gradlew --no-daemon -q -I "$RUNNER_TEMP/mirror.gradle" assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/new.apk"
-          git worktree add -q "$RUNNER_TEMP/released" a3fc6930dd4364f051b30af3226c1e19c92f8c32
-          (cd "$RUNNER_TEMP/released" && ./gradlew --no-daemon -q -I "$RUNNER_TEMP/mirror.gradle" assembleDebug)
-          cp "$RUNNER_TEMP/released/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/old.apk"
+          cp "$RUNNER_TEMP/new.apk" "$RUNNER_TEMP/old.apk"
       - name: Try
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
