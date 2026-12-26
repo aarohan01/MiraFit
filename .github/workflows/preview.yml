@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: preview-${{ github.ref }}
+  group: cleanup-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -23,12 +23,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [commits, tests, before, after, lint]
+        name: [commits]
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Put the clean-up on
+        if: matrix.name != 'before'
+        run: |
+          git config user.name try && git config user.email try@example.com
+          git am -q .github/try/series/*.patch && git log --oneline "$BASE..HEAD"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -1,0 +1,343 @@
+From 3d464c14463566c1d365d753f90295a7622e186a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 02:54:29 +0000
+Subject: [PATCH 4/9] Share the way to a new ingredient and the lists of foods
+ between Add food and a recipe
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01YFH4ZAfg6GG7UyuAQdT9Ph
+---
+ .../main/java/dev/mirafit/NewIngredient.kt    | 38 ++++++++++
+ app/src/main/java/dev/mirafit/Picker.kt       | 45 +++++-------
+ app/src/main/java/dev/mirafit/RecipeEditor.kt | 70 +++++++++----------
+ 3 files changed, 89 insertions(+), 64 deletions(-)
+ create mode 100644 app/src/main/java/dev/mirafit/NewIngredient.kt
+
+diff --git a/app/src/main/java/dev/mirafit/NewIngredient.kt b/app/src/main/java/dev/mirafit/NewIngredient.kt
+new file mode 100644
+index 0000000..0316a5d
+--- /dev/null
++++ b/app/src/main/java/dev/mirafit/NewIngredient.kt
+@@ -0,0 +1,38 @@
++package dev.mirafit
++
++import androidx.compose.runtime.*
++
++/**
++ * The way to a new ingredient from inside Add food or a recipe: the scan of a package, or the empty form right away.
++ * While one of them is open, it covers the page that it was opened from.
++ */
++@Stable
++internal class NewIngredient(scanning: Boolean = false) {
++    enum class Step { SCAN, FORM }
++
++    var step by mutableStateOf(if (scanning) Step.SCAN else null)
++        private set
++
++    /** What a scan brought along for the form. */
++    var scanned by mutableStateOf<Scanned?>(null)
++        private set
++
++    fun scan() {
++        scanned = null
++        step = Step.SCAN
++    }
++
++    fun fillIn() {
++        scanned = null
++        step = Step.FORM
++    }
++
++    fun fillIn(found: Scanned) {
++        scanned = found
++        step = Step.FORM
++    }
++
++    fun close() {
++        step = null
++    }
++}
+diff --git a/app/src/main/java/dev/mirafit/Picker.kt b/app/src/main/java/dev/mirafit/Picker.kt
+index 80e1964..5a5fc8a 100644
+--- a/app/src/main/java/dev/mirafit/Picker.kt
++++ b/app/src/main/java/dev/mirafit/Picker.kt
+@@ -90,10 +90,11 @@ fun MealChoice(d: Diary, cat: Int, select: (Int) -> Unit, modifier: Modifier = M
+ }
+ 
+ /** What the lists of foods show while nothing is searched, in the order of [Diary.suggestions]. */
+-private val foodLists = listOf("Frequent", "Recent", "Recipes", "Favorites")
++internal val foodLists = listOf("Frequent", "Recent", "Recipes", "Favorites")
+ 
++/** One of the [foodLists], which grows on demand. [list] tells which one, so that another starts short again. */
+ @Composable
+-private fun SuggestedFoods(foods: List<Food>, list: Any, row: @Composable (Food) -> Unit) {
++internal fun SuggestedFoods(foods: List<Food>, list: Any, row: @Composable (Food) -> Unit) {
+     var limit by remember(list) { mutableIntStateOf(30) }
+     if (foods.isEmpty()) return
+     Panel {
+@@ -154,13 +155,7 @@ fun AddSheet(
+     var protein by remember { mutableStateOf("") }
+     var find by remember { mutableStateOf("") }
+     var kind by remember { mutableIntStateOf(0) }
+-    var nested by remember { mutableIntStateOf(if (first == AddStart.SCAN) 3 else 0) }
+-    // What a scan brought along for the new ingredient.
+-    var scanned by remember { mutableStateOf<Scanned?>(null) }
+-    fun openNew(page: Int) {
+-        scanned = null
+-        nested = page
+-    }
++    val ingredient = remember { NewIngredient(scanning = first == AddStart.SCAN) }
+     val opened = remember { start?.let { mapOf(it.key to original.suggestedPortion(it, initial)) }.orEmpty() }
+     val selected = remember { mutableStateMapOf<String, Portion>().apply { putAll(opened) } }
+     val extras = remember {
+@@ -171,7 +166,7 @@ fun AddSheet(
+     var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
+     // Only the first time, not after every page that lies over the search.
+     var searchFirst by remember { mutableStateOf(first == AddStart.SEARCH) }
+-    LaunchedEffect(nested, editing) { if (nested != 0 || editing != null) searchFirst = false }
++    LaunchedEffect(ingredient.step, editing) { if (ingredient.step != null || editing != null) searchFirst = false }
+     val notice = remember { RemovalNotice() }
+     notice.Watch()
+     fun remove(f: Food) {
+@@ -209,39 +204,37 @@ fun AddSheet(
+         if (editing != null) "Set quantity" else if (quick) "Quick add" else "Add food",
+         if (editing != null) {
+             { editing = null }
+-        } else if (nested != 0) {
+-            { ingredientGuard.leave { nested = 0 } }
++        } else if (ingredient.step != null) {
++            { ingredientGuard.leave(ingredient::close) }
+         } else {
+             { guard.leave(close) }
+         },
+         scrollKey = find,
+         innerPage = editing != null,
+         whole =
+-            if (nested == 0 || editing != null) null
+-            else if (nested == 3) ({
++            if (ingredient.step == null || editing != null) null
++            else if (ingredient.step == NewIngredient.Step.SCAN) ({
+                 ScanPage(
+-                    d, { nested = 0 },
+-                    fill = {
+-                        scanned = it
+-                        nested = if (it.label) 2 else 1
+-                    },
++                    d, ingredient::close,
++                    fill = { ingredient.fillIn(it) },
+                     action = "Select food",
+                     backLabel = "Back to foods",
+                     chosen = { selected[it.key] },
+                 ) { f, p ->
+                     select(f, p)
+                     find = ""
+-                    nested = 0
++                    ingredient.close()
+                 }
+             })
+             else ({
++                val scanned = ingredient.scanned
+                 FoodEditor(
+-                    scanned?.food, { ingredientGuard.leave { nested = 0 } }, nested == 2, original.foods, ingredientGuard,
+-                    backLabel = "Back to foods", scanned = scanned,
++                    scanned?.food, { ingredientGuard.leave(ingredient::close) }, scanned?.label == true, original.foods,
++                    ingredientGuard, backLabel = "Back to foods", scanned = scanned,
+                 ) { f ->
+                     persist(f) {
+                         select(f, f.standard())
+-                        nested = 0
++                        ingredient.close()
+                     }
+                 }
+             }),
+@@ -340,7 +333,7 @@ fun AddSheet(
+                         Modifier.fillMaxWidth(),
+                         "Search foods and recipes",
+                         focus = searchFirst,
+-                        scan = { openNew(3) },
++                        scan = { ingredient.scan() },
+                     )
+                 }
+             }
+@@ -384,8 +377,8 @@ fun AddSheet(
+                 Chips(foodLists, kind, flat = true) { kind = it }
+             if (find.isNotBlank() && groups.empty && !groups.loading) {
+                 Liner {
+-                    TextAction({ openNew(1) }) { Text("New ingredient") }
+-                    TextAction({ openNew(3) }) { Text("Scan package") }
++                    TextAction({ ingredient.fillIn() }) { Text("New ingredient") }
++                    TextAction({ ingredient.scan() }) { Text("Scan package") }
+                 }
+             }
+             if (parts.isNotEmpty() && find.isBlank()) {
+diff --git a/app/src/main/java/dev/mirafit/RecipeEditor.kt b/app/src/main/java/dev/mirafit/RecipeEditor.kt
+index e81f09b..dfde35a 100644
+--- a/app/src/main/java/dev/mirafit/RecipeEditor.kt
++++ b/app/src/main/java/dev/mirafit/RecipeEditor.kt
+@@ -52,7 +52,7 @@ fun RecipeEditor(
+     // Opening the search shows the keyboard. Coming back to it from another page does not.
+     var typing by remember { mutableStateOf(false) }
+     var kind by remember { mutableIntStateOf(0) }
+-    var nested by remember { mutableIntStateOf(0) }
++    val ingredient = remember { NewIngredient() }
+     var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
+     var editIndex by remember { mutableIntStateOf(-1) }
+     var discard by remember { mutableStateOf(false) }
+@@ -79,12 +79,13 @@ fun RecipeEditor(
+         editIndex = index
+         editing = f to f.offered(p)
+     }
+-    // What a scan brought along for the new ingredient.
+-    var scanned by remember { mutableStateOf<Scanned?>(null) }
+-    fun openNew(page: Int) {
++    fun scan() {
+         typing = false
+-        scanned = null
+-        nested = page
++        ingredient.scan()
++    }
++    fun newIngredient() {
++        typing = false
++        ingredient.fillIn()
+     }
+     fun add(f: Food, p: Portion) {
+         if (original.foods.none { it.key == f.key }) staged[f.key] = f
+@@ -107,9 +108,9 @@ fun RecipeEditor(
+         formerKeys.forEach { clearDraft(c, it) }
+     }
+     guard.Question("The new ingredient has not been saved.")
+-    BackHandler(nested != 0 || editing != null || search) {
++    BackHandler(ingredient.step != null || editing != null || search) {
+         if (editing != null) editing = null
+-        else if (nested != 0) guard.leave { nested = 0 }
++        else if (ingredient.step != null) guard.leave(ingredient::close)
+         else endSearch()
+     }
+     if (discard)
+@@ -134,34 +135,32 @@ fun RecipeEditor(
+     val groups = sharedFoodSearch(d.foods, if (search) query else "", excluded)
+     val scroll = remember(search) { ScrollState(0) }
+     LaunchedEffect(query) { if (search) scroll.scrollTo(0) }
+-    if (nested == 3) {
++    if (ingredient.step == NewIngredient.Step.SCAN) {
+         Column(Modifier.fillMaxSize().enterMotion("scan")) {
+             ScanPage(
+-                d, { nested = 0 },
+-                fill = {
+-                    scanned = it
+-                    nested = if (it.label) 2 else 1
+-                },
++                d, ingredient::close,
++                fill = { ingredient.fillIn(it) },
+                 action = "Add ingredient",
+                 chosen = { f -> parts.firstOrNull { it.food == f.key }?.let(f::offered) ?: f.firstPortion() },
+             ) { f, p ->
+                 val i = parts.indexOfFirst { it.food == f.key }
+                 if (i < 0) add(f, p) else parts = parts.toMutableList().apply { set(i, p) }
+-                nested = 0
++                ingredient.close()
+                 query = ""
+             }
+         }
+         return
+     }
+-    if (nested != 0) {
++    if (ingredient.step == NewIngredient.Step.FORM) {
++        val scanned = ingredient.scanned
+         Column(Modifier.fillMaxSize().enterMotion("ingredient")) {
+             FoodEditor(
+-                scanned?.food, { guard.leave { nested = 0 } }, nested == 2, original.foods, guard,
++                scanned?.food, { guard.leave(ingredient::close) }, scanned?.label == true, original.foods, guard,
+                 backLabel = "Cancel new ingredient", scanned = scanned,
+             ) { f ->
+                 persist(f) {
+                     add(f, f.start())
+-                    nested = 0
++                    ingredient.close()
+                     // The recipe or the search shows the new ingredient, whichever was open.
+                     keyboard?.hide()
+                     focus.clearFocus(force = true)
+@@ -269,7 +268,7 @@ fun RecipeEditor(
+                     Modifier.weight(1f),
+                     "Add ingredient",
+                     typing,
+-                    scan = { openNew(3) },
++                    scan = ::scan,
+                 )
+                 Box(Modifier.besideField()) { TextAction({ endSearch() }, edge = Edge.END) { Text("Done") } }
+             }
+@@ -296,7 +295,8 @@ fun RecipeEditor(
+                         ::openQuantity,
+                         ::add,
+                         { remove(parts.indexOf(it)) },
+-                        ::openNew,
++                        ::newIngredient,
++                        ::scan,
+                     )
+                     return@Column
+                 }
+@@ -406,7 +406,7 @@ fun RecipeEditor(
+                         Spacer(Modifier.width(10.dp))
+                         Text("Add ingredient")
+                     }
+-                    IconButton({ openNew(3) }) { Glyph(R.drawable.ic_scan, "Scan package", 22) }
++                    IconButton(::scan) { Glyph(R.drawable.ic_scan, "Scan package", 22) }
+                 }
+             }
+             if (total != null)
+@@ -466,14 +466,15 @@ private fun IngredientPicker(
+     openQuantity: (Int, Food, Portion) -> Unit,
+     add: (Food, Portion) -> Unit,
+     remove: (Portion) -> Unit,
+-    openNew: (Int) -> Unit,
++    newIngredient: () -> Unit,
++    scan: () -> Unit,
+ ) {
+     if (query.isNotBlank()) {
+         val nothing = groups.empty && !groups.loading
+         if (nothing)
+             Liner {
+-                TextAction({ openNew(1) }) { Text("New ingredient") }
+-                TextAction({ openNew(3) }) { Text("Scan package") }
++                TextAction(newIngredient) { Text("New ingredient") }
++                TextAction(scan) { Text("Scan package") }
+             }
+         GroupedFoodResults(groups, query) { f, _ ->
+             val i = parts.indexOfFirst { it.food == f.key }
+@@ -487,7 +488,7 @@ private fun IngredientPicker(
+                 SearchRow(f).related(tokens(query)),
+             )
+         }
+-        if (!nothing) TextAction({ openNew(1) }) { Text("New ingredient") }
++        if (!nothing) TextAction(newIngredient) { Text("New ingredient") }
+         return
+     }
+     if (parts.isNotEmpty())
+@@ -503,18 +504,11 @@ private fun IngredientPicker(
+                 }
+             }
+         }
+-    Chips(listOf("Frequent", "Recent", "Recipes", "Favorites"), kind, flat = true, action = selectKind)
+-    var limit by remember(kind) { mutableIntStateOf(30) }
++    Chips(foodLists, kind, flat = true, action = selectKind)
+     val foods = remember(d, kind, excluded) { d.suggestions(null, "", kind).filter { it.key !in excluded } }
+-    val available = foods.filter { f -> parts.none { it.food == f.key } }
+-    if (available.isNotEmpty())
+-        Panel {
+-            available.take(limit).forEachIndexed { i, f ->
+-                if (i > 0) HorizontalDivider()
+-                val p = f.start()
+-                key(f.key) { FoodSearchRow(f, p, { openQuantity(-1, f, p) }, { add(f, p) }) }
+-            }
+-        }
+-    if (available.size > limit) TextAction({ limit += 30 }) { Text("Show more") }
+-    TextAction({ openNew(1) }) { Text("New ingredient") }
++    SuggestedFoods(foods.filter { f -> parts.none { it.food == f.key } }, kind) { f ->
++        val p = f.start()
++        FoodSearchRow(f, p, { openQuantity(-1, f, p) }, { add(f, p) })
++    }
++    TextAction(newIngredient) { Text("New ingredient") }
+ }
+-- 
+2.43.0
+
