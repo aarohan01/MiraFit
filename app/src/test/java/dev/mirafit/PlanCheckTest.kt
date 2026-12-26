@@ -40,7 +40,7 @@ class PlanCheckTest {
         assertEquals(PlanCheck(1.1, 78.2, 735.0, today.plusDays(59)), check)
         assertEquals("You’re 1.1 kg behind your plan", check.title())
         assertEquals(
-            "With 735 kcal deficit a day instead of 550, you still reach 74 kg by Feb 7. That is 0.67 kg a week. " +
+            "With a deficit of 735 kcal a day instead of 550, you still reach 74 kg by Feb 7. That is 0.67 kg a week. " +
                 "If you stay at 550 kcal, you get there around Feb 22.",
             check.reason(d, today),
         )
@@ -75,7 +75,7 @@ class PlanCheckTest {
         assertEquals(332.5, check.deficit!!, .6)
         assertNull(check.until)
         assertEquals("You’re 1.2 kg ahead of your plan", check.title())
-        assertTrue(check.reason(d, today).endsWith(" kcal deficit a day instead of 550 still gets you to 74 kg by Feb 7."))
+        assertTrue(check.reason(d, today).endsWith(" kcal a day instead of 550, you still reach 74 kg by Feb 7."))
     }
 
     @Test
@@ -168,7 +168,7 @@ class PlanCheckTest {
         assertEquals("Your new date is Mar 19", slow.planChange!!.title(slow, today))
         assertEquals(
             "Changed today from Feb 7, because your weight was behind the plan and catching up would be too fast. " +
-                "It stays at 550 kcal deficit a day.",
+                "Your calories stay as they were.",
             slow.planChange!!.reason(slow, today),
         )
         assertEquals(until.toString(), slow.withoutPlanChange(today).weightGoal!!.until)

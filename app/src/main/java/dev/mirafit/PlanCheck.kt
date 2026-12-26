@@ -123,7 +123,8 @@ internal fun Diary.withoutPlanChange(today: LocalDate): Diary {
 internal fun Diary.recentPlanChange(today: LocalDate): PlanChange? =
     planChange?.takeIf { weightGoal != null && planFor(today).goal == null && LocalDate.parse(it.day) > today.minusDays(WEEK) }
 
-private fun daily(deficit: Double) = whole(abs(deficit)) + " kcal " + if (deficit > 0) "deficit a day" else "extra a day"
+private fun daily(deficit: Double) =
+    if (deficit > 0) "a deficit of " + kcalText(deficit) + " a day" else kcalText(-deficit) + " extra a day"
 
 internal fun PlanCheck.title(): String =
     "You’re " + kgText(abs(behind)) + (if (behind > 0) " behind" else " ahead of") + " your plan"
@@ -135,7 +136,7 @@ internal fun PlanCheck.reason(d: Diary, today: LocalDate): String {
     val now = d.planFor(today).deficit
     val date = LocalDate.parse(goal.until).ahead(today)
     if (behind < 0 && deficit != null)
-        return "You can take it easier. " + daily(deficit) + " instead of " + whole(abs(now)) + " still gets you to $target by $date."
+        return "You can take it easier. With " + daily(deficit) + " instead of " + whole(abs(now)) + ", you still reach $target by $date."
     return listOfNotNull(
         hard,
         deficit?.let { "With " + daily(it) + " instead of " + whole(abs(now)) + ", you still reach $target by $date. That is " + perWeek(it) + " a week." },
@@ -161,7 +162,7 @@ internal fun PlanChange.reason(d: Diary, today: LocalDate): String {
     return if (next != deficit)
         "Changed $since from " + whole(abs(deficit)) + ", because your weight was " +
             (if (abs(next) > abs(deficit)) "behind" else "ahead of") + " the plan. You still reach " + kgText(goal.target) + " by $date."
-    else "Changed $since from $old, because your weight was behind the plan and catching up would be too fast. It stays at " + daily(deficit) + "."
+    else "Changed $since from $old, because your weight was behind the plan and catching up would be too fast. Your calories stay as they were."
 }
 
 /** What there is to say about the plan, on the Diary and above the way in Reports. */

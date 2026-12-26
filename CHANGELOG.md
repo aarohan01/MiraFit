@@ -1,5 +1,10 @@
 # MiraFit changelog
 
+## Next version
+
+- Draw the whole way from the starting weight to the target in **Reports → Goals**, whichever dates are chosen. The planned path is a dashed line, the average weight of a week is drawn against it, and the space between them is orange when behind the plan and green when ahead. Above the graph stands how far off the weight is and when the target comes at the present pace. A finger reads any day, also those to come. A changed plan goes on from the weight of its day.
+- Look at the plan once a week. When the average weight is more than half a kilogram off for two weeks, MiraFit suggests a new deficit or a later date. **When you’re off the plan** in Weight goal lets it adjust by itself instead, with **Undo**. Nothing faster than 0.9 kg a week is suggested, and a correction of the burned calories comes first.
+
 ## 0.6.16
 
 - Add eight widgets for the home screen: **Today**, **Usual foods**, **Add food**, **Meals**, **Macros**, **Steps and sleep**, **Last 7 days**, and **Weight**. Each can be made larger or smaller and shows as much as fits. They have the theme, corners, and goal colors of MiraFit and change together with it.

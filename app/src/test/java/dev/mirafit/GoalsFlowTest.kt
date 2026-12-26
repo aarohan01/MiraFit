@@ -281,7 +281,7 @@ class GoalsFlowTest {
         val until = today.plusDays(58)
         waitFor("You’re 1.1 kg behind your plan")
         tap("Look")
-        waitFor("With 637 kcal deficit a day instead of 500, you still reach 84 kg by " + until.ahead(today))
+        waitFor("With a deficit of 637 kcal a day instead of 500, you still reach 84 kg by " + until.ahead(today))
         waitFor("If you stay at 500 kcal, you get there around " + today.plusDays(74).ahead(today))
         tap("Move to " + today.plusDays(74).ahead(today))
         waitSaved { it.weightGoal!!.until == today.plusDays(74).toString() }
