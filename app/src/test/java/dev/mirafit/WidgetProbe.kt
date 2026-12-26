@@ -51,7 +51,7 @@ class WidgetProbe {
         Triple(AddWidget::class.java, 176, 88), Triple(WeekWidget::class.java, 360, 184), Triple(WeightWidget::class.java, 360, 184),
     )
 
-    private fun run(name: String, theme: Int, looks: (Int) -> WidgetLook = { WidgetLook() }, settings: Boolean = true) {
+    private fun run(name: String, theme: Int, settings: Boolean = true, looks: (Int) -> WidgetLook = { WidgetLook() }) {
         app.getSharedPreferences("appearance", 0).edit().putInt("theme", if (palettes[theme].light) 0 else 1)
             .putInt(if (palettes[theme].light) "dayPalette" else "nightPalette", theme).commit()
         runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().save(Snapshot(json = encode(widgetSample().d))) }
