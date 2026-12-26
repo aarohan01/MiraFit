@@ -16,6 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: failed
+            task: --tests *AppearanceTest --tests *FileKindTest --tests *Fixes070* --tests *FlowTest --tests *Layout63Test --tests *RestartTest --tests *SavedAtOnceTest --tests *SwipeToDeleteTest --tests *WidgetHomeTest --tests *WidgetDrawingTest
           - name: dark
             task: --tests *ThemeProbe.dark
           - name: light
