@@ -187,6 +187,7 @@ MiraFit reads what other apps, such as the one of your watch or scale, share wit
 
 Press and hold an empty place on the home screen, choose **Widgets**, and look for MiraFit. There are eight: **Today** with the calories left, macros, steps, and sleep, **Usual foods** to log with one tap, **Add food**, **Meals**, **Macros**, **Steps and sleep**, **Last 7 days**, and **Weight**. Press and hold a widget to change its size. It shows as much as fits.
 
+- **Today**, **Macros**, and **Steps and sleep** say how much is done and of how much, as in "5,240 / 8,000". At about four rows, **Today** has a line for each goal.
 - The plus on **Usual foods** logs the amount you usually take, for today and the meal of the hour. **Undo** takes its place for a minute.
 - **Add food** opens the search, the scanner, or Quick add. A meal on **Meals** opens Add food for that meal. Everywhere else a tap opens the page the numbers come from: the Diary, or the tab in Reports with steps and sleep, the calories of the week, or the weight.
 - Widgets take their theme and corners from **Settings → Appearance** and change together with it. Press and hold a widget and open its settings to give it a theme of its own, the corners of your phone, or a see-through background.

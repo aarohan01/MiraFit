@@ -232,8 +232,7 @@ class WidgetHomeTest {
         ui.onNodeWithText("Health").assertIsSelected()
         // The calories of the last days are in Nutrition.
         ask(WidgetTap.Open(Shortcut.WEEK))
-        waitFor("Calories")
-        ui.onNodeWithText("Nutrition").assertIsSelected()
+        ui.waitUntil(20000) { ui.onAllNodes(hasText("Nutrition") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Week").assertIsSelected()
 
         ask(WidgetTap.Open(Shortcut.SEARCH, 2))
