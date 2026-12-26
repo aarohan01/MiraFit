@@ -19,7 +19,7 @@ class WriteReleased {
         d = d.put("2026-12-25", 0, Portion(product.key, 1.0, SERVING)).put("2026-12-26", 2, dish.standard())
             .recordWeight(today.minusDays(1), 81.6)
             .withFixedGoal(today.minusDays(1))
-        d = d.withGoalByWeight(today).copy(favorites = d.favorites + product.key).validate()
+        d = d.withGoalByWeight(today, 81.6).copy(favorites = d.favorites + product.key).validate()
         val json = encode(d)
         val out = File("build/released").apply { mkdirs() }
         File(out, "diary0701.json").writeText(json)
