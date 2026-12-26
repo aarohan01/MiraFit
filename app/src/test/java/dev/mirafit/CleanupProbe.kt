@@ -54,7 +54,12 @@ class CleanupProbe(private val look: String) : ReviewBase() {
         last = "load"
         draftPrefs(ui.activity.applicationContext).edit().clear().commit()
         val at = System.currentTimeMillis()
-        load(diary(), if (look == "light") 6 else null)
+        val c = ui.activity.applicationContext
+        if (look == "light") c.getSharedPreferences("appearance", 0).edit().putInt("theme", 0).putInt("dayPalette", 6).commit()
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { LocalDb.open(c).snapshots().save(Snapshot(json = encode(diary()))) }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        ui.waitForIdle()
         step("$look $name") { runCatching(body).onFailure { throw IllegalStateException("after $last: ${it.message?.take(60)}") } }
         println("PART $look $name ${System.currentTimeMillis() - at} ms")
     }
@@ -71,7 +76,7 @@ class CleanupProbe(private val look: String) : ReviewBase() {
     @Test
     fun diaryAndAdd() = look {
         part("sheets") {
-            shot("00-diary"); sign("Select date"); shot("01-calendar"); press("Cancel")
+            shot("00-diary"); sign("Select date"); shot("01-calendar")
         }
         part("today") { sign("Select date"); press("Today"); shot("02-today") }
         part("themes") { sign("Change theme"); shot("03-themes"); press("Done"); shot("04-back") }
