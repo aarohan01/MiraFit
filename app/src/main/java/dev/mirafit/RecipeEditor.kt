@@ -1,11 +1,8 @@
 package dev.mirafit
 
-import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -16,145 +13,7 @@ import androidx.compose.ui.focus.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
-import com.google.gson.Gson
-import kotlinx.coroutines.flow.first
-
-data class RecipeDraft(
-    val name: String,
-    val count: String,
-    val weight: String,
-    val parts: List<Portion>,
-    val foods: List<Food>,
-    val icon: String? = null,
-)
-
-fun draftKey(base: Food?, replace: Boolean) =
-    (base?.key ?: "new") + if (base != null && !replace) "-copy" else ""
-
-/** Where changes to [base] may wait from before it became this version, newest first. */
-private fun formerDraftKeys(base: Food?, replace: Boolean) =
-    base?.former.orEmpty().asReversed().map { it + if (replace) "" else "-copy" }
-
-fun draftPrefs(c: Context) = c.getSharedPreferences("recipe-drafts", Context.MODE_PRIVATE)
-
-fun readDraft(c: Context, key: String, d: Diary): RecipeDraft? =
-    runCatching {
-            val draft =
-                Gson().fromJson(draftPrefs(c).getString(key, null), RecipeDraft::class.java)
-                    ?: return null
-            val included = d.include(draft.foods, draft.parts)
-            draft.parts.forEach { included.calc(it) }
-            // An ingredient that was edited since then counts as it is now.
-            draft.copy(parts = draft.parts.map { d.latest(it) })
-        }
-        .getOrNull()
-
-fun writeDraft(c: Context, key: String, draft: RecipeDraft) {
-    draftPrefs(c).edit().putString(key, Gson().toJson(draft)).apply()
-}
-
-fun clearDraft(c: Context, key: String) {
-    draftPrefs(c).edit().remove(key).apply()
-}
-
-/**
- * What the builder starts from: the saved recipe, a copy of it, or an empty one. An estimated weight
- * stays blank, so it follows the ingredients.
- */
-private fun startingDraft(base: Food?, replace: Boolean) =
-    RecipeDraft(
-        base?.let { if (replace) it.name else it.name + " copy" }.orEmpty(),
-        base?.units?.values?.first()?.f() ?: "1",
-        base?.takeIf { !it.weightIsEstimated }?.units?.get("g")?.f().orEmpty(),
-        base?.parts.orEmpty(),
-        emptyList(),
-        base?.icon,
-    )
-
-private fun RecipeDraft.differsFrom(start: RecipeDraft) =
-    name != start.name || weight != start.weight || parts != start.parts || icon != start.icon
-
-/** Recipe changes that were left without saving. [base] is null for a new recipe. */
-data class UnsavedRecipe(
-    val base: Food?,
-    val replace: Boolean,
-    val draft: RecipeDraft,
-    /** Where the draft is kept. */
-    val key: String,
-)
-
-fun unsavedRecipes(c: Context, d: Diary): List<UnsavedRecipe> =
-    draftPrefs(c).all.keys.sorted().mapNotNull { key ->
-        val replace = !key.endsWith("-copy")
-        val base =
-            if (key == "new") null
-            else d.latest(key.removeSuffix("-copy")) ?: return@mapNotNull null
-        readDraft(c, key, d)
-            ?.takeIf { it.differsFrom(startingDraft(base, replace)) }
-            ?.let { UnsavedRecipe(base, replace && base != null, it, key) }
-    }
-
-/** The foods in recipes that are not saved yet, which must not go before those do. */
-internal fun draftFoods(c: Context): Set<String> =
-    draftPrefs(c).all.values.flatMap { draft ->
-        runCatching { Gson().fromJson(draft.toString(), RecipeDraft::class.java).parts.map { it.food } }
-            .getOrDefault(emptyList())
-    }.toSet()
-
-@Composable
-fun InlineSearch(
-    value: String,
-    update: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    label: String = "Search foods and recipes",
-    focus: Boolean = false,
-    scan: (() -> Unit)? = null,
-) {
-    val request = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val window = LocalWindowInfo.current
-    BoxWithConstraints(modifier) {
-        LaunchedEffect(focus) {
-            if (focus) {
-                // After a tap on a widget the app is still coming up.
-                snapshotFlow { window.isWindowFocused }.first { it }
-                request.requestFocus()
-                keyboard?.show()
-            }
-        }
-        val compact =
-            maxWidth < 280.dp ||
-                (label.length > (if (scan == null) 26 else 18) && maxWidth < 345.dp) ||
-                LocalDensity.current.fontScale > 1.2f
-        OutlinedTextField(
-            value,
-            { update(it.take(120)) },
-            Modifier.fillMaxWidth().focusRequester(request),
-            singleLine = true,
-            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            shape = ControlShape,
-            // The results are already there while typing, so Enter only closes the keyboard.
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-            leadingIcon =
-                if (compact) null
-                else {
-                    { Icon(Icons.Default.Search, null) }
-                },
-            trailingIcon = {
-                Row {
-                    if (value.isNotEmpty())
-                        IconButton({ update("") }) { Icon(Icons.Default.Close, "Clear search") }
-                    if (scan != null)
-                        IconButton(scan) { Glyph(R.drawable.ic_scan, "Scan package", 22) }
-                }
-            },
-        )
-    }
-}
 
 @Composable
 fun RecipeEditor(

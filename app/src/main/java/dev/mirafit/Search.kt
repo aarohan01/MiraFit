@@ -2,11 +2,22 @@ package dev.mirafit
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
 
 data class FoodSearchGroups(
     val saved: List<Food>,
@@ -57,6 +68,59 @@ fun groupFoodSearch(
     }
     val dishesFirst = dishes.isNotEmpty() && (direct.isEmpty() || remote.first().dish)
     return FoodSearchGroups(saved, direct, additional + prioritized.second, rankedUsda == null, dishes, dishesFirst)
+}
+
+/** The field that every list of foods is searched with. [scan] adds the button for a package. */
+@Composable
+fun InlineSearch(
+    value: String,
+    update: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Search foods and recipes",
+    focus: Boolean = false,
+    scan: (() -> Unit)? = null,
+) {
+    val request = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val window = LocalWindowInfo.current
+    BoxWithConstraints(modifier) {
+        LaunchedEffect(focus) {
+            if (focus) {
+                // After a tap on a widget the app is still coming up.
+                snapshotFlow { window.isWindowFocused }.first { it }
+                request.requestFocus()
+                keyboard?.show()
+            }
+        }
+        val compact =
+            maxWidth < 280.dp ||
+                (label.length > (if (scan == null) 26 else 18) && maxWidth < 345.dp) ||
+                LocalDensity.current.fontScale > 1.2f
+        OutlinedTextField(
+            value,
+            { update(it.take(120)) },
+            Modifier.fillMaxWidth().focusRequester(request),
+            singleLine = true,
+            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            shape = ControlShape,
+            // The results are already there while typing, so Enter only closes the keyboard.
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+            leadingIcon =
+                if (compact) null
+                else {
+                    { Icon(Icons.Default.Search, null) }
+                },
+            trailingIcon = {
+                Row {
+                    if (value.isNotEmpty())
+                        IconButton({ update("") }) { Icon(Icons.Default.Close, "Clear search") }
+                    if (scan != null)
+                        IconButton(scan) { Glyph(R.drawable.ic_scan, "Scan package", 22) }
+                }
+            },
+        )
+    }
 }
 
 @Composable
