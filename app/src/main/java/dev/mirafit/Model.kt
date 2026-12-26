@@ -500,6 +500,4 @@ class Report(
         includedDays.mapNotNull { date ->
             known(date, nutrient)?.takeIf { it.complete }?.let { date to it.amount }
         }.toMap()
-
-    fun byCategory(c: Int) = entries.filter { it.category == c }.map { it.n }.total()
 }

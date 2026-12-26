@@ -99,7 +99,7 @@ class ModelTest {
         val report = Report(x, a, b, LocalDate.parse("2026-12-20"))
         assertEquals(1800.0, report.average!!.kcal, 0.0)
         assertEquals(3600.0, report.totals.kcal, 0.0)
-        assertEquals(1600.0, report.byCategory(2).kcal, 0.0)
+        assertEquals(1600.0, report.entries.filter { it.category == 2 }.map { it.n }.total().kcal, 0.0)
         assertEquals(2, report.days.size)
         assertNull(Report(d, a, b).average)
     }

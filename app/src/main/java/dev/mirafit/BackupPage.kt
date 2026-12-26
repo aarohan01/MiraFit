@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
-import java.time.LocalDateTime
 import kotlinx.coroutines.*
 
 /** The first card of the Backup page: whether the diary is safe, and since when. */

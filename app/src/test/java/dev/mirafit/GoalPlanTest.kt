@@ -303,7 +303,7 @@ class GoalPlanTest {
     fun thePlanRunsFromTheStartToTheTarget() {
         val start = today.minusDays(11)
         val d = diary().withDirection(start, 85.0, Direction.LOSE).withDeficit(start, 85.0, 700.0).withTarget(start, 85.0, 80.0)
-        val plan = d.plannedWeights(today)
+        val plan = d.planParts(today).flatten()
         assertEquals(start to 85.0, plan.first())
         assertEquals(84.0, plan.first { it.first == today }.second, 1e-6)
         assertEquals(LocalDate.parse(d.weightGoal!!.until), plan.last().first)
@@ -357,7 +357,7 @@ class GoalPlanTest {
         assertEquals(change to 78.6, parts[1].first())
         assertEquals(today.plusDays(90), parts[1].last().first)
         assertEquals(74.0, parts[1].last().second, 1e-9)
-        assertEquals(78.6, d.plannedWeights(today).toMap().getValue(change), 0.0)
+        assertEquals(78.6, d.planParts(today).flatten().toMap().getValue(change), 0.0)
         assertEquals(78.6, d.planFor(today).kg!!, 0.0)
         // Another goal from a later day on is no new start.
         val steps = d.withPlan(today) { copy(steps = 9000.0) }

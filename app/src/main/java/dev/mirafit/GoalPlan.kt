@@ -487,7 +487,3 @@ internal fun Diary.planParts(today: LocalDate): List<List<Pair<LocalDate, Double
     parts.last() += (1..left).map { today.plusDays(it) to planned + (goal.target - planned) * it / left }
     return parts
 }
-
-/** One planned weight for each day. */
-internal fun Diary.plannedWeights(today: LocalDate): List<Pair<LocalDate, Double>> =
-    planParts(today).flatten().toMap().toList()

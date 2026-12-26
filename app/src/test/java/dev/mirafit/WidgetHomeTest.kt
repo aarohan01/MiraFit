@@ -16,7 +16,6 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZonedDateTime
 import kotlinx.coroutines.*
 import org.junit.*
