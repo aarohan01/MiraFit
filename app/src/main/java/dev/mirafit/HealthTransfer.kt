@@ -6,30 +6,17 @@ import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.google.gson.Gson
-import java.security.SecureRandom
 import java.time.LocalDate
-import javax.crypto.Cipher
 
-fun healthFile(d: Diary, pass: String): ByteArray {
-    val salt = ByteArray(16)
-    val iv = ByteArray(12)
-    SecureRandom().apply {
-        nextBytes(salt)
-        nextBytes(iv)
-    }
-    val cipher = cipher(pass, salt, iv, Cipher.ENCRYPT_MODE)
-    cipher.updateAAD("MFH1".toByteArray())
-    return "MFH1".toByteArray() + salt + iv + cipher.doFinal(Gson().toJson(d.health).toByteArray())
-}
+fun healthFile(d: Diary, pass: String): ByteArray = FileKind.MFH2.lock(Gson().toJson(d.health), pass)
 
 fun readHealthFile(bytes: ByteArray, pass: String): Map<String, Reading> {
-    require(bytes.size > 48 && bytes.copyOfRange(0, 4).decodeToString() == "MFH1")
-    val c = cipher(pass, bytes.copyOfRange(4, 20), bytes.copyOfRange(20, 32), Cipher.DECRYPT_MODE)
-    c.updateAAD(bytes.copyOfRange(0, 4))
+    val kind = FileKind.of(bytes)
+    require(kind != null && kind in READINGS_ONLY) { "Unsupported health file" }
     val type = object : com.google.gson.reflect.TypeToken<Map<String, Reading>>() {}.type
     return Gson()
         .fromJson<Map<String, Reading>>(
-            c.doFinal(bytes, 32, bytes.size - 32).decodeToString(),
+            kind.unlock(bytes, pass),
             type,
         )
         .also { map ->

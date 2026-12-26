@@ -8,13 +8,13 @@ Under **Settings → Backup**, automatic backups go to Google Drive or to a fold
 
 - **When.** About 90 seconds after the last change, and twice a day through WorkManager. Android may delay both. A diary that hasn't changed is skipped unless you tap **Back up now**.
 - **What is kept.** The latest copy of each of the last 14 days with a backup, and of 6 months. Older automatic copies are only removed after a new one was read back. Copies saved by hand are never removed.
-- **Turning it off** keeps the files and forgets the place. Turning it on again starts a new history.
-- **Files.** Backups use the MF01 format with PBKDF2 and AES-GCM. The passphrase for automatic backups is protected by Android Keystore. MiraFit can't recover a passphrase.
+- **Turning it off** keeps the files, forgets the place, and gives back the access to the folder. So does moving to another place. Turning it on again starts a new history.
+- **Files.** Backups use the MF02 format: AES-GCM with a key from PBKDF2-HMAC-SHA256 and 600,000 rounds. Recovery copies (MFR2) and health files (MFH2) are made in the same way. Up to 0.6.17 the formats were MF01, MFR1, and MFH1 with 210,000 rounds, and they still open. `FileKind` in `Backup.kt` lists them all. The passphrase for automatic backups is protected by Android Keystore. MiraFit can't recover a passphrase.
 - **What is in them.** Recipes, foods and their earlier versions, food photos, entries, goals, meal names, favorites, Trash, the days left out of averages, fasts, applied request IDs, and the health readings saved in MiraFit. `savedBy` names the version code that wrote the file. Themes, corners, motion, and the Google and folder settings stay on the phone.
 - **Checked twice.** Every backup is opened once before it is saved and read back afterwards. Restoring one from a newer version warns when parts of it would be lost.
 - **Copies on this phone** are private files of the app: a second copy, renewed at most once an hour, and every diary that a restore or repair replaced, for 30 days.
-- **Health files** use the MFH1 format. They are saved and loaded on the Health Connect page and hold only readings. Days that are already on the phone win.
-- **Export for a spreadsheet** (CSV) and **Export all data** (JSON) are readable by anyone who gets the file. Both leave health readings out.
+- **Health files** are saved and loaded on the Health Connect page and hold only readings. Days that are already on the phone win.
+- **Export for a spreadsheet** (CSV) and **Export all data** (JSON) are readable by anyone who gets the file. Both leave out health readings, Trash, and the weight goal. `Diary.forExport` decides what the second one holds.
 
 ## Optional Google setup
 

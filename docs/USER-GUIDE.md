@@ -204,7 +204,9 @@ The choices under Appearance stay on this phone. The others are part of your bac
 - **Save a backup file** saves one encrypted copy where you choose. Every file is read back after saving, and the line then says **Saved and checked**.
 - A passphrase protects each backup. MiraFit asks for a new one twice. It can't be recovered, so keep it in a safe place.
 - Backups hold your diary, foods, photos, Trash, goals, and health readings.
-- **Export for a spreadsheet** and **Export all data** are not encrypted, and leave health readings out.
+- **Export for a spreadsheet** and **Export all data** are not encrypted. They leave out health readings, Trash, and your weight goal.
+- Turning automatic backups off also ends MiraFit's access to the folder. The copies stay there.
+- A backup opens in the version that made it and in every later one, not always in an older one.
 
 After a few days of meals, the Diary shows a line when they could be lost with the phone: when nothing was ever backed up, when the last automatic backup failed, when automatic backups never started or missed three days of meals, when a week of meals is missing from the last copy saved by hand, or when all copies of the last 30 days are on this phone. The cross hides the line for a week, and the one about copies on this phone for a month. A folder counts as on this phone even if another app copies it elsewhere, because MiraFit can't see that.
 

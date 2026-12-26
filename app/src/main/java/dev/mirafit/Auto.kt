@@ -103,9 +103,31 @@ internal fun automaticBackup(c: Context): BackupState {
 
 private val lock = Mutex()
 
+/** Gives back the access to folders that automatic backups no longer use. [keep] is the one in use. */
+internal fun giveBackFolders(c: Context, keep: String? = null) {
+    val files = c.contentResolver
+    files.persistedUriPermissions.filter { it.uri.toString() != keep }.forEach {
+        val held =
+            (if (it.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
+                (if (it.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
+        // The folder can be gone. That must not stop the others.
+        runCatching { files.releasePersistableUriPermission(it.uri, held) }
+    }
+}
+
 fun scheduleBackup(c: Context, now: Boolean = false) {
     val prefs = c.prefs()
-    if (!prefs.contains("dest")) return
+    if (!prefs.contains("dest")) {
+        // Up to 0.6.17 the access stayed after automatic backups were turned off. A folder that is being chosen right
+        // now holds the lock.
+        if (lock.tryLock())
+            try {
+                if (!prefs.contains("dest")) giveBackFolders(c)
+            } finally {
+                lock.unlock()
+            }
+        return
+    }
     // Backups that were turned on before 0.6.17 count from now, so that one that never comes is noticed.
     if (!prefs.contains("since")) prefs.edit().putString("since", LocalDate.now().toString()).apply()
     val w = WorkManager.getInstance(c)
@@ -471,10 +493,11 @@ internal class AutoSetup(private val c: Context, private val scope: CoroutineSco
                 .putString("since", LocalDate.now().toString())
                 .commit()
         )
+        giveBackFolders(c, keep = dest)
         scheduleBackup(c, true)
     }
 
-    /** The copies that were made stay where they are. */
+    /** The copies that were made stay where they are, and MiraFit can no longer open their folder. */
     fun turnOff() = change {
         val w = WorkManager.getInstance(c)
         listOf("manual", "daily", "changed").forEach { w.cancelUniqueWork(it) }
@@ -483,6 +506,7 @@ internal class AutoSetup(private val c: Context, private val scope: CoroutineSco
         automaticBackup(c).last?.let { noteBackupSaved(c, here = away != it, day = it) }
         away?.let { noteBackupSaved(c, day = it) }
         check(prefs.edit().clear().commit())
+        giveBackFolders(c)
         KeyStore.getInstance("AndroidKeyStore").apply {
             load(null)
             deleteEntry(alias)

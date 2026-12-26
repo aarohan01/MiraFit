@@ -879,6 +879,7 @@ internal fun Tracker(
                                         )
                                     }
                                 MIRA -> MiraPage(d, commit)
+                                PRIVACY -> PrivacyPage()
                                 VERSION -> Versions()
                                 TRASH ->
                                     TrashPage(

@@ -32,6 +32,7 @@ internal const val APPEARANCE = "Appearance"
 internal const val DISPLAY = "Diary and Reports"
 internal const val BACKUP = "Backup"
 internal const val MIRA = "Mira requests"
+internal const val PRIVACY = "Privacy"
 internal const val VERSION = "Version"
 
 /**
@@ -186,6 +187,7 @@ internal fun Settings(
     }
     GroupTitle("About")
     ListCard(inset = BesideIcon) {
+        add { SettingRow(PRIVACY, "What stays on this phone, and what can leave it", R.drawable.ic_shield) { open(PRIVACY) } }
         add {
             SettingRow(VERSION, remember { installedVersion(c, c.packageName) }, R.drawable.ic_info) { open(VERSION) }
         }

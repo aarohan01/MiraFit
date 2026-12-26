@@ -3,22 +3,63 @@ package dev.mirafit
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import java.security.SecureRandom
+import java.time.LocalDate
 import java.util.Base64
 import javax.crypto.*
 import javax.crypto.spec.*
 
-internal fun cipher(pass: String, salt: ByteArray, iv: ByteArray, mode: Int): Cipher {
-    require(pass.length >= 10) { "Use at least 10 characters" }
-    val spec = PBEKeySpec(pass.toCharArray(), salt, 210000, 256)
-    val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-    spec.clearPassword()
-    return Cipher.getInstance("AES/GCM/NoPadding").apply {
-        init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+/**
+ * The encrypted files of MiraFit, by the four letters that each one starts with. More [rounds] make every guess at the
+ * passphrase slower. The number belongs to the kind, so a new number needs a new kind, and the old ones stay here: a
+ * file that was ever saved must open.
+ */
+internal enum class FileKind(private val rounds: Int, private val headerChecked: Boolean = true) {
+    // Up to 0.6.17. The header of the first one is not part of what is checked.
+    MF01(210_000, headerChecked = false),
+    MFR1(210_000),
+    MFH1(210_000),
+    /** A backup. */
+    MF02(600_000),
+    /** A recovery copy: a diary as it was found, which may be damaged. */
+    MFR2(600_000),
+    /** Health readings alone. */
+    MFH2(600_000);
+
+    private fun cipher(pass: String, salt: ByteArray, iv: ByteArray, mode: Int): Cipher {
+        require(pass.length >= 10) { "Use at least 10 characters" }
+        val spec = PBEKeySpec(pass.toCharArray(), salt, rounds, 256)
+        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        spec.clearPassword()
+        return Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+            if (headerChecked) updateAAD(name.toByteArray())
+        }
+    }
+
+    fun lock(text: String, pass: String): ByteArray {
+        val rng = SecureRandom()
+        val salt = ByteArray(16).also { rng.nextBytes(it) }
+        val iv = ByteArray(12).also { rng.nextBytes(it) }
+        return name.toByteArray() + salt + iv + cipher(pass, salt, iv, Cipher.ENCRYPT_MODE).doFinal(text.toByteArray())
+    }
+
+    fun unlock(bytes: ByteArray, pass: String): String {
+        require(bytes.size > 48 && of(bytes) == this) { "Unsupported file" }
+        return cipher(pass, bytes.copyOfRange(4, 20), bytes.copyOfRange(20, 32), Cipher.DECRYPT_MODE)
+            .doFinal(bytes, 32, bytes.size - 32)
+            .decodeToString()
+    }
+
+    companion object {
+        private val names = Regex("MF([RH]\\d|\\d\\d)")
+
+        /** The kind of a file, or null when it is none of MiraFit. */
+        fun of(bytes: ByteArray): FileKind? {
+            val name = bytes.take(4).toByteArray().decodeToString()
+            return entries.firstOrNull { it.name == name } ?: if (names.matches(name)) throw NewerDiary() else null
+        }
     }
 }
-
-private const val MEAL_BACKUP_KIND = "MF01"
-private const val RECOVERY_COPY_KIND = "MFR1"
 
 private const val PHOTOS = "photos"
 private const val SAVED_BY = "savedBy"
@@ -48,7 +89,7 @@ fun backup(
     pass: String,
     photos: Map<String, ByteArray> = emptyMap(),
     version: Int = BuildConfig.VERSION_CODE,
-): ByteArray = encryptDiarySnapshot(withExtras(encode(d), photos, version), pass, MEAL_BACKUP_KIND)
+): ByteArray = FileKind.MF02.lock(withExtras(encode(d), photos, version), pass)
 
 /** A backup that was opened again, so that it is known to work before it is saved anywhere. */
 internal fun provenBackup(d: Diary, pass: String, photos: Map<String, ByteArray>): ByteArray =
@@ -63,26 +104,9 @@ internal fun encryptedRecoveryCopy(
     raw: String,
     pass: String,
     photos: Map<String, ByteArray> = emptyMap(),
-): ByteArray = encryptDiarySnapshot(withExtras(raw, photos, BuildConfig.VERSION_CODE), pass, RECOVERY_COPY_KIND)
+): ByteArray = FileKind.MFR2.lock(withExtras(raw, photos, BuildConfig.VERSION_CODE), pass)
 
-private fun encryptDiarySnapshot(json: String, pass: String, kind: String): ByteArray {
-    val rng = SecureRandom()
-    val salt = ByteArray(16).also { rng.nextBytes(it) }
-    val iv = ByteArray(12).also { rng.nextBytes(it) }
-    val header = kind.toByteArray()
-    val encrypt = cipher(pass, salt, iv, Cipher.ENCRYPT_MODE)
-    // The legacy meal header was not AAD. Keep its format compatible with saved backups.
-    if (kind == RECOVERY_COPY_KIND) encrypt.updateAAD(header)
-    return header + salt + iv + encrypt.doFinal(json.toByteArray())
-}
-
-private fun decryptDiarySnapshot(bytes: ByteArray, pass: String, kind: String): String {
-    require(bytes.size > 48 && bytes.copyOfRange(0, 4).decodeToString() == kind)
-    val decrypt =
-        cipher(pass, bytes.copyOfRange(4, 20), bytes.copyOfRange(20, 32), Cipher.DECRYPT_MODE)
-    if (kind == RECOVERY_COPY_KIND) decrypt.updateAAD(bytes.copyOfRange(0, 4))
-    return decrypt.doFinal(bytes, 32, bytes.size - 32).decodeToString()
-}
+internal val READINGS_ONLY = setOf(FileKind.MFH1, FileKind.MFH2)
 
 /** What was in a backup file. */
 internal class OpenedBackup(
@@ -96,9 +120,9 @@ internal class OpenedBackup(
 
 /** Opens a backup, or the copy of a diary that was replaced. */
 internal fun openBackup(bytes: ByteArray, pass: String, own: Int = BuildConfig.VERSION_CODE): OpenedBackup {
-    val kind = bytes.take(4).toByteArray().decodeToString()
-    require(kind == MEAL_BACKUP_KIND || kind == RECOVERY_COPY_KIND) { "Unsupported backup file" }
-    val json = decryptDiarySnapshot(bytes, pass, kind)
+    val kind = FileKind.of(bytes)
+    require(kind != null && kind !in READINGS_ONLY) { "Unsupported backup file" }
+    val json = kind.unlock(bytes, pass)
     val extras = runCatching { Gson().fromJson(json, BackupExtras::class.java) }.getOrNull() ?: BackupExtras()
     val opened =
         try {
@@ -135,6 +159,23 @@ internal fun recoverDiaryBackup(
     keepPhotos(opened.photos)
     return opened.diary.copy(health = localHealth.filledFrom(opened.diary.health))
 }
+
+/**
+ * The diary for Export all data. Anyone who gets that file can read it, and it is the one that is uploaded for Mira, so
+ * it leaves out health readings, what was deleted, and everything about the weight.
+ */
+internal fun Diary.forExport(today: LocalDate): Diary =
+    copy(
+        health = emptyMap(),
+        complete = reportableDays(today),
+        trash = null,
+        plans = plans?.map { it.copy(kg = null) },
+        weightGoal = null,
+        weightAnswer = null,
+        planSelf = null,
+        planAnswer = null,
+        planChange = null,
+    ).withoutUnusedFoods()
 
 fun csv(d: Diary): String {
     fun quote(x: String): String {
