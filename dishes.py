@@ -256,6 +256,7 @@ def add(key,name,details,words,values,portions,energy):
     assert abs(energy-float(kcal))<=max(12,.12*float(kcal)),(name,kcal,energy)
     # Written as the app writes a title: a capital for every word of the name and for every detail.
     name=' '.join(w[0].upper()+w[1:] for w in name.split())
+    details=', '.join(d[0].upper()+d[1:] for d in details.split(', ') if d)
     title=name+'.'+(f' • {details}.' if details else '')
     assert title not in seen and key not in seen,title
     seen.update((key,title))
