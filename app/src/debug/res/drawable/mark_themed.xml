@@ -1,0 +1,9 @@
+<!-- The icon of MiraFit Debug in one color. DEV still tells it from MiraFit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+<group android:scaleX="0.93" android:scaleY="0.93" android:pivotX="54" android:pivotY="54">
+<path android:fillColor="#FFFFFF" android:pathData="M50.9,48Q52.7,48 52.7,46.2V43.8A10.8,10.8 0,0 0,41.9,33H39.5Q37.7,33 37.7,34.8V37.2A10.8,10.8 0,0 0,48.5,48zM57.1,48Q55.3,48 55.3,46.2V42.4A14.4,14.4 0,0 1,69.7,28H73.5Q75.3,28 75.3,29.8V33.6A14.4,14.4 0,0 1,60.9,48z"/>
+<path android:fillColor="#FFFFFF" android:fillAlpha="0.35" android:pathData="M28,51H80Q82,51 82,53V56.5Q82,58.5 80,58.5H28Q26,58.5 26,56.5V53Q26,51 28,51z"/>
+<path android:fillColor="#FFFFFF" android:pathData="M28,51H65Q67,51 67,53V56.5Q67,58.5 65,58.5H28Q26,58.5 26,56.5V53Q26,51 28,51z"/>
+<path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M31.94,61.5H76.06Q77.66,61.5 77.34,63.08A24,24 0,0 1,30.66,63.08Q30.34,61.5 31.94,61.5zM42.78 73V65H45.46Q46.85 65 47.76 65.5Q48.67 65.99 49.11 66.89Q49.55 67.79 49.55 69Q49.55 70.21 49.11 71.11Q48.67 72.01 47.77 72.5Q46.86 73 45.46 73ZM44.33 71.67H45.38Q46.36 71.67 46.93 71.35Q47.49 71.03 47.73 70.43Q47.97 69.83 47.97 69Q47.97 68.15 47.73 67.55Q47.49 66.95 46.93 66.63Q46.36 66.31 45.38 66.31H44.33ZM51.46 73V65H56.72V66.25H53.01V68.34H56.38V69.54H53.01V71.75H56.72V73ZM61.02 73 58.11 65H59.75L61.97 71.42L64.2 65H65.83L62.92 73Z"/>
+</group>
+</vector>

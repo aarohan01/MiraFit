@@ -1,0 +1,4 @@
+<resources>
+    <!-- Behind the app icon, a card of the Charcoal theme. -->
+    <color name="mark_back">#1B1E21</color>
+</resources>
