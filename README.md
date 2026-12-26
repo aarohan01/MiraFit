@@ -32,9 +32,10 @@ Android Studio sets the SDK directory when it opens the project. From a terminal
 
 | To change | Start here |
 | --- | --- |
+| Pages, Back, Undo, and saving changes | [Tracker.kt](app/src/main/java/dev/mirafit/Tracker.kt), [TrackerPages.kt](app/src/main/java/dev/mirafit/TrackerPages.kt), [AppPlace.kt](app/src/main/java/dev/mirafit/AppPlace.kt), [DiaryKeeper.kt](app/src/main/java/dev/mirafit/DiaryKeeper.kt) |
 | Diary, meal list, and daily summary | [Dashboard.kt](app/src/main/java/dev/mirafit/Dashboard.kt), [DiaryPages.kt](app/src/main/java/dev/mirafit/DiaryPages.kt), [Style.kt](app/src/main/java/dev/mirafit/Style.kt) |
 | Reports and their graphs | [Reports.kt](app/src/main/java/dev/mirafit/Reports.kt), [ReportChart.kt](app/src/main/java/dev/mirafit/ReportChart.kt), [NutritionReport.kt](app/src/main/java/dev/mirafit/NutritionReport.kt) |
-| Kitchen, recipes, and ingredients | [Recipes.kt](app/src/main/java/dev/mirafit/Recipes.kt), [RecipeEditor.kt](app/src/main/java/dev/mirafit/RecipeEditor.kt), [Kitchen.kt](app/src/main/java/dev/mirafit/Kitchen.kt) |
+| Kitchen, recipes, and ingredients | [Recipes.kt](app/src/main/java/dev/mirafit/Recipes.kt), [RecipeEditor.kt](app/src/main/java/dev/mirafit/RecipeEditor.kt), [RecipeDrafts.kt](app/src/main/java/dev/mirafit/RecipeDrafts.kt), [Kitchen.kt](app/src/main/java/dev/mirafit/Kitchen.kt) |
 | Food search | [Search.kt](app/src/main/java/dev/mirafit/Search.kt), [Ingredient.kt](app/src/main/java/dev/mirafit/Ingredient.kt), [Dishes.kt](app/src/main/java/dev/mirafit/Dishes.kt), [Picker.kt](app/src/main/java/dev/mirafit/Picker.kt) |
 | Portions, units, and wheels | [Portions.kt](app/src/main/java/dev/mirafit/Portions.kt), [ServingUnits.kt](app/src/main/java/dev/mirafit/ServingUnits.kt), [UnitEditor.kt](app/src/main/java/dev/mirafit/UnitEditor.kt) |
 | Package scanner and barcodes | [ScanPage.kt](app/src/main/java/dev/mirafit/ScanPage.kt), [PackageCamera.kt](app/src/main/java/dev/mirafit/PackageCamera.kt), [Barcode.kt](app/src/main/java/dev/mirafit/Barcode.kt), [Products.kt](app/src/main/java/dev/mirafit/Products.kt) |
