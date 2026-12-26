@@ -33,7 +33,10 @@ internal data class WidgetAdded(
     val entries: Map<String, String>,
     /** The foods as they stood before, so none of them moves away under the finger. */
     val shown: List<String>,
-)
+) {
+    /** The entry that was logged for a [food], unless it was deleted in the app since. */
+    fun entryOf(food: String, d: Diary): String? = entries[food]?.takeIf { key -> d.log.any { it.key == key } }
+}
 
 /** How long a widget offers Undo. */
 private const val UNDO_TIME = 60_000L
@@ -121,10 +124,12 @@ internal object Widgets {
             if (due.isEmpty()) return
             val manager = AppWidgetManager.getInstance(c)
             val now = ZonedDateTime.now()
+            var next = nextChange(now)
             try {
                 val d = DiaryStore.read(c)
                 val health = widgetReadings(c, d, placed.values.toSet())
                 val facts = WidgetFacts(d, health, now)
+                next = listOfNotNull(next, facts.stale).min()
                 val painter = WidgetPainter(c)
                 due.forEach { (id, kind) ->
                     val shown = added(c, id, now)?.let { WidgetFacts(d, health, now, it) } ?: facts
@@ -137,7 +142,7 @@ internal object Widgets {
                 Log.w("MiraFit", "Widgets could not be drawn", e)
                 due.keys.forEach { runCatching { manager.updateAppWidget(it, widgetProblem(c, it)) } }
             }
-            plan(c, placed.keys, now)
+            plan(c, placed.keys, now, next)
         }
     }
 
@@ -147,11 +152,11 @@ internal object Widgets {
         return SizeF((info.minWidth / density).coerceAtLeast(40f), (info.minHeight / density).coerceAtLeast(40f))
     }
 
-    /** Has the widgets drawn again when the next meal or day begins, or when an Undo is over. */
-    private fun plan(c: Context, ids: Set<Int>, now: ZonedDateTime) {
+    /** Has the widgets drawn again at [change], or when an Undo is over. */
+    private fun plan(c: Context, ids: Set<Int>, now: ZonedDateTime, change: ZonedDateTime) {
         val undo = ids.mapNotNull { added(c, it, now)?.until }.minOrNull()
-        val next = minOf(
-            Duration.between(now, nextChange(now)).toMillis(),
+        val wait = minOf(
+            Duration.between(now, change).toMillis(),
             undo?.let { it - now.toInstant().toEpochMilli() } ?: Long.MAX_VALUE,
         )
         val work = runCatching { WorkManager.getInstance(c) }.getOrNull() ?: return
@@ -162,7 +167,7 @@ internal object Widgets {
         else work.cancelUniqueWork(READINGS)
         work.enqueueUniqueWork(
             NEXT, ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<WidgetWorker>().setInitialDelay(next + 500, TimeUnit.MILLISECONDS).build(),
+            OneTimeWorkRequestBuilder<WidgetWorker>().setInitialDelay(wait + 500, TimeUnit.MILLISECONDS).build(),
         )
     }
 
@@ -170,11 +175,11 @@ internal object Widgets {
     private suspend fun log(c: Context, id: Int, tap: WidgetTap.Log) {
         val now = ZonedDateTime.now()
         val before = added(c, id, now)?.takeIf { it.meal == tap.meal }
-        // The second of two quick taps. Undo is about to appear here.
-        if (before?.entries?.containsKey(tap.food) == true) return
         var shown = before?.shown.orEmpty()
         var entry: String? = null
         DiaryStore.change(c) { d ->
+            // The second of two quick taps. Undo is about to appear here.
+            if (before?.entryOf(tap.food, d) != null) return@change d
             val food = d.latest(tap.food) ?: return@change d
             if (shown.isEmpty()) shown = d.suggestions(tap.meal, "", 0).take(MOST_FOODS).map { it.key }
             d.addMeal(now.toLocalDate(), tap.meal, listOf(d.suggestedPortion(food, tap.meal))).also { entry = it.log.last().key }

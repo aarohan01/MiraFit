@@ -384,7 +384,7 @@ internal class WeightLine(
         val canvas = sheet.canvas
         val edge = ink.px(5f)
         val right = x + w - (label?.let { it.width + ink.px(6f) } ?: 0f)
-        val all = weight.points.map { it.second } + weight.plan.map { it.second } + weight.now + listOfNotNull(weight.target)
+        val all = weight.points.map { it.second } + weight.plan.flatten().map { it.second } + weight.now + listOfNotNull(weight.target)
         val low = all.min()
         val high = maxOf(all.max(), low + .5)
         val span = (weight.end.toEpochDay() - weight.start.toEpochDay()).coerceAtLeast(1)
@@ -406,9 +406,9 @@ internal class WeightLine(
             canvas.drawLine(x, down(it), right, down(it), stroke(ink.colors.outlineVariant, 1f))
             label?.draw(sheet, right + ink.px(6f), down(it) - label.height / 2, label.width, label.height)
         }
-        if (weight.plan.size > 1)
+        for (part in weight.plan)
             canvas.drawPath(
-                path(weight.plan),
+                path(part),
                 stroke(ink.colors.goalLine(), 1.5f).apply { pathEffect = DashPathEffect(floatArrayOf(ink.px(4f), ink.px(5f)), 0f) },
             )
         val dot = fill(color.copy(alpha = .5f))

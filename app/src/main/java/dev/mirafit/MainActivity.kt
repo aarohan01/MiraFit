@@ -299,6 +299,8 @@ internal fun Tracker(
                 // An Undo from before would take back what a widget logged.
                 if (seen != version) pendingUndo = null
                 seen = version
+                // The widgets could not read the diary either.
+                if (loadAttempt > 0) Widgets.changed(c)
                 repairs = withContext(Dispatchers.IO) { notedRepairs(c) }
             }
         } catch (e: CancellationException) {
@@ -335,6 +337,7 @@ internal fun Tracker(
                         recovered = {
                             trouble = null
                             data = it
+                            Widgets.changed(c)
                         },
                     )
                 else
@@ -558,8 +561,14 @@ internal fun Tracker(
                     dismiss()
                     close()
                     val today = clock().toLocalDate()
-                    if (tap.place == Shortcut.REPORTS || tap.place == Shortcut.WEIGHT) {
-                        if (tap.place == Shortcut.REPORTS) reports.openWeek(today, today) else reports.openWeight(d.weightGoal != null)
+                    val report: (() -> Unit)? = when (tap.place) {
+                        Shortcut.ACTIVITY -> { -> reports.openWeek(today, today) }
+                        Shortcut.WEEK -> reports::openCalories
+                        Shortcut.WEIGHT -> { -> reports.openWeight(d.weightGoal != null) }
+                        else -> null
+                    }
+                    if (report != null) {
+                        report()
                         scrolls.remove("" to 2)
                         tab = 2
                     } else {

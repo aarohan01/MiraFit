@@ -51,7 +51,7 @@ class WidgetDrawingTest {
         val now = at(13, 10)
         val goals = sample.d.goalsOn(today, now, sample.health)
         assertEquals(goals, sample.goals)
-        assertEquals(Math.round(goals.kcal) - 880, sample.left)
+        assertEquals(goals.kcal - 880, sample.left, 0.0)
         assertEquals(listOf("310", "120", "450", null, null, null), sample.meals.map { (_, kcal) -> kcal?.let(::whole) })
         assertEquals("4 of 6 days met", sample.weekText)
         assertEquals("2,760 to go", sample.steps.text)
@@ -64,7 +64,7 @@ class WidgetDrawingTest {
         assertEquals("Lunch", sample.mealName)
 
         val over = WidgetFacts(sample.d.quick(today, 4, "Pizza", 1500.0, 90.0), sample.health, now)
-        assertEquals(sample.left - 1500, over.left)
+        assertEquals(sample.left - 1500, over.left, 0.0)
         // More protein than the goal is fine, more calories are not.
         assertEquals("goal met", over.macros[0].text)
         assertEquals(WidgetDay.State.OVER, over.week.last().state)
@@ -85,6 +85,34 @@ class WidgetDrawingTest {
     }
 
     @Test
+    fun theyAgreeWithTheDiaryInSpecialCases() {
+        val now = at(13, 10)
+        val none = HealthTimeline(HealthAccess(true, emptySet()))
+        val d = seed().catalogUpdate().copy(goal = 2000.0)
+        // The Diary rounds what is left, not the goal and the food apart.
+        val half = WidgetFacts(d.quick(today, 1, "Soup", 1500.5, 90.0), none, now)
+        assertTrue(draw(WidgetKind.TODAY, 360, 184, facts = half).label.startsWith(whole(2000 - 1500.5) + " kcal left"))
+        val exact = WidgetFacts(d.quick(today, 1, "Soup", 2000.2, 90.0), none, now)
+        assertTrue(draw(WidgetKind.TODAY, 360, 184, facts = exact).label.startsWith("0 kcal left"))
+        // A hidden meal stays in sight on a day with food in it.
+        val hidden = d.copy(hidden = setOf(1, 3))
+        assertEquals(listOf(0, 2, 4, 5), WidgetFacts(hidden, none, now).meals.map { it.first })
+        assertEquals(listOf(0, 1, 2, 4, 5), WidgetFacts(hidden.quick(today, 1, "Soup", 300.0, 9.0), none, now).meals.map { it.first })
+    }
+
+    @Test
+    fun aChangedPlanStartsANewPart() {
+        val change = today.minusDays(10)
+        val before = sample.d.planFor(today)
+        val d = sample.d.copy(plans = listOf(before, before.copy(from = change.toString(), kg = 84.9)))
+        assertEquals(1, sample.weight!!.plan.size)
+        val parts = WidgetFacts(d, sample.health, sample.now).weight!!.plan
+        assertEquals(d.planParts(today), parts)
+        assertEquals(listOf(change, change), listOf(parts[0].last().first, parts[1].first().first))
+        assertEquals(84.9, parts[1].first().second, 0.0)
+    }
+
+    @Test
     fun oldReadingsSayFromWhen() {
         val burn = arrayOf(HealthMetric.TOTAL, HealthMetric.ACTIVE)
         val now = at(15)
@@ -97,6 +125,9 @@ class WidgetDrawingTest {
         val yesterday = facts(today.minusDays(1).atTime(20, 0))
         assertEquals("Open MiraFit to read today’s activity", yesterday.outlook)
         assertNull(yesterday.readAt)
+        // They are drawn again when the readings are no longer from now.
+        assertEquals(at(15, 30), facts(today.atTime(14, 30)).stale)
+        for (read in listOf(null, today.atTime(9, 5), today.atTime(14, 0), today.minusDays(1).atTime(20, 0))) assertNull(facts(read).stale)
     }
 
     @Test
@@ -182,13 +213,18 @@ class WidgetDrawingTest {
     @Test
     fun afterATapTheFoodsStayAndOfferUndo() {
         val foods = sample.usual(3)
-        val added = WidgetAdded(Long.MAX_VALUE, 0, mapOf(foods[1].food.key to "entry"), foods.map { it.food.key })
-        val after = WidgetFacts(sample.d, sample.health, at(13), added)
+        val logged = sample.d.addMeal(today, 0, listOf(foods[1].portion))
+        val entry = logged.log.last().key
+        val added = WidgetAdded(Long.MAX_VALUE, 0, mapOf(foods[1].food.key to entry), foods.map { it.food.key })
+        val after = WidgetFacts(logged, sample.health, at(13), added)
         // Also when the next meal has begun since.
         assertEquals("Breakfast", after.mealName)
         assertEquals(foods.map { it.food.key }, after.usual(3).map { it.food.key })
         val taps = draw(WidgetKind.FOODS, 360, 184, facts = after).touches.map { it.tap }
-        assertEquals(listOf(WidgetTap.Log(foods[0].food.key, 0), WidgetTap.Undo("entry"), WidgetTap.Log(foods[2].food.key, 0)), taps)
+        assertEquals(listOf(WidgetTap.Log(foods[0].food.key, 0), WidgetTap.Undo(entry), WidgetTap.Log(foods[2].food.key, 0)), taps)
+        // Deleted in the app since, so there is nothing to undo.
+        val deleted = WidgetFacts(sample.d, sample.health, at(13), added)
+        assertTrue(draw(WidgetKind.FOODS, 360, 184, facts = deleted).touches.all { it.tap is WidgetTap.Log })
     }
 
     @Test

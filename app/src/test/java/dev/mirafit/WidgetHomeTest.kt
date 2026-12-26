@@ -221,14 +221,20 @@ class WidgetHomeTest {
         }
         // What was typed is not dropped without asking.
         ui.onNodeWithText("Description").performTextInput("Pizza")
-        ask(WidgetTap.Open(Shortcut.REPORTS))
+        ask(WidgetTap.Open(Shortcut.ACTIVITY))
         waitFor("Leave without saving?")
         ui.onNodeWithText("Keep editing").performClick()
         ui.onNodeWithText("Pizza").assertExists()
-        ask(WidgetTap.Open(Shortcut.REPORTS))
+        ask(WidgetTap.Open(Shortcut.ACTIVITY))
         ui.onNodeWithText("Discard").performClick()
         waitFor("Week")
         ui.onNode(hasText("Reports") and hasClickAction()).assertIsSelected()
+        ui.onNodeWithText("Health").assertIsSelected()
+        // The calories of the last days are in Nutrition.
+        ask(WidgetTap.Open(Shortcut.WEEK))
+        waitFor("Calories")
+        ui.onNodeWithText("Nutrition").assertIsSelected()
+        ui.onNodeWithText("Week").assertIsSelected()
 
         ask(WidgetTap.Open(Shortcut.SEARCH, 2))
         waitFor("Search foods and recipes")
