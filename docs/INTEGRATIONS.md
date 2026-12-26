@@ -62,7 +62,7 @@ To check changes, run `python mcp/test_server.py` and, with Node 24, `node inbox
 
 ## Barcodes and Open Food Facts
 
-[ML Kit barcode scanning](https://developers.google.com/ml-kit/vision/barcode-scanning/android) is bundled with the app and reads the pictures of [CameraX](https://developer.android.com/media/camera/camerax). It needs the camera permission. [Open Food Facts](https://openfoodfacts.github.io/openfoodfacts-server/api/) answers questions about a barcode without an account. It allows 15 a minute from one address and asks every app to name itself. MiraFit sends a neutral name without a contact. Its data are under the Open Database License, which asks for its name and a link wherever they are shown. The page of a found product has both.
+[ML Kit barcode scanning](https://developers.google.com/ml-kit/vision/barcode-scanning/android) is bundled with the app and reads the pictures of [CameraX](https://developer.android.com/media/camera/camerax). It needs the camera permission. [Open Food Facts](https://openfoodfacts.github.io/openfoodfacts-server/api/) answers questions about a barcode without an account. It allows 15 a minute from one address and asks every app to name itself. MiraFit sends its name, without a contact or a version. Its data are under the Open Database License, which asks for its name and a link wherever they are shown. The page of a found product has both.
 
 ## Label recognition
 

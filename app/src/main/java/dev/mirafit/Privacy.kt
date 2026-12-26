@@ -52,8 +52,8 @@ internal val privacy =
                 "That happens on this phone, with parts made by Google, and no picture is kept or sent. Google receives " +
                 "the same details as from the label scanner.\n\n" +
                 "If the product isn’t in your Kitchen yet, MiraFit sends its number to $PRODUCT_SOURCE, a public list of " +
-                "products. The website also sees your internet address and that the question comes from an app, as every " +
-                "website does. It gets nothing from your diary. The answer is kept on this phone once you save or log the " +
+                "products. The website also sees your internet address and that the question comes from MiraFit. " +
+                "It gets nothing from your diary. The answer is kept on this phone once you save or log the " +
                 "product, and the next scan finds it there.",
         "Google Sheets" to
             "Only when you tap Sync with Google Sheets, MiraFit puts your foods, recipes, meals, and goals for calories " +
