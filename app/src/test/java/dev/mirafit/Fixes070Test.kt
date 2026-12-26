@@ -168,11 +168,13 @@ class Fixes070ScreensTest {
     fun twoHeartsInARowAreBothSaved() {
         load(seed().catalogUpdate().copy(favorites = emptySet()))
         press("Kitchen")
-        val hearts = ui.onAllNodes(hasContentDescription("Favorite ", substring = true) and hasClickAction()).fetchSemanticsNodes()
-            .take(3).map { checkNotNull(it.config[SemanticsActions.OnClick].action) }
-        assertEquals(3, hearts.size)
-        ui.runOnUiThread { hearts.forEach { it() } }
-        ui.waitUntil(20000) { saved().favorites.size == 3 }
+        val hearts = ui.onAllNodes(hasContentDescription("Favorite ", substring = true) and hasClickAction()).fetchSemanticsNodes().take(3)
+        val names = hearts.map { it.config[SemanticsProperties.ContentDescription].first().removePrefix("Favorite ") }
+        assertEquals(3, names.size)
+        ui.runOnUiThread { hearts.forEach { checkNotNull(it.config[SemanticsActions.OnClick].action)() } }
+        fun now() = saved().let { d -> d.favorites.map { d.food(it).name } }
+        runCatching { ui.waitUntil(5000) { now().size == names.size } }
+        assertEquals(names.sorted(), now().sorted())
     }
 
     @Test
