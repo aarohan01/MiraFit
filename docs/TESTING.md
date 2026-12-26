@@ -2,7 +2,7 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
-## Next version: scan and Indian dishes
+## 0.6.18 Scan and Indian dishes
 
 1. In **Add food**, tap the scan icon. MiraFit asks for the camera the first time. Point at a barcode: the phone vibrates and the product comes up. Compare the numbers with the package, log it, and scan it again. The second time it says that you already have it.
 2. Point at a nutrition label without the barcode in view. **Nutrition label found. Hold still.** appears, and then Google's label scanner opens. Turn the package slowly from the label to the barcode: the barcode should win.
@@ -14,14 +14,14 @@ The newest version comes first. Use MiraFit Debug with made-up data for anything
 
 `BarcodeFlowTest.kt`, `PackageWatchTest.kt`, and `DishesTest.kt` cover the rest with made-up products. No test uses a camera or goes online.
 
-## Next version: privacy and access
+## 0.6.18 Privacy and access
 
 1. **S14** Open **Settings → Privacy**. It says what stays on the phone and what can leave it. In Health Connect, open the access of MiraFit and its privacy policy: the same page opens.
 2. **S17** Save a backup file and restore it. Restore one from 0.6.17 or older too. Both open. Saving and opening may take a moment longer.
 3. **S20** Turn automatic backups to a folder off. The copies stay in the folder. Turning them on again asks for the folder again.
 4. **S21** Choose **Export all data** and upload the file to the Mira inbox. It is accepted, and Mira finds foods and meals as before. The file has no `trash` and no `weightGoal` in it.
 
-## Next version: widgets in step with the app
+## 0.6.18 Widgets in step with the app
 
 1. Hide a meal in Settings and log a food in it. It should stand on **Meals** as long as that food is there, as in the Diary.
 2. Tap each widget beside its buttons. **Last 7 days** should open the week in Reports → Nutrition, **Steps and sleep** the week in Reports → Health, and **Weight** Reports → Goals, or Health with a fixed calorie goal or without a target weight. All others should open the Diary.
@@ -32,7 +32,7 @@ The newest version comes first. Use MiraFit Debug with made-up data for anything
 7. Turn on battery saver, don't open MiraFit, and look at **Today** a few minutes after midnight. It should start at zero.
 8. Repeat step 6 with the largest text on the phone. Macros should still stand below the calories.
 
-## Next version: a calorie goal that is fixed or by weight
+## 0.6.18 A calorie goal that is fixed or by weight
 
 1. Open **Settings → Goals**. **Calorie goal** at the top has **Fixed** and **By weight**. Only one is on, and only what belongs to it stands below: the number, or the weight goal with its target, date, and deficit.
 2. With **By weight**, open **Weight goal**. It has target, date, and deficit, and nothing about a fixed goal.

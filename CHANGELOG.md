@@ -1,6 +1,6 @@
 # MiraFit changelog
 
-## Next version
+## 0.6.18
 
 - Choose the calorie goal in one place. **Calorie goal** at the top of Goals is **Fixed** or **By weight**, and only what belongs to the choice stands below it. The fixed goal is gone from the page **Weight goal**. Each side keeps its numbers while the other is on. With a fixed goal, the way to the target weight rests in **Reports → Goals** and on the **Weight** widget.
 - Scan any package with one button. **Scan package** opens a camera view that recognizes by itself whether it sees a barcode or a nutrition label. A product in Kitchen comes up as it is saved there. Others are looked up at Open Food Facts, which gets only the number. If a product isn't listed, scan its label once, and MiraFit knows the barcode from then on.
