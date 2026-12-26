@@ -258,7 +258,6 @@ fun AddSheet(
     done: (Diary, LocalDate) -> Unit,
 ) {
     var category by rememberSaveable { mutableIntStateOf(initial) }
-    SideEffect { Counts.hit("add food") }
     var day by rememberSaveable { mutableStateOf(minOf(date, today)) }
     var calendar by remember { mutableStateOf(false) }
     if (calendar) DayCalendar(day, today, { calendar = false }) { day = it }

@@ -102,7 +102,6 @@ private fun OpenTracker(
     LaunchedEffect(resumes, today) { Widgets.refresh(c, open = true) }
     LaunchedEffect(resumes, place.tab, place.page) { keeper.readBackup() }
     LaunchedEffect(today, place.over, place.page) { place.newDay(today) }
-    SideEffect { Counts.hit("tracker") }
     val snackbars = remember { SnackbarHostState() }
     OfferUndo(diary, place, snackbars)
     LaunchedEffect(keeper.busy, keeper.changes) { keeper.saveChanges() }
