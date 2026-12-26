@@ -1,0 +1,22 @@
+# TESTING ONLY. Never merge. Uploads the pictures of the last run again.
+name: Send pictures
+"on":
+  push:
+    branches: ["claude/project-thread-ge7gds"]
+    paths: [".github/workflows/send.yml"]
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: app/build/previews
+          key: motion-pictures-none
+          restore-keys: motion-pictures-
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: app/build/previews
+# try 0

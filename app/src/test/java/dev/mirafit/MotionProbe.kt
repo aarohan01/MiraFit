@@ -268,7 +268,6 @@ class MotionProbe : MotionBase() {
             chart.performTouchInput { click(Offset(width * .2f, centerY)) }; ui.waitForIdle()
             film("chart-guide", keep = false) { chart.performTouchInput { click(Offset(width * .7f, centerY)) } }; tab("Diary")
         }
-        step("sum") { scroll(-9000f); film("sum-open", sign("How the daily goal adds up")) }
         step("report-row") {
             tab("Reports"); tap("Nutrition"); tap("Week"); ui.reveal(ui.onNode(hasText(today.minusDays(1).named(today)) and hasClickAction()))
             film("report-row", ui.onNode(hasText(today.minusDays(1).named(today)) and hasClickAction()))

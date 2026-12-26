@@ -3,6 +3,7 @@ name: Motion checks
 "on":
   push:
     branches: ["claude/project-thread-ge7gds"]
+    paths: ["app/**", ".github/workflows/preview.yml"]
 permissions:
   contents: read
 concurrency:
@@ -51,6 +52,11 @@ jobs:
           END
           ./gradlew --no-daemon -Dorg.gradle.internal.repository.max.tentatives=8 \
             -Dorg.gradle.internal.repository.initial.backoff=2000 -I "$RUNNER_TEMP/log.gradle" ${{ matrix.task }}
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() }}
+        with:
+          path: app/build/previews
+          key: motion-pictures-${{ github.sha }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
