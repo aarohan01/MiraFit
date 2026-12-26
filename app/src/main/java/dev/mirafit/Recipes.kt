@@ -305,7 +305,7 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
                         .fillMaxWidth()
                         .height(4.dp)
                         .clip(BarShape)
-                        .background(MaterialTheme.colorScheme.outlineVariant)
+                        .background(MaterialTheme.colorScheme.track)
                 ) {
                     Box(
                         Modifier.fillMaxHeight()

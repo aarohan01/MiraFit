@@ -101,7 +101,7 @@ class WidgetProbe {
     }
 
     /** Every theme, only the widgets themselves. */
-    @Test fun themes() = palettes.indices.forEach { run("theme-%02d".format(it), it, settings = false) }
+    @Test fun themes() { phoneContext = app; palettes.indices.forEach { run("theme-%02d".format(it), it, settings = false) } }
 
     @Test fun dark() = run("dark", 1)
     @Test fun light() = run("light", 6) { WidgetLook(seeThrough = it % 2 == 0, phoneCorners = it % 3 == 0) }

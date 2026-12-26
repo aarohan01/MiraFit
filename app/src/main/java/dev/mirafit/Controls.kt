@@ -462,7 +462,7 @@ private fun PlainInput(
                     Modifier.fillMaxWidth().drawBehind {
                         val width = (if (marked) 2.dp else 1.dp).toPx()
                         val y = size.height - width / 2
-                        drawLine(if (marked) edge else c.outline.copy(alpha = .5f), Offset(0f, y), Offset(size.width, y), width)
+                        drawLine(if (marked) edge else c.outline, Offset(0f, y), Offset(size.width, y), width)
                     },
                     contentAlignment = Alignment.CenterStart,
                 ) {

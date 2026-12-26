@@ -630,7 +630,7 @@ private fun NutritionReports(
         listOf(
             ChartTrack("Intake", shown(compared), c.primary, bars = true,
                 average = chartAverage(kind, compared, start, end)),
-            ChartTrack("Total burned", shown(burned), c.tertiary, bars = true,
+            ChartTrack("Total burned", shown(burned), c.burnPassive, bars = true,
                 average = chartAverage(kind, burned, start, end)),
         ),
         ::kcalText,
@@ -833,9 +833,9 @@ private fun HealthReports(
     ReportChart(
         "Calories burned", start, end,
         listOf(
-            ChartTrack("Total", displayedTotal, BurnPassiveColor, bars = true, average = average(HealthMetric.TOTAL),
+            ChartTrack("Total", displayedTotal, MaterialTheme.colorScheme.burnPassive, bars = true, average = average(HealthMetric.TOTAL),
                 summary = summary(HealthMetric.TOTAL)),
-            ChartTrack("Active", displayedActive, BurnActiveColor, bars = true,
+            ChartTrack("Active", displayedActive, MaterialTheme.colorScheme.burnActive, bars = true,
                 average = average(HealthMetric.ACTIVE),
                 summary = summary(HealthMetric.ACTIVE)),
         ),

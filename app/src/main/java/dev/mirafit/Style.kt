@@ -186,7 +186,7 @@ fun intakeShade(state: Intake, dark: Boolean, bar: Boolean): Color {
 
 /** What is still empty of a bar in this [color]. */
 internal fun intakeTrack(color: Color, onSurface: Color): Color =
-    if (color == Color(0xFFEB6000)) Color(0xFFF4F4F4) else onSurface.copy(alpha = .105f)
+    onSurface
 
 @Composable
 fun IntakeLine(
@@ -200,7 +200,7 @@ fun IntakeLine(
     val fill = smoothProgress(fraction)
     val state = level(value ?: 0.0, goal, minimum)
     val color = intakeColor(state, bar = true)
-    val track = intakeTrack(color, MaterialTheme.colorScheme.onSurface)
+    val track = MaterialTheme.colorScheme.track
     val description =
         when {
             value == null -> "Unknown"

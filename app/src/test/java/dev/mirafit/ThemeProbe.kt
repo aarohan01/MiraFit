@@ -77,6 +77,6 @@ class ThemeProbe : ReviewBase() {
         ui.waitForIdle()
     }
 
-    @Test fun dark() = (0..5).forEach(::screens)
-    @Test fun light() = (6..11).forEach(::screens)
+    @Test fun dark() = darkThemes.forEach(::screens)
+    @Test fun light() = lightThemes.forEach(::screens)
 }

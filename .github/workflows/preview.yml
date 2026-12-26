@@ -6,7 +6,7 @@ name: Look review
 permissions:
   contents: read
 concurrency:
-  group: look-${{ github.ref }}
+  group: look-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   draw:

@@ -275,7 +275,7 @@ private fun OpeningRow(
 private fun ShareBar(part: Double, color: Color, goal: Double? = null) {
     val c = MaterialTheme.colorScheme
     Box(Modifier.fillMaxWidth().height(if (goal == null) 6.dp else 12.dp), contentAlignment = Alignment.CenterStart) {
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(BarShape).background(c.onSurface.copy(alpha = .105f)))
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(BarShape).background(c.track))
         if (part > 0)
             Box(Modifier.fillMaxWidth(part.toFloat().coerceIn(.01f, 1f)).height(6.dp).clip(BarShape).background(color))
         if (goal != null)

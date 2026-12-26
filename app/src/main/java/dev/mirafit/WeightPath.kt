@@ -261,7 +261,7 @@ private fun PathGraph(path: WeightPath, day: LocalDate, days: List<LocalDate>, p
                 }
                 gaps.forEach { gap ->
                     val edge = gap.days.map { (day, kg) -> at(day, kg) } + gap.days.asReversed().map { (day, _, kg) -> at(day, kg) }
-                    drawPath(through(edge), (if (gap.behind) behind else ahead).copy(alpha = .2f))
+                    drawPath(through(edge), (if (gap.behind) behind else ahead).copy(alpha = .28f))
                 }
                 val x = size.width * place(day)
                 drawLine(c.onSurfaceVariant.copy(alpha = .45f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
@@ -269,7 +269,7 @@ private fun PathGraph(path: WeightPath, day: LocalDate, days: List<LocalDate>, p
                 drawCircle(plan, 3.5.dp.toPx(), at(path.until, goal.target))
                 // A day to come is read on the plan.
                 if (path.trend.none { it.day == day }) path.planned[day]?.let { drawCircle(plan, 4.dp.toPx(), at(day, it)) }
-                path.weighed.forEach { drawCircle(c.primary.copy(alpha = .35f), 1.6.dp.toPx(), at(it.day, it.value)) }
+                path.weighed.forEach { drawCircle(c.primary.copy(alpha = .55f), 1.6.dp.toPx(), at(it.day, it.value)) }
                 val last = path.trend.lastOrNull() ?: return@Canvas
                 path.arrival?.let { arrival ->
                     val whole = ChronoUnit.DAYS.between(last.day, arrival)
