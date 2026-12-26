@@ -50,7 +50,7 @@ MiraFit reads Android's Health Connect. The app of the watch or scale must write
 Mira is an assistant in ChatGPT that prepares changes for the diary. It works through a private meal inbox, the hosted worker in `inbox/`, which offers a web page and an MCP endpoint at `/mcp` for the signed-in account. **Settings → Mira requests → Open the Mira inbox** leads to it.
 
 1. Save the diary with **Settings → Backup → Export all data** and upload `mirafit.json` to the inbox. Mira reads this copy. It has no access to the phone. Sharing is optional.
-2. Ask Mira for a change. The MCP tools put it into the inbox as a request. A correction or removal includes the old entry, so a change in between is noticed.
+2. Ask Mira for a change. The MCP tools put it into the inbox as a request. A correction or removal has to include the old entry, so a change in between is noticed. The phone refuses one without it.
 3. On the phone, use **Open a request file** or **Paste a request**, check the details, and tap **Add to my diary**. A request that was already added is recognized by its ID and can't be added twice.
 4. Upload a new export after adding a change, above all before a new recipe is used in another meal. Requests that were added disappear from the inbox.
 

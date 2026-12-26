@@ -2,6 +2,21 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.0 The points of the review
+
+1. In Kitchen, start a new ingredient and type a name and some numbers. Open the camera or a game that needs a lot of memory for a few minutes and come back. The text should still be there. Do the same with ticked foods in **Add food** and with a typed Quick add. Change the text size or dark mode while a form is open. Nothing should be lost.
+2. In **Goals**, choose **Fixed**, and the next day or later **By weight**. The target and the deficit should be the ones from before, the date should be later, and **Reports → Goals** should start again from today's weight instead of showing you far behind.
+3. Search for **strawberry**, **strawberries**, **jalapeno**, and **creme fraiche**.
+4. Tick five foods and log them. They should stand in the meal in the order in which you ticked them. Swipe three foods away quickly, and tap three hearts in Kitchen quickly. All of them should be saved.
+5. Type an amount with a comma, such as **1,5**. It should turn into 1.5.
+6. Open the calendar in the Diary and in Reports. The week should begin on Monday.
+7. Choose a backup with photos to restore and cancel. Then restore it. The pictures should be there.
+8. Turn on automatic backups to a folder, move them to Google Drive, and look at Backup after the next change.
+9. Ask Mira to correct an entry. With the new instructions and the inbox page put online again, the request should be accepted. Change the entry on the phone first, and it should be refused.
+10. Look at Goals and at a new ingredient with the largest text and display size.
+
+`RestartTest.kt` and `Fixes070Test.kt` cover the rest, and `OpenFilesTest.kt` opens files written by the released 0.6.18.
+
 ## 0.6.18 Scan and Indian dishes
 
 1. In **Add food**, tap the scan icon. MiraFit asks for the camera the first time. Point at a barcode: the phone vibrates and the product comes up. Compare the numbers with the package, log it, and scan it again. The second time it says that you already have it.

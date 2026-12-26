@@ -6,9 +6,9 @@ This file is the shared roadmap for MiraFit. Update it alongside the work so ano
 
 ### Where things stand
 
-- Source on `main` is **version 0.6.18**, version code 26. Its signed Personal APK still has to be built on the owner's PC. The signed 0.6.17, 0.6.16, 0.6.15, 0.6.14, 0.6.13, and 0.6.12 APKs are built and verified there. Installation on the phone isn't confirmed yet.
+- Source on `main` is **version 0.7.0**, version code 27. Its signed Personal APK still has to be built on the owner's PC. The signed 0.6.18, 0.6.17, 0.6.16, 0.6.15, 0.6.14, 0.6.13, and 0.6.12 APKs are built and verified there. Installation on the phone isn't confirmed yet.
 - The last signed app from before this roadmap is **MiraFit 0.6.11**, version code 19 and package `dev.mirafit.colorcheck`. Release source is [355da4a](https://github.com/aarohan01/MiraFit/commit/355da4a47cb1c3006b086be3c69e55b8654d403b). See the release notes below for the ZIP, 104 passing Android tests, lint results, and signing verification.
-- Treat release delivery, automated verification, installation, and live integration results as separate milestones. Confirmation of the 0.6.18 upgrade on the owner's phone is pending.
+- Treat release delivery, automated verification, installation, and live integration results as separate milestones. Confirmation of the 0.7.0 upgrade on the owner's phone is pending.
 
 ### Approved product decisions
 
@@ -24,7 +24,7 @@ This file is the shared roadmap for MiraFit. Update it alongside the work so ano
 
 | Priority | Acceptance to record |
 | --- | --- |
-| Signing continuity and recovery | Verify an independently recovered owner-controlled key. Confirm the 0.6.18 upgrade on the phone preserves meals, recipes, goals, and settings. |
+| Signing continuity and recovery | Verify an independently recovered owner-controlled key. Confirm the 0.7.0 upgrade on the phone preserves meals, recipes, goals, and settings. |
 | Off-phone backup | Verify an automatic encrypted Drive backup after a change and restore the resulting file to a clean emulator or spare device. Compare meals, recipes, portions, favorites, and goals. Synthetic clean-database restore has passed. |
 | Zepp and Health Connect | Check a real overnight session in Health Connect, grant read access, open the wake date and refresh twice. Compare date, duration, and source. Locate the problem at the source, permission, or app layer if missing. Verify the oldest/newest available history, stable repeat imports, and retained manual readings. |
 | Galaxy layout and controls | Check Diary swipes and date selection, health display layouts, report ranges, SwiftKey and recipe drafts, large text, light and dark themes, and real camera/gallery recognition when relevant. |
