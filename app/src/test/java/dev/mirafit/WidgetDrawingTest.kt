@@ -194,8 +194,8 @@ class WidgetDrawingTest {
 
     @Test
     fun largeTextKeepsSleepBelowTheSteps() {
-        val nights = sample.health.samples.getValue(HealthMetric.SLEEP).map { it.copy(value = it.value * .8) }
-        val short = WidgetFacts(sample.d, sample.health.copy(samples = sample.health.samples + (HealthMetric.SLEEP to nights)), sample.now)
+        val readings = sample.d.health + (today.toString() to sample.d.health.getValue(today.toString()).copy(sleepMinutes = 325.0))
+        val short = WidgetFacts(sample.d.copy(health = readings), sample.health, sample.now)
         assertNotEquals(sample.sleep.shown, short.sleep.shown)
         for (scale in listOf(1f, 1.15f, 1.3f)) {
             fun picture(facts: WidgetFacts) = draw(WidgetKind.ACTIVITY, 168, 176, scale, facts).image
