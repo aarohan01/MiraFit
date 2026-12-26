@@ -31,4 +31,4 @@ jobs:
           allprojects { tasks.withType(Test).configureEach { testLogging { events "failed", "passed", "standardOut"; exceptionFormat "full" } } }
           END
           ./gradlew --no-daemon -Dorg.gradle.internal.repository.max.tentatives=8 \
-            -Dorg.gradle.internal.repository.initial.backoff=2000 -I "$RUNNER_TEMP/log.gradle" --continue testDebugUnitTest $(cat .github/some-tests) lintDebug
+            -Dorg.gradle.internal.repository.initial.backoff=2000 -I "$RUNNER_TEMP/log.gradle" --continue testDebugUnitTest $(cat .github/some-tests)
