@@ -63,6 +63,11 @@ android {
 if (android.defaultConfig.versionName == previewOf) {
     android.buildTypes.debug.versionNameSuffix = "-preview.$previewNumber"
 }
+// Phones have ARM processors. The code of the scanners for x86 only serves emulators, so the apps for a phone go without
+// it. A preview for a phone is built with -Pphone. Without it, MiraFit Debug runs on emulators too.
+def forPhones = [android.buildTypes.personal, android.buildTypes.release]
+if (project.hasProperty('phone')) forPhones << android.buildTypes.debug
+forPhones.each { it.ndk.abiFilters.addAll(['arm64-v8a', 'armeabi-v7a']) }
 def verifyPersonalSigning = tasks.register('verifyPersonalSigning') {
     group = 'verification'
     description = 'Verify that a standard APK will update the installed MiraFit app.'

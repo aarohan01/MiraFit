@@ -43,4 +43,6 @@ For the separate Windows signer, build `assembleRelease`, copy `app/build/output
 
 Previews are counted for each version. Before building one, raise `previewNumber` in `app/build.gradle`. When `versionName` has changed since the last preview, set `previewOf` to the new version and `previewNumber` to 1. Until then the old number is left out. Only the Debug variant carries it, as in `0.6.16-preview.1`, and Settings → Version shows it as "0.6.16 · Preview 1".
 
+Build a preview for a phone with `./gradlew assembleDebug -Pphone`. It leaves out the code of the scanners for x86 processors, which only emulators have, and makes the ZIP about a third smaller. The Personal and Release variants always leave it out, so they can't scan on an x86 emulator.
+
 Increment `versionCode` and `versionName` in `app/build.gradle` for a release. Test upgrade and restore on synthetic data, check APK alignment and signing, record known device gaps in the plan, and tag the verified source. Package every delivered APK in a ZIP archive and verify the extracted APK matches the original signed file. Store the ZIP and test evidence with release artifacts. Keep keys, backups, generated files and health exports out of commits.
