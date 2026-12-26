@@ -415,6 +415,8 @@ class DamagedDiaryTest {
         keepSecondCopy(c, encode(d))
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("Your saved diary is no longer on this phone")
+            // The list of copies is read after the page is there.
+            waitFor("Second copy")
             ui.onNodeWithText("Second copy").performScrollTo().performClick()
             waitFor("Restore this diary?")
             // Nothing is left that could stay.

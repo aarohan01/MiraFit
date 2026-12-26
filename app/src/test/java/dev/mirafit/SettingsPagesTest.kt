@@ -8,7 +8,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -161,6 +160,7 @@ class SettingsPagesTest {
                 "Diary and Reports" to "Dates in Reports",
                 "Backup" to "Not backing up",
                 "Mira requests" to "Paste a request",
+                "Privacy" to "Taking it back",
                 "Version" to "MiraFit Debug (this app)",
             )
         for ((page, text) in inside) {

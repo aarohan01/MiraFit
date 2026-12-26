@@ -14,7 +14,8 @@ internal class WidgetAmount(
     val value: Double?,
     val goal: Double?,
     private val least: Boolean,
-    private val missing: String = "left",
+    /** Stands behind both numbers of [reached] once. */
+    private val unit: String = "",
     private val write: (Double) -> String,
 ) {
     val level: Intake?
@@ -27,23 +28,12 @@ internal class WidgetAmount(
     val shown: String
         get() = value?.let(write) ?: "–"
 
-    private fun gap(left: String, met: String, over: (String) -> String): String {
-        if (value == null || goal == null) return if (value == null) "Unknown" else write(value)
-        val gap = goal.roundToLong() - value.roundToLong()
-        return when {
-            gap > 0 -> write(gap.toDouble()) + left
-            least || gap == 0L -> met
-            else -> over(write(-gap.toDouble()))
-        }
-    }
+    /** "62" and "140 g": how much it is, and of how much. */
+    val reached: Pair<String, String?>
+        get() = if (goal == null) shown to null else shown.removeSuffix(unit) to write(goal)
 
-    /** "78 g left", "goal met", or "12 g over". Steps and sleep use the words that Goals has for them. */
-    val text: String
-        get() = gap(" $missing", "goal met") { "$it over" }
-
-    /** The same where the name above it says enough: "78 g", "Met", or "+12 g". */
-    val short: String
-        get() = if (value == null) "?" else gap("", "Met") { "+$it" }
+    val said: String
+        get() = name + " " + reached.let { (value, goal) -> if (goal == null) value else "$value of $goal" }
 }
 
 /** One bar of the last seven days. [share] is what was eaten of the goal, or null without food. */
@@ -77,12 +67,16 @@ internal class WidgetWeight(
     val end: LocalDate,
     val points: List<Pair<LocalDate, Double>>,
     val average: List<Pair<LocalDate, Double>>,
-    val plan: List<Pair<LocalDate, Double>>,
+    /** A changed plan starts a new part, as in Reports. */
+    val plan: List<List<Pair<LocalDate, Double>>>,
 ) {
     /** What is still to lose or to gain. */
     val gap: String?
         get() = target?.let { if (reached) null else (kotlin.math.round(abs(now - it) * 10) / 10).shown() }
 }
+
+/** Readings count as from now for this long. */
+private const val FRESH_MINUTES = 60L
 
 /** The weights that a widget looks back on. */
 internal const val WIDGET_WEIGHT_DAYS = 90L
@@ -108,63 +102,56 @@ internal class WidgetFacts(
 
     val calories = WidgetAmount("Calories", foods.sumOf { it.kcal }, goals.kcal, goals.isLeast(null)) { whole(it) }
 
-    /** What is left of the calories, below zero when it was more than the goal. */
-    val left: Long = goals.kcal.roundToLong() - calories.value!!.roundToLong()
+    /** What is left of the calories, below zero when it was more than the goal. The Diary shows the same number. */
+    val left: Double = goals.kcal - calories.value!!
 
     val macros: List<WidgetAmount> =
         listOf(Nutrient.PROTEIN, Nutrient.CARBS, Nutrient.FAT, Nutrient.FIBER).map {
-            WidgetAmount(it.title, foods.known(it).value, goals[it], goals.isLeast(it), write = grams)
+            WidgetAmount(it.title, foods.known(it).value, goals[it], goals.isLeast(it), unit = " g", write = grams)
         }
 
     val steps = reading(HealthMetric.STEPS, goals.steps)
     val sleep = reading(HealthMetric.SLEEP, goals.sleep)
 
     private fun reading(metric: HealthMetric, goal: Double?) =
-        WidgetAmount(
-            metric.title, health.forDay(d, today, metric)?.value, goal, true,
-            if (metric == HealthMetric.SLEEP) "short" else "to go", metric::display,
-        )
+        WidgetAmount(metric.title, health.forDay(d, today, metric)?.value, goal, true, write = metric::display)
+
+    private val checked = health.checkedAt?.takeIf { it.toLocalDate() == today }
 
     /** The time of the readings of today, when they are no longer from now. */
     val readAt: String? =
-        health.checkedAt?.takeIf {
-            it.toLocalDate() == today && ChronoUnit.MINUTES.between(it, now.toLocalDateTime()) >= 60
-        }?.clock()
+        checked?.takeIf { ChronoUnit.MINUTES.between(it, now.toLocalDateTime()) >= FRESH_MINUTES }?.clock()
+
+    /** When the readings of today stop being from now, or null when they are not. */
+    val stale: ZonedDateTime? =
+        checked?.plusMinutes(FRESH_MINUTES)?.atZone(now.zone)?.takeIf { it > now && it.toLocalDate() == today }
 
     /** Health Connect has readings that were not looked at yet today. */
     private val unread = burnMetrics.any(health.access::canRead) && health.checkedAt?.toLocalDate() != today
 
-    val goalText: String =
-        (if (goals.ledger != null && readAt == null && !unread) "Goal now " else "Goal ") + whole(goals.kcal)
-
-    /** Where the goal goes from here, or how it came about. Null when it is the same all day. */
-    val outlook: String?
-        get() {
-            val ledger = goals.ledger
-            return when {
+    /** What to know about the readings behind a calorie goal that follows them. Null when there is nothing to say. */
+    val note: String?
+        get() =
+            when {
                 goals.waiting -> "No readings of what you burn"
-                ledger == null -> null
+                goals.ledger == null -> null
                 unread -> "Open MiraFit to read today’s activity"
                 readAt != null -> "With your activity until $readAt"
-                ledger.tonight != null && ledger.tonight > goals.kcal ->
-                    "About " + whole(ledger.tonight) + " by tonight on a usual day"
-                ledger.split && ledger.active > 0 -> kcalText(ledger.active) + " earned by moving"
                 else -> null
             }
-        }
 
-    /** The meals in sight, with what was eaten at each. */
+    /** The meals in sight, with what was eaten at each. As in the Diary, a hidden one comes back on a day with food in it. */
     val meals: List<Pair<Int, Double?>> =
-        d.categories.indices.filter { it !in d.hidden }.map { i ->
+        d.categories.indices.map { i ->
             i to eatenToday.filter { it.category == i }.takeIf { it.isNotEmpty() }?.sumOf { it.n.kcal }
-        }
+        }.filter { (i, kcal) -> i !in d.hidden || kcal != null }
 
     /** The foods that Add food offers first for the meal of now. */
     fun usual(count: Int): List<WidgetFood> {
         val offered = added?.shown?.mapNotNull { d.latest(it) } ?: d.suggestions(meal, "", 0)
         return offered.take(count).map { f ->
             val portion = d.suggestedPortion(f, meal)
-            WidgetFood(f, portion, portion.of(f).kcal, added?.entries?.get(f.key))
+            WidgetFood(f, portion, portion.of(f).kcal, added?.entryOf(f.key, d))
         }
     }
 
@@ -200,7 +187,7 @@ internal class WidgetFacts(
 
     val weight: WidgetWeight? by lazy {
         val last = d.weightNow(today, health) ?: return@lazy null
-        val goal = d.weightGoal
+        val goal = d.activeWeightGoal(today)
         val from = goal?.let { LocalDate.parse(it.from) } ?: today
         val start = maxOf(minOf(from, today.minusDays(CHECK_DAYS)), today.minusDays(WIDGET_WEIGHT_DAYS - 7))
         val end = maxOf(today, goal?.let { LocalDate.parse(it.until) } ?: today)
@@ -214,7 +201,7 @@ internal class WidgetFacts(
             end,
             all.filter { it.day >= start }.map { it.day to it.value },
             chartAverage(AverageKind.MOVING, all, start, today)?.line.orEmpty().map { it.day to it.value },
-            d.plannedWeights(today).filter { it.first >= start },
+            if (goal == null) emptyList() else d.planParts(today).map { part -> part.filter { it.first >= start } }.filter { it.size > 1 },
         )
     }
 }

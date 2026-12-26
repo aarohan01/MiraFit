@@ -433,6 +433,19 @@ internal val GoalPlan.direction: Direction?
             else -> Direction.KEEP
         }
 
+/** Goes back to the number that was typed last. The weight goal and its deficit are kept for later. */
+internal fun Diary.withFixedGoal(today: LocalDate): Diary =
+    withPlan(today) { copy(goal = goal ?: this@withFixedGoal.goal) }
+
+/** Whether there is a goal by weight to go back to. One that was set and left on the same day has no plan of its own. */
+internal fun Diary.hadGoalByWeight(today: LocalDate): Boolean = goalMoves || planFor(today).deficit != 0.0
+
+/** Goes back to the weight goal and the deficit as they were. */
+internal fun Diary.withGoalByWeight(today: LocalDate): Diary = withPlan(today) { copy(goal = null) }
+
+/** The weight goal while the calorie goal goes by it. With a typed calorie goal it rests. */
+internal fun Diary.activeWeightGoal(today: LocalDate): WeightGoal? = weightGoal?.takeIf { planFor(today).goal == null }
+
 /** Lets the calorie goal follow what is burned, and turns the plan to a new [direction]. */
 internal fun Diary.withDirection(today: LocalDate, now: Double?, direction: Direction): Diary {
     val plan = planFor(today)
@@ -474,7 +487,3 @@ internal fun Diary.planParts(today: LocalDate): List<List<Pair<LocalDate, Double
     parts.last() += (1..left).map { today.plusDays(it) to planned + (goal.target - planned) * it / left }
     return parts
 }
-
-/** One planned weight for each day. */
-internal fun Diary.plannedWeights(today: LocalDate): List<Pair<LocalDate, Double>> =
-    planParts(today).flatten().toMap().toList()

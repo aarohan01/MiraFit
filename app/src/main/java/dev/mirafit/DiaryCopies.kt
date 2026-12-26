@@ -3,7 +3,6 @@ package dev.mirafit
 import android.content.Context
 import android.util.AtomicFile
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
 import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime

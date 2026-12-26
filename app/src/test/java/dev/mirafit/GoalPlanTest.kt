@@ -303,7 +303,7 @@ class GoalPlanTest {
     fun thePlanRunsFromTheStartToTheTarget() {
         val start = today.minusDays(11)
         val d = diary().withDirection(start, 85.0, Direction.LOSE).withDeficit(start, 85.0, 700.0).withTarget(start, 85.0, 80.0)
-        val plan = d.plannedWeights(today)
+        val plan = d.planParts(today).flatten()
         assertEquals(start to 85.0, plan.first())
         assertEquals(84.0, plan.first { it.first == today }.second, 1e-6)
         assertEquals(LocalDate.parse(d.weightGoal!!.until), plan.last().first)
@@ -357,7 +357,7 @@ class GoalPlanTest {
         assertEquals(change to 78.6, parts[1].first())
         assertEquals(today.plusDays(90), parts[1].last().first)
         assertEquals(74.0, parts[1].last().second, 1e-9)
-        assertEquals(78.6, d.plannedWeights(today).toMap().getValue(change), 0.0)
+        assertEquals(78.6, d.planParts(today).flatten().toMap().getValue(change), 0.0)
         assertEquals(78.6, d.planFor(today).kg!!, 0.0)
         // Another goal from a later day on is no new start.
         val steps = d.withPlan(today) { copy(steps = 9000.0) }
@@ -367,6 +367,37 @@ class GoalPlanTest {
         val old = d.copy(plans = d.plans!!.map { it.copy(kg = null) })
         assertEquals(1, old.planParts(today).size)
         assertEquals(d, decode(encode(d.validate())))
+    }
+
+    @Test
+    fun fixedAndByWeightKeepWhatBelongsToEach() {
+        val d = onTheWay(35, 330.0)
+        val typed = d.goal
+        val fixed = d.withFixedGoal(today).validate()
+        assertEquals(typed, fixed.planFor(today).goal!!, 0.0)
+        assertNull(fixed.planFor(today.minusDays(1)).goal)
+        assertEquals(d.weightGoal, fixed.weightGoal)
+        assertNull(fixed.activeWeightGoal(today))
+        val back = fixed.withGoalByWeight(today).validate()
+        assertEquals(550.0, back.planFor(today).deficit, 0.0)
+        assertEquals(d.weightGoal, back.activeWeightGoal(today))
+        assertEquals(d.planParts(today), back.planParts(today))
+        // Another number, and the plan again ten days later. The target, the date and the deficit are the same.
+        val other = fixed.withPlan(today) { copy(goal = 2000.0) }
+        val later = other.withGoalByWeight(today.plusDays(10)).validate()
+        assertEquals(d.weightGoal, later.activeWeightGoal(today.plusDays(10)))
+        assertEquals(550.0, later.planFor(today.plusDays(10)).deficit, 0.0)
+        assertEquals(2000.0, later.planFor(today.plusDays(9)).goal!!, 0.0)
+        assertEquals(2000.0, later.withFixedGoal(today.plusDays(11)).planFor(today.plusDays(11)).goal!!, 0.0)
+        // Set and left on the same day, it is still known.
+        assertFalse(seed().hadGoalByWeight(today))
+        val brief = seed().withDirection(today, 85.0, Direction.LOSE).withFixedGoal(today).validate()
+        assertFalse(brief.goalMoves)
+        assertTrue(brief.hadGoalByWeight(today))
+        assertEquals(500.0, brief.withGoalByWeight(today).planFor(today).deficit, 0.0)
+        // Tapping the one that is on already changes nothing.
+        assertEquals(d, d.withGoalByWeight(today))
+        assertEquals(fixed, fixed.withFixedGoal(today))
     }
 
     @Test

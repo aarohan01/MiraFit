@@ -28,7 +28,7 @@ A backup made with a newer version should not be restored in an older one. Older
 
 The bar at the bottom has Diary, Kitchen, Reports, and Settings. The active tab has a solid icon and a short line under its label, in the accent of your theme. Tap the tab you are in to go to the top of its page. While MiraFit is open, each tab stays as you left it, with its list, search, and period.
 
-The plus in the middle logs food. In Kitchen it makes a recipe, adds an ingredient, or scans a label.
+The plus in the middle logs food. In Kitchen it makes a recipe, adds an ingredient, or scans a package.
 
 Pages that open over a tab have a Back arrow on the left or a cross on the right. Android's Back does the same and keeps the food you have selected.
 
@@ -64,14 +64,15 @@ Activity shows steps, sleep, active calories, and total calories burned for the 
 
 ## Add food and search
 
-Diary, Kitchen, and recipes search the same foods: your own first, under **Your kitchen**, then 7,793 **USDA foods**, which work offline. Less direct matches and doubles are under **Other USDA matches**. They can still be chosen. **Show more** goes on through a list.
+Diary, Kitchen, and recipes search the same foods: your own first, under **Your kitchen**, then 221 **Indian dishes** and 7,793 **USDA foods**, which work offline. A plain ingredient such as chicken comes before the dishes made with it. Less direct matches and doubles are under **Other USDA matches**. They can still be chosen. **Show more** goes on through a list.
 
 - Results start with the first letter. Try **eg**, **eggp**, **chicken thighs skinless raw**, **non fat Greek yoghurt**, or **tur daal**. Partial words, common other names, and frequent typing mistakes work, so **Karbmaster** finds CARBmaster. The search compares words. It doesn't know every brand.
 - The first line of a result is the food and its brand in bold. The second line has the preparation, such as raw or skinless. Check it against your package.
 - Before you type, **Frequent**, **Recent**, **Recipes**, and **Favorites** list foods you know.
 - Choose the meal, and tap the date for another day. Tap the plus on foods, or open the quantity before you select one. **Review selected foods** shows what you have picked during a search. Check the total beside **Log**.
 - MiraFit remembers the amount you used last in the same meal.
-- A USDA food can be logged or used in a recipe directly. Choose **Save to kitchen** only when you want it listed under Foods.
+- Hindi names find a dish too, such as **aloo gobi**, **rajma**, or **baingan**. Dishes of the USDA start with a cup or a piece, such as one medium roti. Those of the British table are weighed, because it lists no portions. Home cooking differs, so a recipe of your own is more exact for what you eat often.
+- A USDA food or a dish can be logged or used in a recipe directly. Choose **Save to kitchen** only when you want it listed under Foods.
 
 ## Portions and units
 
@@ -117,7 +118,16 @@ Tap the picture of a recipe or an ingredient to change it, in Kitchen or while y
 
 ## Scan a package
 
-1. In Kitchen, tap the plus and **Scan nutrition label**. Google's scanner opens. It finds the label, and you can drag the corners to crop it. The first use needs internet to download the scanner. Use **Camera** or **Choose photo** to try again. If the scanner is unavailable or you close it, you can use the phone's camera app instead. Choose **Nutrition facts** for the back of the package, and hold the phone straight above the serving size and all numbers, in good light. If the label has several columns, choose the one you want.
+Tap the scan icon in a search, or the plus in Kitchen and **Scan package**. Point the camera at the package. MiraFit asks once whether it may use the camera.
+
+- **A barcode** is recognized by itself. A product you have already comes up as you saved it. Others are looked up at [Open Food Facts](https://world.openfoodfacts.org), where anyone can add and change products, so compare the numbers with the package. **Correct the numbers** opens them for changes. Choose the amount and log it. It is then in Kitchen, and the next scan needs no internet.
+- **A nutrition label** opens the label scanner once it has been in view for about a second and a half. When both are in view, the barcode counts.
+- If a product isn't listed, scan its label or type the numbers once. MiraFit ties them to the barcode.
+- **Scan label** and **Type barcode** are there for a package that isn't recognized, and when MiraFit may not use the camera.
+
+For a nutrition label:
+
+1. Google's scanner opens. It finds the label, and you can drag the corners to crop it. The first use needs internet to download the scanner. Use **Camera** or **Choose photo** to try again. If the scanner is unavailable or you close it, you can use the phone's camera app instead. Choose **Nutrition facts** for the back of the package, and hold the phone straight above the serving size and all numbers, in good light. If the label has several columns, choose the one you want.
 2. Check the numbers and the amount they are for. The scanner looks for English labels with grams or milliliters. If the label's amount can't be read, MiraFit asks for it. "Less than 1 g" is entered as 0.5 g. The message names the values it could not find and says when the calories do not fit the other values. **Review detected text** shows what was read.
 3. For a product name, choose **Product name** and photograph the front. The numbers stay. You can also type **Ingredient name**, **Brand**, and **Details**.
 4. Fill in what is missing, tap **Save** for the unit, and then **Save ingredient**. When you scan inside a recipe, the ingredient is saved at once and then added to the recipe. A second scan keeps the fields you know and asks where the two differ.
@@ -129,22 +139,25 @@ The text is read on your phone. MiraFit deletes its own camera file afterwards a
 
 **Settings → Goals** holds goals for calories, steps, sleep, and nutrients. They save while you type. A new goal counts from the day you set it. Earlier days keep theirs.
 
-### Calories that follow what you burn
+### Calorie goal
 
-**Follow what you burn** makes your calorie goal move with the day. It is your rest for the whole day, plus your activity so far, minus your deficit. The Diary shows the goal as it is now. Tap **Daily goal** or its number to see how it adds up, and tap again to close it. In the calendar of **Reports → Goals**, a tap on today also says about where it will be by tonight on a usual day, which is the average of your last 14 days. This needs burned calories from Health Connect. Without them, the goal stays at your last fixed one.
+Choose at the top of the page how your calorie goal is set. Only what belongs to your choice stands below it. Switching keeps the numbers of the other one, so you can go back without typing them again.
 
-**Use a fixed calorie goal** goes back to one number for every day.
+- **Fixed** is one number for every day.
+- **By weight** follows what you burn, for the weight you want. The first time, choose whether to lose, keep, or gain weight. A tap on the line below it opens **Weight goal**.
+
+**By weight** makes your calorie goal move with the day. It is your rest for the whole day, plus your activity so far, minus your deficit. The Diary shows the goal as it is now. Tap **Daily goal** or its number to see how it adds up, and tap again to close it. In the calendar of **Reports → Goals**, a tap on today also says about where it will be by tonight on a usual day, which is the average of your last 14 days. This needs burned calories from Health Connect. Without them, the goal stays at your last fixed one.
 
 ### Weight goal
 
-Type your target weight, then pick the date to reach it by. The deficit a day follows from both, at 7,700 kcal for a kilogram. The first date is a suggestion. If you change the deficit yourself, the date stays and the target weight follows. **Keep** has no deficit, and **Gain** adds calories. MiraFit warns about a pace above 0.9 kg a week, less than 1,200 kcal to eat, and a target below 40 kg.
+This page belongs to **By weight**. Type your target weight, then pick the date to reach it by. The deficit a day follows from both, at 7,700 kcal for a kilogram. The first date is a suggestion. If you change the deficit yourself, the date stays and the target weight follows. **Keep** has no deficit, and **Gain** adds calories. MiraFit warns about a pace above 0.9 kg a week, less than 1,200 kcal to eat, and a target below 40 kg.
 
 **When you're off the plan** decides what happens when your average weight is more than 0.5 kg off for two weeks. MiraFit looks once a week.
 
 - With **Ask me**, a line in the Diary leads to a question in **Reports → Goals**: take a new deficit and keep the date, take a later date and keep the deficit, or leave it for a week.
 - With **Adjust by itself**, MiraFit changes the deficit, tells you, and lets you undo it for a week.
 
-If catching up would take more than 0.9 kg a week or leave less than 1,200 kcal to eat, the date moves instead. After any change, the plan gets two weeks to show.
+If catching up would take more than 0.9 kg a week or leave less than 1,200 kcal to eat, the date moves instead. After any change, and after a time with a fixed goal, the plan gets two weeks to show.
 
 ### Macros, steps, and sleep
 
@@ -158,7 +171,7 @@ Reports has three tabs: **Health**, **Nutrition**, and **Goals**. Choose Day, We
 - **Health** has steps, calories burned, sleep, and weight. **Log weight** adds a weigh-in.
 - **Nutrition** starts with numbers. **Daily average** compares your average day with your goals and the period before. **Meals** and **Foods** show what brings the most of the calories or nutrient you pick. **Days** lists every day, and **Open in Diary** leads to it. The graphs follow, each with its goal. A green bar is within the goal, an orange one close to it, and a red one over it. For protein and fiber, orange means the goal is not reached yet.
 - Averages count past days with food, not today. To leave out a day with food missing, tap it under **Days** and switch **Count in averages** off. It stays visible in the graphs and in the list.
-- **Goals** shows the whole way from your starting weight to your target, whichever dates are chosen above. The dashed line is the plan, and the solid line is your average weight of the last 7 days. Between them it is orange when you are behind and green when you are ahead. Slide a finger along the graph to read a day, also one that is still to come. **Your pace** goes on from today the way your weight moved in the last four weeks, and the line above the graph says when that reaches the target.
+- **Goals** shows the whole way from your starting weight to your target, whichever dates are chosen above. The dashed line is the plan, and the solid line is your average weight of the last 7 days. Between them it is orange when you are behind and green when you are ahead. Slide a finger along the graph to read a day, also one that is still to come. **Your pace** goes on from today the way your weight moved in the last four weeks, and the line above the graph says when that reaches the target. With a fixed calorie goal, this graph rests.
 - **Days met** below it is a calendar. A day counts for calories when you ate no more than that day's final goal. The line under a day is green when it met the goal and red when you ate more. A day that fell short, such as one with too few steps, has an orange line that shows how far it came. Tap a day for its numbers.
 - After four weeks, a question below the weight may offer to correct the burned calories, because your weight shows that you burn more or less than the watch says. Nothing changes until you answer. It comes before any change of the plan.
 
@@ -177,8 +190,9 @@ MiraFit reads what other apps, such as the one of your watch or scale, share wit
 
 Press and hold an empty place on the home screen, choose **Widgets**, and look for MiraFit. There are eight: **Today** with the calories left, macros, steps, and sleep, **Usual foods** to log with one tap, **Add food**, **Meals**, **Macros**, **Steps and sleep**, **Last 7 days**, and **Weight**. Press and hold a widget to change its size. It shows as much as fits.
 
+- **Today**, **Macros**, and **Steps and sleep** say how much is done and of how much, as in "5,240 / 8,000". At about four rows, **Today** has a line for each goal.
 - The plus on **Usual foods** logs the amount you usually take, for today and the meal of the hour. **Undo** takes its place for a minute.
-- **Add food** opens the search, the label scanner, or Quick add. A meal on **Meals** opens Add food for that meal. Everywhere else a tap opens the page the numbers come from.
+- **Add food** opens the search, the scanner, or Quick add. A meal on **Meals** opens Add food for that meal. Everywhere else a tap opens the page the numbers come from: the Diary, or the tab in Reports with steps and sleep, the calories of the week, or the weight.
 - Widgets take their theme and corners from **Settings → Appearance** and change together with it. Press and hold a widget and open its settings to give it a theme of its own, the corners of your phone, or a see-through background.
 - Android lets a closed app read Health Connect only if you allow it. Open the settings of a widget and tap **Readings while MiraFit is closed**. It counts for all widgets, which then read about every half hour. Without it they show what MiraFit read when it was last open, and from when that is.
 
@@ -204,7 +218,9 @@ The choices under Appearance stay on this phone. The others are part of your bac
 - **Save a backup file** saves one encrypted copy where you choose. Every file is read back after saving, and the line then says **Saved and checked**.
 - A passphrase protects each backup. MiraFit asks for a new one twice. It can't be recovered, so keep it in a safe place.
 - Backups hold your diary, foods, photos, Trash, goals, and health readings.
-- **Export for a spreadsheet** and **Export all data** are not encrypted, and leave health readings out.
+- **Export for a spreadsheet** and **Export all data** are not encrypted. They leave out health readings, Trash, and your weight goal.
+- Turning automatic backups off also ends MiraFit's access to the folder. The copies stay there.
+- A backup opens in the version that made it and in every later one, not always in an older one.
 
 After a few days of meals, the Diary shows a line when they could be lost with the phone: when nothing was ever backed up, when the last automatic backup failed, when automatic backups never started or missed three days of meals, when a week of meals is missing from the last copy saved by hand, or when all copies of the last 30 days are on this phone. The cross hides the line for a week, and the one about copies on this phone for a month. A folder counts as on this phone even if another app copies it elsewhere, because MiraFit can't see that.
 
@@ -232,6 +248,8 @@ Mira is an assistant in ChatGPT that can prepare meals, foods, and recipes for M
 ## Where the nutrition comes from
 
 MiraFit includes a list of common foods with estimated values and the USDA SR Legacy database. Saved meals keep the values they were logged with.
+
+The Indian dishes come from two public tables. One is the [USDA FNDDS 2021-2023](https://fdc.nal.usda.gov), the other [McCance and Widdowson's Composition of Foods 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid) of the United Kingdom, which has many home recipes of families from India, Pakistan, and Bangladesh. The line under a dish names its table. The British table counts carbs without fiber, so MiraFit adds the fiber it lists, to match all other foods. Where it lists no fiber, fiber is shown as unknown and the carbs are without it. Nothing is estimated. Products found by barcode come from Open Food Facts under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
 Apple sizes (edible weights) follow the [USDA SR apple report](https://resources.finalsite.net/images/v1703097875/chambersburgk12paus/mpitvq0yks6xou0i25os/apple__fresh.pdf), and banana sizes the [USDA SR banana report](https://resources.finalsite.net/images/v1703097886/chambersburgk12paus/yhjldammdesimjei66dd/banana__fresh.pdf). One cashew counts as a part of 18 kernels in 28 g, from the [USDA Nutritive Value of Foods](https://www.ars.usda.gov/is/np/NutritiveValueofFoods/NutritiveValueofFoods.pdf) for roasted cashews. Raw or different-sized nuts may vary. Liquid units use nutrition-label conventions unless the food has its own.
 

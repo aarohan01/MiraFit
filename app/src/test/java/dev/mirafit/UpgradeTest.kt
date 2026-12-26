@@ -50,7 +50,7 @@ class UpgradeTest {
     @Test
     fun manyAtOnceAndRepeat() {
         val next = d.addMeal(day, 0, parts).put(day.toString(), 4, d.food("gravy").standard())
-        assertEquals(324, Report(next, day, day).byCategory(0).kcal.roundToInt())
+        assertEquals(324, Report(next, day, day).entries.filter { it.category == 0 }.map { it.n }.total().kcal.roundToInt())
         val tomorrow = day.plusDays(1)
         val repeated = next.repeat(tomorrow, 0).validate()
         assertEquals(7, repeated.log.size)

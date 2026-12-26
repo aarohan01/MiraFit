@@ -1,5 +1,7 @@
 package dev.mirafit
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.BroadcastReceiver
@@ -33,10 +35,19 @@ internal data class WidgetAdded(
     val entries: Map<String, String>,
     /** The foods as they stood before, so none of them moves away under the finger. */
     val shown: List<String>,
-)
+) {
+    /** The entry that was logged for a [food], unless it was deleted in the app since. */
+    fun entryOf(food: String, d: Diary): String? = entries[food]?.takeIf { key -> d.log.any { it.key == key } }
+}
 
 /** How long a widget offers Undo. */
 private const val UNDO_TIME = 60_000L
+
+/** How long the alarm leaves the planned work to be done. */
+private const val ALARM_LATER = 30_000L
+
+/** Sent by the alarm when the widgets are due to be drawn again. */
+internal const val DUE = "dev.mirafit.widget.DUE"
 
 /** How long Health Connect may take for the readings on widgets. What it sent by then is shown. */
 private const val READ_TIME = 60_000L
@@ -121,10 +132,12 @@ internal object Widgets {
             if (due.isEmpty()) return
             val manager = AppWidgetManager.getInstance(c)
             val now = ZonedDateTime.now()
+            var next = nextChange(now)
             try {
                 val d = DiaryStore.read(c)
                 val health = widgetReadings(c, d, placed.values.toSet())
                 val facts = WidgetFacts(d, health, now)
+                next = listOfNotNull(next, facts.stale).min()
                 val painter = WidgetPainter(c)
                 due.forEach { (id, kind) ->
                     val shown = added(c, id, now)?.let { WidgetFacts(d, health, now, it) } ?: facts
@@ -137,7 +150,7 @@ internal object Widgets {
                 Log.w("MiraFit", "Widgets could not be drawn", e)
                 due.keys.forEach { runCatching { manager.updateAppWidget(it, widgetProblem(c, it)) } }
             }
-            plan(c, placed.keys, now)
+            plan(c, placed.keys, now, next)
         }
     }
 
@@ -147,12 +160,15 @@ internal object Widgets {
         return SizeF((info.minWidth / density).coerceAtLeast(40f), (info.minHeight / density).coerceAtLeast(40f))
     }
 
-    /** Has the widgets drawn again when the next meal or day begins, or when an Undo is over. */
-    private fun plan(c: Context, ids: Set<Int>, now: ZonedDateTime) {
+    /** Has the widgets drawn again at [change], or when an Undo is over. */
+    private fun plan(c: Context, ids: Set<Int>, now: ZonedDateTime, change: ZonedDateTime) {
         val undo = ids.mapNotNull { added(c, it, now)?.until }.minOrNull()
-        val next = minOf(
-            Duration.between(now, nextChange(now)).toMillis(),
+        val wait = minOf(
+            Duration.between(now, change).toMillis(),
             undo?.let { it - now.toInstant().toEpochMilli() } ?: Long.MAX_VALUE,
+        )
+        c.getSystemService(AlarmManager::class.java)?.setAndAllowWhileIdle(
+            AlarmManager.RTC, now.toInstant().toEpochMilli() + wait + ALARM_LATER, alarm(c),
         )
         val work = runCatching { WorkManager.getInstance(c) }.getOrNull() ?: return
         if (hasHealthBackgroundAccess(c))
@@ -162,19 +178,28 @@ internal object Widgets {
         else work.cancelUniqueWork(READINGS)
         work.enqueueUniqueWork(
             NEXT, ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<WidgetWorker>().setInitialDelay(next + 500, TimeUnit.MILLISECONDS).build(),
+            OneTimeWorkRequestBuilder<WidgetWorker>().setInitialDelay(wait + 500, TimeUnit.MILLISECONDS).build(),
         )
     }
+
+    /**
+     * Stands in for the work of [plan], which Android puts off for as long as the phone saves battery. Every drawing
+     * moves it on, so it only comes when that work didn't.
+     */
+    private fun alarm(c: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            c, 0, Intent(c, WidgetTaps::class.java).setAction(DUE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
     /** Logs the usual amount of a food today, and offers Undo in its place. */
     private suspend fun log(c: Context, id: Int, tap: WidgetTap.Log) {
         val now = ZonedDateTime.now()
         val before = added(c, id, now)?.takeIf { it.meal == tap.meal }
-        // The second of two quick taps. Undo is about to appear here.
-        if (before?.entries?.containsKey(tap.food) == true) return
         var shown = before?.shown.orEmpty()
         var entry: String? = null
         DiaryStore.change(c) { d ->
+            // The second of two quick taps. Undo is about to appear here.
+            if (before?.entryOf(tap.food, d) != null) return@change d
             val food = d.latest(tap.food) ?: return@change d
             if (shown.isEmpty()) shown = d.suggestions(tap.meal, "", 0).take(MOST_FOODS).map { it.key }
             d.addMeal(now.toLocalDate(), tap.meal, listOf(d.suggestedPortion(food, tap.meal))).also { entry = it.log.last().key }
@@ -213,6 +238,7 @@ internal object Widgets {
         prefs(c).edit().apply { ids.forEach { remove("look-$it").remove("added-$it") } }.apply()
         if (placed(c).isNotEmpty()) return
         ReadingsOfToday(c).forget()
+        c.getSystemService(AlarmManager::class.java)?.cancel(alarm(c))
         runCatching { WorkManager.getInstance(c) }.getOrNull()?.run {
             cancelUniqueWork(NEXT)
             cancelUniqueWork(READINGS)
@@ -250,7 +276,7 @@ class WidgetWorker(private val c: Context, params: WorkerParameters) : Coroutine
     }
 }
 
-/** Receives the taps that change the diary, and hears when the clock was set. */
+/** Receives the taps that change the diary, and hears when the clock was set or something is due. */
 class WidgetTaps : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
         val app = c.applicationContext
@@ -259,7 +285,7 @@ class WidgetTaps : BroadcastReceiver() {
                 val (id, tap) = intent.logTap() ?: return
                 Widgets.work(this) { Widgets.tapped(app, id, tap) }
             }
-            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> Widgets.work(this) { Widgets.draw(app) }
+            DUE, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> Widgets.work(this) { Widgets.draw(app) }
         }
     }
 }

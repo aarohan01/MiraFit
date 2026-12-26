@@ -54,11 +54,11 @@ internal fun Diary.planCheck(now: ZonedDateTime, health: HealthTimeline): PlanCh
     val goal = weightGoal ?: return null
     if (plan.goal != null || plan.deficit == 0.0 || (plan.deficit > 0) != goal.losing) return null
     if (planAnswer?.let { LocalDate.parse(it) > today.minusDays(WEEK) } == true) return null
-    // Every change of the goal or the correction gets two weeks to show.
+    // Every change of the goal or the correction gets two weeks to show, and so does the plan after a fixed goal.
     val recent = today.minusDays(OFF_DAYS).toString()
-    if (goal.from > recent || plans.orEmpty().any { it.kg != null && it.from > recent }) return null
+    if (goal.from > recent || plans.orEmpty().any { it.from > recent && (it.kg != null || it.goal != null) }) return null
     val before = planFor(LocalDate.parse(recent))
-    if (before.correction != plan.correction || before.deficit != plan.deficit) return null
+    if (before.goal != null || before.correction != plan.correction || before.deficit != plan.deficit) return null
     val kg = weightNow(today, health)?.kg ?: return null
     if (goal.reached(kg)) return null
     val path = weightPath(today, health) ?: return null

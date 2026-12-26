@@ -2,6 +2,46 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.6.18 Scan and Indian dishes
+
+1. In **Add food**, tap the scan icon. MiraFit asks for the camera the first time. Point at a barcode: the phone vibrates and the product comes up. Compare the numbers with the package, log it, and scan it again. The second time it says that you already have it.
+2. Point at a nutrition label without the barcode in view. **Nutrition label found. Hold still.** appears, and then Google's label scanner opens. Turn the package slowly from the label to the barcode: the barcode should win.
+3. Scan a product that isn't listed. Scan its label once and save it. The next scan of the barcode should find it.
+4. Scan in airplane mode, from Kitchen, from a recipe, and from the **Add food** widget. Try a small, a curved, and a shiny package, and a dark room.
+5. Refuse the camera. **Scan label** and **Type barcode** should still work, and **Allow the camera** should lead to Android's question or settings. **Take** under Photo should ask for the camera too.
+6. Search for **dal**, **roti**, **aloo gobi**, **rajma**, and **chicken**. Indian dishes should come first, except for chicken, where they follow the USDA foods. Log a roti and a cup of dal, and save one to Kitchen.
+7. Repeat steps 1 and 6 with large text and in a light theme.
+
+`BarcodeFlowTest.kt`, `PackageWatchTest.kt`, and `DishesTest.kt` cover the rest with made-up products. No test uses a camera or goes online.
+
+## 0.6.18 Privacy and access
+
+1. **S14** Open **Settings → Privacy**. It says what stays on the phone and what can leave it. In Health Connect, open the access of MiraFit and its privacy policy: the same page opens.
+2. **S17** Save a backup file and restore it. Restore one from 0.6.17 or older too. Both open. Saving and opening may take a moment longer.
+3. **S20** Turn automatic backups to a folder off. The copies stay in the folder. Turning them on again asks for the folder again.
+4. **S21** Choose **Export all data** and upload the file to the Mira inbox. It is accepted, and Mira finds foods and meals as before. The file has no `trash` and no `weightGoal` in it.
+
+## 0.6.18 Widgets in step with the app
+
+1. Hide a meal in Settings and log a food in it. It should stand on **Meals** as long as that food is there, as in the Diary.
+2. Tap each widget beside its buttons. **Last 7 days** should open the week in Reports → Nutrition, **Steps and sleep** the week in Reports → Health, and **Weight** Reports → Goals, or Health with a fixed calorie goal or without a target weight. All others should open the Diary.
+3. Without **Readings while MiraFit is closed**, leave MiraFit closed for a little over an hour. **Today** should say from when your activity is, or show that time beside Steps when the calorie goal stays the same all day.
+4. Log a food from **Usual foods** and delete it in the Diary within a minute. The widget should offer the plus again, and it should work.
+5. Change the target weight and look at **Weight**. The dashed plan should go on from today's average weight, without a line that joins it to the old one.
+6. Make **Today** three rows high, and then as high as it goes. Calories, macros, steps, and sleep should each say how much is done and of how much, with the numbers of the Diary. The higher one should have a line for each.
+7. Turn on battery saver, don't open MiraFit, and look at **Today** a few minutes after midnight. It should start at zero.
+8. Repeat step 6 with the largest text on the phone. Macros should still stand below the calories.
+
+## 0.6.18 A calorie goal that is fixed or by weight
+
+1. Open **Settings → Goals**. **Calorie goal** at the top has **Fixed** and **By weight**. Only one is on, and only what belongs to it stands below: the number, or the weight goal with its target, date, and deficit.
+2. With **By weight**, open **Weight goal**. It has target, date, and deficit, and nothing about a fixed goal.
+3. Choose **Fixed** and type another number. The Diary should show that number, and a tap on it should do nothing. The Goals line in Settings should name it. **Reports → Goals** should say that the goal is fixed, and the **Weight** widget should show only the weight.
+4. Choose **By weight** again. Target, date, and deficit should be the ones from before, and the graph and the plan on the widget should be back. Choose **Fixed** once more. The number from step 3 should be back.
+5. Look at yesterday in the Diary after each step. Its goal should stay.
+6. In an app without a weight goal, choose **By weight**. It should ask whether to lose, keep, or gain weight, and the goal should stay until you answer.
+7. Repeat steps 1 and 6 with large text and in a light theme.
+
 ## 0.6.17 A diary that can't get lost
 
 Use MiraFit Debug with sample data.
@@ -51,7 +91,7 @@ Damaged files, broken entries, newer backups, and files that don't arrive are co
 
 ## 0.6.16 Goals that follow what you burn
 
-1. In Settings → Goals, tap **Follow what you burn** and choose **Lose**. Type a target weight, then pick a date. The deficit should follow each time. Change the deficit. The date should stay and the target weight should follow. Try a deficit that is far too high for a date in a year. It should be refused.
+1. In Settings → Goals, tap **By weight** and choose **Lose**. Open **Weight goal** below it. Type a target weight, then pick a date. The deficit should follow each time. Change the deficit. The date should stay and the target weight should follow. Try a deficit that is far too high for a date in a year. It should be refused.
 2. Go back to Goals. The first card should show the target, the date, and the deficit, and no sum of today's calories.
 3. Open the Diary. The same goal should stand in the card at the top. Tap **Daily goal** or its number. The sum should open below the calories eaten and add up to the goal. Compare rest and activity with the watch. It should stay open on the day before, and be closed after leaving MiraFit and coming back. With a fixed goal, nothing should happen. Walk for a while, sync the watch, and open the Diary again. The goal should be higher.
 4. Open yesterday and a day from before the change. Yesterday's goal should be the fixed one from before.
@@ -295,13 +335,13 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 
 ## Automated coverage
 
-`./gradlew testDebugUnitTest lintDebug assembleDebug` runs 404 Android tests and lint. GitHub runs the same for every pull request and for `main`. The tests use a simulated Android (Robolectric). They cover:
+`./gradlew testDebugUnitTest lintDebug assembleDebug` runs 417 Android tests and lint. GitHub runs the same for every pull request and for `main`. The tests use a simulated Android (Robolectric). They cover:
 
 - nutrition, portions, units, recipes inside recipes, and earlier versions of foods,
 - search and label reading,
 - the Diary, Kitchen, Reports, Settings, forms, Undo, Trash, and navigation,
 - goals that follow the burned calories, the weight path, the weekly look at the plan, fasts, and corrections,
-- backups, copies, damaged diaries, and backups of newer versions,
+- backups, copies, damaged diaries, backups of newer versions, and what the open export leaves out,
 - diaries and backups written by released versions, which must open unchanged,
 - readings, sources, time zones, and imports from Health Connect,
 - requests from Mira, and the facts and layouts of the widgets.

@@ -13,7 +13,7 @@ def installedCertificateSha256 = 'aded13da188bcbf6ea14096f5f4dff60384225c820e903
 
 // The number of the preview, and the version it belongs to. Raise the number for every preview. After a change of
 // versionName the number no longer counts, so set both again for the next preview, starting at 1.
-def previewOf = '0.6.16'
+def previewOf = '0.6.17'
 def previewNumber = 1
 
 android {
@@ -23,8 +23,8 @@ android {
         applicationId 'dev.mirafit'
         minSdk 34
         targetSdk 35
-        versionCode 25
-        versionName '0.6.17'
+        versionCode 26
+        versionName '0.6.18'
         resValue 'string', 'mirafit_app_name', 'MiraFit'
     }
     buildFeatures {
@@ -63,6 +63,11 @@ android {
 if (android.defaultConfig.versionName == previewOf) {
     android.buildTypes.debug.versionNameSuffix = "-preview.$previewNumber"
 }
+// Phones have ARM processors. The code of the scanners for x86 only serves emulators, so the apps for a phone go without
+// it. A preview for a phone is built with -Pphone. Without it, MiraFit Debug runs on emulators too.
+def forPhones = [android.buildTypes.personal, android.buildTypes.release]
+if (project.hasProperty('phone')) forPhones << android.buildTypes.debug
+forPhones.each { it.ndk.abiFilters.addAll(['arm64-v8a', 'armeabi-v7a']) }
 def verifyPersonalSigning = tasks.register('verifyPersonalSigning') {
     group = 'verification'
     description = 'Verify that a standard APK will update the installed MiraFit app.'
@@ -106,6 +111,10 @@ dependencies {
     implementation 'com.google.android.gms:play-services-auth:21.3.0'
     implementation 'com.google.mlkit:text-recognition:16.0.1'
     implementation 'com.google.android.gms:play-services-mlkit-document-scanner:16.0.0'
+    implementation 'com.google.mlkit:barcode-scanning:17.3.0'
+    implementation 'androidx.camera:camera-camera2:1.5.2'
+    implementation 'androidx.camera:camera-lifecycle:1.5.2'
+    implementation 'androidx.camera:camera-view:1.5.2'
     implementation 'com.google.code.gson:gson:2.11.0'
     testImplementation 'junit:junit:4.13.2'
 }

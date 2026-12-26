@@ -1,5 +1,25 @@
 # MiraFit changelog
 
+## 0.6.18
+
+- Choose the calorie goal in one place. **Calorie goal** at the top of Goals is **Fixed** or **By weight**, and only what belongs to the choice stands below it. The fixed goal is gone from the page **Weight goal**. Each side keeps its numbers while the other is on. With a fixed goal, the way to the target weight rests in **Reports → Goals** and on the **Weight** widget.
+- Scan any package with one button. **Scan package** opens a camera view that recognizes by itself whether it sees a barcode or a nutrition label. A product in Kitchen comes up as it is saved there. Others are looked up at Open Food Facts, which gets only the number. If a product isn't listed, scan its label once, and MiraFit knows the barcode from then on.
+- Ask for the camera at the first scan or photo. Without it, a barcode can be typed and a label scanned with Google's scanner.
+- Find 221 Indian dishes offline, under **Indian dishes** in every food search. They come from the food tables of the USDA and the United Kingdom, with cups, pieces, and rotis where a table lists them. Hindi names such as aloo gobi, rajma, and baingan find them too.
+- Say on a new **Privacy** page, under About in Settings, what stays on the phone and what can leave it: Health Connect, backups, open exports, the label scanner, Google Sheets, and the Mira inbox. Android opens the same page from the permissions of Health Connect.
+- Make the passphrase of new backups, recovery copies, and health files about three times slower to guess. Files from every earlier version still open. A new file can't be opened in 0.6.17 or older.
+- Give back the access to a folder when automatic backups are turned off or move somewhere else. Access that earlier versions kept ends too.
+- Leave Trash and everything about the weight goal out of **Export all data**, which anyone can read. The Mira inbox works as before.
+- Update the local Mira adapter to a version of its MCP library without known security problems.
+- Say on the widgets how much is done and of how much, as in "5,240 / 8,000", instead of only what is missing. **Today** has a line for each goal when it is about four rows high: calories eaten, protein, carbs, fat, fiber, steps, and sleep. Lower ones keep the columns. **Macros** and **Steps and sleep** say it the same way. The guess about tonight's goal is gone from **Today**.
+- Keep the widgets in step with what changed in MiraFit since they were made. A hidden meal with food today stands on **Meals** again, as in the Diary. A tap on **Last 7 days** opens the calories of the week in **Reports → Nutrition**. **Weight** draws a changed plan from the day of the change. The calories left are rounded as in the Diary.
+- Say on **Today** from when the readings are as soon as they are an hour old, also with a calorie goal that stays the same all day.
+- Show the macros on **Today** with large text or on a narrow widget wherever there is room for them, and steps beside sleep on a low **Steps and sleep**.
+- Start the widgets at zero after midnight also while the phone saves battery. They kept showing yesterday until battery saver was off or MiraFit was opened.
+- Take **Undo** off **Usual foods** when the food was deleted in MiraFit in the meantime.
+- Draw the widgets again right after a damaged diary was recovered.
+- Leave out the scanner code that only emulators on a computer need. The app takes less room, and its download is about a third smaller than with it.
+
 ## 0.6.17
 
 - Start a new ingredient with every unit closed. **Weight** now has **Add** like Volume, Count, and Your own, and **Cancel** closes a unit again. **Save ingredient** asks for a unit when there is none.

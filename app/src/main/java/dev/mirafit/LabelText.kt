@@ -481,3 +481,9 @@ fun parseNutrition(raw: String): LabelDraft {
                 .singleOrNull() ?: ""
     return LabelDraft(title, basis.first, basis.second, read, false)
 }
+
+private val labelNames = listOf("calories|energy", "protein", "carb", "\\bfat\\b", "fib(?:er|re)").map { Regex(it, RegexOption.IGNORE_CASE) }
+
+/** True for the text of a nutrition label. A list of ingredients names fat and protein too, but no calories. */
+internal fun looksLikeLabel(text: String): Boolean =
+    labelNames[0].containsMatchIn(text) && labelNames.count { it.containsMatchIn(text) } >= 3

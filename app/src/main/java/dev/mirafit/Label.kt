@@ -8,7 +8,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.*
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -162,7 +161,8 @@ internal fun LabelScanner(
         rememberLauncherForActivityResult(OpenDocument()) { uri ->
             if (uri != null) scan(uri, false)
         }
-    fun camera() {
+    val access = rememberCameraAccess { message = "MiraFit may not use the camera. Choose a photo instead." }
+    fun camera() = access {
         runCatching {
                 take.launch(FileProvider.getUriForFile(c, c.packageName + ".labels", capture(c)))
             }

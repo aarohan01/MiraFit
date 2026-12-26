@@ -260,10 +260,13 @@ internal fun rememberPhotoSource(problem: (String) -> Unit, done: (String) -> Un
             if (ok) keep(Uri.fromFile(shot(c)), shot(c)) else shot(c).delete()
         }
     val gallery = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> if (uri != null) keep(uri) }
+    val access = rememberCameraAccess { problem("MiraFit may not use the camera. Choose a photo instead.") }
     return PhotoSource(
         take = {
-            runCatching { camera.launch(FileProvider.getUriForFile(c, c.packageName + ".labels", shot(c))) }
-                .onFailure { problem("The camera could not be opened. Choose a photo instead.") }
+            access {
+                runCatching { camera.launch(FileProvider.getUriForFile(c, c.packageName + ".labels", shot(c))) }
+                    .onFailure { problem("The camera could not be opened. Choose a photo instead.") }
+            }
         },
         choose = {
             runCatching { gallery.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }

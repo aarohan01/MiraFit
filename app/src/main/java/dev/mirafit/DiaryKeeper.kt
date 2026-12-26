@@ -1,0 +1,235 @@
+package dev.mirafit
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.runtime.*
+import java.time.LocalDate
+import kotlinx.coroutines.*
+
+/** The pages where a change can be undone from the bar at the bottom. The tabs themselves have no name. */
+private val undoPages = setOf("", HEALTH, TRASH, LATER, BACKUP, MIRA)
+
+/** The last change, while it can be undone. That is only offered where it was made. */
+internal data class DiaryUndo(val before: Diary, val spot: Spot, val message: String)
+
+/** What changed in Kitchen, for the bar with Undo. */
+internal fun kitchenMessage(before: Diary, after: Diary): String {
+    fun count(d: Diary, recipe: Boolean) =
+        d.foods.count { it.recipe == recipe && !it.deleted && !it.catalogOnly }
+    val recipes = count(after, true) - count(before, true)
+    return when {
+        recipes < 0 -> "Recipe deleted"
+        recipes > 0 || after.foods.any { f -> f.recipe && before.foods.none { it.key == f.key } } ->
+            "Recipe saved"
+        count(after, false) > count(before, false) -> "Ingredient saved"
+        count(after, false) < count(before, false) -> "Ingredient deleted"
+        else -> "Kitchen updated"
+    }
+}
+
+/** Says that an ingredient was edited, and in how many recipes. */
+internal fun editMessage(before: Diary, after: Diary): String {
+    val known = before.foods.map { it.key }.toSet()
+    val recipes = after.foods.count { it.recipe && !it.deleted && it.key !in known }
+    return when (recipes) {
+        0 -> "Ingredient saved"
+        1 -> "Ingredient and 1 recipe updated"
+        else -> "Ingredient and $recipes recipes updated"
+    }
+}
+
+/** What the bar with Undo says about a change that brought no words of its own, or null when it needs none. */
+private fun changeMessage(before: Diary, after: Diary): String? =
+    when {
+        after.applied != before.applied -> "Request applied"
+        after.log.size < before.log.size -> "Food deleted"
+        after.log == before.log && after.foods != before.foods -> kitchenMessage(before, after)
+        after.health != before.health -> "Readings saved"
+        else -> null
+    }
+
+/**
+ * The diary as the screen shows it, and the ways to change it. A change to one that is no longer the latest is refused,
+ * so that nothing saved in the meantime gets lost.
+ */
+@Stable
+internal class OpenDiary(val d: Diary, val keeper: DiaryKeeper) {
+    /** Saves [changed] in place of this diary. With [undo] it takes something back, and that can't be undone again. */
+    fun save(
+        changed: Diary,
+        undo: Boolean = false,
+        undoMessage: String? = null,
+        keepCopy: Boolean = false,
+        after: () -> Unit = {},
+    ) = keeper.save(this, changed, undo, undoMessage, keepCopy, after)
+
+    fun commit(changed: Diary) = save(changed.catalogUpdate())
+
+    fun trashEntry(entry: Entry, today: LocalDate) = save(d.trashEntry(entry, today))
+
+    /** Puts a new ingredient in Kitchen. One that is there already only takes over the barcode. */
+    fun keepIngredient(f: Food, after: () -> Unit) {
+        val saved = d.foods.firstOrNull { it.key == f.key }
+        if (saved == null) save(d.copy(foods = d.foods + f), after = after)
+        else if (saved.barcode == f.barcode) after()
+        else save(d.copy(foods = d.foods.map { if (it.key == f.key) it.copy(barcode = f.barcode) else it }), after = after)
+    }
+}
+
+/** Reads the diary, saves every change to it, and remembers the last one for Undo. */
+@Stable
+internal class DiaryKeeper(
+    private val c: Context,
+    private val scope: CoroutineScope,
+    private val place: AppPlace,
+    /** The number of changes made by widgets that the open diary holds, from [DiaryStore.elsewhere]. */
+    private var seen: Int,
+) {
+    /** The diary, or null while it is not read yet, or can't be. */
+    var open by mutableStateOf<OpenDiary?>(null)
+        private set
+
+    var trouble by mutableStateOf<Throwable?>(null)
+        private set
+
+    /** How often the diary was tried again after some [trouble]. */
+    var attempt by mutableIntStateOf(0)
+        private set
+
+    var repairs by mutableStateOf<Repairs?>(null)
+        private set
+
+    var backup by mutableStateOf(BackupState())
+        private set
+
+    var busy by mutableStateOf(false)
+        private set
+
+    var undo by mutableStateOf<DiaryUndo?>(null)
+
+    /** Settings save by themselves, so a change waits for the one before it instead of being refused. */
+    var changes by mutableStateOf(emptyList<(Diary) -> Diary>())
+        private set
+
+    fun say(t: String) {
+        c.mainExecutor.execute { Toast.makeText(c, t, Toast.LENGTH_LONG).show() }
+    }
+
+    private fun show(d: Diary) {
+        if (d != open?.d) open = OpenDiary(d, this)
+    }
+
+    /** Reads the diary, which holds every change by a widget up to [version]. */
+    suspend fun read(version: Int, today: () -> LocalDate) {
+        try {
+            // The diary replaces the whole screen, so it is set on the main thread. Tests can resume elsewhere.
+            withContext(Dispatchers.Main.immediate) {
+                // Read before the Diary opens, so the line about it doesn't push the day down later.
+                readBackup()
+                show(withContext(Dispatchers.IO) { (DiaryStore.open(c) ?: seed()).catalogUpdate().tidyTrash(today(), draftFoods(c)) })
+                // An Undo from before would take back what a widget logged.
+                if (seen != version) undo = null
+                seen = version
+                // The widgets could not read the diary either.
+                if (attempt > 0) Widgets.changed(c)
+                repairs = withContext(Dispatchers.IO) { notedRepairs(c) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            trouble = e
+        }
+    }
+
+    fun tryAgain() {
+        trouble = null
+        attempt++
+    }
+
+    fun recovered(d: Diary) {
+        trouble = null
+        show(d)
+        Widgets.changed(c)
+    }
+
+    /** Clears out what the diary no longer needs, once it is open. */
+    suspend fun tidyFiles(d: Diary) {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                tidyCopies(c)
+                // A damaged diary file can name photos that nothing else does.
+                if (damagedFiles(c).listFiles().isNullOrEmpty()) {
+                    val drafts = draftPrefs(c).all.values.map { it.toString() }
+                    FoodPhotos.clean(c, drafts + encode(d) + diaryCopies(c).map { it.json() })
+                }
+            }
+            runCatching { DiaryStore.keepSecondCopy(c) }
+        }
+    }
+
+    fun keepSecondCopy() {
+        scope.launch { runCatching { DiaryStore.keepSecondCopy(c) } }
+    }
+
+    fun closeRepairs() {
+        forgetRepairs(c)
+        repairs = null
+    }
+
+    /** The backup itself runs in the background, so its state is read again now and then. */
+    suspend fun readBackup() {
+        backup = withContext(Dispatchers.IO) { backupState(c) }
+    }
+
+    fun quietBackupLine(risk: BackupTrouble, today: LocalDate) {
+        quietBackupReminder(c, risk, today)
+        backup = backupState(c)
+    }
+
+    fun change(change: (Diary) -> Diary) {
+        changes = changes + change
+    }
+
+    /** Saves the waiting changes together, once nothing else is being saved. */
+    fun saveChanges(diary: OpenDiary) {
+        if (busy || changes.isEmpty()) return
+        val next = changes.fold(diary.d) { d, change -> change(d) }
+        changes = emptyList()
+        if (next != diary.d) diary.commit(next)
+    }
+
+    fun save(from: OpenDiary, changed: Diary, undoing: Boolean, undoMessage: String?, keepCopy: Boolean, after: () -> Unit) {
+        if (busy || open !== from) {
+            say("Diary changed. Please try again.")
+            return
+        }
+        val next = changed.endBrokenFasts()
+        val spot = place.spot
+        val over = place.over
+        undo = null
+        busy = true
+        val version = seen
+        scope.launch(Dispatchers.Main.immediate) {
+            try {
+                if (keepCopy) withContext(Dispatchers.IO) { keepReplaced(c, encode(from.d)) }
+                DiaryStore.save(c, next, version)
+                runCatching { scheduleBackup(c) }
+                Widgets.changed(c)
+                val stillThere = place.spot == spot && place.over == over
+                // A widget can have changed it again since, and then that is what was read.
+                val latest = seen == version
+                if (latest) show(next)
+                after()
+                val message = if (undoing) null else undoMessage ?: changeMessage(from.d, next)
+                undo =
+                    if (message != null && latest && stillThere && place.page in undoPages && place.over == null)
+                        DiaryUndo(from.d, place.spot, message)
+                    else null
+            } catch (e: Exception) {
+                say("Could not save. " + (e.message ?: "Verify values."))
+            } finally {
+                busy = false
+            }
+        }
+    }
+}

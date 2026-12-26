@@ -62,9 +62,9 @@ internal fun startAmount(unit: String): Double = if (unit == "g" || unit == "ml"
 /** The other units that MiraFit works out by itself from [unit]: weights from a weight, volumes from a volume. */
 internal fun unitsLike(unit: String): List<String> = standardUnits.filter { it != unit && sameKind(it, unit) }
 
-/** What a recipe starts with when this food is added to it: 100 g, 100 mL, or 1 of its unit. */
+/** What a recipe starts with when this food is added to it: 100 g, 100 mL, 1 of its unit, or a dish's own portion. */
 internal fun Food.start(): Portion =
-    if (recipe) standard() else units.keys.first().let { Portion(key, startAmount(it), it) }
+    if (recipe || dish) standard() else units.keys.first().let { Portion(key, startAmount(it), it) }
 
 // Every value means quantity of that unit for the existing nutrition reference.
 fun Food.withPortions(): Food {
@@ -200,6 +200,9 @@ private val foodsWithoutWaste =
                 "beverage drink peeled"
         )
         .toSet()
+
+fun Portion.label() =
+    amount.shown() + " " + displayUnit(unit) + if (edible < 100) " • " + edible.f() + "% edible" else ""
 
 fun Portion.shortLabel() =
     amount.shown() + " " + displayUnit(unit) + if (edible < 100) " edible" else ""

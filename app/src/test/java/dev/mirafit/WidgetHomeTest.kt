@@ -1,5 +1,6 @@
 package dev.mirafit
 
+import android.app.AlarmManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -15,7 +16,6 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZonedDateTime
 import kotlinx.coroutines.*
 import org.junit.*
@@ -157,6 +157,17 @@ class WidgetHomeTest {
     }
 
     @Test
+    fun anAlarmStandsInWhileThePhoneSavesBattery() {
+        place(1, TodayWidget::class.java)
+        val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)!!).scheduledAlarms
+            .single { shadowOf(it.operation).savedIntent.action == DUE }
+        assertTrue(alarm.allowWhileIdle)
+        assertEquals(WidgetTaps::class.java.name, shadowOf(alarm.operation).savedIntent.component!!.className)
+        val next = nextChange(ZonedDateTime.now()).toInstant().toEpochMilli()
+        assertTrue("${alarm.triggerAtTime - next}", alarm.triggerAtTime - next in 0..60_000L)
+    }
+
+    @Test
     fun theOpenAppTakesOverWhatAWidgetLogged() {
         val id = place(1, FoodsWidget::class.java)
         open()
@@ -221,14 +232,19 @@ class WidgetHomeTest {
         }
         // What was typed is not dropped without asking.
         ui.onNodeWithText("Description").performTextInput("Pizza")
-        ask(WidgetTap.Open(Shortcut.REPORTS))
+        ask(WidgetTap.Open(Shortcut.ACTIVITY))
         waitFor("Leave without saving?")
         ui.onNodeWithText("Keep editing").performClick()
         ui.onNodeWithText("Pizza").assertExists()
-        ask(WidgetTap.Open(Shortcut.REPORTS))
+        ask(WidgetTap.Open(Shortcut.ACTIVITY))
         ui.onNodeWithText("Discard").performClick()
         waitFor("Week")
         ui.onNode(hasText("Reports") and hasClickAction()).assertIsSelected()
+        ui.onNodeWithText("Health").assertIsSelected()
+        // The calories of the last days are in Nutrition.
+        ask(WidgetTap.Open(Shortcut.WEEK))
+        ui.waitUntil(20000) { ui.onAllNodes(hasText("Nutrition") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Week").assertIsSelected()
 
         ask(WidgetTap.Open(Shortcut.SEARCH, 2))
         waitFor("Search foods and recipes")
@@ -239,7 +255,7 @@ class WidgetHomeTest {
         waitFor("Breakfast")
         ui.onNode(hasSetTextAction()).assertIsNotFocused()
         ask(WidgetTap.Open(Shortcut.SCAN))
-        waitFor("New ingredient")
+        waitFor("Scan package")
         ask(WidgetTap.Open(Shortcut.WEIGHT))
         waitFor("3 mo")
         ui.onNodeWithText("Health").assertIsSelected()

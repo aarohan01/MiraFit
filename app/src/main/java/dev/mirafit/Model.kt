@@ -37,6 +37,8 @@ fun kcalText(x: Double) = whole(x) + " kcal"
 
 fun Double.positive() = isFinite() && this > 0 && this <= 1e8
 
+fun <T> Set<T>.toggle(x: T) = if (x in this) this - x else this + x
+
 data class Nutrition(
     val kcal: Double = 0.0,
     val protein: Double = 0.0,
@@ -166,6 +168,8 @@ data class Food(
     val servings: List<Serving>? = null,
     // Keys of the versions before this one, which past meals still use. Absent on foods that were never edited.
     val former: List<String>? = null,
+    // The number on its package, so that a scan finds it. Absent on older foods.
+    val barcode: String? = null,
 ) {
     val recipe
         get() = parts.isNotEmpty()
@@ -328,8 +332,8 @@ data class Diary(
         val target = food(key)
         if (target.recipe) return deleteRecipe(key)
         require(!target.deleted)
-        // A USDA food can be found and saved again, so it only leaves Kitchen.
-        val gone = if (key.startsWith("fdc_")) target.copy(catalogOnly = true) else target.copy(deleted = true)
+        // A food of the lists can be found and saved again, so it only leaves Kitchen.
+        val gone = if (target.listed) target.copy(catalogOnly = true) else target.copy(deleted = true)
         return copy(foods = foods.map { if (it.key == key) gone else it }, favorites = favorites - key).validate()
     }
 
@@ -496,6 +500,4 @@ class Report(
         includedDays.mapNotNull { date ->
             known(date, nutrient)?.takeIf { it.complete }?.let { date to it.amount }
         }.toMap()
-
-    fun byCategory(c: Int) = entries.filter { it.category == c }.map { it.n }.total()
 }

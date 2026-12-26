@@ -175,6 +175,13 @@ class ReportPlace {
         this.day = day.takeIf { it < today }
     }
 
+    /** The calories of the last week, for the home screen. */
+    fun openCalories() {
+        section = 1
+        period = ReportPeriod.WEEK
+        day = null
+    }
+
     /** The weight up to today, for the home screen. It stands beside the plan when there is a [goal]. */
     fun openWeight(goal: Boolean) {
         section = if (goal) 2 else 0

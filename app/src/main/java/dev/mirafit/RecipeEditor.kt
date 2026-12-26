@@ -1,11 +1,8 @@
 package dev.mirafit
 
-import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -16,146 +13,107 @@ import androidx.compose.ui.focus.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
-import com.google.gson.Gson
-import kotlinx.coroutines.flow.first
 
-data class RecipeDraft(
-    val name: String,
-    val count: String,
-    val weight: String,
-    val parts: List<Portion>,
-    val foods: List<Food>,
-    val icon: String? = null,
-)
+/** The recipe as it is filled in: a new one, or the changes to a saved one. It starts from [first]. */
+@Stable
+private class RecipeFields(first: RecipeDraft) {
+    var name by mutableStateOf(first.name)
 
-fun draftKey(base: Food?, replace: Boolean) =
-    (base?.key ?: "new") + if (base != null && !replace) "-copy" else ""
+    // Recipes used to be split into servings. A saved recipe keeps its own, for the meals logged with it.
+    private val count = first.count
+    var icon by mutableStateOf(first.icon)
+    var weight by mutableStateOf(first.weight)
+    var parts by mutableStateOf(first.parts)
+        private set
 
-/** Where changes to [base] may wait from before it became this version, newest first. */
-private fun formerDraftKeys(base: Food?, replace: Boolean) =
-    base?.former.orEmpty().asReversed().map { it + if (replace) "" else "-copy" }
+    /** Foods of a catalog or a scan that are not in the diary before the recipe is saved. */
+    private val staged = mutableStateMapOf<String, Food>().apply { first.foods.forEach { put(it.key, it) } }
+    val notice = RemovalNotice()
 
-fun draftPrefs(c: Context) = c.getSharedPreferences("recipe-drafts", Context.MODE_PRIVATE)
+    fun draft() = RecipeDraft(name, count, weight, parts, foods(), icon)
 
-fun readDraft(c: Context, key: String, d: Diary): RecipeDraft? =
-    runCatching {
-            val draft =
-                Gson().fromJson(draftPrefs(c).getString(key, null), RecipeDraft::class.java)
-                    ?: return null
-            val included = d.include(draft.foods, draft.parts)
-            draft.parts.forEach { included.calc(it) }
-            // An ingredient that was edited since then counts as it is now.
-            draft.copy(parts = draft.parts.map { d.latest(it) })
+    fun foods(): List<Food> = staged.values.toList()
+
+    /** [d] with the foods that it doesn't have yet. */
+    fun foodsWith(d: Diary): Diary = d.copy(foods = d.foods + staged.values.filter { s -> d.foods.none { it.key == s.key } })
+
+    /** Keeps [f] for later when [d] doesn't have it, and adds it. A recipe can't be a part of its own [base]. */
+    fun add(d: Diary, base: Food?, f: Food, p: Portion) {
+        if (d.foods.none { it.key == f.key }) staged[f.key] = f
+        if (parts.none { it.food == f.key } && f.key != base?.key) parts = parts + p
+    }
+
+    fun change(i: Int, p: Portion) {
+        parts = parts.toMutableList().apply { set(i, p) }
+    }
+
+    fun remove(i: Int) {
+        val p = parts.getOrNull(i) ?: return
+        parts = parts.filterIndexed { j, _ -> j != i }
+        notice.show("Ingredient removed") {
+            if (parts.none { it.food == p.food })
+                parts = parts.toMutableList().apply { add(i.coerceAtMost(size), p) }
         }
-        .getOrNull()
+    }
 
-fun writeDraft(c: Context, key: String, draft: RecipeDraft) {
-    draftPrefs(c).edit().putString(key, Gson().toJson(draft)).apply()
+    fun remove(p: Portion) = remove(parts.indexOf(p))
+
+    /** What it all adds up to, with the foods of [d]. [base] is the recipe that this one started from. */
+    fun sum(d: Diary, base: Food?): RecipeSum {
+        val estimated = runCatching { d.estimatedWeight(parts) }.getOrNull()
+        val mass = if (weight.isBlank()) estimated else weight.toDoubleOrNull()?.takeIf { it.positive() }
+        val unit = base?.units?.keys?.first() ?: "serving"
+        val food =
+            runCatching {
+                    require(parts.isNotEmpty() && name.isNotBlank() && (weight.isBlank() || mass != null))
+                    d.recipe(name, parts, count.toDoubleOrNull()?.takeIf { it.positive() } ?: 1.0, unit, mass)
+                        .copy(icon = icon)
+                        .let { if (weight.isBlank() && mass != null) it.withEstimatedNote() else it }
+                }
+                .getOrNull()
+        return RecipeSum(estimated, mass, runCatching { parts.map { d.calc(it) }.total() }.getOrNull(), food)
+    }
 }
 
-fun clearDraft(c: Context, key: String) {
-    draftPrefs(c).edit().remove(key).apply()
+/** The weight that follows from the ingredients, the weight that counts, the nutrition, and the recipe once it can be saved. */
+private class RecipeSum(val estimated: Double?, val mass: Double?, val total: Nutrition?, val food: Food?)
+
+/** The amount of an ingredient while it is being set. A new one has no place in the list yet, so its [index] is -1. */
+private class Quantity(val index: Int, val food: Food, val portion: Portion)
+
+/** The search for ingredients. It stays as it was left while another page covers it. */
+@Stable
+private class IngredientSearch {
+    var open by mutableStateOf(false)
+        private set
+
+    var query by mutableStateOf("")
+    var kind by mutableIntStateOf(0)
+
+    /** Opening the search shows the keyboard. Coming back to it from another page does not. */
+    var typing by mutableStateOf(false)
+        private set
+
+    fun start() {
+        typing = true
+        open = true
+    }
+
+    fun cover() {
+        typing = false
+    }
+
+    fun end() {
+        open = false
+        query = ""
+    }
 }
 
 /**
- * What the builder starts from: the saved recipe, a copy of it, or an empty one. An estimated weight
- * stays blank, so it follows the ingredients.
+ * Builds a recipe, changes the saved [base] with [replace], or starts from a copy of it. Everything that is filled in is
+ * kept as a draft until it is saved. [persist] saves a new ingredient, and [submit] the recipe with the foods it needs.
  */
-private fun startingDraft(base: Food?, replace: Boolean) =
-    RecipeDraft(
-        base?.let { if (replace) it.name else it.name + " copy" }.orEmpty(),
-        base?.units?.values?.first()?.f() ?: "1",
-        base?.takeIf { !it.weightIsEstimated }?.units?.get("g")?.f().orEmpty(),
-        base?.parts.orEmpty(),
-        emptyList(),
-        base?.icon,
-    )
-
-private fun RecipeDraft.differsFrom(start: RecipeDraft) =
-    name != start.name || weight != start.weight || parts != start.parts || icon != start.icon
-
-/** Recipe changes that were left without saving. [base] is null for a new recipe. */
-data class UnsavedRecipe(
-    val base: Food?,
-    val replace: Boolean,
-    val draft: RecipeDraft,
-    /** Where the draft is kept. */
-    val key: String,
-)
-
-fun unsavedRecipes(c: Context, d: Diary): List<UnsavedRecipe> =
-    draftPrefs(c).all.keys.sorted().mapNotNull { key ->
-        val replace = !key.endsWith("-copy")
-        val base =
-            if (key == "new") null
-            else d.latest(key.removeSuffix("-copy")) ?: return@mapNotNull null
-        readDraft(c, key, d)
-            ?.takeIf { it.differsFrom(startingDraft(base, replace)) }
-            ?.let { UnsavedRecipe(base, replace && base != null, it, key) }
-    }
-
-/** The foods in recipes that are not saved yet, which must not go before those do. */
-internal fun draftFoods(c: Context): Set<String> =
-    draftPrefs(c).all.values.flatMap { draft ->
-        runCatching { Gson().fromJson(draft.toString(), RecipeDraft::class.java).parts.map { it.food } }
-            .getOrDefault(emptyList())
-    }.toSet()
-
-@Composable
-fun InlineSearch(
-    value: String,
-    update: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    label: String = "Search foods and recipes",
-    focus: Boolean = false,
-    scan: (() -> Unit)? = null,
-) {
-    val request = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val window = LocalWindowInfo.current
-    BoxWithConstraints(modifier) {
-        LaunchedEffect(focus) {
-            if (focus) {
-                // After a tap on a widget the app is still coming up.
-                snapshotFlow { window.isWindowFocused }.first { it }
-                request.requestFocus()
-                keyboard?.show()
-            }
-        }
-        val compact =
-            maxWidth < 280.dp ||
-                (label.length > (if (scan == null) 26 else 18) && maxWidth < 345.dp) ||
-                LocalDensity.current.fontScale > 1.2f
-        OutlinedTextField(
-            value,
-            { update(it.take(120)) },
-            Modifier.fillMaxWidth().focusRequester(request),
-            singleLine = true,
-            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            shape = ControlShape,
-            // The results are already there while typing, so Enter only closes the keyboard.
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-            leadingIcon =
-                if (compact) null
-                else {
-                    { Icon(Icons.Default.Search, null) }
-                },
-            trailingIcon = {
-                Row {
-                    if (value.isNotEmpty())
-                        IconButton({ update("") }) { Icon(Icons.Default.Close, "Clear search") }
-                    if (scan != null)
-                        IconButton(scan) { Glyph(R.drawable.ic_scan, "Scan label", 22) }
-                }
-            },
-        )
-    }
-}
-
 @Composable
 fun RecipeEditor(
     original: Diary,
@@ -169,225 +127,125 @@ fun RecipeEditor(
     val c = LocalContext.current
     val k = remember(base?.key, replace) { draftKey(base, replace) }
     val formerKeys = remember(k) { formerDraftKeys(base, replace) }
-    val initial = remember(k) { (listOf(k) + formerKeys).firstNotNullOfOrNull { readDraft(c, it, original) } }
     val start = remember(k) { startingDraft(base, replace) }
-    var name by remember(k) { mutableStateOf((initial ?: start).name) }
-    // Recipes used to be split into servings. A saved recipe keeps its own, for the meals logged with it.
-    val count = (initial ?: start).count
-    val unit = base?.units?.keys?.first() ?: "serving"
-    var icon by remember(k) { mutableStateOf((initial ?: start).icon) }
-    var weight by remember(k) { mutableStateOf((initial ?: start).weight) }
-    var parts by remember(k) { mutableStateOf((initial ?: start).parts) }
-    val staged =
-        remember(k) {
-            mutableStateMapOf<String, Food>().apply { initial?.foods?.forEach { put(it.key, it) } }
-        }
-    val d =
-        original.copy(
-            foods =
-                original.foods +
-                    staged.values.filter { s -> original.foods.none { it.key == s.key } }
-        )
-    var search by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    // Opening the search shows the keyboard. Coming back to it from another page does not.
-    var typing by remember { mutableStateOf(false) }
-    var kind by remember { mutableIntStateOf(0) }
-    var nested by remember { mutableIntStateOf(0) }
-    var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
-    var editIndex by remember { mutableIntStateOf(-1) }
+    val recipe = remember(k) {
+        RecipeFields((listOf(k) + formerKeys).firstNotNullOfOrNull { readDraft(c, it, original) } ?: start)
+    }
+    val parts = recipe.parts
+    val d = recipe.foodsWith(original)
+    val search = remember { IngredientSearch() }
+    val ingredient = remember { NewIngredient() }
+    var quantity by remember { mutableStateOf<Quantity?>(null) }
     var discard by remember { mutableStateOf(false) }
-    var showWeight by remember { mutableStateOf(false) }
-    var showMacros by remember { mutableStateOf(false) }
+    var weigh by remember { mutableStateOf(false) }
+    var nutrients by remember { mutableStateOf(false) }
+    // The recipes in the list whose ingredients are in sight.
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    fun endSearch() {
+    fun stopTyping() {
         keyboard?.hide()
         focus.clearFocus(force = true)
-        search = false
-        query = ""
     }
-    fun openSearch() {
-        typing = true
-        search = true
+    fun endSearch() {
+        stopTyping()
+        search.end()
     }
+    fun openQuantity(index: Int, f: Food, p: Portion) {
+        search.cover()
+        quantity = Quantity(index, f, f.offered(p))
+    }
+    fun scan() {
+        search.cover()
+        ingredient.scan()
+    }
+    fun newIngredient() {
+        search.cover()
+        ingredient.fillIn()
+    }
+    fun add(f: Food, p: Portion) = recipe.add(original, base, f, p)
     // A new recipe starts with its name, and Enter moves on to the ingredients.
     val nameField = remember(k) { FocusRequester() }
-    StartTyping(nameField, base == null && name.isBlank())
-    fun openQuantity(index: Int, f: Food, p: Portion) {
-        typing = false
-        editIndex = index
-        editing = f to f.offered(p)
-    }
-    fun openNew(page: Int) {
-        typing = false
-        nested = page
-    }
-    fun add(f: Food, p: Portion) {
-        if (original.foods.none { it.key == f.key }) staged[f.key] = f
-        if (parts.none { it.food == f.key } && f.key != base?.key) parts = parts + p
-    }
-    val notice = remember(k) { RemovalNotice() }
-    notice.Watch()
-    fun remove(i: Int) {
-        val p = parts.getOrNull(i) ?: return
-        parts = parts.filterIndexed { j, _ -> j != i }
-        notice.show("Ingredient removed") {
-            if (parts.none { it.food == p.food })
-                parts = parts.toMutableList().apply { add(i.coerceAtMost(size), p) }
-        }
-    }
-    val draft = RecipeDraft(name, count, weight, parts, staged.values.toList(), icon)
+    StartTyping(nameField, base == null && recipe.name.isBlank())
+    recipe.notice.Watch()
+    val draft = recipe.draft()
     val unsaved = draft.differsFrom(start)
     LaunchedEffect(draft) {
         if (unsaved) writeDraft(c, k, draft) else clearDraft(c, k)
         formerKeys.forEach { clearDraft(c, it) }
     }
     guard.Question("The new ingredient has not been saved.")
-    BackHandler(nested != 0 || editing != null || search) {
-        if (editing != null) editing = null
-        else if (nested != 0) guard.leave { nested = 0 }
+    BackHandler(ingredient.step != null || quantity != null || search.open) {
+        if (quantity != null) quantity = null
+        else if (ingredient.step != null) guard.leave(ingredient::close)
         else endSearch()
     }
     if (discard)
-        AlertDialog(
-            onDismissRequest = { discard = false },
-            title = { Text("Discard draft?") },
-            text = {
-                Text("Your saved ingredients are kept. Only unsaved recipe changes are discarded.")
-            },
-            confirmButton = {
-                DialogAction({
-                    discard = false
-                    clearDraft(c, k)
-                    close()
-                }) {
-                    Text("Discard", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { DialogAction({ discard = false }) { Text("Cancel") } },
-        )
+        DiscardDraft({ discard = false }) {
+            clearDraft(c, k)
+            close()
+        }
     val excluded = base?.let { if (replace) original.dependents(it.key) else setOf(it.key) }.orEmpty()
-    val groups = sharedFoodSearch(d.foods, if (search) query else "", excluded)
-    val scroll = remember(search) { ScrollState(0) }
-    LaunchedEffect(query) { if (search) scroll.scrollTo(0) }
-    if (nested != 0) {
-        Column(Modifier.fillMaxSize().enterMotion("ingredient")) {
-            FoodEditor(
-                null, { guard.leave { nested = 0 } }, nested == 2, original.foods, guard, backLabel = "Cancel new ingredient",
-            ) { f ->
-                persist(f) {
-                    add(f, f.start())
-                    nested = 0
-                    // The recipe or the search shows the new ingredient, whichever was open.
-                    keyboard?.hide()
-                    focus.clearFocus(force = true)
-                    query = ""
+    val groups = sharedFoodSearch(d.foods, if (search.open) search.query else "", excluded)
+    val scroll = remember(search.open) { ScrollState(0) }
+    LaunchedEffect(search.query) { if (search.open) scroll.scrollTo(0) }
+    when (ingredient.step) {
+        NewIngredient.Step.SCAN -> {
+            Column(Modifier.fillMaxSize().enterMotion("scan")) {
+                ScanPage(
+                    d, ingredient::close,
+                    fill = { ingredient.fillIn(it) },
+                    action = "Add ingredient",
+                    chosen = { f -> parts.firstOrNull { it.food == f.key }?.let(f::offered) ?: f.firstPortion() },
+                ) { f, p ->
+                    val i = recipe.parts.indexOfFirst { it.food == f.key }
+                    if (i < 0) add(f, p) else recipe.change(i, p)
+                    ingredient.close()
+                    search.query = ""
                 }
             }
+            return
         }
+        NewIngredient.Step.FORM -> {
+            val scanned = ingredient.scanned
+            Column(Modifier.fillMaxSize().enterMotion("ingredient")) {
+                FoodEditor(
+                    scanned?.food, { guard.leave(ingredient::close) }, scanned?.label == true, original.foods, guard,
+                    backLabel = "Cancel new ingredient", scanned = scanned,
+                ) { f ->
+                    persist(f) {
+                        add(f, f.start())
+                        ingredient.close()
+                        // The recipe or the search shows the new ingredient, whichever was open.
+                        stopTyping()
+                        search.query = ""
+                    }
+                }
+            }
+            return
+        }
+        null -> {}
+    }
+    val sum = recipe.sum(d, base)
+    quantity?.let {
+        QuantityPage(it, recipe, ::add) { quantity = null }
         return
     }
-    val estimated = runCatching { d.estimatedWeight(parts) }.getOrNull()
-    val mass = if (weight.isBlank()) estimated else weight.toDoubleOrNull()?.takeIf { it.positive() }
-    val ready =
-        runCatching {
-                require(parts.isNotEmpty() && name.isNotBlank() && (weight.isBlank() || mass != null))
-                d.recipe(name, parts, count.toDoubleOrNull()?.takeIf { it.positive() } ?: 1.0, unit, mass)
-                    .copy(icon = icon)
-                    .let { if (weight.isBlank() && mass != null) it.withEstimatedNote() else it }
-            }
-            .getOrNull()
-    val total = runCatching { parts.map { d.calc(it) }.total() }.getOrNull()
-    editing?.let { (f, p) ->
-        Column(
-            Modifier.fillMaxSize().enterMotion("quantity"),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            PageHeader("Set quantity", { editing = null }, "Cancel quantity")
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Panel {
-                    PortionEditor(f, p, if (editIndex < 0) "Add ingredient" else "Apply amount") { q ->
-                        if (editIndex < 0) add(f, q)
-                        else parts = parts.toMutableList().apply { set(editIndex, q) }
-                        editing = null
-                    }
-                    if (editIndex >= 0)
-                        TextAction({
-                            remove(editIndex)
-                            editing = null
-                        }) {
-                            Text("Remove ingredient", color = MaterialTheme.colorScheme.error)
-                        }
-                    TextAction({ editing = null }) { Text("Cancel") }
-                }
-            }
-        }
-        return
-    }
-    if (showWeight)
-        AlertDialog(
-            onDismissRequest = { showWeight = false },
-            title = { Text("Total weight") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val field = remember { FocusRequester() }
-                    Input(
-                        "Finished food (g)",
-                        weight,
-                        true,
-                        Modifier.fillMaxWidth().focusRequester(field),
-                        enter = Enter.CLOSE,
-                        entered = { showWeight = false },
-                    ) {
-                        weight = it
-                    }
-                    StartTyping(field)
-                    Hint(
-                        if (estimated != null)
-                            "The ingredients weigh about " + whole(estimated) +
-                                " g together, counting 1 mL as 1 g. Leave this empty to use that. " +
-                                "Cooking changes the weight, so weigh the finished food for exact calories."
-                        else if (parts.isEmpty()) "Add ingredients, and MiraFit adds up their weight."
-                        else
-                            "An ingredient has no weight, so MiraFit can’t add them up. Weigh the finished food to log it in grams. Without a weight you can log a part of the recipe, such as ½."
-                    )
-                }
-            },
-            confirmButton = { DialogAction({ showWeight = false }) { Text("Done") } },
-        )
-    if (showMacros && total != null)
-        AlertDialog(
-            onDismissRequest = { showMacros = false },
-            title = { Text("All nutrients") },
-            text = {
-                Column(
-                    Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Nutrients(parts.map { d.calc(it) }.text(), "Recipe total")
-                    if (mass != null) Nutrients(parts.map { d.calc(it) * (100.0 / mass) }.text(), "Per 100 g")
-                }
-            },
-            confirmButton = { DialogAction({ showMacros = false }) { Text("Done") } },
-        )
+    if (weigh) TotalWeight(recipe, sum.estimated) { weigh = false }
+    if (nutrients && sum.total != null) AllNutrients(d, parts, sum.mass) { nutrients = false }
     Column(
         Modifier.fillMaxSize().padding(bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (search)
+        if (search.open)
             Liner {
                 InlineSearch(
-                    query,
-                    { query = it },
+                    search.query,
+                    { search.query = it },
                     Modifier.weight(1f),
                     "Add ingredient",
-                    typing,
-                    scan = { openNew(2) },
+                    search.typing,
+                    scan = ::scan,
                 )
                 Box(Modifier.besideField()) { TextAction({ endSearch() }, edge = Edge.END) { Text("Done") } }
             }
@@ -397,169 +255,55 @@ fun RecipeEditor(
                     Text("Discard", color = MaterialTheme.colorScheme.error)
                 }
             }
-        key(search) {
+        key(search.open) {
             Column(
                 Modifier.weight(1f).verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (search) {
+                if (search.open)
                     IngredientPicker(
                         d,
                         groups,
-                        query,
+                        search.query,
                         parts,
                         excluded,
-                        kind,
-                        { kind = it },
+                        search.kind,
+                        { search.kind = it },
                         ::openQuantity,
                         ::add,
-                        { remove(parts.indexOf(it)) },
-                        ::openNew,
+                        { recipe.remove(it) },
+                        ::newIngredient,
+                        ::scan,
                     )
-                    return@Column
-                }
-                PictureAndName(icon, remember(name) { foodIcon(name, true) }, change = { icon = it }) { m ->
-                    Input(
-                        "Name",
-                        name,
-                        m = m.focusRequester(nameField),
-                        textStyle =
-                            MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                        entered = ::openSearch,
-                    ) {
-                        name = it
-                    }
-                }
-                Liner {
-                    Box(Modifier.weight(1f)) { Heading("Ingredients") }
-                    Hint(ingredientCount(parts))
-                }
-                Panel {
-                    if (parts.isEmpty()) Hint("No ingredients yet")
-                    parts.forEachIndexed { i, p ->
-                        val f = d.food(p.food)
-                        if (i > 0) HorizontalDivider()
-                        key(p.food) {
-                            SwipeRow({ remove(parts.indexOf(p)) }, "Remove") {
-                                Liner {
-                                    Artwork(f)
-                                    Column(
-                                        Modifier.weight(1f).clickable {
-                                            if (f.recipe) expanded[f.key] = expanded[f.key] != true
-                                            else openQuantity(i, f, p)
-                                        }
-                                    ) {
-                                        FoodName(f)
-                                        Hint(kcalText(d.calc(p).kcal))
-                                        if (f.recipe)
-                                            Hint(
-                                                if (expanded[f.key] == true) "Hide ingredients"
-                                                else "View ingredients"
-                                            )
-                                    }
-                                    Column(
-                                        horizontalAlignment = Alignment.End,
-                                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        RecipeMark(f)
-                                        PortionChip(f.offered(p), f) { openQuantity(i, f, p) }
-                                    }
-                                }
-                            }
+                else {
+                    PictureAndName(recipe.icon, remember(recipe.name) { foodIcon(recipe.name, true) }, change = { recipe.icon = it }) { m ->
+                        Input(
+                            "Name",
+                            recipe.name,
+                            m = m.focusRequester(nameField),
+                            textStyle =
+                                MaterialTheme.typography.headlineSmall.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                            entered = search::start,
+                        ) {
+                            recipe.name = it
                         }
-                        if (f.recipe && expanded[f.key] == true)
-                            Breakdown(d, f, p.amount / f.units.getValue(p.unit) * p.edible / 100)
                     }
-                }
-                Panel {
-                    Liner {
-                        Column(Modifier.weight(1f).clickable { showWeight = true }) {
-                            Text("Total weight", fontWeight = FontWeight.Bold)
-                            Hint(
-                                when {
-                                    weight.isNotBlank() -> weight + " g"
-                                    estimated != null -> "About " + whole(estimated) + " g, from the ingredients"
-                                    parts.isEmpty() -> "Added up from the ingredients"
-                                    else -> "Weigh the finished food to log it in grams"
-                                }
-                            )
-                            if (weight.isNotBlank() && weight == start.weight && parts != start.parts)
-                                Hint("The ingredients changed. Check that this weight is still right.")
-                        }
-                        StepIcon(true, "Change total weight") { showWeight = true }
-                    }
+                    RecipeIngredients(recipe, d, expanded, ::openQuantity)
+                    RecipeWeight(recipe, start, sum.estimated) { weigh = true }
                 }
             }
         }
-        notice.Host()
-        if (search && parts.isNotEmpty() && total != null)
-            Column {
-                Liner {
-                    Box(Modifier.weight(1f)) {
-                        Hint(ingredientCount(parts) + " · " + kcalText(total.kcal))
-                    }
-                    Text(grams(total.knownProtein) + " protein", fontWeight = FontWeight.Bold)
-                }
-                if (query.isNotBlank())
-                    TextAction({ query = "" }) { Text("Review ingredients") }
-            }
-        if (!search) {
-            Surface(
-                modifier =
-                    Modifier.fillMaxWidth().semantics { testTag = "recipe add ingredient bar" },
-                shape = ControlShape,
-                color = MaterialTheme.colorScheme.surface,
-            ) {
-                Liner {
-                    Row(
-                        Modifier.weight(1f)
-                            .clip(ControlShape)
-                            .clickable(onClick = ::openSearch)
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Default.Search, null)
-                        Spacer(Modifier.width(10.dp))
-                        Text("Add ingredient")
-                    }
-                    IconButton({ openNew(2) }) { Glyph(R.drawable.ic_scan, "Scan label", 22) }
-                }
-            }
-            if (total != null)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f).alignByBaseline()) {
-                        Hint("Recipe total")
-                        Text(
-                            kcalText(total.kcal),
-                            fontSize = 23.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        if (mass != null && parts.isNotEmpty())
-                            Hint(kcalText(total.kcal * 100 / mass) + " per 100 g")
-                    }
-                    Column(Modifier.alignByBaseline(), horizontalAlignment = Alignment.End) {
-                        Text(
-                            grams(total.knownProtein) + " protein",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        TextAction({ showMacros = true }, edge = Edge.END) { Text("All nutrients") }
-                    }
-                }
-            if (ready == null) {
-                val missing = buildList {
-                    if (parts.isEmpty()) add("an ingredient")
-                    if (name.isBlank()) add("a name")
-                }
-                Hint(
-                    if (missing.isEmpty()) "Check the total weight."
-                    else "Still needed: " + missing.joinToString() + "."
-                )
-            }
-            Action("Save recipe", ready != null) {
-                submit(staged.values.toList(), ready!!) {
+        recipe.notice.Host()
+        if (search.open) {
+            if (parts.isNotEmpty() && sum.total != null) PickedSoFar(parts, sum.total, search)
+        } else {
+            AddIngredientBar(search::start, ::scan)
+            if (sum.total != null) TotalLine(parts, sum.total, sum.mass) { nutrients = true }
+            if (sum.food == null) StillNeeded(recipe)
+            Action("Save recipe", sum.food != null) {
+                submit(recipe.foods(), sum.food!!) {
                     clearDraft(c, k)
                     close()
                 }
@@ -568,8 +312,258 @@ fun RecipeEditor(
     }
 }
 
+@Composable
+private fun DiscardDraft(close: () -> Unit, discard: () -> Unit) =
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Discard draft?") },
+        text = {
+            Text("Your saved ingredients are kept. Only unsaved recipe changes are discarded.")
+        },
+        confirmButton = {
+            DialogAction({
+                close()
+                discard()
+            }) {
+                Text("Discard", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { DialogAction(close) { Text("Cancel") } },
+    )
+
+/** The page for the amount of one ingredient. */
+@Composable
+private fun QuantityPage(quantity: Quantity, recipe: RecipeFields, add: (Food, Portion) -> Unit, close: () -> Unit) {
+    val index = quantity.index
+    Column(
+        Modifier.fillMaxSize().enterMotion("quantity"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        PageHeader("Set quantity", close, "Cancel quantity")
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Panel {
+                PortionEditor(quantity.food, quantity.portion, if (index < 0) "Add ingredient" else "Apply amount") { q ->
+                    if (index < 0) add(quantity.food, q) else recipe.change(index, q)
+                    close()
+                }
+                if (index >= 0)
+                    TextAction({
+                        recipe.remove(index)
+                        close()
+                    }) {
+                        Text("Remove ingredient", color = MaterialTheme.colorScheme.error)
+                    }
+                TextAction(close) { Text("Cancel") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TotalWeight(recipe: RecipeFields, estimated: Double?, close: () -> Unit) =
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Total weight") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val field = remember { FocusRequester() }
+                Input(
+                    "Finished food (g)",
+                    recipe.weight,
+                    true,
+                    Modifier.fillMaxWidth().focusRequester(field),
+                    enter = Enter.CLOSE,
+                    entered = close,
+                ) {
+                    recipe.weight = it
+                }
+                StartTyping(field)
+                Hint(
+                    if (estimated != null)
+                        "The ingredients weigh about " + whole(estimated) +
+                            " g together, counting 1 mL as 1 g. Leave this empty to use that. " +
+                            "Cooking changes the weight, so weigh the finished food for exact calories."
+                    else if (recipe.parts.isEmpty()) "Add ingredients, and MiraFit adds up their weight."
+                    else
+                        "An ingredient has no weight, so MiraFit can’t add them up. Weigh the finished food to log it in grams. Without a weight you can log a part of the recipe, such as ½."
+                )
+            }
+        },
+        confirmButton = { DialogAction(close) { Text("Done") } },
+    )
+
+@Composable
+private fun AllNutrients(d: Diary, parts: List<Portion>, mass: Double?, close: () -> Unit) =
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("All nutrients") },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Nutrients(parts.map { d.calc(it) }.text(), "Recipe total")
+                if (mass != null) Nutrients(parts.map { d.calc(it) * (100.0 / mass) }.text(), "Per 100 g")
+            }
+        },
+        confirmButton = { DialogAction(close) { Text("Done") } },
+    )
+
 private fun ingredientCount(parts: List<Portion>) =
     if (parts.size == 1) "1 ingredient" else parts.size.toString() + " ingredients"
+
+/** The list of ingredients. A recipe in it can show its own ingredients, as in [expanded]. */
+@Composable
+private fun RecipeIngredients(
+    recipe: RecipeFields,
+    d: Diary,
+    expanded: MutableMap<String, Boolean>,
+    openQuantity: (Int, Food, Portion) -> Unit,
+) {
+    val parts = recipe.parts
+    Liner {
+        Box(Modifier.weight(1f)) { Heading("Ingredients") }
+        Hint(ingredientCount(parts))
+    }
+    Panel {
+        if (parts.isEmpty()) Hint("No ingredients yet")
+        parts.forEachIndexed { i, p ->
+            val f = d.food(p.food)
+            if (i > 0) HorizontalDivider()
+            key(p.food) {
+                SwipeRow({ recipe.remove(p) }, "Remove") {
+                    Liner {
+                        Artwork(f)
+                        Column(
+                            Modifier.weight(1f).clickable {
+                                if (f.recipe) expanded[f.key] = expanded[f.key] != true
+                                else openQuantity(i, f, p)
+                            }
+                        ) {
+                            FoodName(f)
+                            Hint(kcalText(d.calc(p).kcal))
+                            if (f.recipe)
+                                Hint(
+                                    if (expanded[f.key] == true) "Hide ingredients"
+                                    else "View ingredients"
+                                )
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            RecipeMark(f)
+                            PortionChip(f.offered(p), f) { openQuantity(i, f, p) }
+                        }
+                    }
+                }
+            }
+            if (f.recipe && expanded[f.key] == true)
+                Breakdown(d, f, p.amount / f.units.getValue(p.unit) * p.edible / 100)
+        }
+    }
+}
+
+/** The total weight, and whether it is still right for the ingredients. [start] is what the recipe looked like before. */
+@Composable
+private fun RecipeWeight(recipe: RecipeFields, start: RecipeDraft, estimated: Double?, change: () -> Unit) {
+    val weight = recipe.weight
+    val parts = recipe.parts
+    Panel {
+        Liner {
+            Column(Modifier.weight(1f).clickable(onClick = change)) {
+                Text("Total weight", fontWeight = FontWeight.Bold)
+                Hint(
+                    when {
+                        weight.isNotBlank() -> weight + " g"
+                        estimated != null -> "About " + whole(estimated) + " g, from the ingredients"
+                        parts.isEmpty() -> "Added up from the ingredients"
+                        else -> "Weigh the finished food to log it in grams"
+                    }
+                )
+                if (weight.isNotBlank() && weight == start.weight && parts != start.parts)
+                    Hint("The ingredients changed. Check that this weight is still right.")
+            }
+            StepIcon(true, "Change total weight", click = change)
+        }
+    }
+}
+
+/** What the recipe holds so far, below the search. */
+@Composable
+private fun PickedSoFar(parts: List<Portion>, total: Nutrition, search: IngredientSearch) =
+    Column {
+        Liner {
+            Box(Modifier.weight(1f)) {
+                Hint(ingredientCount(parts) + " · " + kcalText(total.kcal))
+            }
+            Text(grams(total.knownProtein) + " protein", fontWeight = FontWeight.Bold)
+        }
+        if (search.query.isNotBlank())
+            TextAction({ search.query = "" }) { Text("Review ingredients") }
+    }
+
+@Composable
+private fun AddIngredientBar(search: () -> Unit, scan: () -> Unit) =
+    Surface(
+        modifier = Modifier.fillMaxWidth().semantics { testTag = "recipe add ingredient bar" },
+        shape = ControlShape,
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Liner {
+            Row(
+                Modifier.weight(1f)
+                    .clip(ControlShape)
+                    .clickable(onClick = search)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Search, null)
+                Spacer(Modifier.width(10.dp))
+                Text("Add ingredient")
+            }
+            IconButton(scan) { Glyph(R.drawable.ic_scan, "Scan package", 22) }
+        }
+    }
+
+@Composable
+private fun TotalLine(parts: List<Portion>, total: Nutrition, mass: Double?, nutrients: () -> Unit) =
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f).alignByBaseline()) {
+            Hint("Recipe total")
+            Text(
+                kcalText(total.kcal),
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            if (mass != null && parts.isNotEmpty())
+                Hint(kcalText(total.kcal * 100 / mass) + " per 100 g")
+        }
+        Column(Modifier.alignByBaseline(), horizontalAlignment = Alignment.End) {
+            Text(
+                grams(total.knownProtein) + " protein",
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+            )
+            TextAction(nutrients, edge = Edge.END) { Text("All nutrients") }
+        }
+    }
+
+/** Why the recipe can't be saved yet. */
+@Composable
+private fun StillNeeded(recipe: RecipeFields) {
+    val missing = buildList {
+        if (recipe.parts.isEmpty()) add("an ingredient")
+        if (recipe.name.isBlank()) add("a name")
+    }
+    Hint(
+        if (missing.isEmpty()) "Check the total weight."
+        else "Still needed: " + missing.joinToString() + "."
+    )
+}
 
 /** Finds ingredients the way Add food finds foods. Added ones stay in the list with a tick. */
 @Composable
@@ -584,14 +578,15 @@ private fun IngredientPicker(
     openQuantity: (Int, Food, Portion) -> Unit,
     add: (Food, Portion) -> Unit,
     remove: (Portion) -> Unit,
-    openNew: (Int) -> Unit,
+    newIngredient: () -> Unit,
+    scan: () -> Unit,
 ) {
     if (query.isNotBlank()) {
         val nothing = groups.empty && !groups.loading
         if (nothing)
             Liner {
-                TextAction({ openNew(1) }) { Text("New ingredient") }
-                TextAction({ openNew(2) }) { Text("Scan label") }
+                TextAction(newIngredient) { Text("New ingredient") }
+                TextAction(scan) { Text("Scan package") }
             }
         GroupedFoodResults(groups, query) { f, _ ->
             val i = parts.indexOfFirst { it.food == f.key }
@@ -605,7 +600,7 @@ private fun IngredientPicker(
                 SearchRow(f).related(tokens(query)),
             )
         }
-        if (!nothing) TextAction({ openNew(1) }) { Text("New ingredient") }
+        if (!nothing) TextAction(newIngredient) { Text("New ingredient") }
         return
     }
     if (parts.isNotEmpty())
@@ -621,18 +616,11 @@ private fun IngredientPicker(
                 }
             }
         }
-    Chips(listOf("Frequent", "Recent", "Recipes", "Favorites"), kind, flat = true, action = selectKind)
-    var limit by remember(kind) { mutableIntStateOf(30) }
+    Chips(foodLists, kind, flat = true, action = selectKind)
     val foods = remember(d, kind, excluded) { d.suggestions(null, "", kind).filter { it.key !in excluded } }
-    val available = foods.filter { f -> parts.none { it.food == f.key } }
-    if (available.isNotEmpty())
-        Panel {
-            available.take(limit).forEachIndexed { i, f ->
-                if (i > 0) HorizontalDivider()
-                val p = f.start()
-                key(f.key) { FoodSearchRow(f, p, { openQuantity(-1, f, p) }, { add(f, p) }) }
-            }
-        }
-    if (available.size > limit) TextAction({ limit += 30 }) { Text("Show more") }
-    TextAction({ openNew(1) }) { Text("New ingredient") }
+    SuggestedFoods(foods.filter { f -> parts.none { it.food == f.key } }, kind) { f ->
+        val p = f.start()
+        FoodSearchRow(f, p, { openQuantity(-1, f, p) }, { add(f, p) })
+    }
+    TextAction(newIngredient) { Text("New ingredient") }
 }

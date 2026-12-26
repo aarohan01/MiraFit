@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
-import java.time.LocalDateTime
 import kotlinx.coroutines.*
 
 /** The first card of the Backup page: whether the diary is safe, and since when. */
@@ -237,14 +236,15 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
         add {
             TaskRow(ALL_DATA, "JSON file, not encrypted", R.drawable.ic_braces, told) {
                 saver.save(ALL_DATA, "mirafit.json") {
-                    encode(d.copy(health = emptyMap(), complete = d.reportableDays(today))).toByteArray()
+                    encode(d.forExport(today)).toByteArray()
                 }
             }
         }
     }
     CardNote(
         "Backups hold your diary, foods, photos, Trash, and health readings. " +
-            "Automatic backups keep the last 14 days with changes, and one a month for 6 months."
+            "Automatic backups keep the last 14 days with changes, and one a month for 6 months. " +
+            "The two exports leave out health readings, Trash, and your weight goal."
     )
 
     when (sheet) {
