@@ -26,7 +26,7 @@ flowchart TD
     Diary --> Backup["Meal backups and optional Mira exchange"]
 ```
 
-Health history stays on the device, except in the encrypted backups and health files that the user saves or turns on. Meal exports supply the optional Mira exchange. Use synthetic fixtures in tests and keep actual diary snapshots and account credentials outside Git.
+Health history stays on the device, except in the encrypted backups and health files that the user saves or turns on. Meal exports supply the optional Mira exchange. Whatever newly reads, keeps, or sends data also belongs on the Privacy page (`Privacy.kt`). Use synthetic fixtures in tests and keep actual diary snapshots and account credentials outside Git.
 
 ## Integration source
 

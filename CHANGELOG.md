@@ -1,5 +1,13 @@
 # MiraFit changelog
 
+## Next version
+
+- Say on a new **Privacy** page, under About in Settings, what stays on the phone and what can leave it: Health Connect, backups, open exports, the label scanner, Google Sheets, and the Mira inbox. Android opens the same page from the permissions of Health Connect.
+- Make the passphrase of new backups, recovery copies, and health files about three times slower to guess. Files from every earlier version still open. A new file can't be opened in 0.6.17 or older.
+- Give back the access to a folder when automatic backups are turned off or move somewhere else. Access that earlier versions kept ends too.
+- Leave Trash and everything about the weight goal out of **Export all data**, which anyone can read. The Mira inbox works as before.
+- Update the local Mira adapter to a version of its MCP library without known security problems.
+
 ## 0.6.17
 
 - Start a new ingredient with every unit closed. **Weight** now has **Add** like Volume, Count, and Your own, and **Cancel** closes a unit again. **Save ingredient** asks for a unit when there is none.

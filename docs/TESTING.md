@@ -2,6 +2,13 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## Next version: privacy and access
+
+1. **S14** Open **Settings → Privacy**. It says what stays on the phone and what can leave it. In Health Connect, open the access of MiraFit and its privacy policy: the same page opens.
+2. **S17** Save a backup file and restore it. Restore one from 0.6.17 or older too. Both open. Saving and opening may take a moment longer.
+3. **S20** Turn automatic backups to a folder off. The copies stay in the folder. Turning them on again asks for the folder again.
+4. **S21** Choose **Export all data** and upload the file to the Mira inbox. It is accepted, and Mira finds foods and meals as before. The file has no `trash` and no `weightGoal` in it.
+
 ## 0.6.17 A diary that can't get lost
 
 Use MiraFit Debug with sample data.
@@ -295,13 +302,13 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 
 ## Automated coverage
 
-`./gradlew testDebugUnitTest lintDebug assembleDebug` runs 404 Android tests and lint. GitHub runs the same for every pull request and for `main`. The tests use a simulated Android (Robolectric). They cover:
+`./gradlew testDebugUnitTest lintDebug assembleDebug` runs 417 Android tests and lint. GitHub runs the same for every pull request and for `main`. The tests use a simulated Android (Robolectric). They cover:
 
 - nutrition, portions, units, recipes inside recipes, and earlier versions of foods,
 - search and label reading,
 - the Diary, Kitchen, Reports, Settings, forms, Undo, Trash, and navigation,
 - goals that follow the burned calories, the weight path, the weekly look at the plan, fasts, and corrections,
-- backups, copies, damaged diaries, and backups of newer versions,
+- backups, copies, damaged diaries, backups of newer versions, and what the open export leaves out,
 - diaries and backups written by released versions, which must open unchanged,
 - readings, sources, time zones, and imports from Health Connect,
 - requests from Mira, and the facts and layouts of the widgets.
