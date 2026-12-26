@@ -2,8 +2,9 @@
 
 ## Next version
 
+- Say on the widgets how much is done and of how much, as in "5,240 / 8,000", instead of only what is missing. **Today** has a line for each goal when it is about four rows high: calories eaten, protein, carbs, fat, fiber, steps, and sleep. Lower ones keep the columns. **Macros** and **Steps and sleep** say it the same way. The guess about tonight's goal is gone from **Today**.
 - Keep the widgets in step with what changed in MiraFit since they were made. A hidden meal with food today stands on **Meals** again, as in the Diary. A tap on **Last 7 days** opens the calories of the week in **Reports → Nutrition**. **Weight** draws a changed plan from the day of the change. The calories left are rounded as in the Diary.
-- Say on **Today** from when the readings are as soon as they are an hour old, also with a calorie goal that stays the same all day. "Goal now" no longer stands there for hours after MiraFit was last open.
+- Say on **Today** from when the readings are as soon as they are an hour old, also with a calorie goal that stays the same all day.
 - Show the macros on **Today** with large text or on a narrow widget wherever there is room for them, and steps beside sleep on a low **Steps and sleep**.
 - Take **Undo** off **Usual foods** when the food was deleted in MiraFit in the meantime.
 - Draw the widgets again right after a damaged diary was recovered.

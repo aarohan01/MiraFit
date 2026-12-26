@@ -66,8 +66,8 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
     /** Two pieces at both ends of a line. */
     private fun ends(left: Piece, right: Piece) = Beside(listOf(left, right), px(8), setOf(0))
 
-    private fun apart(vararg pieces: Piece, most: Number = 26) =
-        Below(pieces.toList(), px(4), Spread.APART, px(most))
+    private fun apart(vararg pieces: Piece?, most: Number = 26, least: Number = 4) =
+        Below(pieces.filterNotNull(), px(least), Spread.APART, px(most))
 
     private fun stack(gap: Number, vararg pieces: Piece?) = Below(pieces.filterNotNull(), px(gap))
 
@@ -78,8 +78,6 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
 
     private val left = whole(abs(facts.left))
     private val word = if (facts.left <= -.5) "over" else "left"
-    private val eaten = whole(facts.calories.value!!)
-    private val ofGoal = eaten + " of " + whole(facts.goals.kcal)
 
     private fun phrase(size: Float) = Phrase(listOf(number(left, size), unit("kcal $word")), px(6))
 
@@ -109,79 +107,94 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
 
     private fun plus() = tile(R.drawable.ic_plus, "Add food", WidgetTap.Open(Shortcut.ADD), primary = true)
 
-    /** An amount with its bar. In a narrow place the words below only say how much. */
-    private fun cell(amount: WidgetAmount, short: Boolean, note: String? = null) =
+    /** "5,240 / 8,000", or with a [unit] behind it. The goal is lighter, as on Activity in the Diary. */
+    private fun reached(amount: WidgetAmount, unit: String = "", value: Words = name(amount.reached.first)): Piece {
+        val goal = amount.reached.second ?: return value
+        return Phrase(listOf(value, small("/ $goal$unit")), px(4))
+    }
+
+    private fun titled(title: Piece, note: String?) = if (note == null) title else ends(title, small(note))
+
+    /** An amount below its name and its bar. */
+    private fun column(amount: WidgetAmount, note: String? = null) =
+        stack(5, titled(name(amount.name), note), if (amount.goal == null) null else bar(amount), reached(amount))
+
+    private fun columns(amounts: List<WidgetAmount>, gap: Number) = Beside(amounts.map { column(it) }, px(gap))
+
+    /** An amount on one line with its name, and its bar below. */
+    private fun line(amount: WidgetAmount, note: String? = null, title: String = amount.name, unit: String = "", height: Number = 6) =
         stack(
-            5,
-            if (note == null) name(amount.name) else ends(name(amount.name), small(note)),
-            if (amount.goal == null) null else bar(amount),
-            small(if (short) amount.short else amount.text.replaceFirstChar { it.uppercase() }),
+            6,
+            ends(if (note == null) name(title) else Phrase(listOf(name(title), small(note)), px(8)), reached(amount, unit)),
+            if (amount.goal == null) null else bar(amount, height),
         )
-
-    private fun cells(amounts: List<WidgetAmount>, gap: Number, short: Boolean = true) =
-        Beside(amounts.map { cell(it, short) }, px(gap))
-
-    /** An amount on one line, with its bar below. */
-    private fun row(amount: WidgetAmount, text: String = amount.short) =
-        stack(5, ends(name(amount.name), small(text)), if (amount.goal == null) null else bar(amount))
 
     private fun total(size: Float) = stack(0, number(left, size), unit("kcal $word"))
 
     private fun today(): List<Piece> {
         val macros = facts.macros
-        val (protein) = macros
         val kcal = facts.calories
-        val under = stack(5, bar(kcal, 9), ends(small("$eaten eaten"), small(facts.goalText)))
+        val note = facts.note?.let { small(it) }
+        val under = stack(5, bar(kcal, 9), reached(kcal, " kcal eaten"))
+        val eaten = line(kcal, title = "Eaten", height = 9)
         // Without a watch they would only take the space.
         val activity = listOf(facts.steps, facts.sleep).filter { it.value != null }
         // A goal that follows the burn already says from when the readings are.
-        val readAt = facts.readAt.takeIf { facts.goals.ledger == null }
-        val readings = { Beside(activity.map { cell(it, false, if (it === facts.steps) readAt else null) }, px(18)) }
+        fun time(amount: WidgetAmount) = facts.readAt.takeIf { amount === facts.steps && facts.goals.ledger == null }
+        fun below(pieces: () -> List<Piece>) = if (activity.isEmpty()) emptyArray() else (listOf(Line(ink)) + pieces()).toTypedArray()
         return listOf(
+            // High enough for a line for each goal.
             pad(
                 apart(
-                    *listOfNotNull(
-                        ends(phrase(44f), plus()),
-                        stack(5, under, facts.outlook?.let { small(it) }),
-                        cells(macros, 12),
-                        if (activity.isEmpty()) null else Line(ink),
-                        if (activity.isEmpty()) null else readings(),
-                    ).toTypedArray(),
+                    ends(phrase(44f), plus()),
+                    stack(6, line(kcal, title = "Eaten", unit = " kcal", height = 9), note),
+                    *macros.map { line(it) }.toTypedArray(),
+                    *below { activity.map { line(it, time(it)) } },
+                    most = 40,
+                    least = 10,
                 ),
                 16, 14,
             ),
-            pad(apart(ends(phrase(40f), plus()), under, cells(macros, 12)), 16, 14),
-            // Narrower, or with larger text: the goals two by two, or only the first two.
-            pad(apart(ends(phrase(40f), plus()), stack(5, bar(kcal, 9), small(ofGoal)), cells(macros.take(2), 18, short = false), cells(macros.drop(2), 18, short = false)), 16, 14),
-            pad(apart(ends(phrase(40f), plus()), stack(5, bar(kcal, 9), small(ofGoal)), cells(macros.take(2), 18, short = false)), 16, 14),
             pad(
-                Beside(
-                    listOf(Wide(stack(6, stack(0, number(left, 32f), small("kcal $word")), bar(kcal)), px(92)), cells(macros.take(3), 10), plus()),
-                    px(12),
-                    setOf(1),
+                apart(
+                    ends(phrase(44f), plus()),
+                    stack(5, under, note),
+                    columns(macros, 12),
+                    *below { listOf(Beside(activity.map { column(it, time(it)) }, px(18))) },
                 ),
-                12, 8,
+                16, 14,
             ),
+            pad(apart(ends(phrase(40f), plus()), under, columns(macros, 12)), 16, 14),
+            // Narrower, or with larger text: the goals two by two, or only the first two.
+            pad(apart(ends(phrase(40f), plus()), under, columns(macros.take(2), 18), columns(macros.drop(2), 18)), 16, 14),
+            pad(apart(ends(phrase(40f), plus()), under, columns(macros.take(2), 18)), 16, 14),
+            *(3 downTo 2).map { count ->
+                pad(
+                    Beside(
+                        listOf(
+                            Wide(stack(6, stack(0, number(left, 32f), small("kcal $word")), bar(kcal)), px(92)),
+                            columns(macros.take(count), 12),
+                            plus(),
+                        ),
+                        px(12),
+                        setOf(1),
+                    ),
+                    12, 8,
+                )
+            }.toTypedArray(),
             pad(
                 Beside(
-                    listOf(stack(0, number(left, 32f), small("kcal $word")), stack(5, bar(kcal, 9), small(ofGoal)), plus()),
+                    listOf(stack(0, number(left, 32f), small("kcal $word")), stack(5, bar(kcal, 9), reached(kcal)), plus()),
                     px(16),
                     setOf(1),
                 ),
                 12, 8,
             ),
-            // Taller than wide: the goals below each other.
-            pad(apart(total(44f), stack(5, bar(kcal, 9), small(ofGoal)), *macros.map { row(it) }.toTypedArray()), 16, 14),
-            pad(
-                apart(
-                    total(44f),
-                    stack(5, bar(kcal, 9), small(ofGoal)),
-                    stack(5, bar(protein), small("Protein, " + protein.text)),
-                ),
-                16, 14,
-            ),
-            pad(apart(total(44f), stack(5, bar(kcal, 9), small(ofGoal))), 16, 14),
-            pad(apart(Phrase(listOf(number(left, 32f), small("kcal $word")), px(6)), bar(kcal, 8), small(ofGoal), most = 14), 12, 8, 10),
+            // Taller than wide.
+            pad(apart(total(44f), eaten, *macros.map { line(it) }.toTypedArray()), 16, 14),
+            pad(apart(total(44f), eaten, line(macros.first())), 16, 14),
+            pad(apart(total(44f), eaten), 16, 14),
+            pad(apart(Phrase(listOf(number(left, 32f), small("kcal $word")), px(6)), bar(kcal, 8), reached(kcal), most = 14), 12, 8, 10),
             pad(apart(Phrase(listOf(number(left, 32f), small("kcal $word")), px(6)), bar(kcal, 8), most = 12), 12, 8),
             pad(Below(listOf(number(left, 26f), small(word), bar(kcal)), px(3), Spread.BOTTOM), 10, 10),
         )
@@ -189,24 +202,25 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
 
     private fun macros(): List<Piece> {
         val all = facts.macros
-        return listOf(pad(apart(*all.map { row(it) }.toTypedArray()), 16, 14), pad(apart(cells(all, 14)), 16, 10)) +
-            (3 downTo 1).map { count -> pad(apart(*all.take(count).map { row(it) }.toTypedArray()), 12, 8) }
+        return listOf(pad(apart(*all.map { line(it) }.toTypedArray()), 16, 14), pad(apart(columns(all, 14)), 16, 10)) +
+            (3 downTo 1).map { count -> pad(apart(*all.take(count).map { line(it) }.toTypedArray()), 12, 8) }
     }
 
     private fun activity(): List<Piece> {
         fun block(amount: WidgetAmount, image: Int, note: String? = null): Piece {
             val title = Beside(listOf(Glyphic(ink, image, 18f, quiet), small(amount.name)), px(6), setOf(1))
             val under = if (amount.value == null) small("No reading") else if (amount.goal == null) null else bar(amount)
-            return stack(5, if (note == null) title else ends(title, small(note)), value(amount.shown), under)
+            return stack(5, titled(title, note), reached(amount, value = value(amount.shown)), under)
         }
         val steps = block(facts.steps, R.drawable.ic_footprints, facts.readAt)
         val sleep = block(facts.sleep, R.drawable.ic_moonstar)
+        val lines = listOf(line(facts.steps), line(facts.sleep))
         return listOf(
             pad(apart(steps, sleep), 16, 14),
             pad(Beside(listOf(steps, sleep), px(24)), 16, 10),
-            pad(apart(row(facts.steps, facts.steps.shown), row(facts.sleep, facts.sleep.shown)), 14, 10),
-            pad(apart(Beside(listOf(row(facts.steps, facts.steps.shown), row(facts.sleep, facts.sleep.shown)), px(20))), 14, 10),
-            pad(apart(row(facts.steps, facts.steps.shown)), 10, 8),
+            pad(apart(*lines.toTypedArray()), 14, 10),
+            pad(apart(Beside(lines, px(20))), 14, 10),
+            pad(apart(lines.first()), 10, 8),
         )
     }
 
@@ -386,14 +400,13 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
 
     /** What the widget says as a whole. */
     fun label(kind: WidgetKind): String {
-        fun WidgetAmount.said() = "$name $shown, $text"
         return when (kind) {
-            WidgetKind.TODAY -> "$left kcal $word. $ofGoal eaten. " + facts.macros.joinToString(". ") { it.said() }
+            WidgetKind.TODAY -> "$left kcal $word. " + facts.calories.said + ". " + facts.macros.joinToString(". ") { it.said }
             WidgetKind.FOODS -> "Usual foods at " + facts.mealName
             WidgetKind.ADD -> "Add food"
             WidgetKind.MEALS -> "Meals"
-            WidgetKind.MACROS -> facts.macros.joinToString(". ") { it.said() }
-            WidgetKind.ACTIVITY -> "Steps " + facts.steps.shown + ". Sleep " + facts.sleep.shown
+            WidgetKind.MACROS -> facts.macros.joinToString(". ") { it.said }
+            WidgetKind.ACTIVITY -> facts.steps.said + ". " + facts.sleep.said
             WidgetKind.WEEK -> facts.weekText + " in a week. " + facts.todayShare
             WidgetKind.WEIGHT -> facts.weight?.let { w ->
                 "Weight " + kgText(w.now) + (w.target?.let { ", goal " + kgText(it) } ?: "")
