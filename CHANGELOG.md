@@ -18,6 +18,7 @@
 - Start the widgets at zero after midnight also while the phone saves battery. They kept showing yesterday until battery saver was off or MiraFit was opened.
 - Take **Undo** off **Usual foods** when the food was deleted in MiraFit in the meantime.
 - Draw the widgets again right after a damaged diary was recovered.
+- Leave out the scanner code that only emulators on a computer need. The app takes less room, and its download is about a third smaller than with it.
 
 ## 0.6.17
 
