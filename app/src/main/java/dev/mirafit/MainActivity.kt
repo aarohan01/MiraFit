@@ -578,7 +578,7 @@ internal fun Tracker(
         DeleteFoodDialog(d, f, { deleting = null }) { save(d.trashFood(f.key, now.toLocalDate()), after = ::close) }
     }
     var scanning by remember { mutableStateOf(false) }
-    // What a barcode brought along for a new ingredient.
+    // What a scan brought along for a new ingredient.
     var scanned by remember { mutableStateOf<Scanned?>(null) }
     fun createFood(recipe: Boolean, scan: Boolean = false) {
         sheet = ""
@@ -607,11 +607,10 @@ internal fun Tracker(
                     Heading("Add to Kitchen")
                     Action("New recipe") { createFood(true) }
                     SecondAction("New ingredient") { createFood(false) }
-                    SecondAction("Scan barcode") {
+                    SecondAction("Scan package") {
                         sheet = ""
-                        open("Barcode")
+                        open("Scan")
                     }
-                    SecondAction("Scan nutrition label") { createFood(false, true) }
                 }
             }
         "entry destination" -> {
@@ -702,8 +701,8 @@ internal fun Tracker(
                         after()
                     }
                 }
-            } else if (page == "Barcode") {
-                BarcodePage(
+            } else if (page == "Scan") {
+                ScanPage(
                     d, ::close,
                     fill = {
                         close()
@@ -817,7 +816,7 @@ internal fun Tracker(
                         d,
                         commit,
                         { f -> open(if (f.recipe) "Recipe" else "Food", f) },
-                        { scan -> createFood(false, scan) },
+                        { scan -> if (scan) open("Scan") else createFood(false) },
                         ::editFood,
                         { f -> deleting = f },
                         kitchen,

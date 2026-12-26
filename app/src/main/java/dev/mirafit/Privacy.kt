@@ -47,9 +47,10 @@ internal val privacy =
             "Google’s label scanner reads the photo on this phone. Google says that neither the photo nor its text is " +
                 "sent to it. It does receive details about the phone, the version of MiraFit, an ID for the " +
                 "installation, and how well the scanner worked.",
-        "Scanning a barcode" to
-            "Google’s code scanner reads the barcode on this phone. Google says that it doesn’t keep the picture or the " +
-                "result.\n\n" +
+        "Scanning a package" to
+            "While Scan package is open, MiraFit looks at the picture of the camera for a barcode or a nutrition label. " +
+                "That happens on this phone, with parts made by Google, and no picture is kept or sent. Google receives " +
+                "the same details as from the label scanner.\n\n" +
                 "If the product isn’t in your Kitchen yet, MiraFit sends its number to $PRODUCT_SOURCE, a public list of " +
                 "products. The website also sees your internet address and that the question comes from an app, as every " +
                 "website does. It gets nothing from your diary. The answer is kept on this phone once you save or log the " +

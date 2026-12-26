@@ -236,7 +236,7 @@ class ReviewProbe : ReviewBase() {
             snap("$prefix-unit-16-apple"); tap("Edit"); snap("$prefix-unit-17-apple-edit"); line("1 large apple"); snap("$prefix-unit-18-apple-size"); back(); back(); icon("Clear search")
         }
         step("unit-scan") {
-            icon("Add to Kitchen"); tap("Scan nutrition label"); snap("$prefix-unit-19-scan"); tap("Paste label text")
+            icon("Add to Kitchen"); tap("Scan package"); tap("Scan label"); snap("$prefix-unit-19-scan"); tap("Paste label text")
             field("Nutrition facts text").performTextInput("Nutrition Facts\nCalories 80\nTotal Fat 1g\nTotal Carbohydrate 7g\nProtein 11g"); tap("Fill fields"); snap("$prefix-unit-20-read"); back(); if (shown("Discard")) tap("Discard")
             icon("Add to Kitchen"); tap("New ingredient"); line("Volume"); field("Calories (kcal)").performTextInput("150"); snap("$prefix-unit-21-volume-first")
         }

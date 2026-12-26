@@ -4,7 +4,7 @@
     <string name="widget_foods">Usual foods</string>
     <string name="widget_foods_about">The foods you usually eat at this hour, logged with one tap</string>
     <string name="widget_add">Add food</string>
-    <string name="widget_add_about">Opens Add food, the label scanner, or Quick add</string>
+    <string name="widget_add_about">Opens Add food, the scanner, or Quick add</string>
     <string name="widget_meals">Meals</string>
     <string name="widget_meals_about">What you ate at each meal</string>
     <string name="widget_macros">Macros</string>

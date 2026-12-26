@@ -239,7 +239,7 @@ class WidgetHomeTest {
         waitFor("Breakfast")
         ui.onNode(hasSetTextAction()).assertIsNotFocused()
         ask(WidgetTap.Open(Shortcut.SCAN))
-        waitFor("New ingredient")
+        waitFor("Scan package")
         ask(WidgetTap.Open(Shortcut.WEIGHT))
         waitFor("3 mo")
         ui.onNodeWithText("Health").assertIsSelected()

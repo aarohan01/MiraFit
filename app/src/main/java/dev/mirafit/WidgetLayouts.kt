@@ -266,7 +266,7 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
         }.distinctBy { it.width to it.height } + listOf(pad(badge(facts.meal, facts.meals.firstOrNull { it.first == facts.meal }?.second), 6, 4))
     }
 
-    private val scan = "Scan nutrition label"
+    private val scan = "Scan package"
 
     private fun add(): List<Piece> {
         val meal = "Add to " + facts.mealName.replaceFirstChar { it.lowercase() }

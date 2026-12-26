@@ -154,8 +154,8 @@ fun AddSheet(
     var protein by remember { mutableStateOf("") }
     var find by remember { mutableStateOf("") }
     var kind by remember { mutableIntStateOf(0) }
-    var nested by remember { mutableIntStateOf(if (first == AddStart.SCAN) 2 else 0) }
-    // What a barcode brought along for the new ingredient.
+    var nested by remember { mutableIntStateOf(if (first == AddStart.SCAN) 3 else 0) }
+    // What a scan brought along for the new ingredient.
     var scanned by remember { mutableStateOf<Scanned?>(null) }
     fun openNew(page: Int) {
         scanned = null
@@ -219,7 +219,7 @@ fun AddSheet(
         whole =
             if (nested == 0 || editing != null) null
             else if (nested == 3) ({
-                BarcodePage(
+                ScanPage(
                     d, { nested = 0 },
                     fill = {
                         scanned = it
@@ -340,8 +340,7 @@ fun AddSheet(
                         Modifier.fillMaxWidth(),
                         "Search foods and recipes",
                         focus = searchFirst,
-                        scan = { openNew(2) },
-                        barcode = { openNew(3) },
+                        scan = { openNew(3) },
                     )
                 }
             }
@@ -386,7 +385,7 @@ fun AddSheet(
             if (find.isNotBlank() && groups.empty && !groups.loading) {
                 Liner {
                     TextAction({ openNew(1) }) { Text("New ingredient") }
-                    TextAction({ openNew(2) }) { Text("Scan label") }
+                    TextAction({ openNew(3) }) { Text("Scan package") }
                 }
             }
             if (parts.isNotEmpty() && find.isBlank()) {

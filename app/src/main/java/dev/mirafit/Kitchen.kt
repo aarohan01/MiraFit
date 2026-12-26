@@ -70,7 +70,7 @@ private fun Extra(
 /**
  * The page of a new ingredient, of a copy of [base], or with [replace] of the saved ingredient itself. Every unit is
  * saved on its own, and then the ingredient with all of them. [submit] receives it under a new key. After the scan of a
- * barcode, [scanned] says what is known, and [base] is the product when its numbers are listed.
+ * package, [scanned] says what is known, and [base] is the product when its numbers are listed.
  */
 @Composable
 fun FoodEditor(
@@ -205,7 +205,7 @@ fun FoodEditor(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (scanned?.food != null)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { SourceHint(scanned.code, scanned.doubt) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { SourceHint(scanned.code.orEmpty(), scanned.doubt) }
             if (showScan)
                 LabelScanner(
                     autoOpen = scan,

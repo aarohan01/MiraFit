@@ -2,11 +2,18 @@ package dev.mirafit
 
 // TESTING ONLY. Pictures of the scan and of the search. Never merge.
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.test.*
 import org.junit.*
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -18,25 +25,32 @@ class FoodProbe : ReviewBase() {
 
     private fun press(s: String) { ui.onAllNodes(hasText(s) and hasClickAction()).onFirst().performClick(); ui.waitForIdle() }
 
+    private var view by mutableStateOf(listOf<Seen>())
+    private var place by mutableStateOf(Alignment.BottomCenter)
+
     private fun tour(prefix: String, theme: Int? = null) {
+        val drawn = BitmapFactory.decodeStream(javaClass.getResourceAsStream("/package.jpg")).asImageBitmap()
+        packageCamera = { m, seen, _ ->
+            val now = view
+            LaunchedEffect(now) { now.forEach(seen) }
+            Image(drawn, null, m, place, ContentScale.Crop)
+        }
+        shadowOf(ui.activity.application as android.app.Application).grantPermissions(android.Manifest.permission.CAMERA)
         load(seed().catalogUpdate(), theme)
-        scanBarcode = { CODE }
-        step("found") {
+        askForProduct = { listed }
+        step("scan") {
             icon("Add to Breakfast"); snap("$prefix-1-add"); targets("Add food")
-            askForProduct = { listed }
-            icon("Scan barcode"); waitFor("Correct the numbers"); snap("$prefix-2-found"); ui.onNodeWithText("Correct the numbers").assertExists(); targets("Found")
-            press("Select food"); snap("$prefix-3-selected")
+            view = emptyList(); icon("Scan package"); waitFor("Point at", true); snap("$prefix-2-scan"); targets("Scan package")
+            place = Alignment.TopCenter; view = listOf(Seen.LabelNear); waitFor("Hold still", true); snap("$prefix-3-label")
+            view = emptyList(); press("Type barcode"); snap("$prefix-4-typing"); press("Scan again")
+            view = listOf(Seen.Code(CODE)); waitFor("Correct the numbers"); snap("$prefix-5-found"); back()
         }
-        step("correct") { icon("Scan barcode"); waitFor("already have", true); snap("$prefix-4-known"); back() }
-        step("unknown") {
-            load(seed().catalogUpdate(), theme); icon("Add to Breakfast"); askForProduct = { null }
-            icon("Scan barcode"); waitFor("Not listed yet"); snap("$prefix-5-unknown"); tap("Type another number"); snap("$prefix-6-typing"); back()
-            askForProduct = { throw java.io.IOException() }; icon("Scan barcode"); waitFor("No connection"); snap("$prefix-7-offline"); back()
+        step("refused") {
+            shadowOf(ui.activity.application as android.app.Application).denyPermissions(android.Manifest.permission.CAMERA)
+            view = emptyList(); icon("Scan package"); snap("$prefix-6-refused"); back()
+            shadowOf(ui.activity.application as android.app.Application).grantPermissions(android.Manifest.permission.CAMERA)
         }
-        step("kitchen") {
-            load(seed().catalogUpdate(), theme); tab("Kitchen"); icon("Add to Kitchen"); snap("$prefix-a-kitchen"); askForProduct = { listed }
-            tap("Scan barcode"); waitFor("Save ingredient"); snap("$prefix-b-kitchen-found")
-        }
+        step("kitchen") { load(seed().catalogUpdate(), theme); tab("Kitchen"); icon("Add to Kitchen"); snap("$prefix-a-kitchen") }
     }
 
     @Test fun dark() = tour("dark")
