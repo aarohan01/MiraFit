@@ -571,3 +571,7 @@ internal fun listed(names: List<String>): String =
 
 /** Marks a source whose numbers were changed by hand. */
 internal const val EDITED = " · edited"
+
+/** Whether the numbers of this food are those of the USDA or of Open Food Facts. */
+internal val Food.fromCatalog: Boolean
+    get() = key.startsWith("fdc_") || note.startsWith(PRODUCT_SOURCE)

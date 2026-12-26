@@ -166,6 +166,8 @@ data class Food(
     val servings: List<Serving>? = null,
     // Keys of the versions before this one, which past meals still use. Absent on foods that were never edited.
     val former: List<String>? = null,
+    // The number on its package, so that a scan finds it. Absent on older foods.
+    val barcode: String? = null,
 ) {
     val recipe
         get() = parts.isNotEmpty()

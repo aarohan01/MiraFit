@@ -576,15 +576,19 @@ internal fun Tracker(
         DeleteFoodDialog(d, f, { deleting = null }) { save(d.trashFood(f.key, now.toLocalDate()), after = ::close) }
     }
     var scanning by remember { mutableStateOf(false) }
+    // What a barcode brought along for a new ingredient.
+    var scanned by remember { mutableStateOf<Scanned?>(null) }
     fun createFood(recipe: Boolean, scan: Boolean = false) {
         sheet = ""
         replacing = false
+        scanned = null
         scanning = scan
         open(if (recipe) "Build recipe" else "Food label")
     }
     fun editFood(f: Food, copy: Boolean) {
         replacing = !copy
         scanning = false
+        scanned = null
         open(if (f.recipe) "Build recipe" else "Food label", f)
     }
     when (sheet) {
@@ -601,6 +605,10 @@ internal fun Tracker(
                     Heading("Add to Kitchen")
                     Action("New recipe") { createFood(true) }
                     SecondAction("New ingredient") { createFood(false) }
+                    SecondAction("Scan barcode") {
+                        sheet = ""
+                        open("Barcode")
+                    }
                     SecondAction("Scan nutrition label") { createFood(false, true) }
                 }
             }
@@ -692,9 +700,24 @@ internal fun Tracker(
                         after()
                     }
                 }
+            } else if (page == "Barcode") {
+                BarcodePage(
+                    d, ::close,
+                    fill = {
+                        close()
+                        createFood(false, it.label)
+                        scanned = it
+                        chosen = it.food
+                    },
+                    view = {
+                        close()
+                        open("Food", it)
+                    },
+                )
             } else if (page == "Food label") {
                 FoodEditor(
                     chosen, leavePage, scanning && chosen == null, d.foods, guard, replace = editing, busy = busy,
+                    scanned = scanned,
                 ) { f ->
                     if (editing) {
                         val next = d.editIngredient(chosen!!, f)

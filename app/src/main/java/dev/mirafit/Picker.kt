@@ -155,6 +155,12 @@ fun AddSheet(
     var find by remember { mutableStateOf("") }
     var kind by remember { mutableIntStateOf(0) }
     var nested by remember { mutableIntStateOf(if (first == AddStart.SCAN) 2 else 0) }
+    // What a barcode brought along for the new ingredient.
+    var scanned by remember { mutableStateOf<Scanned?>(null) }
+    fun openNew(page: Int) {
+        scanned = null
+        nested = page
+    }
     val opened = remember { start?.let { mapOf(it.key to original.suggestedPortion(it, initial)) }.orEmpty() }
     val selected = remember { mutableStateMapOf<String, Portion>().apply { putAll(opened) } }
     val extras = remember {
@@ -162,6 +168,8 @@ fun AddSheet(
             if (start != null && original.foods.none { it.key == start.key }) put(start.key, start)
         }
     }
+    var choosing by remember { mutableStateOf(false) }
+    if (choosing) ScanChoice({ choosing = false }, { choosing = false; openNew(3) }) { choosing = false; openNew(2) }
     var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
     // Only the first time, not after every page that lies over the search.
     var searchFirst by remember { mutableStateOf(first == AddStart.SEARCH) }
@@ -212,10 +220,25 @@ fun AddSheet(
         innerPage = editing != null,
         whole =
             if (nested == 0 || editing != null) null
+            else if (nested == 3) ({
+                BarcodePage(
+                    d, { nested = 0 },
+                    fill = {
+                        scanned = it
+                        nested = if (it.label) 2 else 1
+                    },
+                    action = "Select food",
+                    backLabel = "Back to foods",
+                ) { f, p ->
+                    select(f, p)
+                    find = ""
+                    nested = 0
+                }
+            })
             else ({
                 FoodEditor(
-                    null, { ingredientGuard.leave { nested = 0 } }, nested == 2, original.foods, ingredientGuard,
-                    backLabel = "Back to foods",
+                    scanned?.food, { ingredientGuard.leave { nested = 0 } }, nested == 2, original.foods, ingredientGuard,
+                    backLabel = "Back to foods", scanned = scanned,
                 ) { f ->
                     persist(f) {
                         select(f, f.standard())
@@ -318,7 +341,8 @@ fun AddSheet(
                         Modifier.fillMaxWidth(),
                         "Search foods and recipes",
                         focus = searchFirst,
-                        scan = { nested = 2 },
+                        scan = { if (scanAsSheet) choosing = true else openNew(2) },
+                        barcode = if (scanAsSheet) null else ({ openNew(3) }),
                     )
                 }
             }
@@ -362,8 +386,8 @@ fun AddSheet(
                 Chips(foodLists, kind, flat = true) { kind = it }
             if (find.isNotBlank() && groups.empty && !groups.loading) {
                 Liner {
-                    TextAction({ nested = 1 }) { Text("New ingredient") }
-                    TextAction({ nested = 2 }) { Text("Scan label") }
+                    TextAction({ openNew(1) }) { Text("New ingredient") }
+                    TextAction({ openNew(2) }) { Text("Scan label") }
                 }
             }
             if (parts.isNotEmpty() && find.isBlank()) {

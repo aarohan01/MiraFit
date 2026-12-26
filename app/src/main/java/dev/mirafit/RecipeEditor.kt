@@ -112,6 +112,7 @@ fun InlineSearch(
     label: String = "Search foods and recipes",
     focus: Boolean = false,
     scan: (() -> Unit)? = null,
+    barcode: (() -> Unit)? = null,
 ) {
     val request = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -127,7 +128,7 @@ fun InlineSearch(
         }
         val compact =
             maxWidth < 280.dp ||
-                (label.length > (if (scan == null) 26 else 18) && maxWidth < 345.dp) ||
+                (label.length > (if (scan == null) 26 else if (barcode == null) 18 else 14) && maxWidth < 345.dp) ||
                 LocalDensity.current.fontScale > 1.2f
         OutlinedTextField(
             value,
@@ -148,7 +149,9 @@ fun InlineSearch(
                 Row {
                     if (value.isNotEmpty())
                         IconButton({ update("") }) { Icon(Icons.Default.Close, "Clear search") }
-                    if (scan != null)
+                    // Beside the cross there is room for one of them.
+                    if (barcode != null) IconButton(barcode) { Glyph(R.drawable.ic_barcode, "Scan barcode", 22) }
+                    if (scan != null && (barcode == null || value.isEmpty()))
                         IconButton(scan) { Glyph(R.drawable.ic_scan, "Scan label", 22) }
                 }
             },
@@ -220,8 +223,11 @@ fun RecipeEditor(
         editIndex = index
         editing = f to f.offered(p)
     }
+    // What a barcode brought along for the new ingredient.
+    var scanned by remember { mutableStateOf<Scanned?>(null) }
     fun openNew(page: Int) {
         typing = false
+        scanned = null
         nested = page
     }
     fun add(f: Food, p: Portion) {
@@ -272,10 +278,29 @@ fun RecipeEditor(
     val groups = sharedFoodSearch(d.foods, if (search) query else "", excluded)
     val scroll = remember(search) { ScrollState(0) }
     LaunchedEffect(query) { if (search) scroll.scrollTo(0) }
+    if (nested == 3) {
+        Column(Modifier.fillMaxSize().enterMotion("barcode")) {
+            BarcodePage(
+                d, { nested = 0 },
+                fill = {
+                    scanned = it
+                    nested = if (it.label) 2 else 1
+                },
+                action = "Add ingredient",
+            ) { f, p ->
+                if (f.key in excluded) return@BarcodePage
+                add(f, p)
+                nested = 0
+                query = ""
+            }
+        }
+        return
+    }
     if (nested != 0) {
         Column(Modifier.fillMaxSize().enterMotion("ingredient")) {
             FoodEditor(
-                null, { guard.leave { nested = 0 } }, nested == 2, original.foods, guard, backLabel = "Cancel new ingredient",
+                scanned?.food, { guard.leave { nested = 0 } }, nested == 2, original.foods, guard,
+                backLabel = "Cancel new ingredient", scanned = scanned,
             ) { f ->
                 persist(f) {
                     add(f, f.start())
@@ -388,6 +413,7 @@ fun RecipeEditor(
                     "Add ingredient",
                     typing,
                     scan = { openNew(2) },
+                    barcode = { openNew(3) },
                 )
                 Box(Modifier.besideField()) { TextAction({ endSearch() }, edge = Edge.END) { Text("Done") } }
             }
@@ -524,6 +550,7 @@ fun RecipeEditor(
                         Spacer(Modifier.width(10.dp))
                         Text("Add ingredient")
                     }
+                    IconButton({ openNew(3) }) { Glyph(R.drawable.ic_barcode, "Scan barcode", 22) }
                     IconButton({ openNew(2) }) { Glyph(R.drawable.ic_scan, "Scan label", 22) }
                 }
             }

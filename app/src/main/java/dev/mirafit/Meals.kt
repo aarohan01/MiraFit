@@ -173,6 +173,7 @@ fun Diary.editIngredient(original: Food, version: Food): Diary {
             icon = version.icon,
             units = original.units + version.units.filterKeys { it !in original.units },
             servings = version.servings,
+            barcode = version.barcode,
         )
     return copy(foods = foods.map { if (it.key == original.key) changed else it }).validate()
 }
