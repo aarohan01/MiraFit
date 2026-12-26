@@ -27,6 +27,8 @@ jobs:
             task: testDebugUnitTest
           - name: probes
             task: testDebugUnitTest --tests dev.mirafit.ReviewProbe --tests dev.mirafit.WidgetProbe --tests dev.mirafit.SafetyProbe
+          - name: repeat
+            task: testDebugUnitTest --tests dev.mirafit.RepeatProbe
           - name: lint
             task: lintDebug
           - name: apk
@@ -43,12 +45,12 @@ jobs:
           cache: gradle
       # Robolectric downloads Android itself from Maven, which sometimes refuses a busy runner.
       - uses: actions/cache@v4
-        if: matrix.name == 'tests' || matrix.name == 'probes'
+        if: matrix.name == 'tests' || matrix.name == 'probes' || matrix.name == 'repeat'
         with:
           path: ~/.m2/repository
           key: robolectric-android-14
       - name: Fetch Android for the tests
-        if: matrix.name == 'tests' || matrix.name == 'probes'
+        if: matrix.name == 'tests' || matrix.name == 'probes' || matrix.name == 'repeat'
         run: |
           path=org/robolectric/android-all-instrumented/14-robolectric-10818077-i7
           jar=android-all-instrumented-14-robolectric-10818077-i7.jar
