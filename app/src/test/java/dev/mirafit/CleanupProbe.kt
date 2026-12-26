@@ -5,26 +5,38 @@ package dev.mirafit
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.test.*
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import org.junit.*
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-@RunWith(RobolectricTestRunner::class)
+@RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w412dp-h850dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class CleanupProbe : ReviewBase() {
-    private val today = LocalDate.now()
+class CleanupProbe(private val look: String) : ReviewBase() {
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun looks() = listOf(arrayOf<Any>("dark"), arrayOf<Any>("light"), arrayOf<Any>("large"), arrayOf<Any>("narrow"))
+    }
 
-    private fun first(m: SemanticsMatcher) = ui.onAllNodes(m).onFirst()
-    private fun press(s: String) { first(hasText(s) and hasClickAction()).let { runCatching { ui.reveal(it) }; it.performClick() }; ui.waitForIdle() }
-    private fun type(field: String, s: String) { first(hasSetTextAction() and hasText(field)).performTextInput(s); ui.waitForIdle() }
+    private val today = LocalDate.now()
+    private var last = ""
+
+    private fun act(what: String, m: SemanticsMatcher) {
+        last = what
+        ui.onAllNodes(m).onFirst().let { runCatching { ui.reveal(it) }; it.performClick() }
+        ui.waitForIdle()
+    }
+    private fun press(s: String) = act("press $s", hasText(s) and hasClickAction())
+    private fun sign(s: String) = act("sign $s", hasContentDescription(s))
+    private fun signs(vararg s: String) = act("signs ${s.joinToString()}", s.map { hasContentDescription(it, substring = true, ignoreCase = true) }.reduce { a, b -> a and b })
+    private fun type(field: String, s: String) { last = "type $field"; ui.onAllNodes(hasSetTextAction() and hasText(field)).onFirst().performTextInput(s); ui.waitForIdle() }
     private fun end() { runCatching { ui.onAllNodes(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst()
         .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 9000f) } }; ui.waitForIdle() }
-    private fun add(food: String) { first(hasContentDescription("Add ", substring = true) and hasContentDescription(food, substring = true, ignoreCase = true)).performClick(); ui.waitForIdle() }
-    private fun gone() { ui.mainClock.advanceTimeBy(15000); ui.waitForIdle() }
 
     private fun diary(): Diary {
         var d = seed().catalogUpdate()
@@ -37,72 +49,98 @@ class CleanupProbe : ReviewBase() {
         return d.validate()
     }
 
-    private fun tour(prefix: String, theme: Int? = null) {
-        val p = "$prefix-clean"
-        load(diary(), theme)
-        step("diary") {
-            icon("Select date"); snap("$p-01-calendar"); press("Today")
-            icon("Change theme"); snap("$p-02-themes"); press("Done")
-            icon("Previous day"); snap("$p-03-yesterday"); icon("Next day")
-        }
-        step("entry") {
-            press("Protein oats"); snap("$p-05-entry"); press("Replace food"); snap("$p-06-replace"); press("Recent"); snap("$p-07-replace-recent")
-            type("Search foods and recipes", "dal"); ui.waitForIdle(); snap("$p-08-replace-search"); icon("Clear search"); press("Frequent")
-            add("apple"); snap("$p-09-replaced"); back()
-        }
-        step("add") {
-            back(); icon("Add to Breakfast"); snap("$p-10-add"); press("Recipes"); snap("$p-11-add-recipes"); press("Favorites"); snap("$p-12-add-favorites"); press("Frequent")
-            icon("Meal category"); snap("$p-13-meals"); press("Dinner"); snap("$p-14-dinner"); press(today.format(java.time.format.DateTimeFormatter.ofPattern("MMM d"))); snap("$p-15-day"); press("Today")
-        }
-        step("add-quick") {
-            press("Quick add"); snap("$p-16-quick"); press("Repeat all of yesterday’s meals"); snap("$p-17-repeat"); press("Cancel")
-            type("Description", "Biscuit"); type("Calories", "60"); snap("$p-18-quick-typed"); icon("Close"); snap("$p-19-quick-leave"); press("Discard")
-        }
-        step("add-search") {
-            icon("Add to Breakfast"); type("Search foods and recipes", "rice"); snap("$p-20-search"); type("rice", "zzz"); snap("$p-21-nothing")
-            press("New ingredient"); snap("$p-22-new"); type("Ingredient name", "Test"); icon("Back to foods"); snap("$p-23-new-leave"); press("Discard"); icon("Clear search")
-        }
-        step("add-two") {
-            icon("Add Protein oats"); snap("$p-24-one"); end(); snap("$p-25-one-end"); icon("Deselect Protein oats"); snap("$p-26-none")
-            icon("Add Protein oats"); type("Search foods and recipes", "apple"); snap("$p-27-review"); press("Review selected foods")
-        }
-        step("add-portion") { icon("Change Protein oats"); snap("$p-28-portion"); press("Remove food"); snap("$p-29-removed") }
-        step("add-scan") { icon("Scan package"); snap("$p-30-scan"); back(); icon("Close"); if (shown("Discard")) press("Discard") }
-        step("log") { icon("Add to Breakfast"); icon("Add Protein oats"); press("Log portion"); snap("$p-31-logged") }
-        step("kitchen") {
-            tab("Kitchen"); snap("$p-40-kitchen"); icon("Add to Kitchen"); snap("$p-41-kitchen-sheet")
-        }
-        step("recipe-new") {
-            press("New recipe"); snap("$p-42-recipe-empty"); type("Name", "My curry"); snap("$p-43-recipe-named")
-            press("Add ingredient"); snap("$p-44-pick"); press("Recipes"); snap("$p-45-pick-recipes"); press("Frequent"); type("Add ingredient", "atta"); snap("$p-46-pick-search")
-            add("atta"); snap("$p-47-picked"); press("Review ingredients"); snap("$p-48-review")
-        }
-        step("recipe-nothing") { type("Add ingredient", "zzzz"); snap("$p-49-nothing"); press("New ingredient"); snap("$p-50-recipe-ingredient"); back(); icon("Clear search") }
-        step("recipe-list") { press("Done"); snap("$p-51-list"); end(); snap("$p-52-list-end"); press("Total weight"); snap("$p-53-weight"); press("Done"); press("All nutrients"); snap("$p-54-nutrients"); press("Done") }
-        step("recipe-quantity") { first(hasContentDescription("Change ", substring = true) and hasContentDescription("atta", substring = true, ignoreCase = true)).performClick(); ui.waitForIdle(); snap("$p-55-quantity"); press("Remove ingredient"); snap("$p-56-removed"); press("Undo"); snap("$p-57-back") }
-        step("recipe-scan") { icon("Scan package"); snap("$p-58-scan"); back() }
-        step("recipe-discard") { press("Discard"); snap("$p-59-discard"); press("Cancel"); back(); snap("$p-60-draft") }
-        step("recipe-save") { press("My curry"); snap("$p-61-draft-open"); press("Save recipe"); ui.waitForIdle(); snap("$p-62-saved"); gone() }
-        step("recipe-edit") {
-            press("My curry"); snap("$p-63-recipe"); press("Edit"); snap("$p-64-edit"); back(); back()
-            press("Chicken gravy • example"); snap("$p-65-gravy"); press("Edit"); snap("$p-66-gravy-edit"); end(); snap("$p-67-gravy-end"); back(); back()
-        }
-        step("food-copy") { press("Foods"); press("Whole Wheat Atta."); snap("$p-70-food"); press("Copy"); snap("$p-71-copy"); back(); back() }
-        step("settings") {
-            tab("Settings"); snap("$p-80-settings"); for (s in listOf("Privacy", "Version", "Meals", "Appearance")) { press(s); snap("$p-81-${s.lowercase()}"); end(); snap("$p-81-${s.lowercase()}-end"); back() }
-        }
-        step("charts") {
-            tab("Reports"); snap("$p-90-health"); press("Week"); snap("$p-91-week"); end(); snap("$p-92-week-end")
-            press("Nutrition"); snap("$p-93-nutrition"); icon("Previous reading"); snap("$p-94-previous"); press("Average"); snap("$p-95-average"); press("Actual"); snap("$p-96-only-average")
-            end(); snap("$p-97-nutrition-end"); press("Custom"); snap("$p-98-custom")
-        }
+    /** Starts from the open Diary each time, so a step that fails doesn't spoil the ones after it. */
+    private fun part(name: String, body: () -> Unit) {
+        last = "load"
+        draftPrefs(ui.activity.applicationContext).edit().clear().commit()
+        val at = System.currentTimeMillis()
+        load(diary(), if (look == "light") 6 else null)
+        step("$look $name") { runCatching(body).onFailure { throw IllegalStateException("after $last: ${it.message?.take(60)}") } }
+        println("PART $look $name ${System.currentTimeMillis() - at} ms")
     }
 
-    @Test fun dark() = tour("dark")
-    @Test fun light() = tour("light", 6)
-    @Test fun large() { waitFor("Breakfast"); RuntimeEnvironment.setFontScale(1.5f); tour("large"); RuntimeEnvironment.setFontScale(1f) }
+    private fun shot(name: String) = snap("$look-clean-$name")
+
+    private fun look(body: () -> Unit) {
+        waitFor("Breakfast")
+        if (look == "large") RuntimeEnvironment.setFontScale(1.5f)
+        if (look == "narrow") RuntimeEnvironment.setQualifiers("+w280dp-h653dp")
+        try { body() } finally { RuntimeEnvironment.setFontScale(1f) }
+    }
 
     @Test
-    @Config(qualifiers = "w280dp-h653dp-xhdpi")
-    fun narrow() = tour("narrow")
+    fun diaryAndAdd() = look {
+        part("sheets") {
+            shot("00-diary"); sign("Select date"); shot("01-calendar"); press("Cancel")
+        }
+        part("today") { sign("Select date"); press("Today"); shot("02-today") }
+        part("themes") { sign("Change theme"); shot("03-themes"); press("Done"); shot("04-back") }
+        part("yesterday") { sign(today.minusDays(1).toString()); shot("05-yesterday") }
+        part("entry") { press("Protein oats"); shot("06-entry"); press("Replace food"); shot("07-replace"); press("Recent"); shot("08-replace-recent")
+            type("Search foods and recipes", "dal"); shot("09-replace-search"); back(); shot("10-entry-again"); back(); shot("11-diary-again") }
+        part("add") { sign("Add to Breakfast"); shot("12-add"); press("Recipes"); shot("13-add-recipes"); press("Favorites"); shot("14-add-favorites"); press("Recent"); shot("15-add-recent") }
+        part("add-meal") { sign("Add food"); shot("16-plus"); sign("Meal category"); shot("17-meals"); press("Dinner"); shot("18-dinner") }
+        part("add-day") { sign("Add food"); press(today.format(DateTimeFormatter.ofPattern("MMM d"))); shot("19-day") }
+        part("quick") { sign("Add food"); press("Quick add"); shot("20-quick"); type("Description", "Biscuit"); type("Calories", "60"); shot("21-quick-typed"); sign("Close"); shot("22-quick-leave"); press("Discard"); shot("23-quick-left") }
+        part("quick-log") { press("Quick add"); shot("24-quick"); type("Calories", "60"); press("Add to diary"); shot("25-quick-logged") }
+        part("repeat") { sign("Add food"); press("Quick add"); press("Repeat all of yesterday’s meals"); shot("26-repeated") }
+        part("search") { sign("Add to Breakfast"); type("Search foods and recipes", "rice"); shot("27-search"); sign("Clear search"); shot("28-cleared"); type("Search foods and recipes", "zzz"); shot("29-nothing") }
+        part("new") { sign("Add to Breakfast"); type("Search foods and recipes", "zzz"); press("New ingredient"); shot("30-new"); type("Ingredient name", "Test"); shot("31-new-typed"); sign("Back to foods"); shot("32-new-leave") }
+        part("select") { sign("Add to Breakfast"); signs("Add ", "Protein oats"); shot("33-one"); end(); shot("34-one-end"); signs("Deselect", "Protein oats"); shot("35-none") }
+        part("review") { sign("Add to Breakfast"); signs("Add ", "Protein oats"); type("Search foods and recipes", "apple"); shot("36-review"); signs("Add ", "Apple"); shot("37-two"); press("Review selected foods"); shot("38-reviewed"); sign("Close"); shot("39-leave") }
+        part("portion") { sign("Add to Breakfast"); signs("Add ", "Protein oats"); signs("Change ", "Protein oats"); shot("40-portion"); press("Remove food"); shot("41-removed") }
+        part("portion-new") { sign("Add to Breakfast"); signs("Change ", "Protein oats"); shot("42-portion-new"); press("Select food"); shot("43-selected") }
+        part("scan") { sign("Add to Breakfast"); sign("Scan package"); shot("44-scan"); back(); shot("45-scan-back") }
+        part("log") { sign("Add to Breakfast"); signs("Add ", "Protein oats"); press("Log portion"); shot("46-logged"); press("Undo"); shot("47-undone") }
+    }
+
+    @Test
+    fun recipes() = look {
+        part("kitchen") { tab("Kitchen"); shot("50-kitchen"); sign("Add to Kitchen"); shot("51-kitchen-sheet"); press("New ingredient"); shot("52-ingredient") }
+        part("recipe-new") {
+            tab("Kitchen"); sign("Add to Kitchen"); press("New recipe"); shot("53-recipe-empty"); type("Name", "My curry"); shot("54-recipe-named")
+            press("Add ingredient"); shot("55-pick"); press("Recipes"); shot("56-pick-recipes"); press("Frequent"); type("Add ingredient", "atta"); shot("57-pick-search")
+            signs("Add ", "atta"); shot("58-picked"); press("Review ingredients"); shot("59-review"); press("Done"); shot("60-list"); end(); shot("61-list-end")
+            back(); shot("62-draft"); press("Continue"); shot("63-draft-open"); press("Save recipe"); shot("64-saved")
+        }
+        part("recipe-nothing") { tab("Kitchen"); sign("Add to Kitchen"); press("New recipe"); press("Add ingredient"); type("Add ingredient", "zzzz"); shot("65-nothing"); press("New ingredient"); shot("66-recipe-ingredient"); back(); shot("67-back") }
+        part("recipe-scan") { tab("Kitchen"); sign("Add to Kitchen"); press("New recipe"); sign("Scan package"); shot("68-scan"); back(); shot("69-scan-back") }
+        part("recipe-page") { tab("Kitchen"); press("Chicken gravy • example"); shot("70-gravy"); end(); shot("71-gravy-end"); press("Edit"); shot("72-gravy-edit"); end(); shot("73-gravy-edit-end") }
+        part("recipe-nutrients") { tab("Kitchen"); press("Chicken gravy • example"); press("Edit"); press("All nutrients"); shot("74-nutrients"); press("Done"); shot("75-nutrients-done") }
+        part("recipe-quantity") { tab("Kitchen"); press("Chicken gravy • example"); press("Edit"); act("first amount", hasContentDescription("Change ", substring = true) and !hasContentDescription("weight", substring = true)); shot("76-quantity"); press("Remove ingredient"); shot("77-removed"); press("Undo"); shot("78-undone") }
+        part("recipe-amount") { tab("Kitchen"); press("Chicken gravy • example"); press("Edit"); act("first amount", hasContentDescription("Change ", substring = true) and !hasContentDescription("weight", substring = true)); press("Apply amount"); shot("79-applied"); sign("Scan package"); back() }
+        part("recipe-discard") { tab("Kitchen"); sign("Add to Kitchen"); press("New recipe"); type("Name", "Other"); press("Discard"); shot("80-discard"); press("Discard"); shot("81-discarded") }
+        part("recipe-copy") { tab("Kitchen"); press("Chicken gravy • example"); press("Copy"); shot("82-copy"); press("Save recipe"); shot("83-copied") }
+        part("recipe-delete") { tab("Kitchen"); press("Chicken gravy • example"); press("Delete recipe"); shot("84-delete") }
+    }
+
+    @Test
+    fun pages() = look {
+        part("food") { tab("Kitchen"); press("Foods"); shot("90-foods"); act("atta", hasText("Whole Wheat Atta", substring = true) and hasClickAction()); shot("91-food"); end(); shot("92-food-end"); press("Copy"); shot("93-copy"); end(); shot("94-copy-end") }
+        part("food-edit") { tab("Kitchen"); press("Foods"); signs("Actions for", "atta"); shot("95-menu"); press("Edit"); shot("96-edit"); end(); shot("97-edit-end"); back(); shot("98-back") }
+        part("food-log") { tab("Kitchen"); press("Foods"); act("atta", hasText("Whole Wheat Atta", substring = true) and hasClickAction()); press("Log portion"); shot("99-log") }
+        part("food-leave") { tab("Kitchen"); press("Foods"); act("atta", hasText("Whole Wheat Atta", substring = true) and hasClickAction()); press("Copy"); type("Ingredient name", "Mine"); back(); shot("a0-leave") }
+        for (s in listOf("Goals", "Meals", "Appearance", "Diary and Reports", "Health Connect", "Backup", "Trash", "Mira requests", "Privacy", "Version"))
+            part("settings-$s") { tab("Settings"); act("open $s", hasText(s) and hasClickAction()); shot("a1-${s.lowercase().replace(' ', '-')}"); end(); shot("a1-${s.lowercase().replace(' ', '-')}-end"); back(); shot("a2-${s.lowercase().replace(' ', '-')}-back") }
+        for (range in listOf("Day", "Week", "Month", "3 mo", "Year"))
+            part("charts-$range") {
+                tab("Reports"); press("Nutrition"); press(range); val r = range.lowercase().replace(' ', '-')
+                shot("b0-$r"); end(); shot("b1-$r-end")
+            }
+        part("charts-read") { tab("Reports"); press("Nutrition"); press("Week"); sign("Previous reading"); shot("b2-previous"); sign("Next reading"); shot("b3-next"); press("Average"); shot("b4-average"); press("Actual"); shot("b5-only-average") }
+        part("charts-earlier") { tab("Reports"); press("Nutrition"); press("Week"); sign("Earlier"); shot("b6-earlier"); press("Goals"); shot("b7-goals"); press("Custom"); shot("b8-custom") }
+    }
+
+    /** A field in a dialog keeps this simulation busy for good, so its clock stands still. */
+    @Test
+    fun weight() = look {
+        part("recipe-weight") {
+            tab("Kitchen"); press("Chicken gravy • example"); press("Edit")
+            ui.mainClock.autoAdvance = false
+            last = "weight"
+            ui.onAllNodes(hasContentDescription("Change total weight")).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+            ui.mainClock.advanceTimeBy(1000)
+            shot("c0-weight")
+        }
+    }
 }
