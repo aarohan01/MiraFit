@@ -49,7 +49,7 @@ internal class WidgetInk(
 
     fun intake(level: Intake, bar: Boolean = true): Color = intakeShade(level, dark, bar)
 
-    fun track(color: Color): Color = colors.track
+    fun track(color: Color): Color = intakeTrack(color, colors.onSurface)
 
     fun corner(shape: CornerBasedShape, w: Float, h: Float): Float = shape.topStart.toPx(Size(w, h), Density(density))
 
@@ -411,7 +411,7 @@ internal class WeightLine(
                 path(part),
                 stroke(ink.colors.goalLine(), 1.5f).apply { pathEffect = DashPathEffect(floatArrayOf(ink.px(4f), ink.px(5f)), 0f) },
             )
-        val dot = fill(color.copy(alpha = .6f))
+        val dot = fill(color.copy(alpha = .5f))
         weight.points.forEach { (day, kg) -> canvas.drawCircle(across(day), down(kg), ink.px(2f), dot) }
         val line = weight.average
         if (line.size > 1) canvas.drawPath(path(line), stroke(color, 2.5f))

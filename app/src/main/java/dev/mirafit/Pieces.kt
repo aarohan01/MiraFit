@@ -106,8 +106,7 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     shape = ControlShape,
                     border =
-                        if (flat) null
-                        else if (active) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                        if (active || flat) null
                         else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 ) {
                     Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
@@ -115,7 +114,7 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
                             label,
                             Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                             fontWeight =
-                                if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                if (flat && active) FontWeight.SemiBold else FontWeight.Normal,
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center,
                             lineHeight = 17.sp,

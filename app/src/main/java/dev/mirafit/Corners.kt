@@ -132,7 +132,7 @@ private fun CornerSlider(name: String, chosen: Int, change: (Int) -> Unit) {
                     val step = size.width / (Corners.sizes.count() - 1)
                     fun stop(i: Int) = Offset((i - Corners.sizes.first) * step, center.y)
                     val first = stop(Corners.sizes.first)
-                    drawLine(c.track, first, stop(Corners.sizes.last), size.height, StrokeCap.Round)
+                    drawLine(c.outlineVariant, first, stop(Corners.sizes.last), size.height, StrokeCap.Round)
                     drawLine(c.primary, first, stop(chosen), size.height, StrokeCap.Round)
                     for (i in Corners.sizes.first + 1 until Corners.sizes.last)
                         drawCircle(if (i <= chosen) c.onPrimary else c.onSurfaceVariant, 1.dp.toPx(), stop(i))

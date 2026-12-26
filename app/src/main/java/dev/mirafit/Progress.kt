@@ -281,7 +281,7 @@ private fun Day(day: LocalDate, today: LocalDate, result: DayResult?, picked: Bo
             color = when {
                 picked -> c.onPrimaryContainer
                 past -> c.onSurface
-                else -> c.onSurfaceVariant.copy(alpha = .6f)
+                else -> c.onSurfaceVariant.copy(alpha = .45f)
             },
         )
         // As in the week at the top of the Diary. A day that fell short shows how far it came.
@@ -289,7 +289,7 @@ private fun Day(day: LocalDate, today: LocalDate, result: DayResult?, picked: Bo
         val color = state?.let { intakeColor(it, bar = true) }
         Box(
             Modifier.width(22.dp).height(3.dp).clip(BarShape)
-                .background(if (!past) Color.Transparent else c.track)
+                .background(if (!past) Color.Transparent else if (color == Color(0xFFEB6000)) Color.White else c.outlineVariant)
         ) {
             if (result != null && color != null)
                 Box(

@@ -14,33 +14,8 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import androidx.core.view.WindowCompat
 
-/** DRAFT. The colors that Android takes from the wallpaper. */
-internal var phoneContext: Context? = null
-
-private fun phoneColors(light: Boolean): ColorScheme {
-    val c = checkNotNull(phoneContext)
-    val d = if (light) dynamicLightColorScheme(c) else dynamicDarkColorScheme(c)
-    val page = if (light) d.surfaceContainerHigh else d.surfaceContainerLowest
-    val card = if (light) d.surfaceContainerLowest else d.surfaceContainer
-    return d.copy(
-        background = page, surface = card, surfaceVariant = if (light) d.surfaceContainer else d.surfaceContainerHighest,
-        surfaceContainer = card, surfaceContainerHigh = card, surfaceContainerLow = card,
-        surfaceContainerHighest = if (light) d.surfaceContainer else d.surfaceContainerHighest,
-        surfaceDim = if (light) d.surfaceDim else d.outlineVariant,
-        outlineVariant = if (light) d.surfaceContainerHighest else d.outlineVariant,
-        secondaryContainer = d.primaryContainer, onSecondaryContainer = d.onPrimaryContainer, secondary = d.primary,
-        surfaceTint = Color.Transparent, surfaceBright = d.tertiary,
-        tertiary = if (light) Color(0xFF5F57B5) else Color(0xFFB0A8F5),
-    )
-}
-
-/** What is still empty of any bar. */
-internal val ColorScheme.track: Color get() = surfaceDim
-
 data class Palette(val name: String, val light: Boolean, val hex: String) {
-    val colors: ColorScheme get() = if (hex.isEmpty()) phoneColors(light) else own
-
-    private val own by lazy {
+    val colors by lazy {
         val p = hex.split(" ").map { Color(it.toLong(16) or 0xff000000L) }
         val base = if (light) lightColorScheme() else darkColorScheme()
         base.copy(
@@ -58,10 +33,7 @@ data class Palette(val name: String, val light: Boolean, val hex: String) {
             onPrimaryContainer = p[8],
             secondaryContainer = p[9],
             onSecondaryContainer = p[8],
-            outline = p[1],
-            surfaceDim = p[4],
-            surfaceBright = p[12],
-            tertiary = if (light) Color(0xFF5F57B5) else Color(0xFFB0A8F5),
+            outline = p[7],
             outlineVariant = p[5],
             surfaceContainer = p[2],
             surfaceContainerHigh = p[2],
@@ -79,44 +51,67 @@ data class Palette(val name: String, val light: Boolean, val hex: String) {
 
 val palettes =
     listOf(
-        Palette("Charcoal", false,
-            "101214 6c7277 202427 2d3236 3f454a 363a3e f3f5f5 aeb5bd 55e3a5 15412e 55e3a5 0b2119 6fb4ff"),
-        Palette("OLED Black", false,
-            "000000 67686a 171718 272728 3b3b3d 303032 ebebef b0b1ba bfed77 2c3c0f bfed77 122000 6fb4ff"),
-        Palette("Midnight", false,
-            "091324 5c7496 14253d 1f334f 2f4666 273b58 f0f5fd b1c3de 82c5ff 12466c 82c5ff 061b34 ff9fd6"),
-        Palette("Amethyst", false,
-            "171122 796d93 29213a 372e4a 4a4061 403653 f7f2fd cabddd d5adff 50326c d5adff 28103c 6fb4ff"),
-        Palette("Forest", false,
-            "081a15 567c6f 102c23 1b3a30 2c4e42 244239 eef9f4 accfc1 69ebcb 174d40 69ebcb 062b23 6fb4ff"),
-        Palette("Ember", false,
-            "201410 8a6e64 34231c 443028 594239 4d3830 fdf4ee ddc1b2 f1cd6a 4f4119 f1cd6a 2b1d02 6fb4ff"),
-        Palette("Daylight", true,
-            "e3eaec 778689 fbfeff d8e0e3 d2dde0 dbe3e6 172322 4b595c 026343 b9e5cf 06734f ffffff 1b5fc1"),
-        Palette("Sky", true,
-            "dceafb 6f85a1 fdfdfe cfe0f5 c7ddf9 d3e3f8 142b47 3f556c 0351aa c3dbfe 1a60bb ffffff b0208f"),
-        Palette("Lavender", true,
-            "ece5fb 887e9e fdfdfe e3daf4 e1d6f9 e6ddf7 2b1f40 5a4c6b 6432a7 ddd2f9 7242b7 ffffff 1b5fc1"),
-        Palette("Mint", true,
-            "d8eee4 648b7c fcfefd cbe4d9 c1e3d5 cee7dc 12372e 395a4f 04655a b2e6db 007568 ffffff 1b5fc1"),
-        Palette("Peach", true,
-            "f9e5d6 9a7e65 fffdfb f1dac8 f4d6bd f4deca 402719 6a4c3d 60311e f6cdbe 6f3e2b ffffff 1b5fc1"),
-        Palette("Rose", true,
-            "f9e3ea 9f7985 fefdfd f2d7e0 f6d2de f5dbe3 401426 6b4254 8d0464 f5cbe1 9e1f73 ffffff 1b5fc1"),
-        Palette("Graphite", false,
-            "161616 757575 272727 353535 474747 3d3d3d f2f2f2 bdbdbd f2f2f2 4d4d4d f2f2f2 161616 6fb4ff"),
-        Palette("Berry", false,
-            "1d0f17 896a78 331f28 432c36 583e4a 4b343f fdf1f6 dcbccb f59dd4 622d4f f59dd4 3a0a28 6fb4ff"),
-        Palette("Paper", true,
-            "eaeaea 848484 ffffff e0e0e0 dcdcdc e3e3e3 0c0c0c 3a3a3a 0b0b0b d1d1d1 161616 ffffff 1b5fc1"),
-        Palette("Olive", true,
-            "eaeada 858564 fdfefb e0e0cd ddddc3 e3e3d0 262a14 50543c 4b520a d7deb5 59601d ffffff 1b5fc1"),
-        Palette("Wallpaper", false, ""),
-        Palette("Wallpaper", true, ""),
+        Palette(
+            "Charcoal",
+            false,
+            "101214 090a0c 1b1e21 23272b 33373c 2b2f33 f6f8f8 aeb5bd 55e3a5 122d25 55e3a5 0b2119",
+        ),
+        Palette(
+            "OLED Black",
+            false,
+            "000000 070707 101011 1c1c1e 303034 26262a ffffff bbbcc4 c3ff6c 1a2c0d c3ff6c 122000",
+        ),
+        Palette(
+            "Midnight",
+            false,
+            "091324 050b16 112139 182d49 2c4262 243653 f4f8ff b1c3de 82c5ff 153455 82c5ff 061b34",
+        ),
+        Palette(
+            "Amethyst",
+            false,
+            "171122 0e0a16 261e36 322744 49395c 3c304d faf6ff cabddd d5adff 392452 d5adff 28103c",
+        ),
+        Palette(
+            "Forest",
+            false,
+            "081a15 03100b 122b23 1b382e 2e5044 244036 f1fff9 accfc1 69ebcb 143e36 69ebcb 062b23",
+        ),
+        Palette(
+            "Ember",
+            false,
+            "201410 130b08 32211c 402d25 5b4034 493127 fff8f2 ddc1b2 ffb080 502b16 ffb080 301305",
+        ),
+        Palette(
+            "Daylight",
+            true,
+            "f4f6f7 e1e7e9 ffffff e8eeef dde5e6 e4e9eb 172322 515f62 056746 d9f6e9 06734f ffffff",
+        ),
+        Palette(
+            "Sky",
+            true,
+            "edf5ff d2e5fc ffffff e1edfe d2e0f1 dce6f4 142b47 445a75 134fa3 d5e7ff 1a60bb ffffff",
+        ),
+        Palette(
+            "Lavender",
+            true,
+            "f4f0ff e5dcf9 fffeff ede6fa ded6ee e6dff2 2b1f40 605271 6634a3 e8dcff 7242b7 ffffff",
+        ),
+        Palette(
+            "Mint",
+            true,
+            "e9f7f0 d0e8dd fbfffd dcefe7 d0e4dc dcebe3 12372e 405f55 005f53 c7eddf 007568 ffffff",
+        ),
+        Palette(
+            "Peach",
+            true,
+            "fff2e8 f9deca fffdf9 fce6d5 f0d9c7 f3e1d3 402719 725444 933b08 ffdfc7 aa480e ffffff",
+        ),
+        Palette(
+            "Rose",
+            true,
+            "fff0f4 f8dce4 ffffff fce5ec efd5de f3dfe6 401426 74495c 9b1b54 ffdae9 ae245f ffffff",
+        ),
     )
-
-internal val darkThemes = palettes.indices.filter { !palettes[it].light }
-internal val lightThemes = palettes.indices.filter { palettes[it].light }
 
 /** The place of "Follow phone" in [preferences]. */
 internal const val FOLLOW_PHONE = 2
@@ -130,8 +125,8 @@ internal fun chosenTheme(c: Context): ChosenTheme {
     val prefs = c.getSharedPreferences("appearance", 0)
     return ChosenTheme(
         prefs.getInt("theme", 1).coerceIn(0, 2),
-        prefs.getInt("dayPalette", 6).takeIf { it in lightThemes } ?: 6,
-        prefs.getInt("nightPalette", 0).takeIf { it in darkThemes } ?: 0,
+        prefs.getInt("dayPalette", 6).coerceIn(6, 11),
+        prefs.getInt("nightPalette", 0).coerceIn(0, 5),
     )
 }
 
@@ -183,7 +178,6 @@ private val type =
 @Composable
 fun MiraTheme(background: Color? = null, content: @Composable () -> Unit) {
     val c = LocalContext.current
-    phoneContext = c.applicationContext
     val prefs = remember(c) { c.getSharedPreferences("appearance", 0) }
     val saved = remember(c) { chosenTheme(c) }
     var mode by remember { mutableIntStateOf(saved.mode) }
@@ -252,13 +246,13 @@ fun ThemeGrid() {
     val look = LocalLook.current
     Chips(preferences, look.mode, action = look.change)
     Subheading("Dark themes")
-    Themes(darkThemes, look.dark.takeIf { look.mode != 0 }, look.pick)
+    Themes(0..5, look.dark.takeIf { look.mode != 0 }, look.pick)
     Subheading("Light themes")
-    Themes(lightThemes, look.light.takeIf { look.mode != 1 }, look.pick)
+    Themes(6..11, look.light.takeIf { look.mode != 1 }, look.pick)
 }
 
 @Composable
-internal fun Themes(choices: List<Int>, selected: Int?, pick: (Int) -> Unit) {
+internal fun Themes(choices: IntRange, selected: Int?, pick: (Int) -> Unit) {
     choices.chunked(3).forEach { row ->
         // Previews stay in line when a long name takes two lines.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -288,7 +282,7 @@ private fun ThemePicture(cs: ColorScheme) {
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Box(Modifier.fillMaxWidth(.45f).height(3.dp).background(cs.onSurfaceVariant, BarShape))
-            Box(Modifier.fillMaxWidth().height(4.dp).background(cs.track, BarShape)) {
+            Box(Modifier.fillMaxWidth().height(4.dp).background(cs.outlineVariant, BarShape)) {
                 Box(Modifier.fillMaxWidth(.65f).fillMaxHeight().background(cs.primary, BarShape))
             }
         }
@@ -308,7 +302,7 @@ internal fun ThemeThumbnail(p: Palette) {
     ) {
         Box(Modifier.size(14.dp, 3.dp).background(cs.onSurface, BarShape))
         Box(Modifier.fillMaxWidth().background(cs.surface, corners.miniature).padding(horizontal = 4.dp, vertical = 5.dp)) {
-            Box(Modifier.fillMaxWidth().height(3.dp).background(cs.track, BarShape)) {
+            Box(Modifier.fillMaxWidth().height(3.dp).background(cs.outlineVariant, BarShape)) {
                 Box(Modifier.fillMaxWidth(.65f).fillMaxHeight().background(cs.primary, BarShape))
             }
         }

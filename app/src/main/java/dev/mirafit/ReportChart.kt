@@ -157,7 +157,7 @@ private fun ChartButton(
     Row(
         Modifier.clip(ControlShape)
             .background(if (chosen) color.copy(alpha = .18f) else Color.Transparent)
-            .border(1.dp, if (chosen) color else MaterialTheme.colorScheme.outline, ControlShape)
+            .border(1.dp, if (chosen) color else muted.copy(alpha = .3f), ControlShape)
             .then(modifier)
             .heightIn(min = 44.dp).padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -231,7 +231,7 @@ private fun averageTint(color: Color): Color = MaterialTheme.colorScheme.average
 internal fun ColorScheme.averageTint(color: Color): Color = lerp(color, onSurface, .55f)
 
 /** Blue is none of the goal colors, and it stands apart from the average line in every theme. */
-internal fun ColorScheme.goalLine(): Color = surfaceBright
+internal fun ColorScheme.goalLine(): Color = if (surface.luminance() < .5) Color(0xFF6FB4FF) else Color(0xFF1B5FC1)
 
 private data class ChartFigure(val name: String, val value: String, val color: Color, val line: Boolean = false)
 
@@ -484,9 +484,9 @@ private class ChartPainter(
         track.values.sortedBy { it.day }.forEach { point ->
             // Beside a flat average, brightness tells which days reached it.
             val alpha = when {
-                flat != null && track.tint == null -> if (point.value >= flat) .9f else .5f
+                flat != null && track.tint == null -> if (point.value >= flat) .78f else .4f
                 point.day == selected -> 1f
-                else -> .85f
+                else -> .78f
             }
             val color = (track.tint?.invoke(point) ?: track.color).copy(alpha = alpha)
             if (point.markerOnly && shown.size > 1) {

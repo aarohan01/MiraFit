@@ -389,7 +389,7 @@ private fun WeightGoalLine(d: Diary, today: LocalDate, now: Double?, open: () ->
                 val done = (if (goal.losing) goal.kg - (now ?: goal.kg) else (now ?: goal.kg) - goal.kg).coerceAtLeast(0.0)
                 Box(
                     Modifier.fillMaxWidth().height(6.dp).clip(BarShape)
-                        .background(MaterialTheme.colorScheme.track)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .105f))
                 ) {
                     Box(
                         Modifier.fillMaxHeight().fillMaxWidth((done / all).coerceIn(0.0, 1.0).toFloat()).clip(BarShape)
@@ -642,7 +642,7 @@ private fun Samples(vararg samples: Triple<String, Float, Intake>?) {
                     Modifier.fillMaxWidth()
                         .height(6.dp)
                         .clip(BarShape)
-                        .background(MaterialTheme.colorScheme.track)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .105f))
                         .clearAndSetSemantics {}
                 ) {
                     Box(
