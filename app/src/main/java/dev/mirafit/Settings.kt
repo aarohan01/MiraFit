@@ -123,6 +123,12 @@ internal fun BackupState.line(today: LocalDate): Pair<String, Boolean> =
         else -> "Backed up " + last.recent(today) to false
     }
 
+/** The same, with what the diary itself knows: how much of it is missing from the last copy, and where the copies are. */
+internal fun Diary.backupLine(state: BackupState, today: LocalDate): Pair<String, Boolean> {
+    val line = state.line(today)
+    return if (line.second) line else backupTrouble(state, today)?.let { it.text(state) to true } ?: line
+}
+
 internal fun healthText(access: HealthAccess, synced: LocalDateTime?, today: LocalDate): String {
     if (synced == null || !access.available || access.granted.isEmpty()) return access.label
     val time = if (synced.toLocalDate() == today) synced.clock() else synced.toLocalDate().recent(today)
@@ -172,7 +178,7 @@ internal fun Settings(
     GroupTitle("Your data")
     ListCard(inset = BesideIcon) {
         add {
-            val (state, warning) = backup.line(today)
+            val (state, warning) = d.backupLine(backup, today)
             SettingRow(BACKUP, state, R.drawable.ic_cloud, warning = warning) { open(BACKUP) }
         }
         add { SettingRow(TRASH, trashText(d.trashCount), R.drawable.ic_trash) { open(TRASH) } }

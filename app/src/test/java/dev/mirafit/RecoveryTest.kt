@@ -22,9 +22,9 @@ class RecoveryTest {
     }
 
     @Test
-    fun mealExportPrivacy() {
+    fun backupsHoldReadingsAndExportsDont() {
         val bytes = backup(d, key)
-        assertEquals(seed().health, restore(bytes, key, seed()).health)
+        assertEquals(d.health, restore(bytes, key, seed()).health)
         assertEquals(d.health, restore(bytes, key, d).health)
         assertTrue(runCatching { readHealthFile(bytes, key) }.isFailure)
     }

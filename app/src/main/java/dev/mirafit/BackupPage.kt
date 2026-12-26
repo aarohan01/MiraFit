@@ -4,16 +4,16 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 import kotlinx.coroutines.*
 
 /** The first card of the Backup page: whether the diary is safe, and since when. */
@@ -26,18 +26,32 @@ internal data class BackupStatus(
     val done: Boolean = false,
 )
 
-/** [saved] is the day of the newest copy, made by hand or automatically. */
-internal fun backupStatus(auto: AutoBackup?, saved: LocalDate?, today: LocalDate): BackupStatus {
+/** [saved] is the day of the newest copy, made by hand or automatically. [trouble] is what the Diary warns about. */
+internal fun backupStatus(
+    auto: AutoBackup?,
+    saved: LocalDate?,
+    today: LocalDate,
+    trouble: BackupTrouble? = null,
+): BackupStatus {
     val last = if (saved == null) "There is no copy of your diary yet." else "The last copy is from ${saved.recent(today)}."
-    if (auto == null) return BackupStatus("Not backing up", last)
+    val here = "If the phone is lost, so are they. Save a backup file to Google Drive or another place now and then."
+    if (auto == null)
+        return BackupStatus("Not backing up", if (trouble == BackupTrouble.ONLY_HERE) "$last The copies are only on this phone. $here" else last)
     if (auto.failed) {
         val check =
             auto.reason
                 ?: if (auto.drive) "Check the connection and Google access." else "Check that ${auto.place} can still be used."
         return BackupStatus("The last backup failed", "$check $last")
     }
+    if (trouble == BackupTrouble.NOT_STARTED || trouble == BackupTrouble.BEHIND)
+        return BackupStatus(
+            if (trouble == BackupTrouble.BEHIND) "Backups have stopped" else "No backup yet",
+            "Nothing has reached ${auto.place} lately. $last Try Back up now, or choose another place.",
+        )
     val done = auto.last.takeIf { !auto.waiting } ?: return BackupStatus("Waiting to back up", "To ${auto.place}", good = true)
     val day = done.toLocalDate().recent(today).replaceFirstChar { it.uppercase() }
+    if (trouble == BackupTrouble.ONLY_HERE)
+        return BackupStatus("Only on this phone", "$day, ${done.clock()}, to ${auto.place}. The copies are on this phone. $here")
     return BackupStatus(
         "Backed up",
         "$day, ${done.clock()}, to ${auto.place}" + if (auto.leftovers) ". Some older copies could not be removed." else "",
@@ -53,11 +67,66 @@ internal fun Diary.contents(): String {
     return count(log.size, "entry", "entries") + last + ", and " + count(foods.count { !it.deleted && !it.catalogOnly }, "food or recipe", "foods and recipes")
 }
 
+/** A diary that can take the place of the one in use. */
+internal class Restorable(
+    val diary: Diary,
+    val photos: Map<String, ByteArray> = emptyMap(),
+    val repairs: Repairs = Repairs(),
+    val unknown: Set<String> = emptySet(),
+) {
+    constructor(copy: OpenedDiary) : this(copy.diary, repairs = copy.repairs)
+
+    /** The readings in [health] stay, and the backup fills the gaps in them. */
+    constructor(
+        backup: OpenedBackup,
+        health: Map<String, Reading>,
+    ) : this(backup.diary.copy(health = health.filledFrom(backup.diary.health)), backup.photos, backup.repairs, backup.unknown)
+}
+
+/** Asks before [next] takes the place of the diary in use. [before] says what becomes of that one. */
+@Composable
+internal fun RestoreQuestion(
+    next: Restorable,
+    title: String,
+    action: String,
+    before: String,
+    close: () -> Unit,
+    restore: () -> Unit,
+) =
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (next.unknown.isNotEmpty())
+                    Problem(
+                        "This diary was saved by a newer MiraFit, and parts of it are unknown to this version. " +
+                            "They would be lost. Update MiraFit first to keep them."
+                    )
+                Text("The other diary has ${next.diary.contents()}. $before")
+                if (next.repairs.any) {
+                    Text("Parts of it were damaged.")
+                    RepairText(next.repairs)
+                }
+            }
+        },
+        confirmButton = {
+            DialogAction({
+                close()
+                restore()
+            }) {
+                Text(if (next.unknown.isEmpty()) action else "$action anyway")
+            }
+        },
+        dismissButton = { DialogAction(close) { Text("Cancel") } },
+    )
+
 private enum class BackupSheet {
     SAVE,
     TURN_ON,
     PLACE,
     SAVE_PREVIOUS,
+    COPIES,
 }
 
 private const val SAVE_FILE = "Save a backup file"
@@ -77,20 +146,28 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
     val on = auto.now
     var sheet by remember { mutableStateOf<BackupSheet?>(null) }
     var told by remember { mutableStateOf<Told?>(null) }
-    var preview by remember { mutableStateOf<Diary?>(null) }
+    var preview by remember { mutableStateOf<Restorable?>(null) }
     var file by remember { mutableStateOf<Uri?>(null) }
     var saves by remember { mutableIntStateOf(0) }
     val saver = rememberFileSaver { told = it }
     val open = rememberLauncherForActivityResult(OpenDocument()) { file = it }
     // A restore keeps the diary it replaces.
-    val previous = remember(d) { recoverySnapshotFile(c).takeIf { it.baseFile.isFile } }
-    val before =
-        previous?.let {
-            Instant.ofEpochMilli(it.baseFile.lastModified()).atZone(ZoneId.systemDefault()).toLocalDate().recent(today)
+    val copies = remember(d) { diaryCopies(c) }
+    val previous = remember(copies) { diaryCopies(c, CopyKind.REPLACED).firstOrNull() }
+    val before = previous?.at?.toLocalDate()?.recent(today)
+    fun show(title: String, copy: DiaryCopy) {
+        scope.launch {
+            val opened = withContext(Dispatchers.IO) { runCatching { Restorable(openDiary(copy.json())) }.getOrNull() }
+            if (opened == null) told = Told(title, "It can’t be opened here. Save it to a file instead.", true)
+            else preview = opened
         }
+    }
 
     Panel {
-        val state = remember(on, saves) { backupStatus(on, backupState(c).last, today) }
+        val state =
+            remember(d, on, saves) {
+                backupState(c).let { backupStatus(on, it.last, today, d.backupTrouble(it, today)) }
+            }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Glyph(
                 if (state.done) R.drawable.ic_shield else R.drawable.ic_cloud,
@@ -130,14 +207,7 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
         if (previous != null) {
             add {
                 TaskRow(UNDO_RESTORE, "Back to your diary from $before", R.drawable.ic_history, told) {
-                    scope.launch {
-                        val copy =
-                            withContext(Dispatchers.IO) {
-                                runCatching { decode(previous.openRead().bufferedReader().use { it.readText() }) }.getOrNull()
-                            }
-                        if (copy == null) told = Told(UNDO_RESTORE, "It can’t be opened here. Save it to a file instead.", true)
-                        else preview = copy
-                    }
+                    show(UNDO_RESTORE, previous)
                 }
             }
             add {
@@ -146,6 +216,17 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
                 }
             }
         }
+        if (copies.isNotEmpty())
+            add {
+                TaskRow(
+                    COPIES,
+                    (if (copies.size == 1) "1 copy" else "${copies.size} copies") + " MiraFit made by itself",
+                    R.drawable.ic_shield, told,
+                ) {
+                    told = null
+                    sheet = BackupSheet.COPIES
+                }
+            }
     }
     ListCard(inset = BesideIcon) {
         add {
@@ -162,7 +243,7 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
         }
     }
     CardNote(
-        "Backups hold your diary, foods, photos and Trash. Health readings have their own file, in Health Connect. " +
+        "Backups hold your diary, foods, photos, Trash, and health readings. " +
             "Automatic backups keep the last 14 days with changes, and one a month for 6 months."
     )
 
@@ -173,11 +254,11 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
                 PassphraseForm(Passphrase.NEW) { pass ->
                     Action("Choose where to save", pass != null) {
                         sheet = null
-                        saver.save(SAVE_FILE, "MiraFit-" + System.currentTimeMillis() + ".mfit", {
-                            noteBackupSaved(c)
+                        saver.save(SAVE_FILE, "MiraFit-" + System.currentTimeMillis() + ".mfit", { place ->
+                            noteBackupSaved(c, staysOnPhone(place))
                             saves++
                         }) {
-                            backup(d, pass!!, FoodPhotos.read(c, encode(d)))
+                            provenBackup(d, pass!!, FoodPhotos.read(c, encode(d)))
                         }
                     }
                 }
@@ -188,7 +269,7 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
                     Action("Choose where to save", pass != null) {
                         sheet = null
                         saver.save(SAVE_PREVIOUS, "MiraFit-recovery-$today.mfr") {
-                            val raw = previous!!.openRead().bufferedReader().use { it.readText() }
+                            val raw = previous!!.json()
                             encryptedRecoveryCopy(raw, pass!!, FoodPhotos.read(c, raw))
                         }
                     }
@@ -206,6 +287,17 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
                 }
             }
         }
+        BackupSheet.COPIES ->
+            AskSheet(COPIES, { sheet = null }) {
+                Hint(
+                    "MiraFit keeps a second copy of your diary, and the diary from before each restore or repair for " +
+                        "$COPY_DAYS days. They are lost with the phone, so they don’t replace a backup."
+                )
+                CopyList(copies) { copy ->
+                    sheet = null
+                    show(COPIES, copy)
+                }
+            }
         BackupSheet.PLACE ->
             AskSheet("Where to back up", { sheet = null }) {
                 Hint("The passphrase stays the same, and so do the copies that are already there.")
@@ -223,33 +315,20 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
         OpenWithPassphrase(
             RESTORE,
             uri,
-            { bytes, pass -> restore(bytes, pass, d) { photos -> FoodPhotos.restore(c, photos) } },
+            { bytes, pass -> Restorable(openBackup(bytes, pass), d.health).also { FoodPhotos.restore(c, it.photos) } },
             { file = null },
         ) {
             preview = it
         }
     }
-    preview?.let { v ->
-        AlertDialog(
-            onDismissRequest = { preview = null },
-            title = { Text("Replace diary?") },
-            text = {
-                Text(
-                    "The other diary has ${v.contents()}. Your current one stays on this phone, " +
-                        "and $UNDO_RESTORE brings it back."
-                )
-            },
-            confirmButton = {
-                DialogAction({
-                    replaceDiary(v)
-                    preview = null
-                    told = null
-                }) {
-                    Text("Replace diary")
-                }
-            },
-            dismissButton = { DialogAction({ preview = null }) { Text("Cancel") } },
-        )
+    preview?.let { next ->
+        RestoreQuestion(
+            next, "Replace diary?", "Replace diary", "Your current one stays on this phone, and $UNDO_RESTORE brings it back.",
+            { preview = null },
+        ) {
+            replaceDiary(next.diary)
+            told = null
+        }
     }
 }
 
@@ -281,6 +360,8 @@ internal fun <T : Any> OpenWithPassphrase(
                         opened(content)
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (e: NewerDiary) {
+                        problem = e.message.orEmpty()
                     } catch (_: Exception) {
                         problem = "It could not be opened. Check the passphrase, and that this is the right file."
                     } finally {

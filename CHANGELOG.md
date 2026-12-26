@@ -1,5 +1,16 @@
 # MiraFit changelog
 
+## Next version
+
+- Never open a damaged diary file as an empty diary. The file is kept, the recovery screen opens, and **Second copy** brings back the diary as it was when MiraFit was last used. That copy is renewed at most once an hour, when MiraFit is opened or left.
+- Open the rest of a diary when one part of it is broken. An entry that no longer agrees with its food keeps the calories and nutrients that were saved. Only what can't be read at all is left out, and MiraFit names both once.
+- Keep every diary that a restore replaces for 30 days, not only the last one. **Copies on this phone** on the Backup page lists them, with the second copy.
+- Say in the Diary and in Settings when the backups are only on this phone, when automatic backups never started, or when nothing has arrived for three days of meals.
+- Ask for a new passphrase twice.
+- Open every backup once before it is saved, and read every saved file back. A file that doesn't match is not counted as a backup.
+- Put health readings, such as a typed weight, into backups. A restore fills gaps with them and leaves the readings on the phone as they are. **Export all data** and the spreadsheet still leave them out.
+- Warn before a backup from a newer MiraFit is restored when this version would lose parts of it.
+
 ## 0.6.16
 
 - Add eight widgets for the home screen: **Today**, **Usual foods**, **Add food**, **Meals**, **Macros**, **Steps and sleep**, **Last 7 days**, and **Weight**. Each can be made larger or smaller and shows as much as fits. They have the theme, corners, and goal colors of MiraFit and change together with it.

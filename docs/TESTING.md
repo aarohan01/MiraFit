@@ -1,5 +1,17 @@
 # MiraFit verification
 
+## Next version: a diary that can't get lost
+
+Use MiraFit Debug with sample data.
+
+1. Open **Settings → Backup → Save a backup file**. The passphrase is asked twice, and the button waits until both are the same. After saving, the line says **Saved and checked**.
+2. Save it into a folder on the phone, with three days of meals in the Diary. The Diary and Settings should say that the backups are only on this phone. Save one to Google Drive, and both should stop.
+3. Type a weight, save a backup, delete the weight, and restore the backup. The weight should be back. Then type another weight and restore again. The typed one should stay.
+4. Restore two different backups, one after the other. **Copies on this phone** should list the diaries from before each, and a tap on the older one should bring it back.
+5. On a spare installation, turn on automatic backups to a folder and delete that folder. After the next change, the Diary should say that the last backup failed.
+
+Damaged files, broken entries, newer backups, and files that don't arrive are covered by `DiarySafetyTest.kt`, because they can't be made by hand on a phone.
+
 ## 0.6.16 Safer delete, trash, units, and the version page
 
 1. Open **Settings → Version** in MiraFit Debug. This app should come first with its version, and in a preview its number, then MiraFit with the version Android shows under App info. On a phone without the other app, its line should say **Not installed**. Back should return to the end of Settings.

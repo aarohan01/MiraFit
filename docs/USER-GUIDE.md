@@ -6,9 +6,14 @@ Extract [MiraFit-0.6.10.zip](https://chatgpt.com/library?file_id=libfile_15991bc
 
 ## Recover a diary
 
-If MiraFit cannot open its saved diary, tap **Retry opening diary**. If the recovery screen returns, enter a passphrase and use **Export recovery copy** to save an encrypted copy of the readable snapshot. Keep its passphrase separately from the file.
+If MiraFit cannot open its saved diary, or finds that it is gone, the recovery screen opens instead of an empty diary. Nothing is deleted.
 
-To restore from an existing encrypted meal backup, enter the passphrase for that backup, tap **Choose backup**, and check the entry and food counts before confirming. After a successful recovery, **Settings → Backup** also offers **Save the replaced diary** if the old snapshot was readable. A recovery copy contains the snapshot as stored, so it may still have the issue that prevented the app from opening it. Meal backups and local health exports are separate in normal Settings.
+- **Copies on this phone** lists what MiraFit kept by itself. **Second copy** is the diary as it was when MiraFit was last used, at most an hour behind that. Tap a copy to see what is in it before anything is replaced.
+- **Choose backup** opens a backup file. Its passphrase is asked after you choose it.
+- **Export recovery copy** saves the diary as it is now, encrypted, when it can still be read as text.
+- **Retry opening diary** tries again.
+
+When only a part of the diary is broken, the rest opens as usual. MiraFit says once what was repaired. An entry that no longer agrees with its food keeps the calories and nutrients that were saved for it. The diary from before the repair stays under **Settings → Backup → Copies on this phone** for 30 days, and so does every diary that a restore replaced.
 
 ## Navigation
 
@@ -35,7 +40,7 @@ Press and hold an empty place on the home screen, choose **Widgets**, and look f
 
 ## Backup reminder
 
-After a few days of meals, the Diary shows a line when they could be lost with the phone: when nothing was ever backed up, when the last automatic backup failed, or when a week of meals is missing from the last copy. **Back up** opens the Backup page of Settings. The cross hides the line for a week. Readings that you type under Manual entries are not part of a meal backup. Use **Save readings to a file** on the Health page for those.
+After a few days of meals, the Diary shows a line when they could be lost with the phone: when nothing was ever backed up, when the last automatic backup failed, when automatic backups never started or missed three days of meals, when a week of meals is missing from the last copy saved by hand, or when all copies of the last 30 days are on this phone. **Back up** opens the Backup page of Settings. The cross hides the line for a week, and the one about copies on this phone for a month. A folder counts as on this phone even if another app copies it elsewhere, because MiraFit can't see that.
 
 ## Import Health Connect history
 
@@ -82,7 +87,7 @@ When MiraFit opens without full access or without imported data, it offers **Con
 - **Settings → Meals**: tap a name to change it, and switch a meal off to take it out of the Diary. One meal always stays on.
 - **Settings → Appearance** shows all dark and light themes at once. Tap one to use it. With **Follow phone** on, one of each is marked, and MiraFit changes between them with the phone.
 - **Settings → Appearance → Corners** has a slider for buttons, fields, and pictures, and one for cards and sheets. The app changes while you slide. **Reset** goes back to 3 and 6. The main plus button keeps its own shape. The choice stays on the device.
-- **Settings → Backup** asks for your passphrase only when a file needs it. To restore, choose the file first and then enter its passphrase. You see what is in it before anything is replaced, and **Undo the last restore** brings your earlier diary back. **Where** moves automatic backups to another place without turning them off. Google Drive needs a one-time setup, described under Google setup in the [integrations guide](INTEGRATIONS.md).
+- **Settings → Backup** asks for your passphrase only when a file needs it, and for a new one twice. Every file is read back after saving, and the line then says **Saved and checked**. Backups hold your health readings too. A restore adds them where the phone has none. To restore, choose the file first and then enter its passphrase. You see what is in it before anything is replaced, and **Undo the last restore** brings your earlier diary back. **Where** moves automatic backups to another place without turning them off. Google Drive needs a one-time setup, described under Google setup in the [integrations guide](INTEGRATIONS.md).
 - **Settings → Appearance → Motion**: Subtle (short screen entrance, tap feedback and progress animation), Reduced (short fade only), or Off (no added app motion). The preference stays on the device. Platform sheets/dialogs and ripples may continue to follow Android's system animation settings.
 - See the [UI review](UI-REVIEW.md) for the UI audit and further roadmap items.
 

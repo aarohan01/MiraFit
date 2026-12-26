@@ -78,14 +78,26 @@ private fun Context.prefs() = getSharedPreferences("AutoBackup", Context.MODE_PR
 
 private const val BACKUP_FAILED = "Backup failed"
 
+private fun SharedPreferences.day(name: String): LocalDate? =
+    getString(name, null)?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+/** The day of the last automatic copy that is not on this phone. */
+internal fun lastAway(c: Context): LocalDate? {
+    val p = c.prefs()
+    if (p.contains("away")) return p.day("away")
+    // Up to 0.6.16 only the place itself tells it.
+    val dest = p.getString("dest", null) ?: return null
+    return if (dest != "drive" && staysOnPhone(Uri.parse(dest))) null else p.day("last")
+}
+
 /** Whether backups run by themselves, whether the last one failed, and the day of the last good one. */
 internal fun automaticBackup(c: Context): BackupState {
     val p = c.prefs()
-    val last = p.getString("last", null)?.take(10)
     return BackupState(
         automatic = p.contains("dest"),
         failed = p.getString("status", "").orEmpty().startsWith(BACKUP_FAILED),
-        last = last?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+        last = p.day("last"),
+        since = p.day("since"),
     )
 }
 
@@ -94,6 +106,8 @@ private val lock = Mutex()
 fun scheduleBackup(c: Context, now: Boolean = false) {
     val prefs = c.prefs()
     if (!prefs.contains("dest")) return
+    // Backups that were turned on before 0.6.17 count from now, so that one that never comes is noticed.
+    if (!prefs.contains("since")) prefs.edit().putString("since", LocalDate.now().toString()).apply()
     val w = WorkManager.getInstance(c)
     val limits =
         Constraints.Builder()
@@ -257,7 +271,7 @@ class DiaryWorker(val c: Context, params: WorkerParameters) : CoroutineWorker(c,
                 val dest = prefs.getString("dest", null) ?: return@withLock Result.success()
                 try {
                     val diary =
-                        LocalDb.open(c).snapshots().get()?.let { decode(it.json) }
+                        DiaryStore.open(c)
                             ?: run {
                                 prefs
                                     .edit()
@@ -265,13 +279,13 @@ class DiaryWorker(val c: Context, params: WorkerParameters) : CoroutineWorker(c,
                                     .apply()
                                 return@withLock Result.success()
                             }
-                    val hash = encode(diary.copy(health = emptyMap())).toByteArray().digest()
+                    val hash = encode(diary).toByteArray().digest()
                     if (
                         !inputData.getBoolean("force", false) && prefs.getString("hash", "") == hash
                     )
                         return@withLock Result.success()
                     val pass = unlock(prefs.getString("pass", "")!!)
-                    val bytes = backup(diary, pass, FoodPhotos.read(c, encode(diary)))
+                    val bytes = provenBackup(diary, pass, FoodPhotos.read(c, encode(diary)))
                     val store = if (dest == "drive") Drive(c) else Folder(c, Uri.parse(dest))
                     val time = LocalDateTime.now().withNano(0)
                     val ref = safeWrite(store, "MiraFit-${time.toLocalDate()}-${id()}.mfit", bytes)
@@ -290,6 +304,10 @@ class DiaryWorker(val c: Context, params: WorkerParameters) : CoroutineWorker(c,
                             .putString("hash", hash)
                             .putString("last", time.toString().replace('T', ' '))
                             .putString("status", "Verified")
+                            .apply {
+                                val here = dest != "drive" && staysOnPhone(Uri.parse(dest))
+                                putString("away", if (here) lastAway(c)?.toString().orEmpty() else time.toLocalDate().toString())
+                            }
                             .remove("reason")
                             .commit()
                     )
@@ -441,6 +459,7 @@ internal class AutoSetup(private val c: Context, private val scope: CoroutineSco
             )
         // The list of copies belongs to the place before. They stay there, so the day of the last one still counts.
         val last = prefs.getString("last", null)
+        val away = lastAway(c)?.toString().orEmpty()
         check(
             prefs.edit()
                 .clear()
@@ -448,6 +467,8 @@ internal class AutoSetup(private val c: Context, private val scope: CoroutineSco
                 .putString("dest", dest)
                 .putString("status", "Waiting")
                 .putString("last", last)
+                .putString("away", away)
+                .putString("since", LocalDate.now().toString())
                 .commit()
         )
         scheduleBackup(c, true)
@@ -457,6 +478,10 @@ internal class AutoSetup(private val c: Context, private val scope: CoroutineSco
     fun turnOff() = change {
         val w = WorkManager.getInstance(c)
         listOf("manual", "daily", "changed").forEach { w.cancelUniqueWork(it) }
+        // So that the reminder still knows of them.
+        val away = lastAway(c)
+        automaticBackup(c).last?.let { noteBackupSaved(c, here = away != it, day = it) }
+        away?.let { noteBackupSaved(c, day = it) }
         check(prefs.edit().clear().commit())
         KeyStore.getInstance("AndroidKeyStore").apply {
             load(null)
