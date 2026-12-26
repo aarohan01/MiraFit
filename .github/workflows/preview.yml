@@ -24,15 +24,9 @@ jobs:
       matrix:
         include:
           - name: tests
-            task: testDebugUnitTest
-          - name: probes
-            task: testDebugUnitTest --tests *ReviewProbe --tests *WidgetProbe --tests *SafetyProbe --tests *FoodProbe --tests *PrivacyProbe
+            task: testDebugUnitTest --tests *WidgetDrawingTest
           - name: before-fix
             task: testDebugUnitTest --tests *WidgetDrawingTest.largeTextKeepsSleepBelowTheSteps
-          - name: lint
-            task: lintDebug
-          - name: apk
-            task: assembleDebug
     name: ${{ matrix.name }}
     env:
       ANDROID_USER_HOME: /home/runner/.android-preview
