@@ -200,6 +200,8 @@ private fun Diary.mended(kept: MutableList<String>, lost: MutableList<String>): 
         weightGoal = weightGoal?.takeIf { goal -> runCatching { goal.check() }.isSuccess },
         weightAnswer = weightAnswer?.takeIf(::isDay),
         fasts = fasts?.filter(::isDay)?.toSet(),
+        planAnswer = planAnswer?.takeIf(::isDay),
+        planChange = planChange?.takeIf { change -> runCatching { change.check() }.isSuccess },
     )
 }
 

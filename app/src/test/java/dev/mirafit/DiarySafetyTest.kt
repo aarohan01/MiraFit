@@ -117,6 +117,22 @@ class DiaryRepairTest {
     }
 
     @Test
+    fun aBrokenAnswerAboutThePlanLeavesThePlan() {
+        val planned = d.copy(
+            weightGoal = WeightGoal("2026-12-01", 80.0, 76.0, "2027-03-01"),
+            plans = listOf(GoalPlan("2026-12-01", deficit = 400.0, kg = 80.0)),
+            planSelf = true,
+        ).validate()
+        val json = edited(planned) {
+            addProperty("planAnswer", "someday")
+            add("planChange", JsonParser.parseString("""{"day":"2026-12-20","deficit":400,"until":"later"}"""))
+        }
+        val opened = openDiary(json)
+        assertTrue(opened.repaired)
+        assertEquals(planned, opened.diary)
+    }
+
+    @Test
     fun whatIsNoDiaryIsNotOpened() {
         for (json in listOf("{broken", "{}", "[]", "", encode(d).dropLast(200)))
             assertTrue(json.take(20), runCatching { openDiary(json) }.isFailure)
@@ -133,6 +149,21 @@ class BackupContentsTest {
     fun readingsAreInTheBackup() {
         assertEquals(d, restore(backup(d, PASS), PASS, seed()))
         assertEquals(d, recoverDiaryBackup(backup(d, PASS), PASS, emptyMap()))
+    }
+
+    @Test
+    fun thePlanAndItsAnswersAreInTheBackup() {
+        val planned = d.copy(
+            weightGoal = WeightGoal("2026-12-01", 80.0, 76.0, "2027-03-01"),
+            plans = listOf(GoalPlan("2026-12-01", deficit = 400.0), GoalPlan("2026-12-18", deficit = 450.0, kg = 79.6)),
+            planSelf = true,
+            planAnswer = "2026-12-18",
+            planChange = PlanChange("2026-12-18", 400.0, "2027-03-01"),
+        ).validate()
+        val opened = openBackup(backup(planned, PASS), PASS)
+        assertEquals(planned, opened.diary)
+        assertEquals(emptySet<String>(), opened.unknown)
+        assertEquals(planned, restore(backup(planned, PASS), PASS, seed()))
     }
 
     @Test
