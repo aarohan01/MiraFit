@@ -208,7 +208,7 @@ class GoalsFlowTest {
         tap("Reports")
         assertFalse(shown("Days met"))
         tap("Goals")
-        waitFor("No weight goal yet")
+        waitFor("Your calorie goal is fixed.")
         waitFor("when you ate no more than that day’s goal")
         // Yesterday can lie in the month before.
         val yesterday = today.minusDays(1)

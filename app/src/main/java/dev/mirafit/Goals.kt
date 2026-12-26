@@ -318,7 +318,7 @@ private fun CalorieGoal(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Subheading("Calorie goal")
                 Chips(listOf("Fixed", "By weight"), if (fixed) 0 else 1) { i ->
-                    asking = i == 1 && !d.goalMoves
+                    asking = i == 1 && !d.hadGoalByWeight(today)
                     if (!asking) change { if (i == 0) it.withFixedGoal(today) else it.withGoalByWeight(today) }
                 }
                 Hint(if (fixed) "The same number every day." else "It follows what you burn each day, to bring you to the weight you want.")

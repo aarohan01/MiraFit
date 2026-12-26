@@ -389,6 +389,12 @@ class GoalPlanTest {
         assertEquals(550.0, later.planFor(today.plusDays(10)).deficit, 0.0)
         assertEquals(2000.0, later.planFor(today.plusDays(9)).goal!!, 0.0)
         assertEquals(2000.0, later.withFixedGoal(today.plusDays(11)).planFor(today.plusDays(11)).goal!!, 0.0)
+        // Set and left on the same day, it is still known.
+        assertFalse(Diary().hadGoalByWeight(today))
+        val brief = Diary().withDirection(today, 85.0, Direction.LOSE).withFixedGoal(today).validate()
+        assertFalse(brief.goalMoves)
+        assertTrue(brief.hadGoalByWeight(today))
+        assertEquals(500.0, brief.withGoalByWeight(today).planFor(today).deficit, 0.0)
         // Tapping the one that is on already changes nothing.
         assertEquals(d, d.withGoalByWeight(today))
         assertEquals(fixed, fixed.withFixedGoal(today))

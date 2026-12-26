@@ -434,7 +434,11 @@ internal val GoalPlan.direction: Direction?
         }
 
 /** Goes back to the number that was typed last. The weight goal and its deficit are kept for later. */
-internal fun Diary.withFixedGoal(today: LocalDate): Diary = goal.let { last -> withPlan(today) { copy(goal = goal ?: last) } }
+internal fun Diary.withFixedGoal(today: LocalDate): Diary =
+    withPlan(today) { copy(goal = goal ?: this@withFixedGoal.goal) }
+
+/** Whether there is a goal by weight to go back to. One that was set and left on the same day has no plan of its own. */
+internal fun Diary.hadGoalByWeight(today: LocalDate): Boolean = goalMoves || planFor(today).deficit != 0.0
 
 /** Goes back to the weight goal and the deficit as they were. */
 internal fun Diary.withGoalByWeight(today: LocalDate): Diary = withPlan(today) { copy(goal = null) }

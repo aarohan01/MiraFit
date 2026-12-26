@@ -139,22 +139,25 @@ The text is read on your phone. MiraFit deletes its own camera file afterwards a
 
 **Settings → Goals** holds goals for calories, steps, sleep, and nutrients. They save while you type. A new goal counts from the day you set it. Earlier days keep theirs.
 
-### Calories that follow what you burn
+### Calorie goal
 
-**Follow what you burn** makes your calorie goal move with the day. It is your rest for the whole day, plus your activity so far, minus your deficit. The Diary shows the goal as it is now. Tap **Daily goal** or its number to see how it adds up, and tap again to close it. In the calendar of **Reports → Goals**, a tap on today also says about where it will be by tonight on a usual day, which is the average of your last 14 days. This needs burned calories from Health Connect. Without them, the goal stays at your last fixed one.
+Choose at the top of the page how your calorie goal is set. Only what belongs to your choice stands below it. Switching keeps the numbers of the other one, so you can go back without typing them again.
 
-**Use a fixed calorie goal** goes back to one number for every day.
+- **Fixed** is one number for every day.
+- **By weight** follows what you burn, for the weight you want. The first time, choose whether to lose, keep, or gain weight. A tap on the line below it opens **Weight goal**.
+
+**By weight** makes your calorie goal move with the day. It is your rest for the whole day, plus your activity so far, minus your deficit. The Diary shows the goal as it is now. Tap **Daily goal** or its number to see how it adds up, and tap again to close it. In the calendar of **Reports → Goals**, a tap on today also says about where it will be by tonight on a usual day, which is the average of your last 14 days. This needs burned calories from Health Connect. Without them, the goal stays at your last fixed one.
 
 ### Weight goal
 
-Type your target weight, then pick the date to reach it by. The deficit a day follows from both, at 7,700 kcal for a kilogram. The first date is a suggestion. If you change the deficit yourself, the date stays and the target weight follows. **Keep** has no deficit, and **Gain** adds calories. MiraFit warns about a pace above 0.9 kg a week, less than 1,200 kcal to eat, and a target below 40 kg.
+This page belongs to **By weight**. Type your target weight, then pick the date to reach it by. The deficit a day follows from both, at 7,700 kcal for a kilogram. The first date is a suggestion. If you change the deficit yourself, the date stays and the target weight follows. **Keep** has no deficit, and **Gain** adds calories. MiraFit warns about a pace above 0.9 kg a week, less than 1,200 kcal to eat, and a target below 40 kg.
 
 **When you're off the plan** decides what happens when your average weight is more than 0.5 kg off for two weeks. MiraFit looks once a week.
 
 - With **Ask me**, a line in the Diary leads to a question in **Reports → Goals**: take a new deficit and keep the date, take a later date and keep the deficit, or leave it for a week.
 - With **Adjust by itself**, MiraFit changes the deficit, tells you, and lets you undo it for a week.
 
-If catching up would take more than 0.9 kg a week or leave less than 1,200 kcal to eat, the date moves instead. After any change, the plan gets two weeks to show.
+If catching up would take more than 0.9 kg a week or leave less than 1,200 kcal to eat, the date moves instead. After any change, and after a time with a fixed goal, the plan gets two weeks to show.
 
 ### Macros, steps, and sleep
 
@@ -168,7 +171,7 @@ Reports has three tabs: **Health**, **Nutrition**, and **Goals**. Choose Day, We
 - **Health** has steps, calories burned, sleep, and weight. **Log weight** adds a weigh-in.
 - **Nutrition** starts with numbers. **Daily average** compares your average day with your goals and the period before. **Meals** and **Foods** show what brings the most of the calories or nutrient you pick. **Days** lists every day, and **Open in Diary** leads to it. The graphs follow, each with its goal. A green bar is within the goal, an orange one close to it, and a red one over it. For protein and fiber, orange means the goal is not reached yet.
 - Averages count past days with food, not today. To leave out a day with food missing, tap it under **Days** and switch **Count in averages** off. It stays visible in the graphs and in the list.
-- **Goals** shows the whole way from your starting weight to your target, whichever dates are chosen above. The dashed line is the plan, and the solid line is your average weight of the last 7 days. Between them it is orange when you are behind and green when you are ahead. Slide a finger along the graph to read a day, also one that is still to come. **Your pace** goes on from today the way your weight moved in the last four weeks, and the line above the graph says when that reaches the target.
+- **Goals** shows the whole way from your starting weight to your target, whichever dates are chosen above. The dashed line is the plan, and the solid line is your average weight of the last 7 days. Between them it is orange when you are behind and green when you are ahead. Slide a finger along the graph to read a day, also one that is still to come. **Your pace** goes on from today the way your weight moved in the last four weeks, and the line above the graph says when that reaches the target. With a fixed calorie goal, this graph rests.
 - **Days met** below it is a calendar. A day counts for calories when you ate no more than that day's final goal. The line under a day is green when it met the goal and red when you ate more. A day that fell short, such as one with too few steps, has an orange line that shows how far it came. Tap a day for its numbers.
 - After four weeks, a question below the weight may offer to correct the burned calories, because your weight shows that you burn more or less than the watch says. Nothing changes until you answer. It comes before any change of the plan.
 
