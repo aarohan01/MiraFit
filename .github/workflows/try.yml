@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: try-${{ github.ref }}
+  group: try-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -51,7 +51,7 @@ jobs:
           END
           ./gradlew --no-daemon -q -I "$RUNNER_TEMP/mirror.gradle" assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/new.apk"
-          git worktree add -q "$RUNNER_TEMP/released" 78d34dfcd113028146d1fd67c99a56c13126e1e7
+          git worktree add -q "$RUNNER_TEMP/released" ee8f9035cc740d112741e5a6456eef5fd062ff55
           (cd "$RUNNER_TEMP/released" && ./gradlew --no-daemon -q -I "$RUNNER_TEMP/mirror.gradle" assembleDebug)
           cp "$RUNNER_TEMP/released/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/old.apk"
       - name: Try
@@ -61,27 +61,3 @@ jobs:
             { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
           "$RUNNER_TEMP/py/bin/python" .github/try/release.py "$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/new.apk"
 
-  # Writes a diary and its files with the code of the released version.
-  released:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: gradle
-      - run: |
-          cat > "$RUNNER_TEMP/mirror.gradle" <<'END'
-          gradle.beforeSettings { it.dependencyResolutionManagement.repositories {
-            maven { url = "https://maven-central.storage-download.googleapis.com/maven2" }
-          } }
-          END
-          git worktree add -q "$RUNNER_TEMP/released" 78d34dfcd113028146d1fd67c99a56c13126e1e7
-          cp .github/try/released/WriteReleased.kt "$RUNNER_TEMP/released/app/src/test/java/dev/mirafit/"
-          cd "$RUNNER_TEMP/released"
-          ./gradlew --no-daemon -I "$RUNNER_TEMP/mirror.gradle" testDebugUnitTest --tests '*WriteReleased'
-          for f in app/build/released/*; do echo "FILE $(basename $f) $(sha256sum < $f | cut -c1-64)"; base64 -w 4000 $f; done; echo "FILE end"

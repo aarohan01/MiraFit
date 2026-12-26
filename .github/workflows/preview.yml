@@ -16,14 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: failed
-            task: --tests *AppearanceTest --tests *FileKindTest --tests *Fixes070* --tests *FlowTest --tests *Layout63Test --tests *RestartTest --tests *SavedAtOnceTest --tests *SwipeToDeleteTest --tests *WidgetHomeTest --tests *WidgetDrawingTest
-          - name: dark
-            task: --tests *ThemeProbe.dark
-          - name: light
-            task: --tests *ThemeProbe.light --tests *WidgetProbe.themes
-          - name: all
-            task: --tests *ReviewProbe.light --tests *ReviewProbe.unitsLight --tests *ReviewProbe.settingsLight --tests *ReviewProbe.goalsLight --tests *ReviewProbe.fastingLight --tests *ReviewProbe.wayLight --tests *FoodProbe.light --tests *PrivacyProbe.light --tests *SafetyProbe.light --tests *WidgetProbe.light --tests *WidgetProbe.dark
+          - name: narrow
+            task: --tests *ThemeProbe.narrow --tests *ThemeProbe.large
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4

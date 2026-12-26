@@ -53,8 +53,7 @@ class ThemeProbe : ReviewBase() {
 
     private fun home() { repeat(5) { if (runCatching { tab("Diary") }.isSuccess) return; if (shown("Discard")) press("Discard") else back() } }
 
-    private fun screens(theme: Int) {
-        val p = "t%02d".format(theme)
+    private fun screens(theme: Int, p: String = "t%02d".format(theme)) {
         load(themed(), theme)
         step("$p-diary") { snap("$p-01-diary"); scroll(520f); snap("$p-02-meals"); scroll(-9000f) }
         step("$p-later") { icon(today.minusDays(1).toString()); snap("$p-03-yesterday"); icon(today.toString()) }
@@ -90,6 +89,8 @@ class ThemeProbe : ReviewBase() {
         ui.waitForIdle()
     }
 
-    @Test fun dark() = darkThemes.forEach(::screens)
-    @Test fun light() = lightThemes.forEach(::screens)
+    @Test fun dark() = darkThemes.forEach { screens(it) }
+    @Test fun light() = lightThemes.forEach { screens(it) }
+    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi") fun narrow() = screens(6, "narrow")
+    @Test @Config(qualifiers = "w360dp-h780dp-xhdpi", fontScale = 1.5f) fun large() = screens(0, "large")
 }
