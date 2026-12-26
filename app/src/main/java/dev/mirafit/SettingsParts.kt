@@ -191,7 +191,7 @@ internal fun PictureChoice(
             Modifier.fillMaxWidth()
                 .height(54.dp)
                 .background(background, CardShape)
-                .border(if (on) 2.dp else 1.dp, if (on) accent else Color.Gray.copy(alpha = .45f), CardShape)
+                .border(if (on) 2.dp else 1.dp, if (on) accent else MaterialTheme.colorScheme.outline, CardShape)
                 .padding(8.dp)
         ) {
             picture()

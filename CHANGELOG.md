@@ -1,5 +1,19 @@
 # MiraFit changelog
 
+## 0.7.1
+
+MiraFit looks clearer, above all in light themes. How it works and what is saved stay the same.
+
+- Show cards, bars, fields, switches, and selected buttons more clearly in every theme. In light themes, cards hardly stood out from the page, and the empty part of an orange bar could not be seen.
+- Choose from six new themes: **Graphite** and **Berry** are dark, **Paper** and **Olive** are light, and **Wallpaper dark** and **Wallpaper light** take their colors from the wallpaper of your phone. The theme you use stays chosen.
+- Give every theme a color for sleep and calmer blue and orange for the calories you burn. Sleep keeps the color it had.
+- Color a finished day green in the Diary and in Reports whenever it stayed within its calorie goal. Orange, for close to the goal, is only for today. Goals and the widgets already said it that way.
+- Show a day above its goal as a dot in **Days met**, so that no day needs its color to be understood.
+- Keep the main button, such as **Log portion** or **Save entry**, at the bottom of the page while the rest scrolls.
+- Write large numbers with a comma while you type them, as in 8,000, and show the unit inside each field of **Goals**.
+- Give all meals pictures in the color of the theme, line up calories in Kitchen with the other lists, and put **Record fast** at the same edge as the other text.
+- Use all of this on the home screen widgets too.
+
 ## 0.7.0
 
 What the review of 0.6.18 found is fixed.

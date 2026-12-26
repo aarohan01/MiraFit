@@ -96,33 +96,24 @@ internal fun Modifier.horizontalSwipe(key: Any, swiped: (right: Boolean) -> Unit
         }
     }
 
-/** The picture of a meal, and the goal color it has. Without one it takes the color of the theme. */
-internal class MealLook(val image: Int, val tint: Intake?)
-
-private val mealLooks =
+private val mealPictures =
     listOf(
-        MealLook(R.drawable.ic_sunrise, Intake.APPROACHING),
-        MealLook(R.drawable.ic_apple, Intake.OPEN),
-        MealLook(R.drawable.ic_sun, Intake.OPEN),
-        MealLook(R.drawable.ic_coffee, null),
-        MealLook(R.drawable.ic_sunset, Intake.APPROACHING),
-        MealLook(R.drawable.ic_moonstar, null),
+        R.drawable.ic_sunrise, R.drawable.ic_apple, R.drawable.ic_sun, R.drawable.ic_coffee, R.drawable.ic_sunset, R.drawable.ic_moonstar,
     )
 
-internal fun mealLook(i: Int): MealLook = mealLooks[i % mealLooks.size]
+internal fun mealPicture(i: Int): Int = mealPictures[i % mealPictures.size]
 
 /** How strong the box behind the picture of a meal is. */
 internal const val MEAL_BOX = .11f
 
 @Composable
 fun MealBadge(i: Int) {
-    val look = mealLook(i)
-    val tint = look.tint?.let { intakeColor(it) } ?: MaterialTheme.colorScheme.primary
+    val tint = MaterialTheme.colorScheme.primary
     Box(
         Modifier.size(38.dp).background(tint.copy(alpha = MEAL_BOX), ControlShape),
         contentAlignment = Alignment.Center,
     ) {
-        Glyph(look.image, tint = tint)
+        Glyph(mealPicture(i), tint = tint)
     }
 }
 
@@ -178,17 +169,17 @@ internal fun Daily(
     note: @Composable () -> Unit = {},
     open: (Int, Entry?) -> Unit,
 ) {
-    val today = date.toString()
-    val entries = d.log.filter { it.date == today }
+    val today = now.toLocalDate()
+    val entries = d.log.filter { it.date == date.toString() }
     val prev = d.log.filter { it.date == date.minusDays(1).toString() }
     var repeat by remember(date) { mutableStateOf<Int?>(null) }
     repeat?.let { category ->
         RepeatMealsDialog(d, date, category, { repeat = null }, save)
     }
-    if (date == now.toLocalDate()) note()
+    if (date == today) note()
     val goals = health.goals(d, date, now)
-    Overview(d.withGoals(goals), entries.map { it.n }, sumOpen, toggleSum.takeIf { goals.ledger != null }) {
-        goals.ledger?.let { LedgerLines(it, date == now.toLocalDate()) }
+    Overview(d.withGoals(goals), entries.map { it.n }, sumOpen, toggleSum.takeIf { goals.ledger != null }, date < today) {
+        goals.ledger?.let { LedgerLines(it, date == today) }
     }
     DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup)
     Liner {
@@ -307,7 +298,7 @@ internal fun Daily(
             }
         }
     if (entries.isEmpty() && date <= now.toLocalDate())
-        FastLine(today in d.fastedDays(), date == now.toLocalDate()) { saveFast(d.withFast(date, it)) }
+        FastLine(date.toString() in d.fastedDays(), date == today) { saveFast(d.withFast(date, it)) }
     Hint("Starter nutrition is approximate. Check labels and edible weights.")
 }
 

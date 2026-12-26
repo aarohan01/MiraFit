@@ -54,15 +54,19 @@ fun Sheet(
             if (!innerPage) EdgeIcon(close, Edge.END, 5.dp) { Icon(Icons.Default.Close, "Close") }
         }
         header()
-        Column(
-            Modifier.weight(1f)
-                .enterMotion(title)
-                .verticalScroll(scroll)
-                .padding(top = 10.dp, bottom = 14.dp)
-                .semantics { testTag = "page content" },
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = body,
-        )
+        val foot = remember { PageFoot() }
+        CompositionLocalProvider(LocalPageFoot provides foot) {
+            Column(
+                Modifier.weight(1f)
+                    .enterMotion(title)
+                    .verticalScroll(scroll)
+                    .padding(top = 10.dp, bottom = 14.dp)
+                    .semantics { testTag = "page content" },
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = body,
+            )
+        }
+        foot.Show()
         footer()
     }
 }
@@ -74,7 +78,7 @@ fun MealChoice(d: Diary, cat: Int, select: (Int) -> Unit, modifier: Modifier = M
     Box(modifier) {
         FilledTonalButton({ show = true }, Modifier.heightIn(min = 48.dp), shape = ControlShape) {
             Text(d.categories[cat], Modifier.weight(1f, fill = false))
-            Icon(Icons.Default.ArrowDropDown, "Meal category")
+            Icon(Icons.Default.KeyboardArrowDown, "Meal category", Modifier.padding(start = 4.dp).size(20.dp))
         }
         DropdownMenu(expanded = show, onDismissRequest = { show = false }) {
             visible.forEach { j ->

@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.text.TextPaint
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -30,7 +31,7 @@ internal class WidgetShapes(
 
 /** What a widget is drawn with. All sizes that go in are in dp, or in sp for words. */
 internal class WidgetInk(
-    val palette: Palette,
+    val colors: ColorScheme,
     val fonts: WidgetFonts,
     val density: Float,
     /** The text size that was chosen in Android, or less where it would not fit. */
@@ -42,14 +43,15 @@ internal class WidgetInk(
     private val phoneCorner: Float = 0f,
     val picture: (Int) -> Drawable,
 ) {
-    val colors = palette.colors
     private val dark = colors.surface.luminance() < .5
+
+    /** The empty part of a bar, and the box of the search. A wallpaper that shows through can have their own color. */
+    val track = if (surface < 1f) colors.onSurface.copy(alpha = .16f) else colors.track
+    val box = if (surface < 1f) colors.onSurface.copy(alpha = .1f) else colors.surfaceVariant
 
     fun px(dp: Float) = dp * density
 
     fun intake(level: Intake, bar: Boolean = true): Color = intakeShade(level, dark, bar)
-
-    fun track(color: Color): Color = intakeTrack(color, colors.onSurface)
 
     fun corner(shape: CornerBasedShape, w: Float, h: Float): Float = shape.topStart.toPx(Size(w, h), Density(density))
 
@@ -160,7 +162,7 @@ internal class Bar(
     override fun draw(sheet: WidgetSheet, x: Float, y: Float, w: Float, h: Float) {
         val round = ink.corner(BarShape, w, height)
         val canvas = sheet.canvas
-        canvas.drawRoundRect(x, y, x + w, y + height, round, round, fill(ink.track(color)))
+        canvas.drawRoundRect(x, y, x + w, y + height, round, round, fill(ink.track))
         if (share <= 0) return
         canvas.save()
         canvas.clipPath(Path().apply { addRoundRect(RectF(x, y, x + w, y + height), round, round, Path.Direction.CW) })
@@ -365,7 +367,7 @@ internal class WeekBars(private val ink: WidgetInk, private val days: List<Widge
         val dashes = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = ink.px(1.5f)
-            color = ink.colors.goalLine().toArgb()
+            color = ink.colors.goalLine.toArgb()
             pathEffect = DashPathEffect(floatArrayOf(ink.px(5f), ink.px(4f)), 0f)
         }
         sheet.canvas.drawPath(Path().apply { moveTo(x, goal); lineTo(x + w, goal) }, dashes)
@@ -409,9 +411,9 @@ internal class WeightLine(
         for (part in weight.plan)
             canvas.drawPath(
                 path(part),
-                stroke(ink.colors.goalLine(), 1.5f).apply { pathEffect = DashPathEffect(floatArrayOf(ink.px(4f), ink.px(5f)), 0f) },
+                stroke(ink.colors.goalLine, 1.5f).apply { pathEffect = DashPathEffect(floatArrayOf(ink.px(4f), ink.px(5f)), 0f) },
             )
-        val dot = fill(color.copy(alpha = .5f))
+        val dot = fill(color.copy(alpha = .6f))
         weight.points.forEach { (day, kg) -> canvas.drawCircle(across(day), down(kg), ink.px(2f), dot) }
         val line = weight.average
         if (line.size > 1) canvas.drawPath(path(line), stroke(color, 2.5f))

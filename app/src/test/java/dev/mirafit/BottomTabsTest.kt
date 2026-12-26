@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -48,7 +49,7 @@ class BottomTabsTest {
         var palette by mutableIntStateOf(6)
         var active by mutableIntStateOf(0)
         ui.setContent {
-            MaterialTheme(colorScheme = palettes[palette].colors) {
+            MaterialTheme(colorScheme = palettes[palette].colors(LocalContext.current)) {
                 Box(Modifier.padding(horizontal = 14.dp)) {
                     BottomTabs(active, { active = it }, {})
                 }
@@ -56,7 +57,7 @@ class BottomTabsTest {
         }
         for ((i, p) in palettes.withIndex()) {
             ui.runOnIdle { palette = i }
-            val ink = p.colors.primary.toArgb()
+            val ink = p.colors(ui.activity).primary.toArgb()
             for ((id, label) in tabs) {
                 ui.onNodeWithText(label).performClick().assertIsSelected()
                 ui.waitForIdle()

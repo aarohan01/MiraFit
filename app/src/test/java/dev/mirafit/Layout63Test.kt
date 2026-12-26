@@ -159,7 +159,7 @@ class Layout63Test {
         ui.onNode(selectedAmount and hasText("100")).assertIsDisplayed()
         unit.performScrollToIndex(4)
         ui.onNode(selectedAmount and hasText("0.57")).assertIsDisplayed()
-        ui.onNodeWithText("Select food").performScrollTo().performClick()
+        ui.onNodeWithText("Select food").assertIsDisplayed().performClick()
         ui.onNodeWithContentDescription("Deselect Brewed Coffee.").assertExists()
     }
 
@@ -189,7 +189,7 @@ class Layout63Test {
         val title = ui.onNodeWithText("Set quantity").getUnclippedBoundsInRoot()
         Assert.assertTrue(back.right <= title.left)
         capture("Set-quantity-Daylight")
-        ui.onNodeWithText("Select food").performScrollTo().performClick()
+        ui.onNodeWithText("Select food").assertIsDisplayed().performClick()
         ui.onNodeWithContentDescription("Deselect Egg. • Boiled.").assertExists()
         ui.onNodeWithContentDescription("Change Egg. • Boiled.").performClick()
         ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }

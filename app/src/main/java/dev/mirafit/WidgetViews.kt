@@ -86,7 +86,7 @@ internal class WidgetPainter(private val c: Context) {
 
     fun paint(kind: WidgetKind, facts: WidgetFacts, look: WidgetLook, size: SizeF, night: Boolean): WidgetPicture =
         drawWidget(
-            kind, facts, look, palettes[look.theme ?: app.palette(night)], fonts, corners, size.width, size.height,
+            kind, facts, look, palettes[look.theme ?: app.palette(night)].colors(c), fonts, corners, size.width, size.height,
             metrics.density, c.resources.configuration.fontScale, phoneCorner / metrics.density,
             { checkNotNull(c.getDrawable(it)).mutate() },
             { food -> photoId(food.icon)?.let { FoodPhotos.open(c, it) }?.asAndroidBitmap() },

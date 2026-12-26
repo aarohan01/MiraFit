@@ -140,8 +140,8 @@ class NutritionReportTest {
     @Test
     fun theGoalLineStandsOutFromTheCardAndTheAverageInEveryTheme() {
         for (palette in palettes) {
-            val c = palette.colors
-            val goal = c.goalLine()
+            val c = palette.fixed ?: continue
+            val goal = c.goalLine
             val average = c.averageTint(c.primary)
             val light = listOf(goal, c.surface).map { it.luminance() + .05f }.sorted()
             assertTrue("${palette.name}: card", light[1] / light[0] >= 3f)

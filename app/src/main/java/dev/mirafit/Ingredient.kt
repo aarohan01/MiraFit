@@ -82,6 +82,7 @@ fun FoodName(f: Food, modifier: Modifier = Modifier, size: Int = 15) {
             modifier,
             fontWeight = FontWeight.Bold,
             fontSize = size.sp,
+            letterSpacing = (-0.25).sp,
             lineHeight = (size + 5).sp,
         )
         return

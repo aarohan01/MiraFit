@@ -25,17 +25,14 @@ internal fun Diary.endBrokenFasts(): Diary = if (fasts == null) this else copy(f
 internal fun FastLine(fasted: Boolean, today: Boolean, record: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (fasted)
             Text(
                 if (today) "Fasted today" else "Fasted",
-                // As much space as the button has at its other end, so both together stand in the middle.
-                Modifier.padding(start = textActionPadding),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge,
             )
-        TextAction({ record(!fasted) }, edge = null) { Text(if (fasted) "Undo" else "Record fast") }
+        TextAction({ record(!fasted) }, edge = if (fasted) null else Edge.START) { Text(if (fasted) "Undo" else "Record fast") }
     }
 }

@@ -557,7 +557,7 @@ fun PortionEditor(
         if (showNutrients) NutrientList(n.text(), Modifier.semantics { testTag = "Nutrients" }, calories = false)
     } else Hint("Check amount and edible %")
     Hint(f.note)
-    Action(action, n != null) {
+    PageAction(action, n != null) {
         keyboard?.hide()
         submit(cur)
     }

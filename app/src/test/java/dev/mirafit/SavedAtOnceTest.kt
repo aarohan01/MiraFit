@@ -95,10 +95,10 @@ class SavedAtOnceTest {
         field("Calories").performClick().assertIsFocused()
         field("Calories").performTextReplacement("2200.")
         ui.mainClock.advanceTimeBy(2000)
-        assertEquals("2200.", typed("Calories"))
+        assertEquals("2,200.", typed("Calories"))
         // On Enter, before the pause.
         field("Calories").performImeAction()
-        assertEquals("2200", typed("Calories"))
+        assertEquals("2,200", typed("Calories"))
         field("Protein (g)").performTextReplacement("150")
         field("Protein (g)").performImeAction()
         waitSaved { it.protein == 150.0 }
