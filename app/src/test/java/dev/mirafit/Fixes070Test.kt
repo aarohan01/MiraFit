@@ -238,7 +238,8 @@ class Fixes070ScreensTest {
         press("Settings")
         press("Goals")
         waitFor("Protein, carbs and fat")
-        val kcal = ui.onAllNodesWithText("kcal", useUnmergedTree = true).onFirst().fetchSemanticsNode().boundsInRoot
-        assertTrue("$kcal", kcal.right <= 280 * 2)
+        // The unit stands inside the field.
+        val calories = field("Calories").fetchSemanticsNode().boundsInRoot
+        assertTrue("$calories", calories.right <= 288 * 2)
     }
 }

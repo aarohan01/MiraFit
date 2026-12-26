@@ -285,7 +285,7 @@ class WidgetHomeTest {
         ui.reveal(ui.onNodeWithText(palettes[8].name)).performClick()
         ui.waitForIdle()
         assertEquals(WidgetLook(8, phoneCorners = true, seeThrough = true), Widgets.look(app, id))
-        ui.onNodeWithText("Theme of the app").performClick()
+        ui.reveal(ui.onNodeWithText("Theme of the app")).performClick()
         ui.waitForIdle()
         assertEquals(WidgetLook(null, phoneCorners = true, seeThrough = true), Widgets.look(app, id))
         // Another widget keeps the look of the app, and this one is forgotten when it is taken away.
