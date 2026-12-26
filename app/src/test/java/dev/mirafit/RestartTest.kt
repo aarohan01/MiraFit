@@ -120,7 +120,7 @@ class RestartTest {
         return decode(runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().get()!!.json })
     }
 
-    private fun waitSaved(ready: (Diary) -> Boolean) = ui.waitUntil(20000) { runCatching { ready(saved()) }.getOrDefault(false) }
+    private fun waitSaved(ready: (Diary) -> Boolean) = ui.waitForSave { runCatching { ready(saved()) }.getOrDefault(false) }
 
     private fun restart(until: String) {
         ui.activityRule.scenario.recreate()

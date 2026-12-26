@@ -185,9 +185,9 @@ class Fixes070ScreensTest {
         icon("Actions for Party")
         press("Delete")
         waitFor("Food deleted")
-        ui.waitUntil(20000) { saved().log.isEmpty() }
+        ui.waitForSave { saved().log.isEmpty() }
         press("Undo")
-        ui.waitUntil(20000) { saved().log.size == 1 }
+        ui.waitForSave { saved().log.size == 1 }
     }
 
     /** Where the calendar in view has the letter of a day. */

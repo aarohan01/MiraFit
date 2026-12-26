@@ -401,7 +401,7 @@ class ReviewScreensTest {
         type("Calories (kcal)", "500")
         ui.onNodeWithText("Save").performClick()
         ui.onNodeWithText("Save ingredient").performClick()
-        ui.waitUntil(20000) { saved().foods.last { it.name == "Roti" }.n.kcal in 109.9..110.1 }
+        ui.waitForSave { saved().foods.last { it.name == "Roti" }.n.kcal in 109.9..110.1 }
     }
 
     @Test
@@ -490,6 +490,6 @@ class ReviewScreensTest {
         tap("Repeat yesterday’s meal · 1 item")
         waitFor("Yesterday’s meals added")
         ui.onNodeWithText("Undo").performClick()
-        ui.waitUntil(20000) { saved().log.size == 1 }
+        ui.waitForSave { saved().log.size == 1 }
     }
 }
