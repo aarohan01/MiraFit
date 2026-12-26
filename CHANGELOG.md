@@ -1,5 +1,9 @@
 # MiraFit changelog
 
+## Next version
+
+- Give MiraFit and MiraFit Debug new icons: a bowl whose rim is the calorie bar of the Diary, with two leaves. MiraFit is green and white on dark gray. MiraFit Debug is orange, with DEV on the bowl. Both fill the shape your phone gives to icons and follow Android's themed icons.
+
 ## 0.7.1
 
 MiraFit looks clearer, above all in light themes. How it works and what is saved stay the same.
