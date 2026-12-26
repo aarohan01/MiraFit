@@ -325,8 +325,11 @@ data class SearchRow(val f: Food) {
                 f.key.removePrefix("fdc_")
         )
 
+    // A dish is also called by its other names, such as aloo gobi.
+    private val names = title + tokens(dishWords[f.key].orEmpty())
+
     fun related(q: List<String>) =
-        q.any { w -> title.none { literalMatch(w, it) } && w != f.key.removePrefix("fdc_") }
+        q.any { w -> names.none { literalMatch(w, it) } && w != f.key.removePrefix("fdc_") }
 
     // Egg-containing dishes are secondary to actual eggs.
     fun primary(q: List<String>): Boolean {

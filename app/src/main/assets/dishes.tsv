@@ -1,8 +1,8 @@
 fdc_2707427	Dal.	145	8.6	19.2	4.31	7.5	cup=240	lentils peas daal dahl
 fdc_2707431	Lentil Curry.	111	3.68	12.3	5.65	3.4	cup=240	dal masoor
-fdc_2707432	Lentil Curry with Rice.	118	3.28	18.6	3.5	2.2	cup=200	dal chawal bhat
-fdc_2709030	Rice with Lentils. • Fat Added.	150	5.5	21.4	4.83	4.1	cup=207	khichdi khichadi dal chawal
-fdc_2709031	Rice with Lentils. • No Added Fat.	115	5.76	22.4	0.33	4.3	cup=198	khichdi khichadi dal chawal
+fdc_2707432	Lentil Curry With Rice.	118	3.28	18.6	3.5	2.2	cup=200	dal chawal bhat
+fdc_2709030	Rice With Lentils. • Fat Added.	150	5.5	21.4	4.83	4.1	cup=207	khichdi khichadi dal chawal
+fdc_2709031	Rice With Lentils. • No Added Fat.	115	5.76	22.4	0.33	4.3	cup=198	khichdi khichadi dal chawal
 fdc_2707430	Sambar. • Lentil and Vegetable Stew.	86	4.33	11.8	2.71	4	cup=248	sambhar kuzhambu
 fdc_2707429	Papad. • Grilled.	371	25.6	59.9	3.25	18.6	papad=9	papadum pappadam poppadom
 fdc_2707713	Roti. • Chapati.	299	7.85	46.1	9.2	9.7	medium roti=40;small roti=27;large roti=52	phulka chapatti indian bread
@@ -19,20 +19,20 @@ fdc_2710066	Pakora. • Vegetable.	125	4.92	16.2	4.77	3.2	pakora=12	bhajiya bhaj
 fdc_2709631	Palak Paneer.	101	5.42	4.28	7.02	0.9	cup=200	saag spinach cheese
 fdc_2709632	Chana Saag. • Spinach and Chickpeas.	89	4.1	8.79	4.33	3	cup=245	channa chole palak
 fdc_2710067	Vegetable Curry.	86	1.6	8.81	5.27	1.8	cup=240	sabzi subji
-fdc_2710068	Vegetable Curry with Rice.	103	2.03	16.5	3.27	1.3	cup=200	sabzi subji
+fdc_2710068	Vegetable Curry With Rice.	103	2.03	16.5	3.27	1.3	cup=200	sabzi subji
 fdc_2706437	Chicken Curry.	107	6.48	6.54	6.48	1.4	cup=240	murgh
-fdc_2706438	Chicken Curry with Rice.	116	4.96	15.1	4	1	cup=200	murgh
+fdc_2706438	Chicken Curry With Rice.	116	4.96	15.1	4	1	cup=200	murgh
 fdc_2706388	Meat Curry. • Beef, Lamb, Mutton, Goat, or Pork.	113	7.57	6.53	6.57	1.4	cup=240	gosht
-fdc_2706389	Meat Curry with Rice. • Beef, Lamb, Mutton, Goat, or Pork.	119	5.61	15.1	4.05	1	cup=200	gosht
+fdc_2706389	Meat Curry With Rice. • Beef, Lamb, Mutton, Goat, or Pork.	119	5.61	15.1	4.05	1	cup=200	gosht
 fdc_2706460	Fish Curry. • Or Shrimp.	93	4.94	6.65	5.42	1.4	cup=240	machli meen prawn
-fdc_2706461	Fish Curry with Rice. • Or Shrimp.	107	4.03	15.2	3.36	1	cup=200	machli meen prawn
+fdc_2706461	Fish Curry With Rice. • Or Shrimp.	107	4.03	15.2	3.36	1	cup=200	machli meen prawn
 fdc_2706538	Chicken Biryani.	104	7.15	13.6	2.38	1.1	cup=196	biriyani murgh
 fdc_2706490	Meat Biryani. • Beef, Lamb, Mutton, Goat, or Pork.	145	8.5	12.2	6.79	1	cup=196	biriyani gosht
 fdc_2708985	Vegetable Biryani.	109	1.93	17.9	3.2	1.2	cup=172	biriyani pulao pulav
 fdc_2705740	Paneer.	299	15.9	22.5	15.5	0	cup=246	cheese
 fdc_2710168	Ghee. • Clarified Butter.	876	0.28	0	99.5	0	tbsp=14	ghi
 fdc_2709309	Chutney. • Fruit.	246	0.33	60.6	0.06	1	tbsp=16	chatni tamarind imli
-fdc_2710506	Milk Tea. • Hot.	51	1.58	8.95	1.05	0.1	cup=240	masala chai latte
+fdc_2710506	Chai. • Tea with Milk, Hot.	51	1.58	8.95	1.05	0.1	cup=240	masala latte
 fdc_2705686	Firni. • Rice Pudding.	144	3.58	25.1	3.11	0.3	cup=260	phirni kheer
 fdc_2705700	Barfi. • Milk Sweet.	284	5.42	40.4	11.4	0.4	barfi=45	burfi mithai
 fdc_2710351	Ladoo.	411	6.92	46.7	22.2	4	ladoo=60	laddu laddoo mithai
@@ -40,91 +40,91 @@ cofid_13-484	Mixed Dal. • Homemade.	60	4.9	12.2	0.7	3.1		dahl lentils tadka
 cofid_12-468	Urad Dal. • Black Lentil Curry, Homemade.	81	4.8	11.4	3.2	2.7		dahl
 cofid_12-467	Sambar. • Homemade.	49	3.1	10.1	0.9	2.4		sambhar lentils
 cofid_15-762	Masoor Dal. • Red Lentils, Punjabi, Homemade.	141	7.2	21.3	4.6	2		dahl lentil curry
-cofid_15-758	Masoor Dal with Tomato. • Red Lentils, Punjabi, Homemade.	93	3.2	9.8	5.5	1.3		dahl lentil curry
+cofid_15-758	Masoor Dal With Tomato. • Red Lentils, Punjabi, Homemade.	93	3.2	9.8	5.5	1.3		dahl lentil curry
 cofid_15-763	Masoor Dal. • Red Lentils, Bangladeshi, with Butter, Homemade.	161	7.6	21.2	6.6	1.9		dahl lentil curry
 cofid_15-764	Masoor Dal. • Red Lentils, Bangladeshi, with Vegetable Oil, Homemade.	173	7.6	21.1	7.9	1.9		dahl lentil curry
-cofid_15-759	Masoor Dal with Tomato. • Red Lentils, Thin, with Butter, Homemade.	104	4.3	11.6	5.3	1		dahl lentil curry
-cofid_15-760	Masoor Dal with Tomato. • Red Lentils, Thin, with Vegetable Oil, Homemade.	113	4.3	11.6	6.3	1		dahl lentil curry
+cofid_15-759	Masoor Dal With Tomato. • Red Lentils, Thin, with Butter, Homemade.	104	4.3	11.6	5.3	1		dahl lentil curry
+cofid_15-760	Masoor Dal With Tomato. • Red Lentils, Thin, with Vegetable Oil, Homemade.	113	4.3	11.6	6.3	1		dahl lentil curry
 cofid_15-765	Whole Masoor Curry. • Lentils, Gujarati, Homemade.	137	6.5	18.6	5.3	1.6		dal
 cofid_15-766	Whole Masoor Curry. • Lentils, Punjabi, Homemade.	148	5.7	15.2	8.3	1.3		dal
-cofid_15-757	Masoor and Moong Dal. • Homemade.	116	4.8	10.1	6.7			mung lentil curry
-cofid_15-125	Masoor and Moong Dal with Tomato. • Punjabi, Homemade.	92	4.4	11.3	4.3	1.6		mung lentil curry
+cofid_15-757	Masoor And Moong Dal. • Homemade.	116	4.8	10.1	6.7			mung lentil curry
+cofid_15-125	Masoor And Moong Dal With Tomato. • Punjabi, Homemade.	92	4.4	11.3	4.3	1.6		mung lentil curry
 cofid_15-768	Moong Dal. • Bengali, Thin, Homemade.	74	4.2	7.4	3.4			mung curry
-cofid_15-132	Moong Dal with Tomato. • Punjabi, Homemade.	95	5.6	13.8	3.6	2.6		mung curry
-cofid_15-767	Moong Dal with Spinach. • Gujarati, Homemade.	102	7.8	12.3	2.9			mung curry palak
+cofid_15-132	Moong Dal With Tomato. • Punjabi, Homemade.	95	5.6	13.8	3.6	2.6		mung curry
+cofid_15-767	Moong Dal With Spinach. • Gujarati, Homemade.	102	7.8	12.3	2.9			mung curry palak
 cofid_15-771	Whole Moong Curry. • Gujarati, Homemade.	126	6	15.9	5.9	2.7		mung sabut dal
 cofid_15-490	Whole Moong Curry. • Punjabi, Homemade.	74	4.2	10.7	2.8	1.9		mung sabut dal
-cofid_15-777	Toor Dal with Tomato. • Pigeon Peas, Thin, Homemade.	56	2.3	8.4	2.2	1.1		arhar tur curry
-cofid_15-778	Toor Dal with Tomato and Peanuts. • Pigeon Peas, Gujarati, Homemade.	121	6.9	19.9	3.3	3		arhar tur curry
+cofid_15-777	Toor Dal With Tomato. • Pigeon Peas, Thin, Homemade.	56	2.3	8.4	2.2	1.1		arhar tur curry
+cofid_15-778	Toor Dal With Tomato And Peanuts. • Pigeon Peas, Gujarati, Homemade.	121	6.9	19.9	3.3	3		arhar tur curry
 cofid_15-779	Toor Dal. • Pigeon Peas, with Butter, Homemade.	108	4.6	15.6	4.7	2.1		arhar tur curry
 cofid_15-780	Toor Dal. • Pigeon Peas, with Vegetable Oil, Homemade.	116	4.6	15.6	5.5	2.1		arhar tur curry
 cofid_15-641	Chana Dal. • Punjabi, Homemade.	152	7.9	17.8	6.1			chickpea curry
-cofid_15-742	Chana Dal with Spinach. • With Butter, Homemade.	182	6.4	12.9	12			chickpea curry palak
-cofid_15-743	Chana Dal with Spinach. • With Vegetable Oil, Homemade.	201	6.3	12.8	14.2			chickpea curry palak
+cofid_15-742	Chana Dal With Spinach. • With Butter, Homemade.	182	6.4	12.9	12			chickpea curry palak
+cofid_15-743	Chana Dal With Spinach. • With Vegetable Oil, Homemade.	201	6.3	12.8	14.2			chickpea curry palak
 cofid_15-736	Whole Urad Curry. • Black Gram, Bengali, Thin, Homemade.	76	4.4	8.5	2.8			dal sabut
 cofid_15-737	Whole Urad Curry. • Black Gram, Gujarati, Homemade.	154	8.4	15.3	6.7			dal sabut
-cofid_15-735	Urad and Kidney Bean Curry. • Homemade.	94	4.5	8.4	5			dal makhani rajma
+cofid_15-735	Urad And Kidney Bean Curry. • Homemade.	94	4.5	8.4	5			dal makhani rajma
 cofid_15-511	Dal Dhokli. • Gujarati, Homemade.	123	5.6	19.2	3.3			dhokari toor
 cofid_13-099	Moong Dal. • Boiled in Water.	92	7.8	15.3	0.4			mung split
 cofid_13-105	Toor Dal. • Pigeon Peas, Boiled in Water.	118	8.7	21.2	0.5			arhar tur split
 cofid_13-061	Urad Dal. • White, Boiled in Water.	96	8.1	15.1	0.4			black gram split
 cofid_13-059	Urad Dal. • With Skin, Boiled in Water.	90	8	13.6	0.4			black gram split chilka
 cofid_15-744	Chickpea Curry. • Gujarati, Homemade.	183	9.7	26.5	7.6	4.7		chole chana chhole
-cofid_15-746	Chickpea and Tomato Curry. • Gujarati, with Ghee, Homemade.	237	7.7	24.3	14.4	4.2		chole chana chhole
-cofid_15-747	Chickpea and Tomato Curry. • Gujarati, with Vegetable Oil, Homemade.	238	7.7	24.3	14.7	4.2		chole chana chhole
-cofid_15-107	Chickpea and Tomato Curry. • Punjabi, with Butter, Homemade.	107	5.6	15.3	4.3	2.9		chole chana chhole
-cofid_15-108	Chickpea and Tomato Curry. • Punjabi, with Vegetable Oil, Homemade.	112	5.6	15.3	4.9	2.9		chole chana chhole
-cofid_15-745	Chickpea and Potato Curry. • Gujarati, with Yogurt, Homemade.	119	5.9	15	5.4	2.4		chole chana aloo
+cofid_15-746	Chickpea And Tomato Curry. • Gujarati, with Ghee, Homemade.	237	7.7	24.3	14.4	4.2		chole chana chhole
+cofid_15-747	Chickpea And Tomato Curry. • Gujarati, with Vegetable Oil, Homemade.	238	7.7	24.3	14.7	4.2		chole chana chhole
+cofid_15-107	Chickpea And Tomato Curry. • Punjabi, with Butter, Homemade.	107	5.6	15.3	4.3	2.9		chole chana chhole
+cofid_15-108	Chickpea And Tomato Curry. • Punjabi, with Vegetable Oil, Homemade.	112	5.6	15.3	4.9	2.9		chole chana chhole
+cofid_15-745	Chickpea And Potato Curry. • Gujarati, with Yogurt, Homemade.	119	5.9	15	5.4	2.4		chole chana aloo
 cofid_15-785	Kidney Bean Curry. • Gujarati, Homemade.	107	4	12.5	6.1	2.8		rajma
 cofid_15-146	Kidney Bean Curry. • Punjabi, Homemade.	106	4.7	13.9	5.6	3.8		rajma
-cofid_15-784	Kidney Bean and Moong Curry. • Homemade.	153	3.9	9.7	12.1	2.1		rajma mung
+cofid_15-784	Kidney Bean And Moong Curry. • Homemade.	153	3.9	9.7	12.1	2.1		rajma mung
 cofid_15-738	Black-Eyed Bean Curry. • Gujarati, Homemade.	139	8.1	21.2	4.4	2.8		lobia chawli rongi pea
 cofid_15-095	Black-Eyed Bean Curry. • Punjabi, Homemade.	111	6	16.1	4	2.4		lobia chawli rongi pea
 cofid_15-809	Kadhi. • Yogurt with Chickpea Flour, Gujarati, Homemade.	63	3.4	7.1	2.8	0.5		khadhi curd besan
 cofid_15-528	Khichdi. • Moong Dal and Rice, with Ghee.	169	4.8	28.7	5.2	1.4		khichadi khichri
 cofid_15-529	Khichdi. • Moong Dal and Rice, with Vegetable Oil.	169	4.8	28.4	5.2	1.4		khichadi khichri
 cofid_15-820	Lentil Cutlets. • Gujarati, Fried, Homemade.	199	8.5	25.9	8.3	1.7		masoor tikki
-cofid_15-741	Cauliflower and Potato Curry. • Gujarati, Homemade.	60	2.6	8.8	2	2.1		aloo gobi sabzi
-cofid_15-679	Cauliflower and Potato Bhaji. • Bangladeshi, Homemade.	106	3.3	12.4	6.8	2.3		aloo gobi sabzi
+cofid_15-741	Cauliflower And Potato Curry. • Gujarati, Homemade.	60	2.6	8.8	2	2.1		aloo gobi sabzi
+cofid_15-679	Cauliflower And Potato Bhaji. • Bangladeshi, Homemade.	106	3.3	12.4	6.8	2.3		aloo gobi sabzi
 cofid_15-678	Cauliflower Bhaji. • Homemade.	211	2.9	7.7	20.1	2.2		gobi sabzi
-cofid_15-680	Cauliflower and Vegetable Bhaji. • Homemade.	117	3.1	8.6	9.1	2		gobi sabzi
-cofid_15-021	Cauliflower, Potato and Pea Bhaji. • Punjabi, with Butter.	145	3.5	10.1	11.3	1.9		aloo gobi matar sabzi
-cofid_15-022	Cauliflower, Potato and Pea Bhaji. • Punjabi, with Vegetable Oil.	166	3.4	10.1	13.7	1.9		aloo gobi matar sabzi
+cofid_15-680	Cauliflower And Vegetable Bhaji. • Homemade.	117	3.1	8.6	9.1	2		gobi sabzi
+cofid_15-021	Cauliflower, Potato And Pea Bhaji. • Punjabi, with Butter.	145	3.5	10.1	11.3	1.9		aloo gobi matar sabzi
+cofid_15-022	Cauliflower, Potato And Pea Bhaji. • Punjabi, with Vegetable Oil.	166	3.4	10.1	13.7	1.9		aloo gobi matar sabzi
 cofid_15-739	Bombay Potato. • Homemade.	118	1.8	15.7	6.7	1.9		aloo curry
 cofid_15-782	Potato Curry. • Gujarati, Homemade.	94	1.5	13.2	5.4	1.4		aloo batata sabzi
 cofid_15-783	Potato Curry. • Punjabi, Homemade.	94	1.8	15.8	4	2		aloo sabzi
 cofid_15-692	Potato Bhaji. • With Ghee, Homemade.	161	2.2	18.7	9.8	2.1		aloo batata sabzi
 cofid_15-693	Potato Bhaji. • With Vegetable Oil, Homemade.	161	2.2	18.7	10	2.1		aloo batata sabzi
-cofid_15-690	Potato and Onion Bhaji. • Bangladeshi, Homemade.	162	2.1	19.3	10.1	2.6		aloo sabzi
-cofid_15-689	Potato and Green Pepper Bhaji. • Punjabi, Homemade.	134	1.5	14.3	9	1.6		aloo shimla mirch capsicum sabzi
-cofid_15-691	Potato, Onion and Mushroom Bhaji. • Homemade.	211	1.7	14.3	17.3	2.2		aloo sabzi
-cofid_15-776	Pea and Potato Curry. • Canned Peas, Homemade.	147	2.5	13	11	2.8		aloo matar sabzi
-cofid_15-781	Potato and Pea Curry. • Bangladeshi, Homemade.	92	2.7	16.1	3.7	3.1		aloo matar sabzi
+cofid_15-690	Potato And Onion Bhaji. • Bangladeshi, Homemade.	162	2.1	19.3	10.1	2.6		aloo sabzi
+cofid_15-689	Potato And Green Pepper Bhaji. • Punjabi, Homemade.	134	1.5	14.3	9	1.6		aloo shimla mirch capsicum sabzi
+cofid_15-691	Potato, Onion And Mushroom Bhaji. • Homemade.	211	1.7	14.3	17.3	2.2		aloo sabzi
+cofid_15-776	Pea And Potato Curry. • Canned Peas, Homemade.	147	2.5	13	11	2.8		aloo matar sabzi
+cofid_15-781	Potato And Pea Curry. • Bangladeshi, Homemade.	92	2.7	16.1	3.7	3.1		aloo matar sabzi
 cofid_15-628	Aloo Methi. • Potato and Fenugreek, Homemade.	142	2.7	13	10.4	2.9		sabzi
-cofid_15-688	Potato and Fenugreek Bhaji. • Gujarati, Homemade.	222	3.7	18.8	15.9			aloo methi sabzi
-cofid_15-695	Spinach and Potato Bhaji. • Homemade.	192	3.6	15.8	14.1	2.4		aloo palak saag
-cofid_15-787	Spinach and Potato Curry. • Masala, Homemade.	110	2.2	9.1	8.2	1.7		aloo palak saag
-cofid_15-040	Potato, Spinach and Cauliflower Bhaji. • Homemade.	169	2.2	8.5	15.1	1.4		aloo palak gobi
+cofid_15-688	Potato And Fenugreek Bhaji. • Gujarati, Homemade.	222	3.7	18.8	15.9			aloo methi sabzi
+cofid_15-695	Spinach And Potato Bhaji. • Homemade.	192	3.6	15.8	14.1	2.4		aloo palak saag
+cofid_15-787	Spinach And Potato Curry. • Masala, Homemade.	110	2.2	9.1	8.2	1.7		aloo palak saag
+cofid_15-040	Potato, Spinach And Cauliflower Bhaji. • Homemade.	169	2.2	8.5	15.1	1.4		aloo palak gobi
 cofid_15-694	Spinach Bhaji. • Homemade.	83	3.3	4.9	6.9	2.4		palak saag sabzi
 cofid_15-629	Saag. • Spinach Curry, Homemade.	111	3.3	7.3	8.8	2.3		palak
 cofid_15-682	Mustard Leaf Bhaji. • Homemade.	85	3	4.6	6.3			sarson ka saag
-cofid_15-683	Mustard Leaf and Spinach Bhaji. • Homemade.	84	3.1	3.8	6.5			sarson ka saag palak
+cofid_15-683	Mustard Leaf And Spinach Bhaji. • Homemade.	84	3.1	3.8	6.5			sarson ka saag palak
 cofid_15-627	Bhindi Sabzi. • Okra Curry, Homemade.	71	2.9	12.1	4.6	7.2		subji
 cofid_15-684	Okra Bhaji. • Bangladeshi, with Ghee, Homemade.	97	2.4	11	6.2	3.3		bhindi sabzi
 cofid_15-685	Okra Bhaji. • Bangladeshi, with Vegetable Oil, Homemade.	97	2.4	11	6.4	3.3		bhindi sabzi
 cofid_15-686	Okra Bhaji. • Dry, Homemade.	201	4.6	14.8	17.1	5.9		bhindi sabzi
-cofid_15-669	Eggplant and Potato Bhaji. • Homemade.	135	1.8	14.8	8.8	1.4		aloo baingan aubergine brinjal
-cofid_15-670	Eggplant, Pea, Potato and Cauliflower Bhaji. • Gujarati, Homemade.	72	2.9	13.2	2.5	2.5		baingan aubergine brinjal gobi
+cofid_15-669	Eggplant And Potato Bhaji. • Homemade.	135	1.8	14.8	8.8	1.4		aloo baingan aubergine brinjal
+cofid_15-670	Eggplant, Pea, Potato And Cauliflower Bhaji. • Gujarati, Homemade.	72	2.9	13.2	2.5	2.5		baingan aubergine brinjal gobi
 cofid_15-001	Stuffed Eggplant. • Lentils and Vegetables.	64	2	5.8	4.6	1.9		bharwa baingan aubergine brinjal
 cofid_15-671	Cabbage Bhaji. • Homemade.	77	2.8	11.2	4.5	4.4		patta gobi sabzi
 cofid_15-740	Cabbage Curry. • Masala, Homemade.	83	1.7	11.3	4.9	3.2		patta gobi sabzi
-cofid_15-672	Cabbage and Pea Bhaji. • Bangladeshi, with Ghee, Homemade.	177	3.4	14.5	14.2	4.8		patta gobi matar
-cofid_15-673	Cabbage and Pea Bhaji. • Bangladeshi, with Rapeseed Oil, Homemade.	180	3.4	14.5	14.5	4.8		patta gobi matar
-cofid_15-674	Cabbage and Potato Bhaji. • Punjabi, with Butter, Homemade.	98	2.7	13.8	5.6	4.1		aloo patta gobi
-cofid_15-675	Cabbage and Potato Bhaji. • Punjabi, with Vegetable Oil.	108	2.7	13.7	6.8	4.1		aloo patta gobi
-cofid_15-016	Cabbage and Spinach Bhaji. • Punjabi.	198	3.6	10.8	17.1	3		patta gobi palak
-cofid_15-676	Carrot, Potato and Pea Bhaji. • Punjabi, with Butter, Homemade.	116	2.2	17	6.6	4.1		aloo gajar matar
-cofid_15-677	Carrot, Potato and Pea Bhaji. • Punjabi, with Vegetable Oil, Homemade.	128	2.1	17	7.9	4.1		aloo gajar matar
+cofid_15-672	Cabbage And Pea Bhaji. • Bangladeshi, with Ghee, Homemade.	177	3.4	14.5	14.2	4.8		patta gobi matar
+cofid_15-673	Cabbage And Pea Bhaji. • Bangladeshi, with Rapeseed Oil, Homemade.	180	3.4	14.5	14.5	4.8		patta gobi matar
+cofid_15-674	Cabbage And Potato Bhaji. • Punjabi, with Butter, Homemade.	98	2.7	13.8	5.6	4.1		aloo patta gobi
+cofid_15-675	Cabbage And Potato Bhaji. • Punjabi, with Vegetable Oil.	108	2.7	13.7	6.8	4.1		aloo patta gobi
+cofid_15-016	Cabbage And Spinach Bhaji. • Punjabi.	198	3.6	10.8	17.1	3		patta gobi palak
+cofid_15-676	Carrot, Potato And Pea Bhaji. • Punjabi, with Butter, Homemade.	116	2.2	17	6.6	4.1		aloo gajar matar
+cofid_15-677	Carrot, Potato And Pea Bhaji. • Punjabi, with Vegetable Oil, Homemade.	128	2.1	17	7.9	4.1		aloo gajar matar
 cofid_15-024	Green Bean Bhaji. • Punjabi.	91	2.2	7.1	7.6	2.1		sabzi
 cofid_15-755	Green Bean Curry. • Masala, Gujarati, Homemade.	130	1.7	7.5	12.5	3.1		sabzi
 cofid_15-687	Pea Bhaji. • Pakistani, Homemade.	363	5	13.1	34.6	3.8		matar sabzi
@@ -133,10 +133,10 @@ cofid_15-025	Bitter Gourd Bhaji. • With Ghee, Homemade.	103	1.8	3.6	10.6	2.4		
 cofid_15-026	Bitter Gourd Bhaji. • With Vegetable Oil, Homemade.	103	1.8	3.6	10.6	2.4		karela
 cofid_15-756	Bitter Gourd Curry. • Punjabi, Homemade.	111	1.6	5.8	9.7	1.2		karela
 cofid_15-774	Bottle Gourd Kofta Curry. • Gujarati, Homemade.	111	2.6	9.3	6.9			dudhi lauki
-cofid_15-788	Tinda and Potato Curry. • Punjabi, Homemade.	74	1.6	8.5	3.9			aloo gourd
-cofid_15-749	Zucchini and Potato Curry. • Punjabi, Homemade.	96	1.8	10.8	5.9	1.2		courgette aloo
+cofid_15-788	Tinda And Potato Curry. • Punjabi, Homemade.	74	1.6	8.5	3.9			aloo gourd
+cofid_15-749	Zucchini And Potato Curry. • Punjabi, Homemade.	96	1.8	10.8	5.9	1.2		courgette aloo
 cofid_15-696	Turnip Bhaji. • Homemade.	179	1.3	9.1	16.4	2.6		shalgam
-cofid_15-697	Turnip and Onion Bhaji. • Punjabi, Homemade.	126	1.2	9.3	10.6	2.2		shalgam
+cofid_15-697	Turnip And Onion Bhaji. • Punjabi, Homemade.	126	1.2	9.3	10.6	2.2		shalgam
 cofid_15-047	Mixed Vegetable Bhaji. • Punjabi, with Butter.	108	3.5	11.4	7.2	3.2		sabzi
 cofid_15-048	Mixed Vegetable Bhaji. • Punjabi, with Vegetable Oil.	120	3.5	11.4	8.6	3.2		sabzi
 cofid_15-698	Mixed Vegetable Bhaji. • With Butter, Homemade.	185	1.9	12.7	15.3	2.4		sabzi
@@ -146,7 +146,7 @@ cofid_15-791	Vegetable Curry. • Homemade.	81	2.2	10.2	4.6	1.8		sabzi
 cofid_15-792	Vegetable Curry. • Pakistani, with Coconut, Homemade.	64	2.3	11.4	2.6	2.2		sabzi
 cofid_15-619	Vegetable Curry. • Ready Meal, without Rice.	94	2.1	10.2	6	1.8		korma jalfrezi
 cofid_15-731	Almond Curry. • Homemade.	328	5.7	5.2	33.4	1.9		badam
-cofid_15-750	Egg and Potato Curry. • Homemade.	138	7.5	7.6	9.3	1.1		anda aloo
+cofid_15-750	Egg And Potato Curry. • Homemade.	138	7.5	7.6	9.3	1.1		anda aloo
 cofid_15-753	Egg Curry. • Punjabi, with Butter, Homemade.	135	5.4	6.1	10.6	1.4		anda
 cofid_15-754	Egg Curry. • Punjabi, with Rapeseed Oil, Homemade.	149	5.3	6.1	12.2	1.4		anda
 cofid_12-956	Masala Omelet. • Homemade.	370	8.4	5.1	36	1.6		omelette anda egg curried
@@ -168,17 +168,17 @@ cofid_19-593	Lamb Keema. • Reduced Fat, Homemade.	142	11.4	4.8	9.4	1.6		kheema
 cofid_19-594	Lamb Kofta. • Coated with Breadcrumbs, Homemade.	277	23.8	10.1	16	0.4		mutton
 cofid_19-549	Beef Curry. • Homemade.	209	17.7	1.3	15.4	0.1		
 cofid_19-472	Beef Curry. • Reduced Fat, Homemade.	139	18.8	2.3	7.1	1		
-cofid_19-547	Beef and Spinach Curry. • Homemade.	94	11.4	4.4	4.4	0.8		palak saag
+cofid_19-547	Beef And Spinach Curry. • Homemade.	94	11.4	4.4	4.4	0.8		palak saag
 cofid_19-587	Beef Keema. • Homemade.	160	11.7	5.7	10.8	1.1		kheema mince
 cofid_19-642	Beef Kofta. • Homemade.	290	25.3	1.6	20.5	0.3		
 cofid_16-364	Fish Curry. • White Fish, Homemade.	139	11.3	4	9.6	2.1		machli
 cofid_16-446	Fish Curry. • Bangladeshi, Homemade.	125	12.4	2.3	8	0.8		machher jhol rohu machli
-cofid_16-462	Fish and Vegetable Curry. • Bangladeshi, Homemade.	118	9.1	1.9	8.7	0.5		hilsa rohu machli
+cofid_16-462	Fish And Vegetable Curry. • Bangladeshi, Homemade.	118	9.1	1.9	8.7	0.5		hilsa rohu machli
 cofid_16-455	Haddock Curry. • Bengali, Homemade.	263	11.4	5.3	22	1.1		fish machli
 cofid_16-456	Herring Curry. • Bengali, Homemade.	327	11.4	5.3	29.6	1.1		fish machli
 cofid_16-365	Shrimp Bhuna. • Takeout.	120	8.6	4.3	8.7	2.5		prawn jhinga curry takeaway
 cofid_16-366	Shrimp Madras. • Takeout.	115	7.8	4.9	8.3	2.4		prawn jhinga curry takeaway
-cofid_16-457	Shrimp and Mushroom Curry. • Homemade.	164	5.7	3.8	14.3	1.1		prawn jhinga
+cofid_16-457	Shrimp And Mushroom Curry. • Homemade.	164	5.7	3.8	14.3	1.1		prawn jhinga
 cofid_11-968	Pulao. • Plain Rice, Homemade.	134	2.5	24.9	3.7	0.6		pilau pilaf pulav
 cofid_12-472	Vegetable Pulao. • Homemade.	112	3.3	24.8	1.5	2.2		pilau pilaf pulav rice
 cofid_15-846	Mushroom Pulao. • Homemade.	138	2.5	24.6	3.5	0.7		pilau pilaf rice
@@ -203,8 +203,8 @@ cofid_15-831	Potato Pakora. • Fried, Homemade.	315	9.2	33.4	19.6	5		bhajiya al
 cofid_15-826	Eggplant Pakora. • Fried, Homemade.	294	7.9	22	22.5	4.8		bhajiya baingan aubergine pakoda
 cofid_15-827	Cauliflower Pakora. • Fried, Homemade.	320	9.2	22.9	23.9	4.7		bhajiya gobi pakoda
 cofid_15-832	Spinach Pakora. • Fried, Homemade.	360	14.6	37	22.2	7		bhajiya palak pakoda
-cofid_15-829	Potato and Cauliflower Pakora. • Fried, Homemade.	325	8.6	27.9	22.3	4		bhajiya aloo gobi pakoda
-cofid_15-830	Potato, Carrot and Pea Pakora. • Fried, Homemade.	355	12.5	35	22.7	6.1		bhajiya aloo pakoda
+cofid_15-829	Potato And Cauliflower Pakora. • Fried, Homemade.	325	8.6	27.9	22.3	4		bhajiya aloo gobi pakoda
+cofid_15-830	Potato, Carrot And Pea Pakora. • Fried, Homemade.	355	12.5	35	22.7	6.1		bhajiya aloo pakoda
 cofid_17-764	Bombay Mix. • Snack.	503	18.8	43.9	32.9	8.8		chivda namkeen farsan
 cofid_17-782	Chivda. • Snack, Homemade.	487	18.6	39.7	31.8	4.2		chevda chevra chewra namkeen
 cofid_17-836	Sev. • Snack, Homemade.	478	18.8	55.5	25.1	8.4		ganthia gathiya namkeen besan

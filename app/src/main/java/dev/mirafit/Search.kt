@@ -55,7 +55,8 @@ fun groupFoodSearch(
         val signature = Equivalent(tokens(food.name).sorted(), food.n, food.units)
         if (unique.add(signature)) direct.add(food) else additional.add(food)
     }
-    return FoodSearchGroups(saved, direct, additional + prioritized.second, rankedUsda == null, dishes, remote.firstOrNull()?.dish == true)
+    val dishesFirst = dishes.isNotEmpty() && (direct.isEmpty() || remote.first().dish)
+    return FoodSearchGroups(saved, direct, additional + prioritized.second, rankedUsda == null, dishes, dishesFirst)
 }
 
 @Composable

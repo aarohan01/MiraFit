@@ -3,7 +3,7 @@
 MiraFit is a personal, offline-first Android diary for food, recipes, nutrition, and health readings. It is written in Kotlin with Jetpack Compose and stores its data on the phone using Room. There is no account and no server of its own.
 
 - **Diary** with meals, a week strip, and the steps, sleep, and burned calories of the day.
-- **Kitchen** for ingredients with several units, recipes inside recipes, 7,793 USDA foods offline, and a label scanner that reads on the phone.
+- **Kitchen** for ingredients with several units, recipes inside recipes, 7,793 USDA foods and 221 Indian dishes offline, and one scanner for barcodes and nutrition labels.
 - **Goals** for calories, macros, steps, sleep, and weight. The calorie goal can follow what you burn minus a deficit.
 - **Reports** for health, nutrition, and the way to the target weight.
 - **Eight widgets** for the home screen.
@@ -35,8 +35,9 @@ Android Studio sets the SDK directory when it opens the project. From a terminal
 | Diary, meal list, and daily summary | [Dashboard.kt](app/src/main/java/dev/mirafit/Dashboard.kt), [DiaryPages.kt](app/src/main/java/dev/mirafit/DiaryPages.kt), [Style.kt](app/src/main/java/dev/mirafit/Style.kt) |
 | Reports and their graphs | [Reports.kt](app/src/main/java/dev/mirafit/Reports.kt), [ReportChart.kt](app/src/main/java/dev/mirafit/ReportChart.kt), [NutritionReport.kt](app/src/main/java/dev/mirafit/NutritionReport.kt) |
 | Kitchen, recipes, and ingredients | [Recipes.kt](app/src/main/java/dev/mirafit/Recipes.kt), [RecipeEditor.kt](app/src/main/java/dev/mirafit/RecipeEditor.kt), [Kitchen.kt](app/src/main/java/dev/mirafit/Kitchen.kt) |
-| Food search | [Search.kt](app/src/main/java/dev/mirafit/Search.kt), [Ingredient.kt](app/src/main/java/dev/mirafit/Ingredient.kt), [Picker.kt](app/src/main/java/dev/mirafit/Picker.kt) |
+| Food search | [Search.kt](app/src/main/java/dev/mirafit/Search.kt), [Ingredient.kt](app/src/main/java/dev/mirafit/Ingredient.kt), [Dishes.kt](app/src/main/java/dev/mirafit/Dishes.kt), [Picker.kt](app/src/main/java/dev/mirafit/Picker.kt) |
 | Portions, units, and wheels | [Portions.kt](app/src/main/java/dev/mirafit/Portions.kt), [ServingUnits.kt](app/src/main/java/dev/mirafit/ServingUnits.kt), [UnitEditor.kt](app/src/main/java/dev/mirafit/UnitEditor.kt) |
+| Package scanner and barcodes | [ScanPage.kt](app/src/main/java/dev/mirafit/ScanPage.kt), [PackageCamera.kt](app/src/main/java/dev/mirafit/PackageCamera.kt), [Barcode.kt](app/src/main/java/dev/mirafit/Barcode.kt), [Products.kt](app/src/main/java/dev/mirafit/Products.kt) |
 | Label scanner | [Label.kt](app/src/main/java/dev/mirafit/Label.kt), [LabelText.kt](app/src/main/java/dev/mirafit/LabelText.kt) |
 | Health permissions, Diary tiles, and import | [HealthConnection.kt](app/src/main/java/dev/mirafit/HealthConnection.kt), [DiaryHealth.kt](app/src/main/java/dev/mirafit/DiaryHealth.kt), [Health.kt](app/src/main/java/dev/mirafit/Health.kt) |
 | Saved data and validation | [Model.kt](app/src/main/java/dev/mirafit/Model.kt), [Storage.kt](app/src/main/java/dev/mirafit/Storage.kt), [DiaryRepair.kt](app/src/main/java/dev/mirafit/DiaryRepair.kt) |
@@ -64,4 +65,4 @@ Android Studio sets the SDK directory when it opens the project. From a terminal
 
 ## License
 
-Copyright © 2026 aarohan01. All rights reserved. You can read the code here, but not use, copy, change, or share it without written permission. See [LICENSE](LICENSE). The font, the icons, the USDA food data, and the Windows signing tool come from others and keep their own terms, which are listed there.
+Copyright © 2026 aarohan01. All rights reserved. You can read the code here, but not use, copy, change, or share it without written permission. See [LICENSE](LICENSE). The font, the icons, the food data, and the Windows signing tool come from others and keep their own terms, which are listed there.

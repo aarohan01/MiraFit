@@ -53,7 +53,7 @@ USDA='''
 14110050|Paneer||cheese|cup=1 cup
 81204000|Ghee|Clarified Butter|ghi|tbsp=1 tablespoon
 63409020|Chutney|Fruit|chatni tamarind imli|tbsp=1 tablespoon
-92306800|Milk Tea|Hot|masala chai latte|cup=1 cup
+92306800|Chai|Tea with Milk, Hot|masala latte|cup=1 cup
 13210450|Firni|Rice Pudding|phirni kheer|cup=1 cup
 13252500|Barfi|Milk Sweet|burfi mithai|barfi=1 piece
 91718300|Ladoo||laddu laddoo mithai|ladoo=1 piece
@@ -254,6 +254,8 @@ def add(key,name,details,words,values,portions,energy):
     assert all(float(v)>=0 for v in values if v) and float(protein)+float(carbs)+float(fat)<=101,name
     # Both tables work the calories out of the other values, so a slip in reading them would show here.
     assert abs(energy-float(kcal))<=max(12,.12*float(kcal)),(name,kcal,energy)
+    # Written as the app writes a title: a capital for every word of the name and for every detail.
+    name=' '.join(w[0].upper()+w[1:] for w in name.split())
     title=name+'.'+(f' • {details}.' if details else '')
     assert title not in seen and key not in seen,title
     seen.update((key,title))

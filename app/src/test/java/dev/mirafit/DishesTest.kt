@@ -80,9 +80,16 @@ class DishesTest {
         assertTrue(first("aloo gobi").contains("Cauliflower"))
         assertTrue(first("baingan").contains("Eggplant"))
         assertEquals("Khichdi", first("khichadi"))
-        assertEquals("Milk Tea", first("chai"))
+        assertEquals("Chai", first("chai"))
         assertEquals("Kadhi", first("kadhi"))
         assertTrue(find("poha").dishes.isEmpty())
+    }
+
+    @Test
+    fun aDishFoundByItsHindiNameIsNoRelatedMatch() {
+        val curry = find("aloo gobi").dishes.first()
+        assertFalse(SearchRow(curry).related(tokens("aloo gobi")))
+        assertTrue(SearchRow(curry).related(tokens("paneer")))
     }
 
     @Test

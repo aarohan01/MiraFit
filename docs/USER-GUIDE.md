@@ -28,7 +28,7 @@ A backup made with a newer version should not be restored in an older one. Older
 
 The bar at the bottom has Diary, Kitchen, Reports, and Settings. The active tab has a solid icon and a short line under its label, in the accent of your theme. Tap the tab you are in to go to the top of its page. While MiraFit is open, each tab stays as you left it, with its list, search, and period.
 
-The plus in the middle logs food. In Kitchen it makes a recipe, adds an ingredient, or scans a label.
+The plus in the middle logs food. In Kitchen it makes a recipe, adds an ingredient, or scans a package.
 
 Pages that open over a tab have a Back arrow on the left or a cross on the right. Android's Back does the same and keeps the food you have selected.
 
@@ -64,14 +64,15 @@ Activity shows steps, sleep, active calories, and total calories burned for the 
 
 ## Add food and search
 
-Diary, Kitchen, and recipes search the same foods: your own first, under **Your kitchen**, then 7,793 **USDA foods**, which work offline. Less direct matches and doubles are under **Other USDA matches**. They can still be chosen. **Show more** goes on through a list.
+Diary, Kitchen, and recipes search the same foods: your own first, under **Your kitchen**, then 221 **Indian dishes** and 7,793 **USDA foods**, which work offline. A plain ingredient such as chicken comes before the dishes made with it. Less direct matches and doubles are under **Other USDA matches**. They can still be chosen. **Show more** goes on through a list.
 
 - Results start with the first letter. Try **eg**, **eggp**, **chicken thighs skinless raw**, **non fat Greek yoghurt**, or **tur daal**. Partial words, common other names, and frequent typing mistakes work, so **Karbmaster** finds CARBmaster. The search compares words. It doesn't know every brand.
 - The first line of a result is the food and its brand in bold. The second line has the preparation, such as raw or skinless. Check it against your package.
 - Before you type, **Frequent**, **Recent**, **Recipes**, and **Favorites** list foods you know.
 - Choose the meal, and tap the date for another day. Tap the plus on foods, or open the quantity before you select one. **Review selected foods** shows what you have picked during a search. Check the total beside **Log**.
 - MiraFit remembers the amount you used last in the same meal.
-- A USDA food can be logged or used in a recipe directly. Choose **Save to kitchen** only when you want it listed under Foods.
+- Hindi names find a dish too, such as **aloo gobi**, **rajma**, or **baingan**. Dishes of the USDA start with a cup or a piece, such as one medium roti. Those of the British table are weighed, because it lists no portions. Home cooking differs, so a recipe of your own is more exact for what you eat often.
+- A USDA food or a dish can be logged or used in a recipe directly. Choose **Save to kitchen** only when you want it listed under Foods.
 
 ## Portions and units
 
@@ -117,7 +118,16 @@ Tap the picture of a recipe or an ingredient to change it, in Kitchen or while y
 
 ## Scan a package
 
-1. In Kitchen, tap the plus and **Scan nutrition label**. Google's scanner opens. It finds the label, and you can drag the corners to crop it. The first use needs internet to download the scanner. Use **Camera** or **Choose photo** to try again. If the scanner is unavailable or you close it, you can use the phone's camera app instead. Choose **Nutrition facts** for the back of the package, and hold the phone straight above the serving size and all numbers, in good light. If the label has several columns, choose the one you want.
+Tap the scan icon in a search, or the plus in Kitchen and **Scan package**. Point the camera at the package. MiraFit asks once whether it may use the camera.
+
+- **A barcode** is recognized by itself. A product you have already comes up as you saved it. Others are looked up at [Open Food Facts](https://world.openfoodfacts.org), where anyone can add and change products, so compare the numbers with the package. **Correct the numbers** opens them for changes. Choose the amount and log it. It is then in Kitchen, and the next scan needs no internet.
+- **A nutrition label** opens the label scanner once it has been in view for about a second and a half. When both are in view, the barcode counts.
+- If a product isn't listed, scan its label or type the numbers once. MiraFit ties them to the barcode.
+- **Scan label** and **Type barcode** are there for a package that isn't recognized, and when MiraFit may not use the camera.
+
+For a nutrition label:
+
+1. Google's scanner opens. It finds the label, and you can drag the corners to crop it. The first use needs internet to download the scanner. Use **Camera** or **Choose photo** to try again. If the scanner is unavailable or you close it, you can use the phone's camera app instead. Choose **Nutrition facts** for the back of the package, and hold the phone straight above the serving size and all numbers, in good light. If the label has several columns, choose the one you want.
 2. Check the numbers and the amount they are for. The scanner looks for English labels with grams or milliliters. If the label's amount can't be read, MiraFit asks for it. "Less than 1 g" is entered as 0.5 g. The message names the values it could not find and says when the calories do not fit the other values. **Review detected text** shows what was read.
 3. For a product name, choose **Product name** and photograph the front. The numbers stay. You can also type **Ingredient name**, **Brand**, and **Details**.
 4. Fill in what is missing, tap **Save** for the unit, and then **Save ingredient**. When you scan inside a recipe, the ingredient is saved at once and then added to the recipe. A second scan keeps the fields you know and asks where the two differ.
@@ -178,7 +188,7 @@ MiraFit reads what other apps, such as the one of your watch or scale, share wit
 Press and hold an empty place on the home screen, choose **Widgets**, and look for MiraFit. There are eight: **Today** with the calories left, macros, steps, and sleep, **Usual foods** to log with one tap, **Add food**, **Meals**, **Macros**, **Steps and sleep**, **Last 7 days**, and **Weight**. Press and hold a widget to change its size. It shows as much as fits.
 
 - The plus on **Usual foods** logs the amount you usually take, for today and the meal of the hour. **Undo** takes its place for a minute.
-- **Add food** opens the search, the label scanner, or Quick add. A meal on **Meals** opens Add food for that meal. Everywhere else a tap opens the page the numbers come from.
+- **Add food** opens the search, the scanner, or Quick add. A meal on **Meals** opens Add food for that meal. Everywhere else a tap opens the page the numbers come from.
 - Widgets take their theme and corners from **Settings → Appearance** and change together with it. Press and hold a widget and open its settings to give it a theme of its own, the corners of your phone, or a see-through background.
 - Android lets a closed app read Health Connect only if you allow it. Open the settings of a widget and tap **Readings while MiraFit is closed**. It counts for all widgets, which then read about every half hour. Without it they show what MiraFit read when it was last open, and from when that is.
 
@@ -234,6 +244,8 @@ Mira is an assistant in ChatGPT that can prepare meals, foods, and recipes for M
 ## Where the nutrition comes from
 
 MiraFit includes a list of common foods with estimated values and the USDA SR Legacy database. Saved meals keep the values they were logged with.
+
+The Indian dishes come from two public tables. One is the [USDA FNDDS 2021-2023](https://fdc.nal.usda.gov), the other [McCance and Widdowson's Composition of Foods 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid) of the United Kingdom, which has many home recipes of families from India, Pakistan, and Bangladesh. The line under a dish names its table. The British table counts carbs without fiber, so MiraFit adds the fiber it lists, to match all other foods. Where it lists no fiber, fiber is shown as unknown and the carbs are without it. Nothing is estimated. Products found by barcode come from Open Food Facts under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
 Apple sizes (edible weights) follow the [USDA SR apple report](https://resources.finalsite.net/images/v1703097875/chambersburgk12paus/mpitvq0yks6xou0i25os/apple__fresh.pdf), and banana sizes the [USDA SR banana report](https://resources.finalsite.net/images/v1703097886/chambersburgk12paus/yhjldammdesimjei66dd/banana__fresh.pdf). One cashew counts as a part of 18 kernels in 28 g, from the [USDA Nutritive Value of Foods](https://www.ars.usda.gov/is/np/NutritiveValueofFoods/NutritiveValueofFoods.pdf) for roasted cashews. Raw or different-sized nuts may vary. Liquid units use nutrition-label conventions unless the food has its own.
 

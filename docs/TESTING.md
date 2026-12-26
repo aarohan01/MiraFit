@@ -2,6 +2,18 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## Next version: scan and Indian dishes
+
+1. In **Add food**, tap the scan icon. MiraFit asks for the camera the first time. Point at a barcode: the phone vibrates and the product comes up. Compare the numbers with the package, log it, and scan it again. The second time it says that you already have it.
+2. Point at a nutrition label without the barcode in view. **Nutrition label found. Hold still.** appears, and then Google's label scanner opens. Turn the package slowly from the label to the barcode: the barcode should win.
+3. Scan a product that isn't listed. Scan its label once and save it. The next scan of the barcode should find it.
+4. Scan in airplane mode, from Kitchen, from a recipe, and from the **Add food** widget. Try a small, a curved, and a shiny package, and a dark room.
+5. Refuse the camera. **Scan label** and **Type barcode** should still work, and **Allow the camera** should lead to Android's question or settings. **Take** under Photo should ask for the camera too.
+6. Search for **dal**, **roti**, **aloo gobi**, **rajma**, and **chicken**. Indian dishes should come first, except for chicken, where they follow the USDA foods. Log a roti and a cup of dal, and save one to Kitchen.
+7. Repeat steps 1 and 6 with large text and in a light theme.
+
+`BarcodeFlowTest.kt`, `PackageWatchTest.kt`, and `DishesTest.kt` cover the rest with made-up products. No test uses a camera or goes online.
+
 ## Next version: privacy and access
 
 1. **S14** Open **Settings → Privacy**. It says what stays on the phone and what can leave it. In Health Connect, open the access of MiraFit and its privacy policy: the same page opens.
