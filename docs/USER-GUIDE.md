@@ -48,7 +48,7 @@ Pages that open over a tab have a Back arrow on the left or a cross on the right
 - Move and copy open over the Diary. Pick the date if it changes, then tap the meal. The portion and its nutrition stay as logged.
 - To swap a food for another, tap it and choose **Replace food**. The same page shows all its nutrients, one per line.
 - **Undo** appears for a few seconds after delete, move, and copy. What was deleted stays in **Trash** for 30 days.
-- Food can be on today or an earlier day. If an older version put some on a later day, today starts with a line that leads to it.
+- Food can be on today or an earlier day. If an older version put some on a later day, today starts with a line that leads to it. Move it from there, or delete it from its menu.
 
 ### Days without food
 
@@ -141,7 +141,7 @@ The text is read on your phone. MiraFit deletes its own camera file afterwards a
 
 ### Calorie goal
 
-Choose at the top of the page how your calorie goal is set. Only what belongs to your choice stands below it. Switching keeps the numbers of the other one, so you can go back without typing them again.
+Choose at the top of the page how your calorie goal is set. Only what belongs to your choice stands below it. Switching keeps the numbers of the other one, so you can go back without typing them again. When you go back to **By weight** after some days, the way starts again from your weight of that day, so the date moves.
 
 - **Fixed** is one number for every day.
 - **By weight** follows what you burn, for the weight you want. The first time, choose whether to lose, keep, or gain weight. A tap on the line below it opens **Weight goal**.
