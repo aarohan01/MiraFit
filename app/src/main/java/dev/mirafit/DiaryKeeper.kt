@@ -54,16 +54,23 @@ private fun changeMessage(before: Diary, after: Diary): String? =
  */
 @Stable
 internal class OpenDiary(val d: Diary, val keeper: DiaryKeeper) {
-    /** Saves [changed] in place of this diary. With [undo] it takes something back, and that can't be undone again. */
+    /**
+     * Saves [changed] in place of this diary. With [undo] it takes something back, and that can't be undone again. Once a
+     * change that was asked for with a button is saved, it can be [felt].
+     */
     fun save(
         changed: Diary,
         undo: Boolean = false,
         undoMessage: String? = null,
         keepCopy: Boolean = false,
+        felt: Boolean = false,
         after: () -> Unit = {},
-    ) = keeper.save(this, changed, undo, undoMessage, keepCopy, after)
+    ) = keeper.save(this, changed, undo, undoMessage, keepCopy, felt, after)
 
     fun commit(changed: Diary) = save(changed.catalogUpdate())
+
+    /** The same for what a person typed and saved. */
+    fun record(changed: Diary) = save(changed.catalogUpdate(), felt = true)
 
     /** The next one can be swiped away while this one is still being saved, so they wait for each other. */
     fun trashEntry(entry: Entry, today: LocalDate) =
@@ -72,7 +79,7 @@ internal class OpenDiary(val d: Diary, val keeper: DiaryKeeper) {
     /** Puts a new ingredient in Kitchen. One that is there already only takes over the barcode. */
     fun keepIngredient(f: Food, after: () -> Unit) {
         val saved = d.foods.firstOrNull { it.key == f.key }
-        if (saved == null) save(d.copy(foods = d.foods + f), after = after)
+        if (saved == null) save(d.copy(foods = d.foods + f), felt = true, after = after)
         else if (saved.barcode == f.barcode) after()
         else save(d.copy(foods = d.foods.map { if (it.key == f.key) it.copy(barcode = f.barcode) else it }), after = after)
     }
@@ -86,6 +93,8 @@ internal class DiaryKeeper(
     private val place: AppPlace,
     /** The number of changes made by widgets that the open diary holds, from [DiaryStore.elsewhere]. */
     private var seen: Int,
+    /** Lets the person feel that something was saved. */
+    private val feel: () -> Unit,
 ) {
     /** The diary, or null while it is not read yet, or can't be. */
     var open by mutableStateOf<OpenDiary?>(null)
@@ -201,7 +210,15 @@ internal class DiaryKeeper(
         if (next != diary.d) diary.commit(next)
     }
 
-    fun save(from: OpenDiary, changed: Diary, undoing: Boolean, undoMessage: String?, keepCopy: Boolean, after: () -> Unit) {
+    fun save(
+        from: OpenDiary,
+        changed: Diary,
+        undoing: Boolean,
+        undoMessage: String?,
+        keepCopy: Boolean,
+        felt: Boolean,
+        after: () -> Unit,
+    ) {
         if (busy || open !== from) {
             say("Diary changed. Please try again.")
             return
@@ -223,6 +240,7 @@ internal class DiaryKeeper(
                 val latest = seen == version
                 if (latest) show(next)
                 after()
+                if (felt) feel()
                 val message = if (undoing) null else undoMessage ?: changeMessage(from.d, next)
                 undo =
                     if (message != null && latest && stillThere && place.page in undoPages && place.over == null)

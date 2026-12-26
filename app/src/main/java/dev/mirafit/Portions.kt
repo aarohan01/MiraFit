@@ -19,9 +19,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextRange
@@ -360,7 +358,7 @@ internal fun <T> PortionWheel(
         val scope = rememberCoroutineScope()
         val choose by rememberUpdatedState(onChoose)
         val moves = moves()
-        val haptics by rememberUpdatedState(LocalHapticFeedback.current)
+        val haptics = LocalHaptics.current
         val centered by remember {
             derivedStateOf {
                 val layout = state.layoutInfo
@@ -374,7 +372,7 @@ internal fun <T> PortionWheel(
                 .filterNotNull()
                 .distinctUntilChanged()
                 .drop(1)
-                .collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+                .collect { haptics.play(Feel.STEP) }
         }
         LaunchedEffect(state) {
             snapshotFlow { if (state.isScrollInProgress) null else centered }
@@ -601,7 +599,10 @@ fun FoodSearchRow(
     add: () -> Unit,
     selected: Boolean = false,
     related: Boolean = false,
+    /** Whether the plus selects the food, and can be felt. Otherwise it leads on, like any button. */
+    selects: Boolean = true,
 ) {
+    val haptics = LocalHaptics.current
     // The whole row opens the food. The amount and the plus lie on top of it.
     BoxWithConstraints(Modifier.fillMaxWidth().clickable(onClick = choose).padding(LocalRowRoom.current)) {
         val compact =
@@ -623,7 +624,10 @@ fun FoodSearchRow(
         fun AddButton() {
             val interaction = remember { MutableInteractionSource() }
             IconButton(
-                add,
+                {
+                    add()
+                    if (selects) haptics.play(if (selected) Feel.OFF else Feel.ON)
+                },
                 Modifier.overhang(Edge.END, 17.dp).pressMotion(interaction),
                 interactionSource = interaction,
             ) {

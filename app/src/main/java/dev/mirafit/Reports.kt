@@ -240,10 +240,13 @@ fun Reports(
     val shownDay by rememberUpdatedState { dayOf(pager.currentPage).takeIf { it < today } }
     DisposableEffect(place) { onDispose { if (place.period != ReportPeriod.CUSTOM) place.day = shownDay() } }
     val (start, end) = datesOf(pager.currentPage)
+    // An arrow is a tap, and only a swipe to another period can be felt.
+    var tapped by remember(pager) { mutableStateOf(false) }
     val turn: (Boolean) -> Unit = { earlier ->
         val page = pager.targetPage + if (earlier) -1 else 1
         weightEdit.value = null
         if (page in 0 until pages.count) scope.launch {
+            tapped = true
             if (slide) pager.animateScrollToPage(page, animationSpec = tween(SLIDE, easing = FastOutSlowInEasing))
             else pager.scrollToPage(page)
         }
@@ -256,8 +259,19 @@ fun Reports(
         base = today
         returns++
     }
-    // A form for a weight belongs to the page it was opened on.
-    LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.drop(1).collect { weightEdit.value = null } }
+    val haptics = LocalHaptics.current
+    LaunchedEffect(pager) {
+        var last = pager.currentPage
+        snapshotFlow { pager.currentPage to pager.isScrollInProgress }.collect { (page, moving) ->
+            if (page != last) {
+                last = page
+                // A form for a weight belongs to the page it was opened on.
+                weightEdit.value = null
+                if (!tapped && leaving == null) haptics.play(Feel.TURN)
+            }
+            if (!moving) tapped = false
+        }
+    }
     val turned = pager.takeIf { period != ReportPeriod.CUSTOM }
     LocalSidePages.current?.Hold(turned)
     // Read this page first, then its neighbours, so they slide in with their charts filled.
@@ -359,7 +373,7 @@ fun Reports(
                     }
                     1 -> {
                         val report = remember(d, from, until, today) { Report(d, from, until, today) }
-                        NutritionReports(report, period, style, health, switches, macro, { macro = it }, place.sources, save, openDay)
+                        NutritionReports(report, period, style, health, switches, macro, { macro = it }, place.sources, change, openDay)
                     }
                     else -> {
                         GoalReports(d, now, until, health, place, change)
@@ -393,6 +407,7 @@ private fun ReportDateDialog(
             selectableDates = choices,
         )
     }
+    FeelMonths { picker.displayedMonthMillis }
     val first = picker.selectedStartDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY_MS)) }
     val last = picker.selectedEndDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY_MS)) }
     val tooLong = first != null && last != null && ChronoUnit.DAYS.between(first, last) >= 366
@@ -555,7 +570,7 @@ private fun NutritionReports(
     macro: Int,
     chooseMacro: (Int) -> Unit,
     sources: SourceChoice,
-    save: (Diary) -> Unit,
+    change: ((Diary) -> Diary) -> Unit,
     openDay: (LocalDate) -> Unit,
 ) {
     val d = report.d
@@ -639,7 +654,7 @@ private fun NutritionReports(
         reportHealthSeries(d, timeline, HealthMetric.TOTAL, from, end)
     }
     // The numbers come first, and the graphs follow them.
-    NutritionCards(report, previous, goals, everyBurn.associate { it.day to it.value }, sources, save, openDay)
+    NutritionCards(report, previous, goals, everyBurn.associate { it.day to it.value }, sources, change, openDay)
 
     FoodChart("Calorie intake", "Intake", "Log a meal to see daily calories.", ::kcalText)
     FoodChart("Protein", "Protein", "No protein data for these dates.", ::grams,

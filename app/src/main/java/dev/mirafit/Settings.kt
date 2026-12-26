@@ -242,7 +242,7 @@ private fun MealRow(d: Diary, i: Int, name: String, openIcons: () -> Unit, chang
         Spacer(Modifier.width(12.dp))
         Switch(
             on,
-            { change { it.withMealToggled(i) } },
+            felt { change { it.withMealToggled(i) } },
             Modifier.semantics { contentDescription = "Show $name in the Diary" },
             // The last meal in sight stays.
             enabled = d.withMealToggled(i) !== d,
@@ -289,6 +289,7 @@ internal fun AppearancePage() {
     Panel { ThemeGrid() }
     Panel { CornerSettings() }
     Panel { MotionSettings() }
+    VibrationSettings()
 }
 
 /** The page behind Diary and Reports: what both of them show. */

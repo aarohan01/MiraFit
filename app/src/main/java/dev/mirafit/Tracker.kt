@@ -33,7 +33,8 @@ internal fun Tracker(
     val scope = rememberCoroutineScope()
     val elsewhere by DiaryStore.elsewhere.collectAsState()
     val place = rememberSaveable(saver = AppPlace.saver { clock().toLocalDate() }) { AppPlace(clock().toLocalDate()) }
-    val keeper = remember { DiaryKeeper(c, scope, place, elsewhere) }
+    val haptics = LocalHaptics.current
+    val keeper = remember { DiaryKeeper(c, scope, place, elsewhere) { haptics.play(Feel.DONE) } }
     LaunchedEffect(keeper.attempt, elsewhere) { keeper.read(elsewhere) { clock().toLocalDate() } }
     LaunchedEffect(keeper.open != null) { keeper.open?.let { keeper.tidyFiles(it.d) } }
     val diary = keeper.open

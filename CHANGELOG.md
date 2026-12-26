@@ -5,6 +5,12 @@
 - Give every meal a color of its own again: gold, green, blue, brown, pink, and violet, in the Diary, in Settings, and on the **Meals** widget. None of them is the green, orange, or red of the goals.
 - Tap the icon of a meal in **Settings → Meals** to choose one of 24 icons and one of nine colors, or the color of the theme.
 - Give MiraFit and MiraFit Debug new icons: two leaves over a bowl. MiraFit is green and white on dark gray. MiraFit Debug is orange, with DEV on the bowl. Both fill the shape your phone gives to icons and follow Android's themed icons.
+- Vibrate by the same rules everywhere: a tick is one step further, a click is a switch or another page, a confirm means that it worked, and a double means that it didn't. Plain taps stay silent.
+- Tick for every day that passes while you scroll the week strip, and for every month in a calendar. All charts, the weight plan, and both wheels tick alike, and never so fast that it turns into one long buzz.
+- Click when a swipe brings another day in the Diary or another period in Reports, and when you turn a switch on or off.
+- Confirm once food is logged, or a recipe, an ingredient, a weight, or other readings are saved, and when the camera finds a nutrition label, as it did for a barcode. Vibrate twice when a barcode isn't listed or can't be looked up.
+- Feel the plus in **Add food** turn into a check, and the bin turn gray again when you pull a food back.
+- Turn all of it off with **Settings → Appearance → Vibration**.
 
 ## 0.7.2
 

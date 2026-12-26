@@ -18,13 +18,11 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -62,7 +60,7 @@ fun SwipeRow(
     val scope = rememberCoroutineScope()
     val animated by rememberUpdatedState(moves)
     val action by rememberUpdatedState(remove)
-    val haptics by rememberUpdatedState(LocalHapticFeedback.current)
+    val haptics = LocalHaptics.current
     val question by rememberUpdatedState(asks)
     val returning = remember { arrayOfNulls<Job>(1) }
     val room = LocalRowRoom.current.calculateEndPadding(LocalLayoutDirection.current)
@@ -138,12 +136,13 @@ fun SwipeRow(
                                 if (x > -size.width / 2f) {
                                     turning[0]?.cancel()
                                     turning[0] = null
+                                    if (ready) haptics.play(Feel.DISARMED)
                                     ready = false
                                 } else if (turning[0] == null)
                                     turning[0] = scope.launch {
                                         delay(FLICK_TIME)
                                         ready = true
-                                        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                        haptics.play(Feel.ARMED)
                                     }
                             }
                             removes = released && ready

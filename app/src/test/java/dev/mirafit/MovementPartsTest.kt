@@ -230,22 +230,13 @@ class MovementPartsTest {
         ui.setContent {
             MiraTheme { PortionWheel((1..100).toList(), 50, "Amount", format = { "$it" }) { value = it } }
         }
-        fun ticks(): Int {
-            fun views(view: android.view.View): List<android.view.View> = listOf(view) +
-                ((view as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).flatMap { views(g.getChildAt(it)) } } ?: emptyList())
-            return ui.runOnIdle {
-                views(ui.activity.window.decorView).count {
-                    org.robolectric.Shadows.shadowOf(it).lastHapticFeedbackPerformed() ==
-                        android.view.HapticFeedbackConstants.SEGMENT_TICK
-                }
-            }
-        }
+        fun ticked() = ui.runOnIdle { ui.activity.lastFelt(Feel.STEP) }
         ui.waitForIdle()
-        assertEquals("Nothing is felt while it only opens", 0, ticks())
+        assertFalse("Nothing is felt while it only opens", ticked())
         ui.onNodeWithTag("Amount wheel").performTouchInput { swipe(center, topCenter, durationMillis = 400) }
         ui.waitForIdle()
         assertTrue("$value", value > 50)
-        assertTrue(ticks() > 0)
+        assertTrue(ticked())
     }
 
     @Test

@@ -18,6 +18,22 @@ The newest version comes first. Use MiraFit Debug with made-up data for anything
 2. Turn on themed icons in the wallpaper settings, in light and in dark mode. Both should take the color of the wallpaper, and MiraFit Debug should still say DEV.
 3. Close MiraFit and open it again. The icon should be easy to see while it starts.
 
+## Next version: vibration
+
+Touch vibration has to be on in the settings of the phone. The volume makes no difference.
+
+1. Scroll the week strip slowly and then fast. Every day that passes should be felt, and a fast scroll should stay a row of ticks. Drag from the selected day: it should feel the same.
+2. Swipe the Diary to another day, and Reports to another period. One click should come as the new page takes over. The arrows and the calendar's choice should be silent.
+3. Open the calendar, and scroll through a few months. Each month should be felt.
+4. Slide along a chart with a week, one with three months, and the weight plan in Settings. All should feel the same.
+5. Turn both wheels of an amount, also in a recipe. Each value should be felt.
+6. Swipe a food left until the bin is red, and pull it back. Both ways should be felt.
+7. Turn a switch in Settings on and off. Do the same with a line of a chart, and with **Count in averages** in Reports.
+8. In **Add food**, tap the plus of a food and tap it again. Then log it: a confirm should come once it is in the Diary. Try **Quick add** and yesterday's meals too.
+9. Save a weight, an ingredient, and a recipe. Each should confirm. **Undo**, tabs, and buttons should be silent.
+10. Scan a barcode and a nutrition label. Both should confirm when the camera finds them. Turn on airplane mode and scan a product that is not in Kitchen: two short ones should follow.
+11. Turn off **Vibration** in **Settings → Appearance**. Nothing in MiraFit should be felt, also after a restart. Turn it on again: the switch should be felt at once.
+
 ## 0.7.2 Smoother movement
 
 1. Close MiraFit and open it in a dark and in a light theme. The start should have the color of the theme, without a white flash. The first start after the update can still be dark, because Android learns the theme from the app.

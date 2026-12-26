@@ -204,6 +204,7 @@ Settings is a list. Each line opens a page and says how things stand, such as yo
 - **Appearance:** all dark and light themes are shown at once. Tap one to use it. **Wallpaper dark** and **Wallpaper light** take their colors from the wallpaper of your phone and follow when you change it. Widgets follow the next time MiraFit is opened or the widget changes. With **Follow phone** on, one of each is marked, and MiraFit changes between them with the phone.
 - **Appearance → Corners** has a slider for buttons, fields, and pictures, and one for cards and sheets. The app changes while you slide. **Reset** goes back to 3 and 6. The main plus button keeps its own shape.
 - **Appearance → Motion:** **Subtle**, **Reduced** with short fades only, or **Off**. Android may still move its own controls. When **Remove animations** is on in the accessibility settings of Android, nothing moves in MiraFit either.
+- **Appearance → Vibration** turns everything off that you can feel in MiraFit. When it is on, a tick is one step further, such as a day or an amount, a click is a switch or another page, a longer one means that something was saved or found, and two mean that it didn't work. How strong it feels, and whether touches vibrate at all, is set on your phone.
 - **Diary and Reports:** the look of Activity, the week strip, and the dates in Reports.
 
 The choices under Appearance stay on this phone. The others are part of your backup.

@@ -123,7 +123,7 @@ fun ReplaceFood(d: Diary, category: Int, current: Food, choose: (Food) -> Unit) 
     var kind by rememberSaveable { mutableIntStateOf(0) }
     @Composable
     fun Row(f: Food, related: Boolean = false) =
-        FoodSearchRow(f, d.suggestedPortion(f, category), { choose(f) }, { choose(f) }, related = related)
+        FoodSearchRow(f, d.suggestedPortion(f, category), { choose(f) }, { choose(f) }, related = related, selects = false)
     Hint("Instead of " + parseTitle(current.name).main)
     InlineSearch(find, { find = it }, Modifier.fillMaxWidth())
     val groups = sharedFoodSearch(d.foods, find)

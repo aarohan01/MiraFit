@@ -254,6 +254,11 @@ fun MiraTheme(background: Color? = null, content: @Composable () -> Unit) {
         }
     }
     val view = LocalView.current
+    val haptics = remember(prefs, view) {
+        Haptics(prefs.getBoolean("vibration", true), { prefs.edit().putBoolean("vibration", it).apply() }) {
+            view.performHapticFeedback(it.constant)
+        }
+    }
     SideEffect {
         (c as? Activity)?.let {
             val controls = WindowCompat.getInsetsController(it.window, view)
@@ -277,6 +282,7 @@ fun MiraTheme(background: Color? = null, content: @Composable () -> Unit) {
         }
     CompositionLocalProvider(
         LocalLook provides look,
+        LocalHaptics provides haptics,
         LocalMotion provides
             MotionLook(motion, still) {
                 motion = it

@@ -13,10 +13,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -220,12 +218,12 @@ private fun PathGraph(path: WeightPath, day: LocalDate, days: List<LocalDate>, p
     fun place(day: LocalDate) = (ChronoUnit.DAYS.between(path.start, day) + .5f) / slots
     fun height(kg: Double) = ((upper - kg) / (upper - lower)).toFloat()
     val guide = guide(place(day))
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHaptics.current
     val touch by rememberUpdatedState { fraction: Float ->
         val nearest = days.minByOrNull { abs(place(it) - fraction) }
         if (nearest != null && nearest != day) {
             pick(nearest)
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+            haptics.play(Feel.STEP)
         }
     }
     val edge = remember { DateTimeFormatter.ofPattern("MMM d") }

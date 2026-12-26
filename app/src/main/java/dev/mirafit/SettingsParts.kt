@@ -141,7 +141,7 @@ internal fun SwitchRow(
     enabled: Boolean = true,
     change: (Boolean) -> Unit,
 ) {
-    Line(modifier.toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = change)) {
+    Line(modifier.toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = felt(change))) {
         Words(title, note)
         Spacer(Modifier.width(12.dp))
         Switch(on, null, enabled = enabled)

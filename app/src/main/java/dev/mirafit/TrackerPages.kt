@@ -35,7 +35,7 @@ internal fun Destination(diary: OpenDiary, place: AppPlace, transfer: EntryTrans
     val (entry, duplicate) = transfer
     EntryDestination(d, entry, duplicate, !diary.keeper.busy, today, place::dismiss) { day, category ->
         val updated = d.transferEntry(entry, day, category, duplicate)
-        diary.save(updated, undoMessage = if (duplicate) "Food copied" else "Food moved") { place.dismiss() }
+        diary.save(updated, undoMessage = if (duplicate) "Food copied" else "Food moved", felt = true) { place.dismiss() }
     }
 }
 
@@ -52,7 +52,7 @@ internal fun ThemeSheet(close: () -> Unit) =
 @Composable
 internal fun AddFood(diary: OpenDiary, place: AppPlace, today: LocalDate, guards: Guards) {
     fun record(next: Diary, day: LocalDate, message: String?) =
-        diary.save(next, undoMessage = message) {
+        diary.save(next, undoMessage = message, felt = true) {
             place.tab = Tabs.DIARY
             place.close()
             place.selectDate(day)
@@ -77,7 +77,7 @@ internal fun RecipeForm(diary: OpenDiary, place: AppPlace, guards: Guards) {
     val replace = place.form.replace
     val base = place.food
     RecipeEditor(d, base, replace, place::back, diary::keepIngredient, guards.ingredient) { items, f, after ->
-        diary.save(d.include(items, f.parts).reviseForFuture(if (replace) base else null, f)) {
+        diary.save(d.include(items, f.parts).reviseForFuture(if (replace) base else null, f), felt = true) {
             // An edited recipe is still where it was in Kitchen. A new one is the first of its list.
             if (!replace) place.kitchen.open(0)
             place.tab = Tabs.KITCHEN
@@ -114,7 +114,7 @@ internal fun IngredientForm(diary: OpenDiary, place: AppPlace, guards: Guards, l
     ) { f ->
         if (editing) {
             val next = d.editIngredient(base!!, f)
-            diary.save(next, undoMessage = editMessage(d, next), after = place::close)
+            diary.save(next, undoMessage = editMessage(d, next), felt = true, after = place::close)
         } else {
             if (d.foods.any { it.key == f.key }) keeper.say("Already in your Kitchen")
             diary.keepIngredient(f) {
@@ -146,7 +146,7 @@ internal fun KitchenTab(diary: OpenDiary, place: AppPlace, keyboardVisible: Bool
 @Composable
 internal fun ReportsTab(diary: OpenDiary, place: AppPlace, now: ZonedDateTime, scroll: ScrollState) =
     Reports(
-        diary.d, now, diary::commit, diary.keeper::change, { place.open(HEALTH) }, { place.open(GOALS) },
+        diary.d, now, diary::record, diary.keeper::change, { place.open(HEALTH) }, { place.open(GOALS) },
         { day ->
             place.selectDate(day)
             place.openAtTop(Tabs.DIARY)
@@ -175,7 +175,7 @@ internal fun DiaryTab(
                 now,
                 health,
                 settled,
-                { diary.save(it, undoMessage = "Yesterday’s meals added") },
+                { diary.save(it, undoMessage = "Yesterday’s meals added", felt = true) },
                 { diary.save(it) },
                 { add(null, AddStart.QUICK, null) },
                 { place.open(HEALTH) },
@@ -230,6 +230,7 @@ internal fun OpenedPage(
             EntryForm(d, entry, f, portion, { place.open(REPLACE_FOOD, f) }) { food, p ->
                 diary.save(
                     d.include(listOf(food), listOf(p)).put(entry.date, entry.category, p, entry.key),
+                    felt = true,
                     after = place::close,
                 )
             }
@@ -252,7 +253,7 @@ internal fun OpenedPage(
         }
         HEALTH -> {
             HealthConnection(d.health, setup, health)
-            ManualReadings(d, place.date, today, diary::commit)
+            ManualReadings(d, place.date, today, diary::record)
             HealthTransfer(d, diary::commit)
         }
         GOALS -> GoalsPage(d, now, health, { place.open(it) }, change)
@@ -268,7 +269,7 @@ internal fun OpenedPage(
                     keepCopy = true,
                 )
             }
-        MIRA -> MiraPage(d, diary::commit)
+        MIRA -> MiraPage(d, diary::record)
         PRIVACY -> PrivacyPage()
         VERSION -> Versions()
         TRASH ->
