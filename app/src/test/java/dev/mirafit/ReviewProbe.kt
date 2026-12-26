@@ -445,8 +445,33 @@ class ReviewProbe : ReviewBase() {
             tab("Diary"); load(answered.copy(planSelf = true), theme); waitFor("Your deficit is now", true); snap("$prefix-moving-way-self-diary")
             tap("Look"); snap("$prefix-moving-way-self")
             tab("Settings"); tap("Goals"); ui.reveal(ui.onNodeWithTag("Plan")).performClick(); ui.waitForIdle()
-            ui.reveal(ui.onNodeWithText("Use a fixed calorie goal")); ui.waitForIdle(); snap("$prefix-moving-way-setting"); targets("Setting")
+            ui.reveal(ui.onNodeWithText("Adjust by itself")); ui.waitForIdle(); snap("$prefix-moving-way-setting"); targets("Setting")
         }
+    }
+
+    /** The calorie goal: fixed, by weight for the first time, by weight, and the page behind it. */
+    private fun choice(prefix: String, theme: Int? = null) {
+        fun goals(d: Diary) { waitFor("Breakfast"); load(d, theme); tab("Settings"); tap("Goals") }
+        step("choice-first") {
+            goals(sample()); snap("$prefix-choice-fixed"); targets("Choice")
+            tap("By weight"); snap("$prefix-choice-first"); back(); tab("Diary")
+        }
+        step("choice-weight") {
+            goals(steady()); snap("$prefix-choice-weight"); ui.reveal(ui.onNodeWithTag("Plan")).performClick(); ui.waitForIdle()
+            snap("$prefix-choice-page"); ui.reveal(ui.onNodeWithText("Adjust by itself")); snap("$prefix-choice-page-end"); back()
+            tap("Fixed"); snap("$prefix-choice-back"); back(); snap("$prefix-choice-settings"); tab("Reports"); tap("Goals"); snap("$prefix-choice-reports")
+        }
+    }
+
+    @Test fun choiceDark() = choice("dark")
+    @Test fun choiceLight() = choice("light", 6)
+
+    @Test
+    fun choiceLarge() {
+        waitFor("Breakfast")
+        RuntimeEnvironment.setFontScale(1.5f)
+        choice("large")
+        RuntimeEnvironment.setFontScale(1f)
     }
 
     @Test fun wayDark() = way("dark")

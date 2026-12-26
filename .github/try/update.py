@@ -8,8 +8,8 @@ RUN = f"run-as {APP} "
 
 def must(what, **k):
     if not tap(what, **k):
-        finish()
-        sys.exit("stopped at " + what)
+        texts()
+        raise LookupError("stopped at " + what)
 
 
 def files():
@@ -52,7 +52,12 @@ def recover():
     sh(f"am force-stop {APP}"); start(); shot("after-restart"); texts(); files()
 
 
+def fresh():
+    sh(f"am force-stop {APP}"); start(); quiet()
+
+
 def saving():
+    fresh()
     must("Settings", scroll=False); must("Backup"); must("Save a backup file"); shot("passphrase"); texts()
     type_("sample-key-1"); enter(); type_("sample-key-1"); shot("typed-twice"); texts()
     must("Choose where to save", scroll=False); time.sleep(3); shot("picker"); texts()
@@ -92,7 +97,7 @@ def wait(what, seconds=40):
 
 
 def scan():
-    camera("wall"); must("Diary", scroll=False)
+    camera("wall"); fresh()
     must("Add to Lunch"); must("Scan package", scroll=False); shot("camera-question"); texts()
     allow(); time.sleep(3); shot("camera-wall"); texts()
     camera("barcode"); wait("Select food"); shot("camera-barcode"); texts()
@@ -101,23 +106,28 @@ def scan():
 
 
 def scan_label():
-    camera("wall"); must("Kitchen", scroll=False); must("Add to Kitchen"); must("Scan package", scroll=False); time.sleep(3)
+    camera("wall"); fresh(); must("Kitchen", scroll=False); must("Add to Kitchen"); must("Scan package", scroll=False); time.sleep(3)
     camera("label"); shot("camera-label-near"); time.sleep(4); shot("camera-label"); texts(); time.sleep(5); shot("label-next"); texts()
-    sh(f"am force-stop {APP}"); start(); texts()
 
 
 def dishes():
-    must("Diary", scroll=False); must("Add to Dinner"); type_("rajma", 3); shot("rajma"); texts(); back(); back(); back()
-    start(); texts()
+    fresh(); must("Add to Dinner"); must("Search foods and recipes", scroll=False); type_("rajma", 3); shot("rajma"); texts()
+
+
+def goals():
+    """The choice of the calorie goal, on the diary from 0.6.17 with its typed goal."""
+    fresh(); must("Settings", scroll=False); must("Goals"); shot("goal-fixed"); texts()
+    must("By weight", scroll=False); shot("goal-asks"); texts(); must("Lose", scroll=False); time.sleep(1); shot("goal-by-weight"); texts()
+    must("Fixed", scroll=False); time.sleep(1); shot("goal-fixed-again"); texts()
 
 
 def privacy():
-    must("Settings", scroll=False); must("Privacy"); shot("privacy"); texts(); back()
+    fresh(); must("Settings", scroll=False); must("Privacy"); shot("privacy"); texts(); back()
 
 
 def restore(age):
     """The file that was saved last, or the one from before the update."""
-    must("Settings", scroll=False); must("Backup"); must("Restore from a backup"); time.sleep(3); shot("restore-" + age); texts()
+    fresh(); must("Settings", scroll=False); must("Backup"); must("Restore from a backup"); time.sleep(3); shot("restore-" + age); texts()
     names = [n for n in nodes() if n["text"].startswith("MiraFit-") and n["text"].endswith(".mfit")]
     say("FILES THERE", [n["text"] for n in names])
     if not names: return
@@ -133,6 +143,7 @@ step(update)
 step(scan)
 step(scan_label)
 step(dishes)
+step(goals)
 step(privacy)
 step(saving)
 step(restore, "old")
