@@ -516,8 +516,10 @@ internal fun Tracker(
             save(d.copy(health = change.apply(d.health)), undo = true) { healthSetup.undone() }
         }
     fun persistIngredient(f: Food, after: () -> Unit) {
-        if (d.foods.any { it.key == f.key }) after()
-        else save(d.copy(foods = d.foods + f)) { after() }
+        val saved = d.foods.firstOrNull { it.key == f.key }
+        if (saved == null) save(d.copy(foods = d.foods + f)) { after() }
+        else if (saved.barcode == f.barcode) after()
+        else save(d.copy(foods = d.foods.map { if (it.key == f.key) it.copy(barcode = f.barcode) else it })) { after() }
     }
     var replacing by remember { mutableStateOf(false) }
     val editing = page == "Food label" && replacing && chosen != null
@@ -576,15 +578,19 @@ internal fun Tracker(
         DeleteFoodDialog(d, f, { deleting = null }) { save(d.trashFood(f.key, now.toLocalDate()), after = ::close) }
     }
     var scanning by remember { mutableStateOf(false) }
+    // What a scan brought along for a new ingredient.
+    var scanned by remember { mutableStateOf<Scanned?>(null) }
     fun createFood(recipe: Boolean, scan: Boolean = false) {
         sheet = ""
         replacing = false
+        scanned = null
         scanning = scan
         open(if (recipe) "Build recipe" else "Food label")
     }
     fun editFood(f: Food, copy: Boolean) {
         replacing = !copy
         scanning = false
+        scanned = null
         open(if (f.recipe) "Build recipe" else "Food label", f)
     }
     when (sheet) {
@@ -601,7 +607,10 @@ internal fun Tracker(
                     Heading("Add to Kitchen")
                     Action("New recipe") { createFood(true) }
                     SecondAction("New ingredient") { createFood(false) }
-                    SecondAction("Scan nutrition label") { createFood(false, true) }
+                    SecondAction("Scan package") {
+                        sheet = ""
+                        open("Scan")
+                    }
                 }
             }
         "entry destination" -> {
@@ -692,9 +701,24 @@ internal fun Tracker(
                         after()
                     }
                 }
+            } else if (page == "Scan") {
+                ScanPage(
+                    d, ::close,
+                    fill = {
+                        close()
+                        createFood(false, it.label)
+                        scanned = it
+                        chosen = it.food
+                    },
+                    view = {
+                        close()
+                        open("Food", it)
+                    },
+                )
             } else if (page == "Food label") {
                 FoodEditor(
                     chosen, leavePage, scanning && chosen == null, d.foods, guard, replace = editing, busy = busy,
+                    scanned = scanned,
                 ) { f ->
                     if (editing) {
                         val next = d.editIngredient(chosen!!, f)
@@ -792,7 +816,7 @@ internal fun Tracker(
                         d,
                         commit,
                         { f -> open(if (f.recipe) "Recipe" else "Food", f) },
-                        { scan -> createFood(false, scan) },
+                        { scan -> if (scan) open("Scan") else createFood(false) },
                         ::editFood,
                         { f -> deleting = f },
                         kitchen,

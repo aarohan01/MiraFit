@@ -149,7 +149,7 @@ fun InlineSearch(
                     if (value.isNotEmpty())
                         IconButton({ update("") }) { Icon(Icons.Default.Close, "Clear search") }
                     if (scan != null)
-                        IconButton(scan) { Glyph(R.drawable.ic_scan, "Scan label", 22) }
+                        IconButton(scan) { Glyph(R.drawable.ic_scan, "Scan package", 22) }
                 }
             },
         )
@@ -220,8 +220,11 @@ fun RecipeEditor(
         editIndex = index
         editing = f to f.offered(p)
     }
+    // What a scan brought along for the new ingredient.
+    var scanned by remember { mutableStateOf<Scanned?>(null) }
     fun openNew(page: Int) {
         typing = false
+        scanned = null
         nested = page
     }
     fun add(f: Food, p: Portion) {
@@ -272,10 +275,30 @@ fun RecipeEditor(
     val groups = sharedFoodSearch(d.foods, if (search) query else "", excluded)
     val scroll = remember(search) { ScrollState(0) }
     LaunchedEffect(query) { if (search) scroll.scrollTo(0) }
+    if (nested == 3) {
+        Column(Modifier.fillMaxSize().enterMotion("scan")) {
+            ScanPage(
+                d, { nested = 0 },
+                fill = {
+                    scanned = it
+                    nested = if (it.label) 2 else 1
+                },
+                action = "Add ingredient",
+                chosen = { f -> parts.firstOrNull { it.food == f.key }?.let(f::offered) ?: f.firstPortion() },
+            ) { f, p ->
+                val i = parts.indexOfFirst { it.food == f.key }
+                if (i < 0) add(f, p) else parts = parts.toMutableList().apply { set(i, p) }
+                nested = 0
+                query = ""
+            }
+        }
+        return
+    }
     if (nested != 0) {
         Column(Modifier.fillMaxSize().enterMotion("ingredient")) {
             FoodEditor(
-                null, { guard.leave { nested = 0 } }, nested == 2, original.foods, guard, backLabel = "Cancel new ingredient",
+                scanned?.food, { guard.leave { nested = 0 } }, nested == 2, original.foods, guard,
+                backLabel = "Cancel new ingredient", scanned = scanned,
             ) { f ->
                 persist(f) {
                     add(f, f.start())
@@ -387,7 +410,7 @@ fun RecipeEditor(
                     Modifier.weight(1f),
                     "Add ingredient",
                     typing,
-                    scan = { openNew(2) },
+                    scan = { openNew(3) },
                 )
                 Box(Modifier.besideField()) { TextAction({ endSearch() }, edge = Edge.END) { Text("Done") } }
             }
@@ -524,7 +547,7 @@ fun RecipeEditor(
                         Spacer(Modifier.width(10.dp))
                         Text("Add ingredient")
                     }
-                    IconButton({ openNew(2) }) { Glyph(R.drawable.ic_scan, "Scan label", 22) }
+                    IconButton({ openNew(3) }) { Glyph(R.drawable.ic_scan, "Scan package", 22) }
                 }
             }
             if (total != null)
@@ -591,7 +614,7 @@ private fun IngredientPicker(
         if (nothing)
             Liner {
                 TextAction({ openNew(1) }) { Text("New ingredient") }
-                TextAction({ openNew(2) }) { Text("Scan label") }
+                TextAction({ openNew(3) }) { Text("Scan package") }
             }
         GroupedFoodResults(groups, query) { f, _ ->
             val i = parts.indexOfFirst { it.food == f.key }

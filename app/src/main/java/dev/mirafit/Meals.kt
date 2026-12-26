@@ -5,6 +5,7 @@ import kotlin.math.abs
 
 /** The amount to start from: usually 100 g, or one of what people count, such as an egg or a cup. */
 fun Food.standard(): Portion {
+    household()?.let { return it }
     val u = units.keys.first()
     return when {
         !recipe -> Portion(key, if (u in listOf("g", "ml")) units.getValue(u) else 1.0, u)
@@ -162,8 +163,8 @@ private fun Food.agreesWith(version: Food): Boolean =
  */
 fun Diary.editIngredient(original: Food, version: Food): Diary {
     require(!original.recipe && !version.recipe && !food(original.key).deleted)
-    // MiraFit names its own starters and the USDA foods, so those become ingredients of one's own with a new name.
-    val named = original.key.startsWith("fdc_") || original.note == version.note && original.note == STARTER_NOTE
+    // MiraFit names its own starters and the foods of its lists, so those become ingredients of one's own with a new name.
+    val named = original.listed || original.note == version.note && original.note == STARTER_NOTE
     val sameTitle = version.name == original.name && version.note == original.note && version.icon == original.icon
     if (!original.agreesWith(version) || named && !sameTitle) return reviseForFuture(original, version)
     val changed =
@@ -173,6 +174,7 @@ fun Diary.editIngredient(original: Food, version: Food): Diary {
             icon = version.icon,
             units = original.units + version.units.filterKeys { it !in original.units },
             servings = version.servings,
+            barcode = version.barcode,
         )
     return copy(foods = foods.map { if (it.key == original.key) changed else it }).validate()
 }

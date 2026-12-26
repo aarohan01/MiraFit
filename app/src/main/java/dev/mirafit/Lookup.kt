@@ -39,7 +39,7 @@ fun Lookup(d: Diary, place: KitchenPlace, save: (Diary) -> Unit, view: (Food) ->
         Modifier.fillMaxWidth().verticalScroll(place.scroll),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Hint("7,793 offline USDA foods · Search by name or FoodData Central ID.")
+        Hint("7,793 USDA foods and 221 Indian dishes, offline. Search by name or FoodData Central ID.")
         if (tokens(query).isEmpty()) return@Column
         val results = sharedFoodSearch(emptyList(), query)
         GroupedFoodResults(results, query) { f, _ ->

@@ -69,7 +69,8 @@ private fun Extra(
 
 /**
  * The page of a new ingredient, of a copy of [base], or with [replace] of the saved ingredient itself. Every unit is
- * saved on its own, and then the ingredient with all of them. [submit] receives it under a new key.
+ * saved on its own, and then the ingredient with all of them. [submit] receives it under a new key. After the scan of a
+ * package, [scanned] says what is known, and [base] is the product when its numbers are listed.
  */
 @Composable
 fun FoodEditor(
@@ -81,18 +82,20 @@ fun FoodEditor(
     replace: Boolean = false,
     backLabel: String = "Back",
     busy: Boolean = false,
+    scanned: Scanned? = null,
     submit: (Food) -> Unit,
 ) {
-    val initial = base?.let { parseTitle(it.name) }
-    // A copy can be saved as it is. Everything else waits for a change.
+    val initial = if (scanned != null) scanned.title else base?.let { parseTitle(it.name) }
+    // A copy or a product that was found can be saved as it is. Everything else waits for a change.
     val copy = base != null && !replace
     var showScan by remember { mutableStateOf(scan) }
     var brand by remember { mutableStateOf(initial?.brand ?: "") }
     var details by remember { mutableStateOf(initial?.traits ?: "") }
-    val initialName = initial?.main?.let { if (replace) it else "$it copy" }.orEmpty()
+    val initialName = initial?.main?.let { if (replace || scanned != null) it else "$it copy" }.orEmpty()
     var name by remember { mutableStateOf(initialName) }
     var icon by remember { mutableStateOf(base?.icon) }
     var packagePhoto by remember { mutableStateOf<String?>(null) }
+    val barcode = if (replace) base?.barcode else scanned?.code
     val initialLabel = base?.note ?: "Package label"
     var label by remember { mutableStateOf(initialLabel) }
     // Brand, details, source, and photo are extras. They are in sight as soon as one of them says something.
@@ -182,7 +185,7 @@ fun FoodEditor(
     val focus = LocalFocusManager.current
     // A new ingredient starts with its name. A scan or a copy brings one along.
     val nameField = remember { FocusRequester() }
-    StartTyping(nameField, !scan && base == null)
+    StartTyping(nameField, !scan && base == null && name.isBlank())
     LaunchedEffect(asked) { if (asked?.missing?.field == TITLE) nameField.requestFocus() }
     val removed = remember { RemovalNotice() }
     removed.Watch()
@@ -201,6 +204,8 @@ fun FoodEditor(
             Modifier.weight(1f).verticalScroll(scroll).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (scanned?.food != null)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { SourceHint(scanned.code.orEmpty(), scanned.doubt) }
             if (showScan)
                 LabelScanner(
                     autoOpen = scan,
@@ -273,13 +278,14 @@ fun FoodEditor(
             runCatching {
                     val stored = formatLabel(name, brand, details).stored()
                     // Values that nobody touched stay exactly as they are.
-                    if (replace && !forms.changed) base!!.copy(key = id(), name = stored, note = label, icon = icon)
+                    if ((replace || scanned != null) && base != null && !forms.changed)
+                        base.copy(key = id(), name = stored, note = label, icon = icon)
                     else {
-                        // Numbers typed over a USDA food are no longer USDA's.
+                        // Numbers typed over those of a catalog are no longer the catalog's.
                         val edited =
-                            replace && forms.numbersChanged && label == initialLabel &&
-                                base!!.key.startsWith("fdc_") && !label.endsWith(EDITED)
-                        forms.food(stored, if (edited) label + EDITED else label, icon)
+                            (replace || scanned != null) && forms.numbersChanged && label == initialLabel &&
+                                base?.fromCatalog == true && !label.endsWith(EDITED)
+                        forms.food(stored, if (edited) label + EDITED else label, icon).copy(barcode = barcode)
                     }
                 }
                 .getOrNull()
@@ -296,7 +302,8 @@ fun FoodEditor(
                 confirmButton = {
                     DialogAction({
                         duplicate = null
-                        submit(old)
+                        // From then on, a scan of the package finds the saved one.
+                        submit(if (barcode != null) old.copy(barcode = barcode) else old)
                     }) {
                         Text("Use existing")
                     }

@@ -2,6 +2,9 @@
 
 ## Next version
 
+- Scan any package with one button. **Scan package** opens a camera view that recognizes by itself whether it sees a barcode or a nutrition label. A product in Kitchen comes up as it is saved there. Others are looked up at Open Food Facts, which gets only the number. If a product isn't listed, scan its label once, and MiraFit knows the barcode from then on.
+- Ask for the camera at the first scan or photo. Without it, a barcode can be typed and a label scanned with Google's scanner.
+- Find 221 Indian dishes offline, under **Indian dishes** in every food search. They come from the food tables of the USDA and the United Kingdom, with cups, pieces, and rotis where a table lists them. Hindi names such as aloo gobi, rajma, and baingan find them too.
 - Say on a new **Privacy** page, under About in Settings, what stays on the phone and what can leave it: Health Connect, backups, open exports, the label scanner, Google Sheets, and the Mira inbox. Android opens the same page from the permissions of Health Connect.
 - Make the passphrase of new backups, recovery copies, and health files about three times slower to guess. Files from every earlier version still open. A new file can't be opened in 0.6.17 or older.
 - Give back the access to a folder when automatic backups are turned off or move somewhere else. Access that earlier versions kept ends too.
