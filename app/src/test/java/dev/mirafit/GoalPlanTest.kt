@@ -370,6 +370,31 @@ class GoalPlanTest {
     }
 
     @Test
+    fun fixedAndByWeightKeepWhatBelongsToEach() {
+        val d = onTheWay(35, 330.0)
+        val typed = d.goal
+        val fixed = d.withFixedGoal(today).validate()
+        assertEquals(typed, fixed.planFor(today).goal!!, 0.0)
+        assertNull(fixed.planFor(today.minusDays(1)).goal)
+        assertEquals(d.weightGoal, fixed.weightGoal)
+        assertNull(fixed.activeWeightGoal(today))
+        val back = fixed.withGoalByWeight(today).validate()
+        assertEquals(550.0, back.planFor(today).deficit, 0.0)
+        assertEquals(d.weightGoal, back.activeWeightGoal(today))
+        assertEquals(d.planParts(today), back.planParts(today))
+        // Another number, and the plan again ten days later. The target, the date and the deficit are the same.
+        val other = fixed.withPlan(today) { copy(goal = 2000.0) }
+        val later = other.withGoalByWeight(today.plusDays(10)).validate()
+        assertEquals(d.weightGoal, later.activeWeightGoal(today.plusDays(10)))
+        assertEquals(550.0, later.planFor(today.plusDays(10)).deficit, 0.0)
+        assertEquals(2000.0, later.planFor(today.plusDays(9)).goal!!, 0.0)
+        assertEquals(2000.0, later.withFixedGoal(today.plusDays(11)).planFor(today.plusDays(11)).goal!!, 0.0)
+        // Tapping the one that is on already changes nothing.
+        assertEquals(d, d.withGoalByWeight(today))
+        assertEquals(fixed, fixed.withFixedGoal(today))
+    }
+
+    @Test
     fun theWeightNowIsAnAverage() {
         val d = seed().recordWeight(today, 80.0).recordWeight(today.minusDays(3), 81.0).recordWeight(today.minusDays(9), 90.0)
         assertEquals(WeightNow(80.5, today), d.weightNow(today, NO_HEALTH))

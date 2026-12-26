@@ -74,9 +74,17 @@ class GoalsFlowTest {
         tap("Settings")
         tap("Goals")
         waitFor("add up to 1,800 kcal.")
-        tap("Follow what you burn")
-        waitFor("Choose one, and your calorie goal follows")
+        // One choice, and only what belongs to it stands below.
+        ui.onNodeWithText("Fixed").assertIsSelected()
+        waitFor("The same number every day.")
+        tap("By weight")
+        waitFor("Until you choose, your goal stays at 1,800 kcal.")
+        ui.onNode(hasSetTextAction() and hasText("Calories")).assertDoesNotExist()
+        assertNull(saved().plans)
         tap("Lose")
+        waitFor("500 kcal deficit a day")
+        ui.onNodeWithText("By weight").assertIsSelected()
+        ui.reveal(ui.onNodeWithTag("Plan")).performClick()
         waitFor("About 0.45 kg a week, and about 1,600 kcal to eat on a usual day.")
         waitFor("Type a target weight first")
         type("Target weight", "80")
@@ -328,14 +336,44 @@ class GoalsFlowTest {
         tap("Goals")
         waitFor("500 kcal deficit a day")
         ui.reveal(ui.onNodeWithTag("Plan")).performClick()
-        tap("Use a fixed calorie goal")
-        waitSaved { it.planFor(today).goal == 1800.0 }
+        waitFor("Deficit a day")
+        assertFalse(shown("fixed"))
         back()
+        tap("Fixed")
+        waitSaved { it.planFor(today).goal == 1800.0 }
+        ui.onNodeWithTag("Plan").assertDoesNotExist()
         type("Calories", "1900")
         waitSaved { it.goal == 1900.0 }
         // Enter goes on to steps and sleep, which stand before the macros.
         field("Steps").assertIsFocused()
         // Yesterday still follows what it burned.
         assertNull(saved().planFor(today.minusDays(1)).goal)
+        // Trying the other one loses nothing, in either direction.
+        tap("By weight")
+        waitSaved { it.planFor(today).goal == null }
+        waitFor("500 kcal deficit a day")
+        assertEquals(500.0, saved().planFor(today).deficit, 0.0)
+        tap("Fixed")
+        waitSaved { it.planFor(today).goal == 1900.0 }
+    }
+
+    @Test
+    fun aFixedGoalPutsTheWeightGoalToRest() {
+        fallBehind()
+        waitFor("You’re 1.1 kg behind your plan")
+        val before = saved()
+        tap("Settings")
+        tap("Goals")
+        tap("Fixed")
+        waitSaved { it.planFor(today).goal == 1800.0 }
+        assertEquals(before.weightGoal, saved().weightGoal)
+        back()
+        tap("Diary")
+        waitFor("Breakfast")
+        ui.waitUntil(20000) { !shown("behind your plan") }
+        tap("Reports")
+        ui.onAllNodesWithText("Goals").onFirst().performClick()
+        waitFor("Your calorie goal is fixed.")
+        assertFalse(shown("behind the plan"))
     }
 }

@@ -187,7 +187,7 @@ internal class WidgetFacts(
 
     val weight: WidgetWeight? by lazy {
         val last = d.weightNow(today, health) ?: return@lazy null
-        val goal = d.weightGoal
+        val goal = d.activeWeightGoal(today)
         val from = goal?.let { LocalDate.parse(it.from) } ?: today
         val start = maxOf(minOf(from, today.minusDays(CHECK_DAYS)), today.minusDays(WIDGET_WEIGHT_DAYS - 7))
         val end = maxOf(today, goal?.let { LocalDate.parse(it.until) } ?: today)
@@ -201,7 +201,7 @@ internal class WidgetFacts(
             end,
             all.filter { it.day >= start }.map { it.day to it.value },
             chartAverage(AverageKind.MOVING, all, start, today)?.line.orEmpty().map { it.day to it.value },
-            d.planParts(today).map { part -> part.filter { it.first >= start } }.filter { it.size > 1 },
+            if (goal == null) emptyList() else d.planParts(today).map { part -> part.filter { it.first >= start } }.filter { it.size > 1 },
         )
     }
 }
