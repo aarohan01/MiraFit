@@ -1,6 +1,7 @@
 package dev.mirafit
 
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import java.time.LocalDate
@@ -63,7 +64,7 @@ internal fun Diary.withReadings(day: LocalDate, reading: Reading): Diary {
 /** Weight, activity, and sleep typed by hand for one day. It opens on the day the Diary was showing. */
 @Composable
 internal fun ManualReadings(d: Diary, shown: LocalDate, today: LocalDate, save: (Diary) -> Unit) {
-    var day by remember(shown) { mutableStateOf(minOf(shown, today)) }
+    var day by rememberSaveable(shown) { mutableStateOf(minOf(shown, today)) }
     val saved = d.health[day.toString()] ?: Reading()
     Panel {
         Heading("Manual entries")
@@ -74,7 +75,7 @@ internal fun ManualReadings(d: Diary, shown: LocalDate, today: LocalDate, save: 
                 listOf(saved.kg, saved.steps, saved.active, saved.burn).map { it?.f().orEmpty() } +
                     listOf(sleep?.div(60), sleep?.rem(60)).map { it?.toString().orEmpty() }
             }
-            val typed = remember { mutableStateListOf<String>().apply { addAll(before) } }
+            var typed by rememberSaveable { mutableStateOf(before) }
             val labels = listOf(
                 "Weight (kg)", "Steps", "Active (kcal)", "Burned (kcal)", "Sleep (h)", "Sleep (min)",
             )
@@ -89,18 +90,29 @@ internal fun ManualReadings(d: Diary, shown: LocalDate, today: LocalDate, save: 
                             Modifier.weight(1f),
                             enter = if (i == labels.lastIndex) Enter.CLOSE else Enter.NEXT,
                         ) {
-                            typed[i] = it
+                            typed = typed.toMutableList().apply { set(i, it) }
                         }
                     }
                 }
             }
-            val next = saved.fromText(before, typed.toList())
+            val next = saved.fromText(before, typed)
             if (next == null) Hint("Check the numbers. Steps are whole, and minutes go up to 59.")
-            Action("Save readings", next != null && typed.toList() != before) { save(d.withReadings(day, next!!)) }
+            Action("Save readings", next != null && typed != before) { save(d.withReadings(day, next!!)) }
             Hint("What you type replaces the synced reading of that day. Empty a field to go back to the synced one.")
         }
     }
 }
+
+/** What can be typed or read from a file at most. A diary that already has more still opens. */
+internal const val MOST_KG = 1000.0
+internal const val MOST_READING = 1e7
+
+/** Whether the readings of a file could be those of a day. */
+internal val Reading.possible: Boolean
+    get() =
+        (kg == null || kg > 0 && kg <= MOST_KG) &&
+            listOfNotNull(steps, active, burn, sleepMinutes, workoutCalories).all { it in 0.0..MOST_READING } &&
+            (steps ?: 0.0) % 1.0 == 0.0
 
 /** Reads the fields of [ManualReadings], or returns null when one of them cannot be right. */
 private fun Reading.fromText(before: List<String>, now: List<String>): Reading? {
@@ -110,7 +122,7 @@ private fun Reading.fromText(before: List<String>, now: List<String>): Reading? 
         when {
             now[i] == before[i] -> old[i]
             now[i].isBlank() -> null
-            number == null || !number.isFinite() || number !in 0.0..1e7 -> return null
+            number == null || !number.isFinite() || number !in 0.0..(if (i == 0) MOST_KG else MOST_READING) -> return null
             i == 0 && number == 0.0 || i == 1 && number % 1.0 != 0.0 -> return null
             else -> number
         }

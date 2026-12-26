@@ -1,5 +1,27 @@
 # MiraFit changelog
 
+## 0.7.0
+
+What the review of 0.6.18 found is fixed.
+
+- Keep what you were doing when Android ends MiraFit behind another app, or when you turn on larger text or dark mode. The page, the day, typed text, selected foods, a scanned product, and a half-filled ingredient are still there. A passphrase is never kept.
+- Start the way to your target weight again from today's weight when you go from **Fixed** back to **By weight**. The target and the deficit stay, and the date moves. Before, the days with a fixed goal counted as days behind the plan. In **Reports → Goals**, the plan stands still on those days.
+- Find foods by one or many of them: **strawberry** and **strawberries**, **cherry** and **cherries**. Accents don't matter, so **jalapeno** finds jalapeño, and names in Hindi and other scripts can be found and told apart.
+- Log selected foods in the order in which you ticked them, and put them and the foods of a new recipe back in their place with **Undo**.
+- Save every one of several quick swipes, hearts, and icons. The second one could be refused with "Diary changed".
+- Take a comma as a decimal point in every amount, and leave out the commas of a pasted 1,250.
+- Delete a food on a later day also from its menu, not only with a swipe.
+- Begin the week on Monday in every calendar.
+- Say that Open Food Facts is busy when it doesn't answer in time, instead of blaming the connection.
+- Warn when a weight goal gains faster than 0.9 kg a week, as it already did for losing.
+- Refuse a weight above 1,000 kg and impossible readings in a health file.
+- Show Goals, a new ingredient, foods on later days, and both calendars whole on a narrow screen and with large text.
+- Copy the photos of a backup to the phone only after you confirm that it replaces the diary.
+- Remove a backup file that could not be written or checked, and start automatic backups with the right connection after moving them between a folder and Google Drive.
+- Open a diary or backup in which an empty list or a note is missing.
+- Add a change from Mira only when it says which entry it corrects or removes, and that entry is still the same. Foods made by Mira can be logged in every unit that follows from theirs.
+- Limit how much the Mira inbox reads before someone is signed in, and explain an unknown food or unit there. The local Mira adapter adds up fiber too.
+
 ## 0.6.18
 
 - Choose the calorie goal in one place. **Calorie goal** at the top of Goals is **Fixed** or **By weight**, and only what belongs to the choice stands below it. The fixed goal is gone from the page **Weight goal**. Each side keeps its numbers while the other is on. With a fixed goal, the way to the target weight rests in **Reports → Goals** and on the **Weight** widget.

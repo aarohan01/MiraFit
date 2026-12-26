@@ -32,7 +32,7 @@ fun fromUSDA(line: String): Food {
 }
 
 @Composable
-fun Lookup(d: Diary, place: KitchenPlace, save: (Diary) -> Unit, view: (Food) -> Unit) {
+fun Lookup(d: Diary, place: KitchenPlace, change: ((Diary) -> Diary) -> Unit, view: (Food) -> Unit) {
     val query = place.usda
     InlineSearch(query, { place.usda = it }, label = "Search USDA foods")
     Column(
@@ -45,7 +45,7 @@ fun Lookup(d: Diary, place: KitchenPlace, save: (Diary) -> Unit, view: (Food) ->
         GroupedFoodResults(results, query) { f, _ ->
             val existing = d.foods.firstOrNull { it.key == f.key }
             CatalogSearchRow(existing ?: f, { view(existing ?: f) }) {
-                SaveCatalogFood(d, existing ?: f, save)
+                SaveCatalogFood(d, existing ?: f, change)
             }
         }
     }
@@ -62,7 +62,7 @@ fun Diary.saveCatalogFood(food: Food): Diary {
 }
 
 @Composable
-fun SaveCatalogFood(d: Diary, food: Food, save: (Diary) -> Unit) {
+fun SaveCatalogFood(d: Diary, food: Food, change: ((Diary) -> Diary) -> Unit) {
     if (d.foods.any { it.key == food.key && !it.catalogOnly }) Hint("In kitchen")
-    else TextAction({ save(d.saveCatalogFood(food)) }, edge = Edge.END) { Text("Save to kitchen") }
+    else TextAction({ change { it.saveCatalogFood(food) } }, edge = Edge.END) { Text("Save to kitchen") }
 }

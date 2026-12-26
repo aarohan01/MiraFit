@@ -69,17 +69,20 @@ class PlanCheckTest {
 
     @Test
     fun thePlanGetsTwoWeeksAfterAFixedGoal() {
-        val d = way(330.0, today.plusDays(14))
+        val d = way(100.0, today.plusDays(35))
         assertNotNull(d.check())
+        val now = d.weightNow(today, NO_HEALTH)!!.kg
         for (days in listOf(3L, 30L)) {
             val fixed = d.withFixedGoal(today.minusDays(days))
             assertNull(fixed.check())
-            val back = fixed.withGoalByWeight(today).validate()
+            val back = fixed.withGoalByWeight(today, now).validate()
             assertNull(back.check())
             assertNull(back.check(today.plusDays(13)))
             assertEquals(550.0, back.planFor(today).deficit, 0.0)
-            assertEquals(until.toString(), back.weightGoal!!.until)
-            assertNotNull(back.check(today.plusDays(14)))
+            // Those days don't count as days behind the plan.
+            assertEquals(0.0, back.weightPath(today, NO_HEALTH)!!.behind(today)!!, .1)
+            assertEquals(dayReached(today, now, 74.0, 550.0).toString(), back.weightGoal!!.until)
+            assertNotNull(back.check(today.plusDays(35)))
         }
     }
 

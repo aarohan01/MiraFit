@@ -440,8 +440,23 @@ internal fun Diary.withFixedGoal(today: LocalDate): Diary =
 /** Whether there is a goal by weight to go back to. One that was set and left on the same day has no plan of its own. */
 internal fun Diary.hadGoalByWeight(today: LocalDate): Boolean = goalMoves || planFor(today).deficit != 0.0
 
-/** Goes back to the weight goal and the deficit as they were. */
-internal fun Diary.withGoalByWeight(today: LocalDate): Diary = withPlan(today) { copy(goal = null) }
+/**
+ * Goes back to the target and the deficit as they were. After days with a typed goal, the way starts again from the weight
+ * [now], so the target takes longer. Without a weight, the date moves on by those days.
+ */
+internal fun Diary.withGoalByWeight(today: LocalDate, now: Double?): Diary {
+    val typed = plans.orEmpty().takeLastWhile { it.goal != null }.firstOrNull()?.from
+    val next = withPlan(today) { copy(goal = null) }
+    val goal = weightGoal
+    if (typed == null || typed >= today.toString() || goal == null || goal.from >= today.toString()) return next
+    if (now == null) {
+        val rested = ChronoUnit.DAYS.between(LocalDate.parse(maxOf(typed, goal.from)), today)
+        return next.copy(weightGoal = goal.copy(until = LocalDate.parse(goal.until).plusDays(rested).toString()))
+    }
+    if (goal.reached(now)) return next
+    val until = dayReached(today, now, goal.target, planFor(today).deficit) ?: return next
+    return next.withGoal(today, now, goal.target, until)
+}
 
 /** The weight goal while the calorie goal goes by it. With a typed calorie goal it rests. */
 internal fun Diary.activeWeightGoal(today: LocalDate): WeightGoal? = weightGoal?.takeIf { planFor(today).goal == null }
@@ -464,7 +479,8 @@ internal fun Diary.withDirection(today: LocalDate, now: Double?, direction: Dire
 
 /**
  * What the plan expected to weigh on each day since it started, then straight on to the target. Where the plan was
- * changed, a new part begins at the weight of that day, and the part before it ends where it would have been.
+ * changed, a new part begins at the weight of that day, and the part before it ends where it would have been. It stands
+ * still while the calorie goal is a typed one.
  */
 internal fun Diary.planParts(today: LocalDate): List<List<Pair<LocalDate, Double>>> {
     val goal = weightGoal ?: return emptyList()
@@ -480,7 +496,8 @@ internal fun Diary.planParts(today: LocalDate): List<List<Pair<LocalDate, Double
             kg = plan.kg
         }
         parts.last() += day to kg
-        kg = (kg - plan.deficit / KCAL_PER_KG).let { if (goal.losing) maxOf(it, goal.target) else minOf(it, goal.target) }
+        val step = if (plan.goal == null) plan.deficit / KCAL_PER_KG else 0.0
+        kg = (kg - step).let { if (goal.losing) maxOf(it, goal.target) else minOf(it, goal.target) }
     }
     val planned = parts.last().last().second
     val left = ChronoUnit.DAYS.between(today, maxOf(LocalDate.parse(goal.until), today))

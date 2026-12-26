@@ -111,12 +111,12 @@ internal fun LabelScanner(
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var front by rememberSaveable { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
-    var recognized by remember { mutableStateOf("") }
+    var message by rememberSaveable { mutableStateOf("") }
+    var recognized by rememberSaveable { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
-    var paste by remember { mutableStateOf(false) }
-    var raw by remember { mutableStateOf("") }
-    var choices by remember { mutableStateOf<LabelDraft?>(null) }
+    var paste by rememberSaveable { mutableStateOf(false) }
+    var raw by rememberSaveable { mutableStateOf("") }
+    var choices by rememberSaveable(saver = keptOrNull(LabelDraft::class.java)) { mutableStateOf(null) }
     var opening by remember { mutableStateOf(false) }
     var plain by remember { mutableStateOf(false) }
     fun use(text: String) {
@@ -139,12 +139,14 @@ internal fun LabelScanner(
     fun scan(uri: Uri, remove: Boolean) {
         busy = true
         choices = null
-        message = "Reading on this phone…"
+        message = ""
         scope.launch {
             try {
                 // The front of the package can also become the ingredient's icon.
                 if (front) withContext(Dispatchers.IO) { FoodPhotos.keep(c, uri) }?.let(packagePhoto)
                 use(withContext(Dispatchers.IO) { readLabel(c, uri) })
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 message = "Could not read this image. Try another photo or enter values manually."
             } finally {
@@ -222,7 +224,7 @@ internal fun LabelScanner(
             { SecondAction("Choose photo", !busy) { choose.launch(arrayOf("image/*")) } },
         )
         if (plain) TextAction({ camera() }, enabled = !busy) { Text("Use the phone's camera app") }
-        if (message.isNotEmpty()) Text(message)
+        if (busy) Text("Reading on this phone…") else if (message.isNotEmpty()) Text(message)
         choices?.let { draft ->
             draft.columns.forEach { column ->
                 SecondAction(describe(column)) {

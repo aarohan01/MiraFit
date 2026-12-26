@@ -74,7 +74,7 @@ class SavedAtOnceTest {
         return runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().get() }?.let { decode(it.json) }
     }
 
-    private fun waitSaved(check: (Diary) -> Boolean) = ui.waitUntil(20000) { saved()?.let(check) == true }
+    private fun waitSaved(check: (Diary) -> Boolean) = ui.waitForSave { saved()?.let(check) == true }
 
     private fun openSettings(page: String) {
         waitFor("Breakfast")

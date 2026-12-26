@@ -42,9 +42,22 @@ def prepare(op, **fields):
 
 def portions(d, parts):
     available = {f["key"]:f for f in d["foods"] if not f.get("deleted")}
-    if not parts or any(p.unit not in available[p.food]["units"] for p in parts):
-        raise ValueError("Check food IDs and units")
+    if not parts:
+        raise ValueError("Add at least one food")
+    for p in parts:
+        if p.food not in available:
+            raise ValueError(f"Unknown food ID {p.food!r}. Look it up with search_food")
+        units=available[p.food]["units"]
+        if p.unit not in units:
+            raise ValueError(f"{p.food!r} has no unit {p.unit!r}, only "+", ".join(units))
     return [p.model_dump() for p in parts]
+
+def entry(d, key):
+    """The entry as it is in the export. The phone refuses the request when it was changed since."""
+    found = next((e for e in d["log"] if e["key"]==key),None)
+    if found is None:
+        raise ValueError("Unknown entry ID")
+    return found
 
 @mcp.tool()
 def search_food(query: str):
@@ -64,6 +77,9 @@ def get_nutrition_summary(start:date,end:date,category:str|None=None):
     for flag, key in [(1, "protein"), (2, "carbs"), (4, "fat")]:
         if any(e["n"].get("missing",0) & flag for e in entries):
             totals[key]=None
+    # An unknown amount of fiber makes the sum unknown too.
+    fiber=[e["n"].get("fiber") for e in entries]
+    totals["fiber"]=None if None in fiber else round(sum(fiber),3)
     return dict(as_of=d["as_of"],totals=totals,logged_days=len(set(e["date"] for e in entries)),
                 complete_days=[v for v in d["complete"] if start<=date.fromisoformat(v)<=end],entries=entries)
 
@@ -73,14 +89,19 @@ def log_meal(day:date,category:str,parts:list[Portion],correct_entry:str|None=No
     d=snapshot()
     if category not in d["categories"] or len(parts)>40:
         raise ValueError("Check category or quantity of parts")
-    if correct_entry and (len(parts)!=1 or not any(e["key"]==correct_entry for e in d["log"])):
-        raise ValueError("Check correction target")
-    return prepare("correct" if correct_entry else "log",date=str(day),category=category,parts=portions(d,parts),target=correct_entry or "")
+    fields=dict(date=str(day),category=category,parts=portions(d,parts))
+    if not correct_entry:
+        return prepare("log",**fields)
+    if len(parts)!=1:
+        raise ValueError("A correction has one part")
+    return prepare("correct",target=correct_entry,expected=entry(d,correct_entry),**fields)
 
 @mcp.tool()
 def create_recipe(name:str,parts:list[Portion],count:float,unit:str,grams:float|None=None):
     """Prepare a nested recipe, using the weight of the whole cooked edible yield if measured."""
-    if not name.strip() or not count>0 or not unit.strip() or unit in ("batch","g") or grams is not None and grams<=0:
+    if unit.strip().lower() in ("batch","g","oz"):
+        raise ValueError("Name the unit after a portion, such as serving or pack. The weight goes in grams")
+    if not name.strip() or not count>0 or not unit.strip() or grams is not None and grams<=0:
         raise ValueError("Check yield")
     return prepare("recipe",name=name,parts=portions(snapshot(),parts),count=count,unit=unit,grams=grams)
 
@@ -94,9 +115,7 @@ def create_food(name:str,count:float,unit:str,nutrition:Nutrition,source:str):
 @mcp.tool()
 def remove_entry(entry_id:str):
     """Prepare removal of an exact entry for confirmation in the app."""
-    if not any(e["key"]==entry_id for e in snapshot()["log"]):
-        raise ValueError("Missing entry")
-    return prepare("remove",target=entry_id)
+    return prepare("remove",target=entry_id,expected=entry(snapshot(),entry_id))
 
 if __name__=="__main__":
     mcp.run(transport="stdio")

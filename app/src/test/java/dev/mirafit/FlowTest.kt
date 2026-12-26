@@ -422,7 +422,11 @@ class FlowTest {
         ui.waitUntil(10000) {
             ui.onAllNodes(hasTestTag("Diary week strip setting") and isOff()).fetchSemanticsNodes().isNotEmpty()
         }
+        // The page of Settings is still open afterwards.
         ui.activityRule.scenario.recreate()
+        waitFor("Diary and Reports")
+        goBack()
+        text("Diary").performClick()
         waitFor("Breakfast")
         ui.onNodeWithTag("Diary week strip").assertDoesNotExist()
         ui.onNodeWithContentDescription("Select date", useUnmergedTree = true).assertExists()
@@ -1186,7 +1190,7 @@ class FlowTest {
         waitFor("My Greek Yogurt.")
         val c = ui.activity.applicationContext
         // UI idling does not await Room IO; explicitly await the committed ingredient.
-        ui.waitUntil(20000) {
+        ui.waitForSave {
             kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
                 LocalDb.open(c)
                     .snapshots()

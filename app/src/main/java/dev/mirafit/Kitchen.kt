@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -89,7 +90,8 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
 
     /** Brand, details, source, and photo are extras. They are in sight as soon as one of them says something. */
     var more by mutableStateOf(brand.isNotBlank() || details.isNotBlank())
-    val forms = ServingForms(base)
+    var forms = ServingForms(base)
+        private set
 
     var asked by mutableStateOf<Ask?>(null)
         private set
@@ -203,6 +205,44 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
         return problem == null
     }
 
+    companion object {
+        private class Kept(
+            val name: String,
+            val brand: String,
+            val details: String,
+            val label: String,
+            val icon: String?,
+            val packagePhoto: String?,
+            val more: Boolean,
+            val forms: ServingForms.Companion.Kept,
+            /** Whether the open unit has its numbers from a label. */
+            val read: Boolean,
+        )
+
+        fun saver(base: Food?, replace: Boolean, scanned: Scanned?) =
+            keptAs<IngredientFields, Kept>(
+                Kept::class.java,
+                {
+                    Kept(
+                        it.name, it.brand, it.details, it.label, it.icon, it.packagePhoto, it.more, ServingForms.keep(it.forms),
+                        it.read != null && it.read === it.forms.open,
+                    )
+                },
+            ) { kept ->
+                IngredientFields(base, replace, scanned).apply {
+                    name = kept.name
+                    brand = kept.brand
+                    details = kept.details
+                    label = kept.label
+                    icon = kept.icon
+                    packagePhoto = kept.packagePhoto
+                    more = kept.more
+                    forms = ServingForms.open(base, kept.forms)
+                    if (kept.read) read = forms.open
+                }
+            }
+    }
+
     /** The finished ingredient. When something is missing, the page asks for that instead. */
     fun finish(): Food? {
         val open = forms.waiting
@@ -240,9 +280,10 @@ fun FoodEditor(
     scanned: Scanned? = null,
     submit: (Food) -> Unit,
 ) {
-    val fields = remember { IngredientFields(base, replace, scanned) }
+    val fields =
+        rememberSaveable(saver = IngredientFields.saver(base, replace, scanned)) { IngredientFields(base, replace, scanned) }
     val forms = fields.forms
-    var showScan by remember { mutableStateOf(scan) }
+    var showScan by rememberSaveable { mutableStateOf(scan) }
     guard?.Watch(fields.titleChanged || forms.changed || forms.unfinished)
     fields.conflict?.let { (form, draft) -> RescanConflict(fields, form, draft) }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -268,19 +309,23 @@ fun FoodEditor(
         val f = fields.finish() ?: return
         val old =
             if (replace) null
-            else existing.firstOrNull { !it.deleted && !it.recipe && tokens(it.name) == tokens(f.name) }
+            else existing.firstOrNull { !it.deleted && !it.recipe && sameName(it.name, f.name) }
         stopTyping()
         if (old != null) duplicate = old else submit(f)
     }
     Column(Modifier.fillMaxSize()) {
-        PageHeader(if (replace) "Edit ingredient" else "New ingredient", back, backLabel, enabled = !busy) {
-            if (busy) CircularProgressIndicator(Modifier.size(20.dp))
-            TextAction({ showScan = !showScan }, edge = Edge.END) {
-                if (LocalDensity.current.fontScale <= 1.2f) {
-                    Glyph(R.drawable.ic_scan, null, 19)
-                    Spacer(Modifier.width(6.dp))
+        BoxWithConstraints {
+            // The title keeps its words whole, so the button is shorter on a narrow screen.
+            val narrow = maxWidth < 300.dp
+            PageHeader(if (replace) "Edit ingredient" else "New ingredient", back, backLabel, enabled = !busy) {
+                if (busy) CircularProgressIndicator(Modifier.size(20.dp))
+                TextAction({ showScan = !showScan }, edge = Edge.END) {
+                    if (!narrow && LocalDensity.current.fontScale <= 1.2f) {
+                        Glyph(R.drawable.ic_scan, null, 19)
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text((if (showScan) "Close" else "Scan") + if (narrow) "" else if (showScan) " scan" else " label")
                 }
-                Text(if (showScan) "Close scan" else "Scan label")
             }
         }
         Column(

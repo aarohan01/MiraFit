@@ -148,7 +148,7 @@ class TrashTest {
     @Test
     fun aRemovalByMiraGoesToTheTrashToo() {
         val logged = d.put("2026-12-20", 0, Portion("egg", 1.0, "egg"), "entry-1")
-        val next = logged.applyRequest(Request("remove-entry", "remove", target = "entry-1"))
+        val next = logged.applyRequest(Request("remove-entry", "remove", target = "entry-1", expected = logged.log.single()))
         assertTrue(next.log.isEmpty())
         assertEquals("entry-1", next.item().entry?.key)
         assertEquals(30, next.item().daysLeft(LocalDate.now()))

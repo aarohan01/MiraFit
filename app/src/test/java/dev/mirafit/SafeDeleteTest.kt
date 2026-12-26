@@ -42,7 +42,7 @@ class SafeDeleteTest {
         return decode(runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().get()!!.json })
     }
 
-    private fun waitSaved(ready: (Diary) -> Boolean) = ui.waitUntil(20000) { ready(saved()) }
+    private fun waitSaved(ready: (Diary) -> Boolean) = ui.waitForSave { ready(saved()) }
 
     private fun load(d: Diary) {
         waitFor("Breakfast")

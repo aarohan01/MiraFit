@@ -2,9 +2,12 @@ package dev.mirafit
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
@@ -43,18 +46,33 @@ internal fun LaterDays(d: Diary, today: LocalDate, move: (Entry) -> Unit, remove
             group.forEachIndexed { i, e ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 key(e.key) {
-                    SwipeRow(remove = { remove(e) }) {
-                        Liner {
-                            val f = d.food(e.portion.food)
-                            Artwork(f)
-                            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                                FoodName(f)
-                                Hint(d.categories[e.category] + " · " + e.portion.label() + " · " + kcalText(e.n.kcal))
-                            }
-                            TextAction({ move(e) }, edge = Edge.END) { Text("Move") }
-                        }
-                    }
+                    SwipeRow(remove = { remove(e) }) { LaterRow(d, e, { move(e) }) { remove(e) } }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LaterRow(d: Diary, e: Entry, move: () -> Unit, remove: () -> Unit) = BoxWithConstraints {
+    // The menu can move it too, so a narrow screen leaves the room to the name.
+    val room = maxWidth >= 280.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    Liner {
+        val f = d.food(e.portion.food)
+        Artwork(f)
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            FoodName(f)
+            Hint(d.categories[e.category] + " · " + e.portion.label() + " · " + kcalText(e.n.kcal))
+        }
+        if (room) TextAction(move, edge = null) { Text("Move") }
+        Box {
+            var menu by remember { mutableStateOf(false) }
+            IconButton({ menu = true }, Modifier.overhang(Edge.END, 4.dp)) {
+                Icon(Icons.Default.MoreVert, "Actions for " + f.name, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text("Move to") }, { menu = false; move() })
+                DropdownMenuItem({ Text("Delete", color = MaterialTheme.colorScheme.error) }, { menu = false; remove() })
             }
         }
     }
