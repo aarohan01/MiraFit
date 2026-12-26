@@ -90,10 +90,11 @@ fun MealChoice(d: Diary, cat: Int, select: (Int) -> Unit, modifier: Modifier = M
 }
 
 /** What the lists of foods show while nothing is searched, in the order of [Diary.suggestions]. */
-private val foodLists = listOf("Frequent", "Recent", "Recipes", "Favorites")
+internal val foodLists = listOf("Frequent", "Recent", "Recipes", "Favorites")
 
+/** One of the [foodLists], which grows on demand. [list] tells which one, so that another starts short again. */
 @Composable
-private fun SuggestedFoods(foods: List<Food>, list: Any, row: @Composable (Food) -> Unit) {
+internal fun SuggestedFoods(foods: List<Food>, list: Any, row: @Composable (Food) -> Unit) {
     var limit by remember(list) { mutableIntStateOf(30) }
     if (foods.isEmpty()) return
     Panel {
@@ -154,13 +155,7 @@ fun AddSheet(
     var protein by remember { mutableStateOf("") }
     var find by remember { mutableStateOf("") }
     var kind by remember { mutableIntStateOf(0) }
-    var nested by remember { mutableIntStateOf(if (first == AddStart.SCAN) 3 else 0) }
-    // What a scan brought along for the new ingredient.
-    var scanned by remember { mutableStateOf<Scanned?>(null) }
-    fun openNew(page: Int) {
-        scanned = null
-        nested = page
-    }
+    val ingredient = remember { NewIngredient(scanning = first == AddStart.SCAN) }
     val opened = remember { start?.let { mapOf(it.key to original.suggestedPortion(it, initial)) }.orEmpty() }
     val selected = remember { mutableStateMapOf<String, Portion>().apply { putAll(opened) } }
     val extras = remember {
@@ -171,7 +166,7 @@ fun AddSheet(
     var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
     // Only the first time, not after every page that lies over the search.
     var searchFirst by remember { mutableStateOf(first == AddStart.SEARCH) }
-    LaunchedEffect(nested, editing) { if (nested != 0 || editing != null) searchFirst = false }
+    LaunchedEffect(ingredient.step, editing) { if (ingredient.step != null || editing != null) searchFirst = false }
     val notice = remember { RemovalNotice() }
     notice.Watch()
     fun remove(f: Food) {
@@ -209,39 +204,37 @@ fun AddSheet(
         if (editing != null) "Set quantity" else if (quick) "Quick add" else "Add food",
         if (editing != null) {
             { editing = null }
-        } else if (nested != 0) {
-            { ingredientGuard.leave { nested = 0 } }
+        } else if (ingredient.step != null) {
+            { ingredientGuard.leave(ingredient::close) }
         } else {
             { guard.leave(close) }
         },
         scrollKey = find,
         innerPage = editing != null,
         whole =
-            if (nested == 0 || editing != null) null
-            else if (nested == 3) ({
+            if (ingredient.step == null || editing != null) null
+            else if (ingredient.step == NewIngredient.Step.SCAN) ({
                 ScanPage(
-                    d, { nested = 0 },
-                    fill = {
-                        scanned = it
-                        nested = if (it.label) 2 else 1
-                    },
+                    d, ingredient::close,
+                    fill = { ingredient.fillIn(it) },
                     action = "Select food",
                     backLabel = "Back to foods",
                     chosen = { selected[it.key] },
                 ) { f, p ->
                     select(f, p)
                     find = ""
-                    nested = 0
+                    ingredient.close()
                 }
             })
             else ({
+                val scanned = ingredient.scanned
                 FoodEditor(
-                    scanned?.food, { ingredientGuard.leave { nested = 0 } }, nested == 2, original.foods, ingredientGuard,
-                    backLabel = "Back to foods", scanned = scanned,
+                    scanned?.food, { ingredientGuard.leave(ingredient::close) }, scanned?.label == true, original.foods,
+                    ingredientGuard, backLabel = "Back to foods", scanned = scanned,
                 ) { f ->
                     persist(f) {
                         select(f, f.standard())
-                        nested = 0
+                        ingredient.close()
                     }
                 }
             }),
@@ -340,7 +333,7 @@ fun AddSheet(
                         Modifier.fillMaxWidth(),
                         "Search foods and recipes",
                         focus = searchFirst,
-                        scan = { openNew(3) },
+                        scan = { ingredient.scan() },
                     )
                 }
             }
@@ -384,8 +377,8 @@ fun AddSheet(
                 Chips(foodLists, kind, flat = true) { kind = it }
             if (find.isNotBlank() && groups.empty && !groups.loading) {
                 Liner {
-                    TextAction({ openNew(1) }) { Text("New ingredient") }
-                    TextAction({ openNew(3) }) { Text("Scan package") }
+                    TextAction({ ingredient.fillIn() }) { Text("New ingredient") }
+                    TextAction({ ingredient.scan() }) { Text("Scan package") }
                 }
             }
             if (parts.isNotEmpty() && find.isBlank()) {
