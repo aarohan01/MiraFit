@@ -172,7 +172,7 @@ class Fixes070ScreensTest {
         val names = hearts.map { it.config[SemanticsProperties.ContentDescription].first().removePrefix("Favorite ") }
         assertEquals(3, names.size)
         ui.runOnUiThread { hearts.forEach { checkNotNull(it.config[SemanticsActions.OnClick].action)() } }
-        fun now() = saved().let { d -> d.favorites.map { d.food(it).name } }
+        fun now() = ui.waitForIdle().let { saved() }.let { d -> d.favorites.map { d.food(it).name } }
         runCatching { ui.waitUntil(5000) { now().size == names.size } }
         assertEquals(names.sorted(), now().sorted())
     }
@@ -188,6 +188,21 @@ class Fixes070ScreensTest {
         ui.waitUntil(20000) { saved().log.isEmpty() }
         press("Undo")
         ui.waitUntil(20000) { saved().log.size == 1 }
+    }
+
+    /** Where the calendar in view has the letter of a day. */
+    private fun column(day: String) =
+        ui.onAllNodesWithContentDescription(day, useUnmergedTree = true).onFirst().fetchSemanticsNode().boundsInWindow.left
+
+    @Test
+    fun theCalendarsBeginOnMonday() {
+        load(seed())
+        icon("Select date")
+        assertTrue(column("Monday") < column("Tuesday") && column("Saturday") < column("Sunday"))
+        press("Today")
+        press("Reports")
+        icon("Custom range")
+        assertTrue(column("Monday") < column("Tuesday") && column("Saturday") < column("Sunday"))
     }
 
     @Test
