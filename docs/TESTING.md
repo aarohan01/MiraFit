@@ -2,6 +2,12 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## Next version
+
+1. Look at MiraFit and MiraFit Debug on the home screen, in the app list, and among the recent apps. Both should fill the shape of the other icons, with nothing cut off, and be easy to tell apart.
+2. Turn on themed icons in the wallpaper settings, in light and in dark mode. Both should take the color of the wallpaper, and MiraFit Debug should still say DEV.
+3. Close MiraFit and open it again. The icon should be easy to see while it starts.
+
 ## 0.7.1 Clearer themes
 
 1. Update over 0.7.0. The theme from before should still be chosen, in the app and on each widget with a theme of its own.
