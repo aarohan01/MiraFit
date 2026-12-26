@@ -49,8 +49,8 @@ def days():
 
 def strip():
     fresh(); felt("nothing yet"); d = days(); y = d[0][1]
-    sh(f"input swipe {d[0][0]} {y} {d[-2][0]} {y} 1500"); time.sleep(1.5); felt("week strip, slow scroll"); shot("strip")
-    sh(f"input swipe {d[0][0]} {y} {d[-1][0]} {y} 120"); time.sleep(3); felt("week strip, fast scroll")
+    sh(f"input swipe {d[1][0]} {y} {d[-1][0]} {y} 1500"); time.sleep(1.5); felt("week strip, slow scroll"); shot("strip")
+    sh(f"input swipe {d[1][0]} {y} {d[-1][0]} {y} 120"); time.sleep(3); felt("week strip, fast scroll")
     fresh(); known_now(); d = days()
     sh(f"input swipe {d[-1][0]} {y} {d[1][0]} {y} 2500"); time.sleep(1); felt("week strip, drag from the selected day")
 
@@ -67,7 +67,7 @@ def pages():
 
 
 def calendar():
-    fresh(); known_now(); must("Today", scroll=False); time.sleep(1); shot("calendar"); texts(); felt("calendar opened")
+    fresh(); known_now(); must("Select date", scroll=False); time.sleep(1); shot("calendar"); texts(); felt("calendar opened")
     sh("input swipe 250 1200 850 1200 300"); time.sleep(1); felt("calendar, one month back")
     sh("input swipe 250 1200 850 1200 300"); time.sleep(1); felt("calendar, another month"); back()
 
@@ -99,6 +99,8 @@ def reports():
     must("Week", scroll=False); felt("tap on Week, silent")
     sh("input swipe 150 700 950 700 300"); time.sleep(1); felt("Reports, swipe to another week"); shot("reports-earlier")
     must("Later", scroll=False); felt("arrow, silent")
+    swipe_edge(-900); shot("charts"); texts(); known_now(); g = [n for n in nodes() if "graph" in n["desc"]][0]["box"]; y = (g[1] + g[3]) // 2
+    sh(f"input swipe {g[0] + 40} {y} {g[2] - 40} {y} 1500"); time.sleep(1); felt("chart, slide")
 
 
 def settings():
@@ -106,7 +108,7 @@ def settings():
     must("Appearance"); time.sleep(1); swipe_edge(-1200); shot("vibration-setting"); texts(); known_now()
     must("Vibration"); felt("Vibration off, silent"); shot("vibration-off")
     say("SAVED", sh(f"run-as {APP} cat shared_prefs/appearance.xml").replace("\n", " "))
-    fresh(); known_now(); d = days(); sh(f"input swipe {d[0][0]} {d[0][1]} {d[-2][0]} {d[0][1]} 1500"); time.sleep(1.5); felt("week strip while off, silent")
+    fresh(); known_now(); d = days(); sh(f"input swipe {d[1][0]} {d[0][1]} {d[-1][0]} {d[0][1]} 1500"); time.sleep(1.5); felt("week strip while off, silent")
     must("Settings", scroll=False); must("Appearance"); time.sleep(1); swipe_edge(-1200); must("Vibration"); felt("Vibration on")
 
 
@@ -120,6 +122,6 @@ say(adb("install", "-r", sys.argv[1]).strip())
 sh("settings put system haptic_feedback_enabled 1")
 say("VIBRATOR", sh("cmd vibrator_manager list"), sh("getprop ro.build.version.release"))
 start()
-for s in (strip, pages, calendar, food, delete, reports, settings, weight): step(s)
+for s in (strip, calendar, settings, weight, reports): step(s)
 say("RAW"); print(sh("dumpsys vibrator_manager")[:3500], flush=True)
 finish()
