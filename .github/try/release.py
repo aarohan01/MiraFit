@@ -91,8 +91,8 @@ def second():
 
 def killed():
     """Android ends the app behind another one. What was typed has to be there on the way back."""
-    fresh(); must("Kitchen", scroll=False); must("Add to Kitchen"); must("New ingredient"); time.sleep(2)
-    fields(["Greek yogurt"]); shot("ingredient-typed")
+    fresh(); must("Kitchen", scroll=False); must("Add to Kitchen"); must("New ingredient"); time.sleep(4)
+    type_("Greek yogurt", 2); shot("ingredient-typed")
     was = sh(f"pidof {APP}").strip()
     sh("settings put system font_scale 1.3"); time.sleep(4); shot("ingredient-large-text")
     say("TEXT AFTER LARGER TYPE", bool(find("Greek yogurt")), "same process", sh(f"pidof {APP}").strip() == was)
@@ -105,8 +105,13 @@ def killed():
     say("TEXT AFTER THE END", bool(find("Greek yogurt")))
 
 
+def calendar():
+    fresh(); must("Select date"); time.sleep(3); shot("calendar"); texts(); back()
+
+
 step(old)
 step(update)
+step(calendar)
 step(second)
 step(killed)
 step(restore, "new", -1)
