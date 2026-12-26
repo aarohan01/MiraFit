@@ -32,6 +32,9 @@ class CleanupProbe(private val look: String) : ReviewBase() {
         ui.waitForIdle()
     }
     private fun press(s: String) = act("press $s", hasText(s) and hasClickAction())
+    private fun answer(s: String) { last = "answer $s"; ui.onAllNodes(hasText(s) and hasClickAction()).onLast().performClick(); ui.waitForIdle() }
+    /** Saving goes on in the background, and then the page [s] closes. */
+    private fun left(s: String) { ui.waitUntil(20000) { !shown(s) }; ui.waitForIdle() }
     private fun sign(s: String) = act("sign $s", hasContentDescription(s))
     private fun signs(vararg s: String) = act("signs ${s.joinToString()}", s.map { hasContentDescription(it, substring = true, ignoreCase = true) }.reduce { a, b -> a and b })
     private fun type(field: String, s: String) { last = "type $field"; ui.onAllNodes(hasSetTextAction() and hasText(field)).onFirst().performTextInput(s); ui.waitForIdle(); ui.waitUntil(20000) { !shown("Searching USDA…") }; ui.waitForIdle() }
@@ -86,9 +89,9 @@ class CleanupProbe(private val look: String) : ReviewBase() {
         part("add") { sign("Add to Breakfast"); shot("12-add"); press("Recipes"); shot("13-add-recipes"); press("Favorites"); shot("14-add-favorites"); press("Recent"); shot("15-add-recent") }
         part("add-meal") { sign("Add food"); shot("16-plus"); sign("Meal category"); shot("17-meals"); press("Dinner"); shot("18-dinner") }
         part("add-day") { sign("Add food"); press(today.format(DateTimeFormatter.ofPattern("MMM d"))); shot("19-day") }
-        part("quick") { sign("Add food"); press("Quick add"); shot("20-quick"); type("Description", "Biscuit"); type("Calories", "60"); shot("21-quick-typed"); sign("Close"); shot("22-quick-leave"); press("Discard"); shot("23-quick-left") }
-        part("quick-log") { press("Quick add"); shot("24-quick"); type("Calories", "60"); press("Add to diary"); shot("25-quick-logged") }
-        part("repeat") { sign("Add food"); press("Quick add"); press("Repeat all of yesterday’s meals"); shot("26-repeated") }
+        part("quick") { sign("Add food"); press("Quick add"); shot("20-quick"); type("Description", "Biscuit"); type("Calories", "60"); shot("21-quick-typed"); sign("Close"); shot("22-quick-leave"); answer("Discard"); shot("23-quick-left") }
+        part("quick-log") { press("Quick add"); shot("24-quick"); type("Calories", "60"); press("Add to diary"); left("Description"); shot("25-quick-logged") }
+        part("repeat") { sign("Add food"); press("Quick add"); press("Repeat all of yesterday’s meals"); shot("26-repeated"); answer("Repeat"); left("Description"); shot("26-repeated-all"); press("Undo"); ui.waitUntil(20000) { !shown("Undo") }; shot("26-undone") }
         part("search") { sign("Add to Breakfast"); type("Search foods and recipes", "rice"); shot("27-search"); sign("Clear search"); shot("28-cleared"); type("Search foods and recipes", "zzz"); shot("29-nothing") }
         part("new") { sign("Add to Breakfast"); type("Search foods and recipes", "zzz"); press("New ingredient"); shot("30-new"); type("Ingredient name", "Test"); shot("31-new-typed"); sign("Back to foods"); shot("32-new-leave") }
         part("select") { sign("Add to Breakfast"); signs("Add ", "Protein oats"); shot("33-one"); end(); shot("34-one-end"); signs("Deselect", "Protein oats"); shot("35-none") }
@@ -96,7 +99,7 @@ class CleanupProbe(private val look: String) : ReviewBase() {
         part("portion") { sign("Add to Breakfast"); signs("Add ", "Protein oats"); signs("Change ", "Protein oats"); shot("40-portion"); press("Remove food"); shot("41-removed") }
         part("portion-new") { sign("Add to Breakfast"); signs("Change ", "Protein oats"); shot("42-portion-new"); press("Select food"); shot("43-selected") }
         part("scan") { sign("Add to Breakfast"); sign("Scan package"); shot("44-scan"); back(); shot("45-scan-back") }
-        part("log") { sign("Add to Breakfast"); signs("Add ", "Protein oats"); press("Log portion"); shot("46-logged") }
+        part("log") { sign("Add to Breakfast"); signs("Add ", "Protein oats"); press("Log portion"); left("Add food"); shot("46-logged") }
     }
 
     @Test
@@ -106,7 +109,7 @@ class CleanupProbe(private val look: String) : ReviewBase() {
             tab("Kitchen"); sign("Add to Kitchen"); press("New recipe"); shot("53-recipe-empty"); type("Name", "My curry"); shot("54-recipe-named")
             press("Add ingredient"); shot("55-pick"); press("Recipes"); shot("56-pick-recipes"); press("Frequent"); type("Add ingredient", "atta"); shot("57-pick-search")
             signs("Add ", "atta"); shot("58-picked"); press("Review ingredients"); shot("59-review"); press("Done"); shot("60-list"); end(); shot("61-list-end")
-            back(); shot("62-draft"); press("Continue"); shot("63-draft-open"); press("Save recipe"); shot("64-saved")
+            back(); shot("62-draft"); press("Continue"); shot("63-draft-open"); press("Save recipe"); left("Build recipe"); shot("64-saved"); press("Undo"); ui.waitUntil(20000) { !shown("Undo") }; shot("64-undone")
         }
         part("recipe-nothing") { tab("Kitchen"); sign("Add to Kitchen"); press("New recipe"); press("Add ingredient"); type("Add ingredient", "zzzz"); shot("65-nothing"); press("New ingredient"); shot("66-recipe-ingredient"); back(); shot("67-back") }
         part("recipe-scan") { tab("Kitchen"); sign("Add to Kitchen"); press("New recipe"); sign("Scan package"); shot("68-scan"); back(); shot("69-scan-back") }
@@ -114,9 +117,10 @@ class CleanupProbe(private val look: String) : ReviewBase() {
         part("recipe-nutrients") { tab("Kitchen"); press("Chicken gravy • example"); press("Edit"); press("All nutrients"); shot("74-nutrients"); press("Done"); shot("75-nutrients-done") }
         part("recipe-quantity") { tab("Kitchen"); press("Chicken gravy • example"); press("Edit"); act("first amount", hasContentDescription("Change ", substring = true) and hasContentDescription("Red Onion", substring = true)); shot("76-quantity"); press("Remove ingredient"); shot("77-removed"); press("Undo"); shot("78-undone") }
         part("recipe-amount") { tab("Kitchen"); press("Chicken gravy • example"); press("Edit"); act("first amount", hasContentDescription("Change ", substring = true) and hasContentDescription("Red Onion", substring = true)); press("Apply amount"); shot("79-applied"); sign("Scan package"); back() }
-        part("recipe-discard") { tab("Kitchen"); sign("Add to Kitchen"); press("New recipe"); type("Name", "Other"); press("Discard"); shot("80-discard"); press("Discard"); shot("81-discarded") }
-        part("recipe-copy") { tab("Kitchen"); press("Chicken gravy • example"); press("Copy"); shot("82-copy"); press("Save recipe"); shot("83-copied") }
-        part("recipe-delete") { tab("Kitchen"); press("Chicken gravy • example"); press("Delete recipe"); shot("84-delete") }
+        part("recipe-discard") { tab("Kitchen"); sign("Add to Kitchen"); press("New recipe"); type("Name", "Other"); press("Discard"); shot("80-discard"); answer("Discard"); left("Build recipe"); shot("81-discarded") }
+        part("recipe-copy") { tab("Kitchen"); press("Chicken gravy • example"); press("Copy"); shot("82-copy"); press("Save recipe"); left("Build recipe"); shot("83-copied") }
+        part("recipe-delete") { tab("Kitchen"); press("Chicken gravy • example"); press("Delete recipe"); shot("84-delete"); answer("Delete"); left("Recipe"); shot("85-deleted") }
+        part("recipe-swipe") { press("Protein oats"); press("Save entry"); left("Edit entry"); shot("86-entry-saved") }
     }
 
     @Test
