@@ -193,6 +193,17 @@ class WidgetDrawingTest {
     }
 
     @Test
+    fun largeTextKeepsSleepBelowTheSteps() {
+        val nights = sample.health.samples.getValue(HealthMetric.SLEEP).map { it.copy(value = it.value * .8) }
+        val short = WidgetFacts(sample.d, sample.health.copy(samples = sample.health.samples + (HealthMetric.SLEEP to nights)), sample.now)
+        assertNotEquals(sample.sleep.shown, short.sleep.shown)
+        for (scale in listOf(1f, 1.15f, 1.3f)) {
+            fun picture(facts: WidgetFacts) = draw(WidgetKind.ACTIVITY, 168, 176, scale, facts).image
+            assertFalse("Sleep is missing at $scale", picture(sample).sameAs(picture(short)))
+        }
+    }
+
+    @Test
     fun theyFollowTheThemeTheCornersAndTheBackground() {
         fun Bitmap.color(x: Int, y: Int) = getPixel(x, y)
         fun surface(p: Palette) = p.colors.surface.let { android.graphics.Color.rgb(Math.round(it.red * 255), Math.round(it.green * 255), Math.round(it.blue * 255)) }

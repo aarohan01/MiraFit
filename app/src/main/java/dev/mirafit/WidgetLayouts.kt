@@ -220,6 +220,8 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
             pad(Beside(listOf(steps, sleep), px(24)), 16, 10),
             pad(apart(*lines.toTypedArray()), 14, 10),
             pad(apart(Beside(lines, px(20))), 14, 10),
+            // Larger text: the numbers below their names.
+            pad(apart(column(facts.steps), column(facts.sleep)), 14, 10),
             pad(apart(lines.first()), 10, 8),
         )
     }
