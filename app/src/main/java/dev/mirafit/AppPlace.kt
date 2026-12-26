@@ -48,7 +48,18 @@ internal data class FoodForm(val replace: Boolean = false, val scan: Boolean = f
  */
 @Stable
 internal class AppPlace(today: LocalDate) {
-    var tab by mutableIntStateOf(Tabs.DIARY)
+    private var shownTab by mutableIntStateOf(Tabs.DIARY)
+    var tab: Int
+        get() = shownTab
+        set(next) {
+            if (next != shownTab) came = From.BELOW
+            shownTab = next
+        }
+
+    /** Where the page in view came from. */
+    var came by mutableStateOf(From.BELOW)
+        private set
+
     var page by mutableStateOf("")
         private set
 
@@ -76,6 +87,10 @@ internal class AppPlace(today: LocalDate) {
     val kitchen = KitchenPlace()
     val reports = ReportPlace()
     private val scrolls = mutableMapOf<Any, ScrollState>()
+    private val fills = mutableMapOf<LocalDate, MutableMap<String, Float>>()
+
+    /** How full the bars of a [day] were when they were last in view. */
+    fun fills(day: LocalDate): MutableMap<String, Float> = fills.getOrPut(day) { mutableMapOf() }
 
     /** The logged food that is being changed. */
     var entry by mutableStateOf<Entry?>(null)
@@ -99,6 +114,7 @@ internal class AppPlace(today: LocalDate) {
 
     fun open(next: String, food: Food? = null) {
         behind = behind + PageBelow(page, this.food)
+        came = From.DEEPER
         page = next
         this.food = food
         scrolls.remove(next)
@@ -108,6 +124,7 @@ internal class AppPlace(today: LocalDate) {
     fun back() {
         val last = behind.lastOrNull()
         behind = behind.dropLast(1)
+        came = From.BACK
         page = last?.page.orEmpty()
         food = last?.food
     }
@@ -115,6 +132,7 @@ internal class AppPlace(today: LocalDate) {
     /** All the way back to the tab. */
     fun close() {
         behind = emptyList()
+        if (page != "") came = From.BACK
         page = ""
         food = null
     }
@@ -131,6 +149,7 @@ internal class AppPlace(today: LocalDate) {
     }
 
     fun dismiss() {
+        if (over == Over.THEMES || over == Over.ADD_FOOD) came = From.UNDER
         over = null
         transfer = null
     }

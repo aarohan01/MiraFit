@@ -1,7 +1,6 @@
 package dev.mirafit
 
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -14,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -80,21 +78,6 @@ internal fun foodIcon(name: String, recipe: Boolean): Int {
 fun Artwork(f: Food, size: Int = 38) {
     Picture(f.icon, remember(f.name, f.recipe) { foodIcon(f) }, size)
 }
-
-internal fun Modifier.horizontalSwipe(key: Any, swiped: (right: Boolean) -> Unit): Modifier =
-    pointerInput(key) {
-        var drag = 0f
-        val threshold = 64.dp.toPx()
-        detectHorizontalDragGestures(
-            onDragStart = { drag = 0f },
-            onDragEnd = {
-                if (abs(drag) >= threshold) swiped(drag > 0)
-            },
-        ) { change, delta ->
-            change.consume()
-            drag += delta
-        }
-    }
 
 private val mealPictures =
     listOf(
@@ -199,99 +182,34 @@ internal fun Daily(
                 var expanded by remember(items.size) { mutableStateOf(items.isNotEmpty()) }
                 val c = MaterialTheme.colorScheme
                 Surface(shape = CardShape) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                        Liner {
-                            Row(
-                                Modifier.weight(1f)
-                                    .clickable(
-                                        role = Role.Button,
-                                        onClickLabel = if (expanded) "Close" else "Open",
-                                    ) { expanded = !expanded }
-                                    // Without an arrow, this is how a screen reader knows.
-                                    .semantics { stateDescription = if (expanded) "Open" else "Closed" }
-                                    .padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                MealBadge(i)
-                                Column(Modifier.weight(1f)) {
-                                    Text(name, fontWeight = FontWeight.Bold)
-                                    if (items.isNotEmpty()) {
-                                        val n = items.map { it.n }
-                                        Text(
-                                            kcalText(n.sumOf { it.kcal }) + " · " +
-                                                n.known(Nutrient.PROTEIN).proteinText(),
-                                            color = c.onSurfaceVariant,
-                                            fontSize = 13.sp,
-                                            lineHeight = 17.sp,
-                                        )
+                    Column {
+                        MealLine(i, name, items, expanded, { expanded = !expanded }) { open(i, null) }
+                        Fold(expanded) {
+                            val arrives = rememberArrivals()
+                            val repeats = prev.any { it.category == i }
+                            // The last food lights up to the edge of the card.
+                            val below = if (items.isEmpty() || repeats) 0.dp else 6.dp
+                            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp - below)) {
+                                HorizontalDivider(color = c.outlineVariant)
+                                if (items.isEmpty())
+                                    Box(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
+                                        Hint(if (date == now.toLocalDate()) "Nothing logged yet" else "Nothing logged")
                                     }
-                                }
-                            }
-                            // The box, not its touch area, ends where the other cards' text ends.
-                            FilledTonalIconButton(
-                                { open(i, null) },
-                                Modifier.overhang(Edge.END, 4.dp),
-                                shape = ControlShape,
-                            ) {
-                                Icon(Icons.Default.Add, "Add to $name")
-                            }
-                        }
-                        if (expanded) {
-                            HorizontalDivider(color = c.outlineVariant)
-                            if (items.isEmpty())
-                                Box(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
-                                    Hint(if (date == now.toLocalDate()) "Nothing logged yet" else "Nothing logged")
-                                }
-                            items.forEach { e ->
-                                key(e.key) {
-                                    SwipeRow(remove = { removeEntry(e) }) {
-                                        Liner {
-                                            Row(
-                                                Modifier.weight(1f)
-                                                    .clickable { open(i, e) }
-                                                    .padding(vertical = 9.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            ) {
-                                                val f = d.food(e.portion.food)
-                                                Artwork(f)
-                                                Column(Modifier.weight(1f)) {
-                                                    FoodName(f)
-                                                    Hint(
-                                                        e.portion.label() +
-                                                            " · " + kcalText(e.n.kcal)
-                                                    )
-                                                }
-                                                RecipeMark(f)
-                                            }
-                                            Box {
-                                                var menu by remember { mutableStateOf(false) }
-                                                IconButton({ menu = true }, Modifier.overhang(Edge.END, 4.dp)) {
-                                                    Icon(
-                                                        Icons.Default.MoreVert,
-                                                        "Actions for " + d.food(e.portion.food).name,
-                                                        tint = c.onSurfaceVariant,
-                                                    )
-                                                }
-                                                DropdownMenu(menu, { menu = false }) {
-                                                    DropdownMenuItem({ Text("Edit") }, { menu = false; open(i, e) })
-                                                    DropdownMenuItem(
-                                                        { Text("Delete", color = c.error) },
-                                                        { menu = false; removeEntry(e) },
-                                                    )
-                                                    DropdownMenuItem({ Text("Move to") }, { menu = false; transferEntry(e, false) })
-                                                    DropdownMenuItem({ Text("Copy to") }, { menu = false; transferEntry(e, true) })
-                                                }
+                                items.forEachIndexed { place, e ->
+                                    val room = PaddingValues(16.dp, 9.dp, 16.dp, if (place == items.lastIndex) 9.dp + below else 9.dp)
+                                    key(e.key) {
+                                        CompositionLocalProvider(LocalRowRoom provides room) {
+                                            SwipeRow({ removeEntry(e) }, modifier = Modifier.toEdges(), arrives = arrives()) { delete ->
+                                                EntryRow(e, d.food(e.portion.food), { open(i, e) }, delete) { transferEntry(e, it) }
                                             }
                                         }
                                     }
                                 }
+                                if (repeats)
+                                    TextAction({ repeat = i }) {
+                                        Text("Repeat yesterday’s " + name.lowercase())
+                                    }
                             }
-                            if (prev.any { it.category == i })
-                                TextAction({ repeat = i }) {
-                                    Text("Repeat yesterday’s " + name.lowercase())
-                                }
                         }
                     }
                 }
@@ -302,15 +220,86 @@ internal fun Daily(
     Hint("Starter nutrition is approximate. Check labels and edible weights.")
 }
 
+/** The name of a meal with what was eaten. All of it opens and closes the meal, except the plus on top of it. */
+@Composable
+private fun MealLine(i: Int, name: String, items: List<Entry>, expanded: Boolean, toggle: () -> Unit, add: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(role = Role.Button, onClickLabel = if (expanded) "Close" else "Open", onClick = toggle)
+            // Without an arrow, this is how a screen reader knows.
+            .semantics { stateDescription = if (expanded) "Open" else "Closed" }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        MealBadge(i)
+        Column(Modifier.weight(1f)) {
+            Text(name, fontWeight = FontWeight.Bold)
+            if (items.isNotEmpty()) {
+                val n = items.map { it.n }
+                Text(
+                    kcalText(n.sumOf { it.kcal }) + " · " + n.known(Nutrient.PROTEIN).proteinText(),
+                    color = c.onSurfaceVariant,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                )
+            }
+        }
+        val interaction = remember { MutableInteractionSource() }
+        // The box, not its touch area, ends where the other cards' text ends.
+        FilledTonalIconButton(
+            add,
+            Modifier.overhang(Edge.END, 4.dp, 6.dp).pressMotion(interaction),
+            shape = ControlShape,
+            interactionSource = interaction,
+        ) {
+            Icon(Icons.Default.Add, "Add to $name")
+        }
+    }
+}
+
+/** A logged food. All of it opens the entry, except the dots on top of it. [transfer] copies the food, or moves it. */
+@Composable
+private fun EntryRow(e: Entry, f: Food, open: () -> Unit, delete: () -> Unit, transfer: (copy: Boolean) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = open).padding(LocalRowRoom.current),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Artwork(f)
+        Column(Modifier.weight(1f)) {
+            FoodName(f)
+            Hint(e.portion.label() + " · " + kcalText(e.n.kcal))
+        }
+        RecipeMark(f)
+        Box {
+            var menu by remember { mutableStateOf(false) }
+            IconButton({ menu = true }, Modifier.overhang(Edge.END, 4.dp, 9.dp)) {
+                Icon(Icons.Default.MoreVert, "Actions for " + f.name, tint = c.onSurfaceVariant)
+            }
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text("Edit") }, { menu = false; open() })
+                DropdownMenuItem({ Text("Delete", color = c.error) }, { menu = false; delete() })
+                DropdownMenuItem({ Text("Move to") }, { menu = false; transfer(false) })
+                DropdownMenuItem({ Text("Copy to") }, { menu = false; transfer(true) })
+            }
+        }
+    }
+}
+
 @Composable
 fun BottomTabs(tab: Int, go: (Int) -> Unit, add: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    val line = remember { Underline() }
     Surface(color = c.background) {
         Row(
             Modifier.fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 6.dp, vertical = 6.dp)
-                .selectableGroup(),
+                .selectableGroup()
+                .underlined(line, tab, 17.dp, c.primary),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             @Composable
@@ -322,7 +311,7 @@ fun BottomTabs(tab: Int, go: (Int) -> Unit, add: () -> Unit) {
                     label,
                     outline,
                     active,
-                    Modifier.weight(1f).pressMotion(interaction).selectable(
+                    line.of(id).weight(1f).pressMotion(interaction).clip(ControlShape).selectable(
                         selected = active,
                         interactionSource = interaction,
                         indication = LocalIndication.current,
@@ -368,14 +357,6 @@ private fun BottomTab(id: Int, label: String, outline: Int, active: Boolean, mod
                 color = ink,
             )
         }
-        if (active) {
-            Spacer(
-                Modifier.align(Alignment.BottomCenter)
-                    .width(17.dp)
-                    .height(2.5.dp)
-                    .background(ink, BarShape)
-            )
-        }
     }
 }
 
@@ -389,7 +370,6 @@ internal fun Diary.transferEntry(entry: Entry, date: LocalDate, category: Int, d
 }
 
 /** Where a logged food goes, over the Diary: a day up to [today], and below it the meals. A tap on a meal finishes it. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EntryDestination(
     diary: Diary,
@@ -403,12 +383,7 @@ internal fun EntryDestination(
     val from = LocalDate.parse(entry.date)
     var date by remember { mutableStateOf(minOf(from, today)) }
     val c = MaterialTheme.colorScheme
-    ModalBottomSheet(
-        onDismissRequest = close,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surface,
-        shape = BottomSheetShape,
-    ) {
+    BottomCard(close) {
         Column(
             Modifier.fillMaxWidth()
                 .verticalScroll(rememberScrollState())

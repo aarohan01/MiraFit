@@ -102,7 +102,9 @@ class Layout63Test {
         waitFor("USDA foods")
         val before = ui.onNodeWithTag("kitchen results").getUnclippedBoundsInRoot()
         ime(300)
-        ui.onNodeWithContentDescription("Add to Kitchen").assertDoesNotExist()
+        // The tabs stay where they are, below the keyboard.
+        val tabs = ui.onNodeWithContentDescription("Add to Kitchen").getUnclippedBoundsInRoot()
+        Assert.assertTrue("$tabs", tabs.top >= ui.onRoot().getUnclippedBoundsInRoot().bottom - 300.dp)
         ui.onNodeWithText("Favorites").assertDoesNotExist()
         val root = ui.onRoot().getUnclippedBoundsInRoot()
         val after = ui.onNodeWithTag("kitchen results").getUnclippedBoundsInRoot()

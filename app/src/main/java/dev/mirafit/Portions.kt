@@ -19,7 +19,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextRange
@@ -32,6 +34,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import java.util.Locale
 import kotlin.math.abs
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
@@ -355,12 +359,22 @@ internal fun <T> PortionWheel(
         val snap = rememberSnapFlingBehavior(state)
         val scope = rememberCoroutineScope()
         val choose by rememberUpdatedState(onChoose)
+        val moves = moves()
+        val haptics by rememberUpdatedState(LocalHapticFeedback.current)
         val centered by remember {
             derivedStateOf {
                 val layout = state.layoutInfo
                 val middle = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
                 layout.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - middle) }?.index
             }
+        }
+        // Every value that a finger turns past can be felt.
+        LaunchedEffect(state) {
+            snapshotFlow { centered.takeIf { state.isScrollInProgress } }
+                .filterNotNull()
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
         }
         LaunchedEffect(state) {
             snapshotFlow { if (state.isScrollInProgress) null else centered }
@@ -396,7 +410,7 @@ internal fun <T> PortionWheel(
                                 )
                             else if (!active)
                                 Modifier.clickable {
-                                    scope.launch { state.animateScrollToItem(index) }
+                                    scope.launch { if (moves) state.animateScrollToItem(index) else state.scrollToItem(index) }
                                 }
                             else Modifier
                         Box(
@@ -544,17 +558,21 @@ fun PortionEditor(
         Hint("Estimated edible weight · " + (cur.gramsOf(f)?.shown() ?: "—") + " g")
     val n = runCatching { cur.of(f) }.getOrNull()
     if (n != null) {
-        Liner {
-            Text(
-                kcalText(n.kcal) + " · " + grams(n.knownProtein) + " protein",
-                Modifier.weight(1f),
-                fontWeight = FontWeight.SemiBold,
-            )
-            TextAction({ showNutrients = !showNutrients }, edge = Edge.END) {
-                Text(if (showNutrients) "Hide nutrients" else "All nutrients")
+        Column {
+            Liner {
+                Text(
+                    kcalText(n.kcal) + " · " + grams(n.knownProtein) + " protein",
+                    Modifier.weight(1f),
+                    fontWeight = FontWeight.SemiBold,
+                )
+                TextAction({ showNutrients = !showNutrients }, edge = Edge.END) {
+                    Text(if (showNutrients) "Hide nutrients" else "All nutrients")
+                }
+            }
+            Fold(showNutrients) {
+                NutrientList(n.text(), Modifier.padding(top = 9.dp).semantics { testTag = "Nutrients" }, calories = false)
             }
         }
-        if (showNutrients) NutrientList(n.text(), Modifier.semantics { testTag = "Nutrients" }, calories = false)
     } else Hint("Check amount and edible %")
     Hint(f.note)
     PageAction(action, n != null) {
@@ -584,14 +602,15 @@ fun FoodSearchRow(
     selected: Boolean = false,
     related: Boolean = false,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // The whole row opens the food. The amount and the plus lie on top of it.
+    BoxWithConstraints(Modifier.fillMaxWidth().clickable(onClick = choose).padding(LocalRowRoom.current)) {
         val compact =
             maxWidth < 278.dp ||
                 LocalDensity.current.fontScale > 1.25f ||
                 p.shortLabel().length > 17
         @Composable
         fun Identity(modifier: Modifier = Modifier) {
-            Column(modifier.clickable(onClick = choose)) {
+            Column(modifier) {
                 FoodName(f)
                 val n = p.of(f)
                 Hint(

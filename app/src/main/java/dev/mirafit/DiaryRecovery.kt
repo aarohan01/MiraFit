@@ -105,7 +105,7 @@ internal fun DiaryRecovery(trouble: Throwable, retry: () -> Unit, recovered: (Di
                 }
         }
     }
-    if (exporting && raw != null)
+    Passing(raw.takeIf { exporting }) { raw ->
         AskSheet(EXPORT, { exporting = false }) {
             PassphraseForm(Passphrase.NEW) { pass ->
                 Action("Choose where to save", pass != null) {
@@ -116,7 +116,8 @@ internal fun DiaryRecovery(trouble: Throwable, retry: () -> Unit, recovered: (Di
                 }
             }
         }
-    file?.let { uri ->
+    }
+    Passing(file) { uri ->
         OpenWithPassphrase(
             CHOOSE,
             uri,

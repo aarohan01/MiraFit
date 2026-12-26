@@ -72,24 +72,37 @@ class FileKindTest {
 
     @Test
     fun filesFromTheReleased0618Open() {
-        val json = file("diary0618.json").decodeToString()
-        val old = decode(json)
-        // Nothing of it changes when it is opened, kept up to date, and saved again.
-        assertEquals(JsonParser.parseString(json), JsonParser.parseString(encode(old)))
-        assertEquals(old, openDiary(json).diary)
-        assertTrue(openDiary(json).repairs.let { it.kept.isEmpty() && it.lost.isEmpty() })
-        assertEquals(old, old.catalogUpdate().tidyTrash(LocalDate.of(2026, 12, 26)))
-        val opened = openBackup(file("diary0618.mfit"), PASS)
-        assertEquals(old, opened.diary)
-        assertFalse(opened.repaired)
-        assertArrayEquals(byteArrayOf(7, 8, 9), opened.photos.getValue("photo"))
-        assertEquals(old, restore(file("diary0618.mfr"), PASS, seed()))
-        assertEquals(old.health, readHealthFile(file("diary0618.mfh"), PASS))
+        val old = opensUnchanged("diary0618")
         // What 0.6.18 brought is in it: a scanned product, a dish, and a day with a fixed goal.
         assertNotNull(old.withBarcode("8901234567890"))
         assertTrue(old.foods.any { it.dish })
         assertEquals(1, old.plans!!.count { it.goal != null })
         assertNotNull(old.activeWeightGoal(LocalDate.of(2026, 12, 26)))
+    }
+
+    @Test
+    fun filesFromTheReleased0701Open() {
+        val old = opensUnchanged("diary0701")
+        assertNotNull(old.withBarcode("8901234567890"))
+        // The way to the target weight starts again from the day on which it was chosen anew.
+        assertNotNull(old.activeWeightGoal(LocalDate.of(2026, 12, 26)))
+    }
+
+    /** Nothing in the files with this [name] changes when they are opened, kept up to date, and saved again. */
+    private fun opensUnchanged(name: String): Diary {
+        val json = file("$name.json").decodeToString()
+        val old = decode(json)
+        assertEquals(JsonParser.parseString(json), JsonParser.parseString(encode(old)))
+        assertEquals(old, openDiary(json).diary)
+        assertTrue(openDiary(json).repairs.let { it.kept.isEmpty() && it.lost.isEmpty() })
+        assertEquals(old, old.catalogUpdate().tidyTrash(LocalDate.of(2026, 12, 26)))
+        val opened = openBackup(file("$name.mfit"), PASS)
+        assertEquals(old, opened.diary)
+        assertFalse(opened.repaired)
+        assertArrayEquals(byteArrayOf(7, 8, 9), opened.photos.getValue("photo"))
+        assertEquals(old, restore(file("$name.mfr"), PASS, seed()))
+        assertEquals(old.health, readHealthFile(file("$name.mfh"), PASS))
+        return old
     }
 
     @Test

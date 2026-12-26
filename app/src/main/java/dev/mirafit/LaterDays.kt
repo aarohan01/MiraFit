@@ -1,6 +1,5 @@
 package dev.mirafit
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -21,10 +20,10 @@ internal fun Diary.laterEntries(today: LocalDate): List<Entry> =
 /** One quiet line above today, which leads to the foods on later days. */
 @Composable
 internal fun LaterLine(count: Int, open: () -> Unit) {
-    Liner {
+    QuietRow(open) {
         Text(
             if (count == 1) "1 food is on a later day" else "$count foods are on later days",
-            Modifier.weight(1f).clickable(onClick = open).padding(vertical = 6.dp),
+            Modifier.weight(1f).padding(vertical = 6.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -43,10 +42,11 @@ internal fun LaterDays(d: Diary, today: LocalDate, move: (Entry) -> Unit, remove
     entries.groupBy { it.date }.forEach { (date, group) ->
         Panel {
             Heading(LocalDate.parse(date).named(today))
+            val arrives = rememberArrivals()
             group.forEachIndexed { i, e ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 key(e.key) {
-                    SwipeRow(remove = { remove(e) }) { LaterRow(d, e, { move(e) }) { remove(e) } }
+                    SwipeRow(remove = { remove(e) }, arrives = arrives()) { delete -> LaterRow(d, e, { move(e) }, delete) }
                 }
             }
         }

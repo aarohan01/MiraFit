@@ -2,9 +2,11 @@ package dev.mirafit
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -61,8 +63,9 @@ private fun UnitLine(
     end: @Composable () -> Unit,
     facts: @Composable () -> Unit,
 ) {
-    val glow = remember { Animatable(if (fresh) 1f else 0f) }
-    LaunchedEffect(glow) { if (fresh) glow.animateTo(0f, tween(1600)) }
+    val still = LocalMotion.current.now == Motion.OFF
+    val glow = remember { Animatable(if (fresh && !still) 1f else 0f) }
+    LaunchedEffect(glow) { if (glow.value > 0) glow.animateTo(0f, tween(1600)) }
     val color = MaterialTheme.colorScheme.primaryContainer
     Row(
         Modifier.fillMaxWidth()
@@ -213,10 +216,19 @@ private fun UnitEditor(
             if (!large) Text("Nutrition for", Modifier.padding(end = 10.dp), color = c.onSurfaceVariant)
             // The amount takes what its text needs, and the rest keeps Cancel at the edge of the card.
             Box(Modifier.weight(1f)) {
+                val interaction = remember { MutableInteractionSource() }
                 Row(
-                    Modifier.clip(ControlShape)
+                    Modifier.pressMotion(interaction)
+                        .clip(ControlShape)
                         .background(c.primaryContainer)
-                        .clickable(onClickLabel = if (panel) "Close the amount" else "Change the amount", role = Role.Button) { panel = !panel }
+                        .clickable(
+                            interaction,
+                            LocalIndication.current,
+                            onClickLabel = if (panel) "Close the amount" else "Change the amount",
+                            role = Role.Button,
+                        ) {
+                            panel = !panel
+                        }
                         .heightIn(min = 48.dp)
                         .padding(start = 14.dp, end = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -240,7 +252,7 @@ private fun UnitEditor(
             }
             TextAction(forms::cancel, edge = Edge.END) { Text("Cancel") }
         }
-        if (panel) AmountPanel(form, missing?.field == Missing.AMOUNT, asked)
+        Fold(panel) { AmountPanel(form, missing?.field == Missing.AMOUNT, asked) }
         Spacer(Modifier.height(6.dp))
         fieldOrder.forEachIndexed { line, i ->
             if (line > 0) HorizontalDivider(color = c.outlineVariant)
@@ -383,11 +395,13 @@ private fun Choices(names: List<String>, selected: Int, choose: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth()) {
         names.forEachIndexed { i, name ->
             val on = i == selected
+            val interaction = remember { MutableInteractionSource() }
             Box(
                 Modifier.weight(1f)
+                    .pressMotion(interaction)
                     .clip(ControlShape)
                     .background(if (on) c.primaryContainer else c.background)
-                    .selectable(on, role = Role.RadioButton) { choose(i) }
+                    .selectable(on, interaction, LocalIndication.current, role = Role.RadioButton) { choose(i) }
                     .heightIn(min = 48.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -436,8 +450,8 @@ internal fun FoodUnits(f: Food, edit: (() -> Unit)?) {
                 ) {
                     UnitFacts(form, n)
                 }
-                if (shown && i > 0 && n != null)
-                    Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) { NutrientList(n.text()) }
+                if (i > 0 && n != null)
+                    Fold(shown) { NutrientList(n.text(), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) }
             }
         }
         if (edit != null) {

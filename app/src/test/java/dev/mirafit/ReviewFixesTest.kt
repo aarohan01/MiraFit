@@ -389,6 +389,7 @@ class ReviewScreensTest {
         val roti = saved().foods.last()
         assertEquals(listOf(Portion("atta", 0.22, "cup")), roti.parts)
         assertEquals(100.1, roti.n.kcal, 1e-9)
+        ui.waitUntil(20000) { !shown("Recipe saved") }
         ui.onNodeWithText("Foods").performClick()
         tap("Whole Wheat Atta.")
         // Its page shows what a cup holds, below the 100 g.

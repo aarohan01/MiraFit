@@ -203,7 +203,7 @@ Settings is a list. Each line opens a page and says how things stand, such as yo
 - **Meals:** tap a name to change it, and switch a meal off to take it out of the Diary. Its foods stay saved. Two meals can't have the same name, and one meal always stays on.
 - **Appearance:** all dark and light themes are shown at once. Tap one to use it. **Wallpaper dark** and **Wallpaper light** take their colors from the wallpaper of your phone and follow when you change it. Widgets follow the next time MiraFit is opened or the widget changes. With **Follow phone** on, one of each is marked, and MiraFit changes between them with the phone.
 - **Appearance → Corners** has a slider for buttons, fields, and pictures, and one for cards and sheets. The app changes while you slide. **Reset** goes back to 3 and 6. The main plus button keeps its own shape.
-- **Appearance → Motion:** **Subtle**, **Reduced** with short fades only, or **Off**. Android may still move its own controls.
+- **Appearance → Motion:** **Subtle**, **Reduced** with short fades only, or **Off**. Android may still move its own controls. When **Remove animations** is on in the accessibility settings of Android, nothing moves in MiraFit either.
 - **Diary and Reports:** the look of Activity, the week strip, and the dates in Reports.
 
 The choices under Appearance stay on this phone. The others are part of your backup.
