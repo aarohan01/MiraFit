@@ -157,7 +157,7 @@ private fun ChartButton(
     Row(
         Modifier.clip(ControlShape)
             .background(if (chosen) color.copy(alpha = .18f) else Color.Transparent)
-            .border(1.dp, if (chosen) color else muted.copy(alpha = .3f), ControlShape)
+            .border(1.dp, if (chosen) color else MaterialTheme.colorScheme.outline, ControlShape)
             .then(modifier)
             .heightIn(min = 44.dp).padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -229,9 +229,6 @@ private fun ChartSwitchRow(
 private fun averageTint(color: Color): Color = MaterialTheme.colorScheme.averageTint(color)
 
 internal fun ColorScheme.averageTint(color: Color): Color = lerp(color, onSurface, .55f)
-
-/** Blue is none of the goal colors, and it stands apart from the average line in every theme. */
-internal fun ColorScheme.goalLine(): Color = if (surface.luminance() < .5) Color(0xFF6FB4FF) else Color(0xFF1B5FC1)
 
 private data class ChartFigure(val name: String, val value: String, val color: Color, val line: Boolean = false)
 
@@ -484,9 +481,9 @@ private class ChartPainter(
         track.values.sortedBy { it.day }.forEach { point ->
             // Beside a flat average, brightness tells which days reached it.
             val alpha = when {
-                flat != null && track.tint == null -> if (point.value >= flat) .78f else .4f
+                flat != null && track.tint == null -> if (point.value >= flat) .9f else .5f
                 point.day == selected -> 1f
-                else -> .78f
+                else -> .85f
             }
             val color = (track.tint?.invoke(point) ?: track.color).copy(alpha = alpha)
             if (point.markerOnly && shown.size > 1) {
@@ -525,7 +522,7 @@ private class ChartPainter(
                 val right = Offset(step * (i + 1) - gap, y(goal))
                 // A thin edge in the color of the card keeps it clear on bars of any color.
                 drawLine(colors.surface, left, right, 3.5.dp.toPx())
-                drawLine(colors.goalLine(), left, right, 1.5.dp.toPx(), pathEffect = if (single) null else dashes)
+                drawLine(colors.goalLine, left, right, 1.5.dp.toPx(), pathEffect = if (single) null else dashes)
             }
             from = i + 1
         }
@@ -633,7 +630,7 @@ internal fun ReportChart(
         }
         if (goals != null) {
             val own = goals.filterNotNull().distinct().singleOrNull() ?: day?.let { goals.getOrNull(slots.of(it).toInt()) }
-            GoalKey(if (own == null) "Goal" else "Goal " + label(own), MaterialTheme.colorScheme.goalLine())
+            GoalKey(if (own == null) "Goal" else "Goal " + label(own), MaterialTheme.colorScheme.goalLine)
         }
         chartSources(points.map { (track, point) -> track.name to point.source })?.let { Hint(it) }
     }

@@ -173,9 +173,9 @@ private fun WidgetChoices(kind: WidgetKind, look: WidgetLook, choose: (WidgetLoo
     look.theme?.let { theme ->
         Panel {
             Subheading("Dark themes")
-            Themes(0..5, theme) { choose(look.copy(theme = it)) }
+            Themes(darkThemes, theme) { choose(look.copy(theme = it)) }
             Subheading("Light themes")
-            Themes(6..11, theme) { choose(look.copy(theme = it)) }
+            Themes(lightThemes, theme) { choose(look.copy(theme = it)) }
         }
     }
 }

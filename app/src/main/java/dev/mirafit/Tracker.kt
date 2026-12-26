@@ -313,23 +313,30 @@ private fun ScrollingPage(place: AppPlace, today: LocalDate, content: @Composabl
     val latest by rememberUpdatedState(today)
     key(place.page, place.tab) {
         val scroll = remember { place.scroll() }
+        val foot = remember { PageFoot() }
         KeepPlace(scroll)
-        Column(
-            Modifier.fillMaxSize()
-                .then(
-                    // The day pages take their own swipes. This covers the space below a short day.
-                    if (diary) Modifier.horizontalSwipe(place.date) { right ->
-                        val day = place.date.plusDays(if (right) -1 else 1)
-                        if (right || place.date < latest) place.selectDate(minOf(day, latest), slide = true)
-                    }
-                    else Modifier
-                )
-                .verticalScroll(scroll)
-                .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            content(scroll)
-            Spacer(Modifier.height(24.dp))
+        Column(Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalPageFoot provides foot) {
+                Column(
+                    Modifier.weight(1f)
+                        .fillMaxWidth()
+                        .then(
+                            // The day pages take their own swipes. This covers the space below a short day.
+                            if (diary) Modifier.horizontalSwipe(place.date) { right ->
+                                val day = place.date.plusDays(if (right) -1 else 1)
+                                if (right || place.date < latest) place.selectDate(minOf(day, latest), slide = true)
+                            }
+                            else Modifier
+                        )
+                        .verticalScroll(scroll)
+                        .padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    content(scroll)
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+            foot.Show()
         }
     }
 }

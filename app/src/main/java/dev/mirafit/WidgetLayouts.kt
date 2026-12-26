@@ -270,9 +270,7 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
 
     /** A meal with its calories. A tap adds food to it. */
     private fun badge(meal: Int, kcal: Double?): Piece {
-        val look = mealLook(meal)
-        val tint = look.tint?.let { ink.intake(it, bar = false) } ?: c.primary
-        val box = Tile(ink, Glyphic(ink, look.image, 21f, tint), tint.copy(alpha = MEAL_BOX), px(40), px(40))
+        val box = Tile(ink, Glyphic(ink, mealPicture(meal), 21f, c.primary), c.primary.copy(alpha = MEAL_BOX), px(40), px(40))
         return Tall(
             Press(
                 Middle(stack(6, Middle(box), small(kcal?.let { whole(it) } ?: "Add", align = Paint.Align.CENTER))),
@@ -469,7 +467,7 @@ internal fun drawWidget(
     kind: WidgetKind,
     facts: WidgetFacts,
     look: WidgetLook,
-    palette: Palette,
+    colors: ColorScheme,
     fonts: WidgetFonts,
     shapes: WidgetShapes,
     width: Float,
@@ -485,7 +483,7 @@ internal fun drawWidget(
     val h = height * density
     fun layouts(scale: Float): Pair<WidgetInk, WidgetLayouts> {
         val ink = WidgetInk(
-            palette, fonts, density, scale, shapes, if (look.seeThrough) SEE_THROUGH else 1f, if (look.phoneCorners) phoneCorner else 0f, picture,
+            colors, fonts, density, scale, shapes, if (look.seeThrough) SEE_THROUGH else 1f, if (look.phoneCorners) phoneCorner else 0f, picture,
         )
         return ink to WidgetLayouts(ink, facts, photo)
     }

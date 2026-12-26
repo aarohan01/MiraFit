@@ -160,7 +160,8 @@ internal data class DayGoals(
         else nutrient == Nutrient.PROTEIN || nutrient == Nutrient.FIBER
 
     /** How an amount compares with its goal. It takes the colors of the Diary. */
-    fun level(amount: Double, nutrient: Nutrient?): Intake = level(amount, get(nutrient), isLeast(nutrient))
+    fun level(amount: Double, nutrient: Nutrient?, finished: Boolean = false): Intake =
+        level(amount, get(nutrient), isLeast(nutrient), finished)
 }
 
 internal enum class GoalKind(val label: String) {

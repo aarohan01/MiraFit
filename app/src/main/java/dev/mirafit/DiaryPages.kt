@@ -337,13 +337,13 @@ private fun Week(
                 Text(day.dayOfMonth.toString(), fontWeight = FontWeight.Bold, color = dayColor)
                 val v = eaten[day.toString()] ?: 0.0
                 val goals = goal(day)
-                val progress = intakeColor(goals.level(v, null), bar = true)
+                val progress = intakeColor(goals.level(v, null, day < today), bar = true)
                 Box(
                     Modifier.padding(top = 4.dp)
                         .width(22.dp)
                         .height(3.dp)
                         .clip(BarShape)
-                        .background(if (progress == BarOrange) Color.White else c.outlineVariant)
+                        .background(c.track)
                 ) {
                     if (v > 0)
                         Box(

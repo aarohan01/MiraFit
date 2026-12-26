@@ -603,7 +603,10 @@ private fun NutritionReports(
         listOf(ChartTrack(name, foodPoints(nutrient), c.primary, bars = true,
             average = chartAverage(kind, included(wide, nutrient), start, end), summary = summary(nutrient),
             // The same colors as the bars at the top of the Diary.
-            tint = { intakeShade(level(it.value, goal(it.day, nutrient), goals.on(it.day).isLeast(nutrient)), dark, bar = true) })),
+            tint = {
+                val finished = monthly || it.day < today
+                intakeShade(level(it.value, goal(it.day, nutrient), goals.on(it.day).isLeast(nutrient), finished), dark, bar = true)
+            })),
         label,
         if (monthly && report.days.isNotEmpty()) "Monthly averages use completed, included days." else empty,
         target = { goal(it, nutrient) },
@@ -642,7 +645,7 @@ private fun NutritionReports(
         listOf(
             ChartTrack("Intake", shown(compared), c.primary, bars = true,
                 average = chartAverage(kind, compared, start, end)),
-            ChartTrack("Total burned", shown(burned), c.tertiary, bars = true,
+            ChartTrack("Total burned", shown(burned), c.burnPassive, bars = true,
                 average = chartAverage(kind, burned, start, end)),
         ),
         ::kcalText,
@@ -845,9 +848,9 @@ private fun HealthReports(
     ReportChart(
         "Calories burned", start, end,
         listOf(
-            ChartTrack("Total", displayedTotal, BurnPassiveColor, bars = true, average = average(HealthMetric.TOTAL),
+            ChartTrack("Total", displayedTotal, MaterialTheme.colorScheme.burnPassive, bars = true, average = average(HealthMetric.TOTAL),
                 summary = summary(HealthMetric.TOTAL)),
-            ChartTrack("Active", displayedActive, BurnActiveColor, bars = true,
+            ChartTrack("Active", displayedActive, MaterialTheme.colorScheme.burnActive, bars = true,
                 average = average(HealthMetric.ACTIVE),
                 summary = summary(HealthMetric.ACTIVE)),
         ),
@@ -864,7 +867,7 @@ private fun HealthReports(
     ReportChart(
         "Sleep", start, end,
         listOf(ChartTrack("Sleep", if (monthly) monthlyHealthAverage(sleep) else sleep,
-            MaterialTheme.colorScheme.tertiary, bars = true, average = average(HealthMetric.SLEEP),
+            MaterialTheme.colorScheme.sleep, bars = true, average = average(HealthMetric.SLEEP),
             summary = summary(HealthMetric.SLEEP, HealthMetric.SLEEP::display))),
         HealthMetric.SLEEP::display, timeline.missing(HealthMetric.SLEEP),
         monthLabels = monthLabels, monthlyValues = monthly,
