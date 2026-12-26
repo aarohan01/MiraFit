@@ -1,0 +1,218 @@
+package dev.mirafit
+
+import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.*
+import java.time.LocalDate
+import java.time.ZonedDateTime
+
+/** The tabs at the bottom, by the place they have there. The plus between them is no tab. */
+internal object Tabs {
+    const val DIARY = 0
+    const val KITCHEN = 1
+    const val REPORTS = 2
+    const val SETTINGS = 4
+
+    val names = mapOf(DIARY to "Diary", KITCHEN to "Kitchen", REPORTS to "Reports", SETTINGS to "Settings")
+}
+
+// The pages that Settings doesn't lead to. The name of a page is also its title, unless it has a header of its own.
+internal const val EDIT_ENTRY = "Edit entry"
+internal const val REPLACE_FOOD = "Replace food"
+internal const val RECIPE_PAGE = "Recipe"
+internal const val FOOD_PAGE = "Food"
+internal const val RECIPE_FORM = "Build recipe"
+internal const val FOOD_FORM = "Food label"
+internal const val SCAN_PAGE = "Scan"
+
+/** What can lie over a tab or page. */
+internal enum class Over { NEW_IN_KITCHEN, DESTINATION, THEMES, ADD_FOOD, CALENDAR }
+
+/** Where the app is, to see whether it is still there later. A tab without a page over it has an empty [page]. */
+internal data class Spot(val tab: Int, val page: String, val date: LocalDate)
+
+/** A page that lies under the one in view, and the food it shows. */
+private data class PageBelow(val page: String, val food: Food?)
+
+/** A logged food on its way to another day or meal. */
+internal data class EntryTransfer(val entry: Entry, val duplicate: Boolean)
+
+/** How Add food opens. The number of the [time] tells one from the next, because each starts anew. */
+internal data class Adding(val meal: Int = 0, val start: AddStart = AddStart.FOODS, val food: Food? = null, val time: Int = 0)
+
+/** How the page of an ingredient or a recipe opens. With [replace] it edits the saved one. */
+internal data class FoodForm(val replace: Boolean = false, val scan: Boolean = false, val scanned: Scanned? = null)
+
+/**
+ * Where the app is: the tab, the pages over it, what lies over those, and the day of the Diary. Every tab stays as it
+ * was left while the app is open.
+ */
+@Stable
+internal class AppPlace(today: LocalDate) {
+    var tab by mutableIntStateOf(Tabs.DIARY)
+    var page by mutableStateOf("")
+        private set
+
+    /** The food that the page is about. */
+    var food by mutableStateOf<Food?>(null)
+        private set
+
+    private var behind by mutableStateOf(emptyList<PageBelow>())
+    var over by mutableStateOf<Over?>(null)
+    var date by mutableStateOf(today)
+        private set
+
+    /** Whether the Diary slides to the day, as after a swipe. */
+    var slides by mutableStateOf(false)
+        private set
+
+    /** The sum behind the daily goal stays open from day to day, and is closed when MiraFit is opened again. */
+    var sumOpen by mutableStateOf(false)
+
+    private var openedDay by mutableStateOf(today)
+
+    val spot
+        get() = Spot(tab, page, date)
+
+    val kitchen = KitchenPlace()
+    val reports = ReportPlace()
+    private val scrolls = mutableMapOf<Any, ScrollState>()
+
+    /** The logged food that is being changed. */
+    var entry by mutableStateOf<Entry?>(null)
+        private set
+
+    var transfer by mutableStateOf<EntryTransfer?>(null)
+        private set
+
+    var adding by mutableStateOf(Adding())
+        private set
+
+    var form by mutableStateOf(FoodForm())
+        private set
+
+    /** Whether the page changes an ingredient that is saved already. */
+    val editsIngredient
+        get() = page == FOOD_FORM && form.replace && food != null
+
+    /** The food that is about to go from Kitchen, once that is confirmed. */
+    var deleting by mutableStateOf<Food?>(null)
+
+    fun open(next: String, food: Food? = null) {
+        behind = behind + PageBelow(page, this.food)
+        page = next
+        this.food = food
+        scrolls.remove(next)
+    }
+
+    /** One page back, to the one that this page was opened from. */
+    fun back() {
+        val last = behind.lastOrNull()
+        behind = behind.dropLast(1)
+        page = last?.page.orEmpty()
+        food = last?.food
+    }
+
+    /** All the way back to the tab. */
+    fun close() {
+        behind = emptyList()
+        page = ""
+        food = null
+    }
+
+    /** From the list of other foods back to the logged one, with [food] in its place. */
+    fun replaceWith(food: Food) {
+        back()
+        this.food = food
+    }
+
+    /** Back then leads to the tab, whatever this page was opened from. */
+    fun forgetBehind() {
+        behind = emptyList()
+    }
+
+    fun dismiss() {
+        over = null
+        transfer = null
+    }
+
+    fun selectDate(day: LocalDate, slide: Boolean = false) {
+        if (day == date) return
+        slides = slide
+        date = day
+    }
+
+    /** A Diary left open on today moves on at midnight, so new food is logged on the right day. */
+    fun newDay(today: LocalDate) {
+        if (today == openedDay || over != null || page.isNotEmpty()) return
+        if (date == openedDay) selectDate(today)
+        openedDay = today
+    }
+
+    /** How far the page in view is scrolled, or the tab without one. */
+    fun scroll(): ScrollState = scrolls.getOrPut(if (page == "") "" to tab else page) { ScrollState(0) }
+
+    /** How far [tab] was scrolled when it was last in view. */
+    fun scrollOf(tab: Int): ScrollState? = if (tab == Tabs.KITCHEN) kitchen.scroll else scrolls["" to tab]
+
+    /** Opens the tab at its top instead of where it was left. */
+    fun openAtTop(tab: Int) {
+        scrolls.remove("" to tab)
+        this.tab = tab
+    }
+
+    fun openReports(choose: ReportPlace.() -> Unit) {
+        reports.choose()
+        openAtTop(Tabs.REPORTS)
+    }
+
+    /** Opens Add food for [meal], or for the one that fits the [hour] when that is hidden or not given. */
+    fun add(d: Diary, hour: Int, meal: Int? = null, start: AddStart = AddStart.FOODS, food: Food? = null) {
+        val shown = meal?.takeIf { it in d.categories.indices && it !in d.hidden }
+        adding = Adding(shown ?: d.mealAt(hour), start, food, adding.time + 1)
+        over = Over.ADD_FOOD
+    }
+
+    fun editEntry(entry: Entry, food: Food) {
+        this.entry = entry
+        open(EDIT_ENTRY, food)
+    }
+
+    fun move(entry: Entry, duplicate: Boolean) {
+        transfer = EntryTransfer(entry, duplicate)
+        over = Over.DESTINATION
+    }
+
+    fun newRecipe() = openForm(RECIPE_FORM, null, FoodForm())
+
+    fun newIngredient(scanned: Scanned? = null) =
+        openForm(FOOD_FORM, scanned?.food, FoodForm(scan = scanned?.label == true, scanned = scanned))
+
+    /** Opens the saved [food] to edit it, or a copy of it. */
+    fun editFood(food: Food, copy: Boolean) = openForm(if (food.recipe) RECIPE_FORM else FOOD_FORM, food, FoodForm(replace = !copy))
+
+    /** Goes on with a recipe that was left without saving. */
+    fun continueDraft(draft: UnsavedRecipe) = openForm(RECIPE_FORM, draft.base, FoodForm(replace = draft.replace))
+
+    private fun openForm(page: String, food: Food?, form: FoodForm) {
+        over = null
+        this.form = form
+        open(page, food)
+    }
+
+    /** Goes to what a tap on a widget asks for. */
+    fun show(tap: WidgetTap.Open, d: Diary, now: ZonedDateTime) {
+        dismiss()
+        close()
+        val today = now.toLocalDate()
+        when (tap.place) {
+            Shortcut.ACTIVITY -> openReports { openWeek(today, today) }
+            Shortcut.WEEK -> openReports { openCalories() }
+            Shortcut.WEIGHT -> openReports { openWeight(d.activeWeightGoal(today) != null) }
+            else -> {
+                tab = Tabs.DIARY
+                selectDate(today)
+                tap.place.start?.let { add(d, now.hour, tap.meal, it) }
+            }
+        }
+    }
+}
