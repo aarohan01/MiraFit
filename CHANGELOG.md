@@ -1,6 +1,6 @@
 # MiraFit changelog
 
-## Next version
+## 0.6.17
 
 - Start a new ingredient with every unit closed. **Weight** now has **Add** like Volume, Count, and Your own, and **Cancel** closes a unit again. **Save ingredient** asks for a unit when there is none.
 - Never open a damaged diary file as an empty diary. The file is kept, the recovery screen opens, and **Second copy** brings back the diary as it was when MiraFit was last used. That copy is renewed at most once an hour, when MiraFit is opened or left.

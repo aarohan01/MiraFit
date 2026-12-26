@@ -1,20 +1,24 @@
-# MiraFit 0.6.4
+# Integrations
 
-Recipe search starts above the footer and moves to the top while typing. The amount and unit have independent scroll wheels, and USDA foods can be used directly in recipes and the Diary. The Health screen shows connection status, permission and the latest available readings. See [Testing](TESTING.md) and the [UI review](UI-REVIEW.md).
-
-See [Build and release](BUILD-AND-RELEASE.md) and the [User guide](USER-GUIDE.md). The Room database on this phone is authoritative. Personal signing, the Mira inbox and Google authorization are independent.
+MiraFit works without any of these. The Room database on the phone is the diary, and everything here only reads from it, keeps copies of it, or suggests changes to it. See the [User guide](USER-GUIDE.md) for how the pages work, and [Build and release](BUILD-AND-RELEASE.md) for signing.
 
 ## Backups
 
-Under Settings → Backup, use a dedicated folder with persistent read and write access. The folder can be on your device or supported by a document provider. A local folder alone cannot protect against loss of the phone. If Drive is only available in the single-file picker, save an additional encrypted backup there manually or configure Drive below.
+Under **Settings → Backup**, automatic backups go to Google Drive or to a folder that MiraFit may read and write. The folder can be on the phone or belong to another app that offers one. A folder on the phone doesn't help when the phone is lost, and MiraFit says so. If Drive can only be reached through Android's file picker, use **Save a backup file** there now and then, or set up Drive as described below.
 
-The app schedules an encrypted copy about 90 seconds after changes settle. WorkManager also checks twice daily and Android may defer execution. An unchanged diary is skipped unless you choose Back up now. There is no automatic backup until a diary change has been saved. Verify the timestamp under Automatic meal backups. A successful read-back allows older files created by this configuration to be rotated. It retains the latest snapshot for each of 14 backup days and 6 backup months, with overlap. Manual copies stay separate. Turning the feature off keeps files and clears the saved local configuration. Re-enabling starts a new retention history. Save old recovery passwords with their dates.
-
-Meal files use the existing MF01 format with PBKDF2 and AES-GCM. Automatic backups wrap the recovery passphrase with Android Keystore. The passphrase cannot be recovered from this package. A meal file covers recipes, food versions, food photos, entries, goals, categories, favorites, completion, applied request IDs, and the health readings saved in MiraFit. It names the version code that wrote it in `savedBy`. Device appearance, authorization and local sync settings stay separate. Health files use MFH1. Export health only saves encrypted local readings and Check health file previews the count of missing days. Existing days win on import. JSON and CSV meal exports are readable plaintext. Keep them private.
+- **When.** About 90 seconds after the last change, and twice a day through WorkManager. Android may delay both. A diary that hasn't changed is skipped unless you tap **Back up now**.
+- **What is kept.** The latest copy of each of the last 14 days with a backup, and of 6 months. Older automatic copies are only removed after a new one was read back. Copies saved by hand are never removed.
+- **Turning it off** keeps the files and forgets the place. Turning it on again starts a new history.
+- **Files.** Backups use the MF01 format with PBKDF2 and AES-GCM. The passphrase for automatic backups is protected by Android Keystore. MiraFit can't recover a passphrase.
+- **What is in them.** Recipes, foods and their earlier versions, food photos, entries, goals, meal names, favorites, Trash, the days left out of averages, fasts, applied request IDs, and the health readings saved in MiraFit. `savedBy` names the version code that wrote the file. Themes, corners, motion, and the Google and folder settings stay on the phone.
+- **Checked twice.** Every backup is opened once before it is saved and read back afterwards. Restoring one from a newer version warns when parts of it would be lost.
+- **Copies on this phone** are private files of the app: a second copy, renewed at most once an hour, and every diary that a restore or repair replaced, for 30 days.
+- **Health files** use the MFH1 format. They are saved and loaded on the Health Connect page and hold only readings. Days that are already on the phone win.
+- **Export for a spreadsheet** (CSV) and **Export all data** (JSON) are readable by anyone who gets the file. Both leave health readings out.
 
 ## Optional Google setup
 
-The folder option and private Mira inbox work independently of Google developer registration. Automatic backups to Google Drive and the private Sheet need it: Google gives access only to an app whose package and signature it knows. Until then it refuses after you pick your account, and MiraFit says that Google doesn't know the app. The setup is done once, in a Google Cloud project you control:
+Backups to a folder and the Mira inbox work without Google. Automatic backups to Google Drive and the private Sheet need it: Google gives access only to an app whose package and signature it knows. Until then it refuses after you pick your account, and MiraFit says that Google doesn't know the app. The setup is done once, in a Google Cloud project you control:
 
 1. Create a [project](https://console.cloud.google.com/projectcreate) with the Google account that keeps the backups.
 2. In the [API library](https://console.cloud.google.com/apis/library), enable the Google Drive API, and the Google Sheets API for the private Sheet.
@@ -28,27 +32,34 @@ The folder option and private Mira inbox work independently of Google developer 
 
 An app signed with another key needs the SHA-1 of that key. Nothing has to be put into the app, so an installed version works as soon as Google knows it. Don't embed a client secret in the APK.
 
-In Settings → Backup, choose **Turn on automatic backups** and **Back up to Google Drive**, and approve access. Look for MiraFit .mfit files in My Drive and compare the time under Backup. If Google wants to be asked again later, **Try again** does so. Sync private Sheet is separate and manual. It sends readable meal tables to a private Sheet named MiraFit - Meal sync. Review incoming changes before applying them and sync again for acknowledgment.
+In Settings → Backup, choose **Turn on automatic backups** and **Back up to Google Drive**, and approve access. Look for MiraFit .mfit files in My Drive and compare the time under Backup. If Google wants to be asked again later, **Try again** does so. **Settings → Mira requests → Sync with Google Sheets** is separate and starts only when you tap it. It sends readable meal tables to a private Sheet named MiraFit - Meal sync and reads the requests in its Inbox tab. Check each request before you add it, and sync again afterwards.
 
 [Google Android authorization](https://developers.google.com/identity/authorization/android) · [Drive access](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) · [Android signing](https://developer.android.com/studio/publish/app-signing)
 
 ## Watch and health
 
-MiraFit reads from Android Health Connect. Zepp must publish the relevant data there, directly or through a sharing route you already use. Check each metric in Health Connect first. No Zepp credentials are required by MiraFit. The heart opens the connection overview and Manage permissions. MiraFit checks the last 30 days for recent readings by metric while that screen is open. **Connect and import all data** asks for all access and saves every missing day before today without a review step. You can also preview the selected day or the seven days ending on it and review the import before saving. Daily weight is an average. Steps, active energy and total energy are independent aggregates. The total already includes active energy. Missing metrics retain earlier values during a refresh. Seven-day imports protect manual and mixed days. Review individual days to change those. If a metric is absent, enter it manually or leave it blank. Imports are user-initiated. The connection overview refreshes while the Health screen is open. The home screen widgets can read steps, sleep, burned calories, and weight while the app is closed, about every half hour, once READ_HEALTH_DATA_IN_BACKGROUND is allowed in the settings of a widget. The readings of today that they last showed stay in a private file outside backups.
+MiraFit reads Android's Health Connect. The app of the watch or scale must write its data there, directly or through another app. Check each kind of reading in Health Connect first. MiraFit needs no account of the watch.
+
+- The heart in the Diary opens the Health Connect page. It shows access, the last sync, and the newest reading of each kind, and refreshes while it is open. **Sync now** reads the last 30 days again.
+- **Connect and import** asks for all access at once and saves every missing day before today. Values that are already saved or typed stay.
+- Weight is the average of a day. Steps, active energy, and total energy are separate sums, and the total already includes active energy. A reading that is missing during a refresh doesn't remove the earlier value.
+- MiraFit reads only while it is open. The exception is the home screen widgets, which can read steps, sleep, burned calories, and weight about every half hour once READ_HEALTH_DATA_IN_BACKGROUND is allowed in the settings of a widget. What they last showed stays in a private file outside backups.
 
 ## Mira
 
-The private [meal inbox](https://mirafit-meals-inbox.chatnobodys.chatgpt.site) and its MCP endpoint at /mcp use the signed-in account. The inbox holds your latest shared meal snapshot and pending requests. Use Delete inbox data to remove them. Sharing is optional. The MCP tools read that snapshot and queue proposed actions. The phone accepts a request file or pasted JSON and shows the details before saving. Replaying the same ID is safe. Hosted corrections and removals include the old entry for conflict detection. Upload a new export after applying a change, especially before using a new recipe in another meal. For example, save tikka first, apply, refresh the snapshot, then use a tikka pack in gravy. A request is never proof of a saved meal.
+Mira is an assistant in ChatGPT that prepares changes for the diary. It works through a private meal inbox, the hosted worker in `inbox/`, which offers a web page and an MCP endpoint at `/mcp` for the signed-in account. **Settings → Mira requests → Open the Mira inbox** leads to it.
 
-If the connection is missing, open a new chat with MiraFit Inbox enabled or use the local adapter. In a Python environment install `mcp/requirements.txt` and run `mcp/server.py` as an MCP stdio server with MIRAFIT_EXPORT set to the absolute path of the chosen meal JSON. The local adapter returns requests to paste or save as JSON. It never writes to your phone. The copy of the Mira instructions in this archive covers both methods.
+1. Save the diary with **Settings → Backup → Export all data** and upload `mirafit.json` to the inbox. Mira reads this copy. It has no access to the phone. Sharing is optional.
+2. Ask Mira for a change. The MCP tools put it into the inbox as a request. A correction or removal includes the old entry, so a change in between is noticed.
+3. On the phone, use **Open a request file** or **Paste a request**, check the details, and tap **Add to my diary**. A request that was already added is recognized by its ID and can't be added twice.
+4. Upload a new export after adding a change, above all before a new recipe is used in another meal. Requests that were added disappear from the inbox.
 
-## Building and tests
+A request is never proof of a saved meal. **Delete inbox data** on the web page removes the uploaded copy and all requests. Health readings and encrypted backups stay out of the inbox.
 
-Use JDK 17, Android SDK 35 and build tools 35.0.0. From this folder run the Gradle wrapper with testDebugUnitTest lintDebug assembleRelease. Use gradlew.bat on Windows. Copy app/build/outputs/apk/release/app-release-unsigned.apk into the Windows folder as MiraFit-unsigned.apk and run the signer. Increment versionCode for later releases. The personal Gradle variant is the Colors test track and uses the local debug certificate, so rebuilding that variant on another machine produces a different test key.
+Without the inbox, run the local adapter: install `mcp/requirements.txt` in a Python environment and start `mcp/server.py` as an MCP stdio server with `MIRAFIT_EXPORT` set to the full path of an export. It returns requests to paste or save as a file and never writes to the phone. `integrations/chatgpt/SKILL.md` holds the instructions for the assistant and covers the inbox, the Google Sheet, and the local adapter.
 
-For the local MCP suite run python mcp/test_server.py after installing its requirements. Run node check.mjs in the hosted inbox source folder using Node 24. Its tests use simulated private storage. The included hosted project identifier points to the private inbox. No deployment credentials are included.
-
+To check changes, run `python mcp/test_server.py` and, with Node 24, `node inbox/check.mjs`. Both use made-up data. The repository holds no credentials for the hosted inbox. A change under `inbox/` reaches the page only after it is deployed there.
 
 ## Label recognition
 
-[ML Kit text recognition for Android](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) supplies the bundled Latin model. The [ML Kit document scanner](https://developers.google.com/ml-kit/vision/doc-scanner/android) takes the photo and hands back a cropped, straightened picture. Google Play services downloads the scanner on first use, it runs on the phone, and it needs no camera permission. Label.kt falls back to the camera app without it. LabelText.kt straightens the recognized lines into rows, repairs common misreadings, reads the serving amount and nutrients for each column, and compares them with the calories. Ingredient.kt handles spelling variants, display titles, catalog records and ranking. The active tab uses a filled 21 dp icon and a 17 × 2.5 dp rounded line in the existing theme accent. The tab exposes its selected state to accessibility services.
+[ML Kit text recognition for Android](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) supplies the bundled Latin model. The [ML Kit document scanner](https://developers.google.com/ml-kit/vision/doc-scanner/android) takes the photo and hands back a cropped, straightened picture. Google Play services downloads the scanner on first use, it runs on the phone, and it needs no camera permission. `Label.kt` falls back to the camera app without it. `LabelText.kt` straightens the recognized lines into rows, repairs common misreadings, reads the serving amount and nutrients for each column, and compares them with the calories.

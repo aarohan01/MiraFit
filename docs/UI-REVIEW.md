@@ -1,6 +1,10 @@
-# MiraFit 0.6.3 design correction
+# Design review of 0.6.2 to 0.6.4
 
-## 0.6.4 phone feedback
+This is history. It records why the pages, buttons, and motion of these versions changed. Later choices are in the [plan](../PLAN.md), and the app as it is now is in the [user guide](USER-GUIDE.md).
+
+## 0.6.3 design correction
+
+### 0.6.4 phone feedback
 
 - Settings, Reports and Kitchen actions share the same rectangular button shape. Browse tabs retain their underline.
 - The recipe ingredient search starts above the footer and moves to the top when active. Done and Back restore the footer and retain the added ingredients.
@@ -8,7 +12,7 @@
 - Quantity and unit have independent scroll wheels. Tap the selected amount for exact entry. Calories and protein update as the portion changes.
 - The Health screen shows permission status, last check, source and date per metric, and distinguishes missing permissions from missing data or a read failure.
 
-The three Galaxy screenshots show a reserve of unused vertical space above SwiftKey, a rounded full-height modal with a right-side backward navigation icon, and browse filters pressed against the search outline. Rohan asked to continue with the correction.
+The three Galaxy screenshots show a reserve of unused vertical space above SwiftKey, a rounded full-height modal with a right-side backward navigation icon, and browse filters pressed against the search outline. The correction was approved.
 
 | Area | Change |
 |---|---|
@@ -21,11 +25,11 @@ Galaxy SwiftKey and gesture navigation require physical-device confirmation. Aut
 
 ---
 
-# MiraFit 0.6.2 UI/UX review
+## 0.6.2 UI/UX review
 
 The user reported a clipped Favorites bubble in Add food and asked for natural, optional transitions. The attached screenshot displays the pre-0.6.1 result list, but the unbounded horizontal chip row also remained in the 0.6.1 source. The user clarified that "eg" matching eggplant is correct; only the incorrect egg image was the issue.
 
-## Implemented
+### Implemented
 
 | Area | Finding | Change |
 |---|---|---|
@@ -39,16 +43,8 @@ The user reported a clipped Favorites bubble in Add food and asked for natural, 
 | Search and logging | A selected food can become invisible when another query is entered. | Add Review selected foods shortcut to show selected quantities; clear query without clearing selections. Search scrolling returns to the start on query changes. |
 | Artwork | Substring image matching misrepresented eggplant, eggnog and other foods. | Retain 0.6.1 exact food-identity artwork and prefix search. Generic fallback for unsourced images. Differing preparations of a food may share the same representative icon. |
 
-## Motion settings
+### Motion settings
 
-Settings > Appearance > App motion. Subtle (default), Reduced (fade only), Off (no additional app-specific transitions). The preference is saved locally, not in meal backup data. Android's native system dialogs, sheets and ripples retain platform animation behavior. Custom effects do not delay the actual click action. Device frame pacing has not been physically benchmarked.
-
-## Remaining design work (not changed in this patch)
-
-1. Reports: replace manual custom dates with a date-range picker; Phase 2 weight/calorie expenditure/steps charts remain deferred until Rohan confirms Phase 1.
-2. Settings: optional collapsible sections or shortcuts to long-form backup and Mira setup. Keep current controls accessible.
-3. Recipes and logging: continue monitoring actual Galaxy keyboard, scanner, lengthy ingredient names and accessibility display sizes; no meal-prep inventory or batch workflow.
-4. Search: expand verified household/count portions and explore more advanced semantic ranking only after collecting real query failures.
-5. Mira integration: prioritize round-trip phone/inbox workflow after this UI patch is accepted.
+Settings → Appearance → Motion. Subtle (default), Reduced (fade only), Off (no additional app-specific transitions). The preference is saved locally, not in meal backup data. Android's native system dialogs, sheets and ripples retain platform animation behavior. Custom effects do not delay the actual click action. Device frame pacing has not been physically benchmarked.
 
 No diary/recipe schema, nutrient arithmetic, theme palette or health data was intentionally changed in this UI-only patch.

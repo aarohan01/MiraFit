@@ -1,6 +1,8 @@
 # MiraFit verification
 
-## Next version: a diary that can't get lost
+The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
+
+## 0.6.17 A diary that can't get lost
 
 Use MiraFit Debug with sample data.
 
@@ -12,7 +14,7 @@ Use MiraFit Debug with sample data.
 
 Damaged files, broken entries, newer backups, and files that don't arrive are covered by `DiarySafetyTest.kt`, because they can't be made by hand on a phone.
 
-## Next version: the way to the target weight
+## 0.6.17 The way to the target weight
 
 1. Open **Reports → Goals** with a weight goal. The graph should run from the start to the target and its date, and stay the same with Week, Month, and Year. Compare the weight, the planned weight, and how far apart they are by hand. Slide a finger along the graph into the days to come.
 2. Change the target or the date in **Settings → Goals → Weight goal**. The path should go on from today's average weight, and the older part should stay.
@@ -263,14 +265,14 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 4. Open the keyboard in Add food; the empty disabled footer and extra meal header should hide. Clear the search, hide the keyboard and confirm the meal/date and browse controls return.
 5. Repeat on one light and one dark theme and at larger text size. This is a real-device acceptance check; synthetic insets cannot reproduce every SwiftKey/Samsung setting.
 
-## New 0.6.2 device checks
+## 0.6.2 device checks
 
 1. Open Add food without a query. Verify the Favorites chip is fully visible, along with Frequent, Recent and Recipes. Increase the phone's font/display size temporarily; chips should reflow rather than clip. Try a long meal category and a quantity such as large apple.
 2. In Settings → Appearance choose Subtle. Tap between tabs, open/close Add food, open a quantity, and return. The motion should be quick, not a blocking transition. Tap an ingredient several times and check the selection count and totals. Try Reduced, then Off. Relaunch the app to check preference retention. Platform-native motion follows Android's animation settings.
 3. Search eg (eggplant is a legitimate prefix result); verify that eggplant is never shown with the egg artwork. Try eggp, two foods, and Review selected foods. Check that the selected quantities survive.
 4. Check Diary title/date/Undo and the navigation bar at narrow display sizes. Real Galaxy frame pacing and keyboard/IME rendering require a physical-device check.
 
-## New 0.6.1 acceptance checks
+## 0.6.1 acceptance checks
 
 - In Diary, Kitchen and a new recipe search **egg**. The saved egg should be under Your kitchen; fresh raw and common cooked USDA eggs under USDA foods. Eggplant and eggnog should not appear for egg. Egg-containing dishes and less common preparations are available under Other USDA matches.
 - Search **e**, **eg**, **eggp**, then **eggplant**. Confirm prefix matches, correct icon and no egg icon on eggplant, egg rolls, egg noodles or eggnog.
@@ -293,8 +295,17 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 
 ## Automated coverage
 
-All 83 Android tests passed across 15 suites with no skips. Lint reported 0 errors, 25 warnings. Both APKs built and passed alignment checks. The signed APK uses the same certificate as 0.6.3. The optional signer, local six-tool MCP and hosted seven-tool inbox passed verification. See the 0.6.4 release ZIP for the original evidence and the Gradle reports directory for local runs. The unit and simulated Android tests cover nested nutrition and version isolation, prefix and brand searches, portion conversions, scanner parsing and review, local database persistence, navigation, food logging, deletion/undo, theme colors, reports, backups, request validation and manual health/import behavior. The tests use simulated Android rather than a physical Galaxy. Camera/photo recognition, Samsung keyboard layout, Google authorization, live Health Connect, watch sync, recovery on another phone and the Mira online round trip require the device checks above.
+`./gradlew testDebugUnitTest lintDebug assembleDebug` runs 404 Android tests and lint. GitHub runs the same for every pull request and for `main`. The tests use a simulated Android (Robolectric). They cover:
 
-## Scope remaining
+- nutrition, portions, units, recipes inside recipes, and earlier versions of foods,
+- search and label reading,
+- the Diary, Kitchen, Reports, Settings, forms, Undo, Trash, and navigation,
+- goals that follow the burned calories, the weight path, the weekly look at the plan, fasts, and corrections,
+- backups, copies, damaged diaries, and backups of newer versions,
+- diaries and backups written by released versions, which must open unchanged,
+- readings, sources, time zones, and imports from Health Connect,
+- requests from Mira, and the facts and layouts of the widgets.
 
-Curated offline concept matching covers the USDA catalog and local entries, but a trained semantic model and broader food-specific measures are still to be explored. Long-press shortcuts, report date-range picker and collapsible Settings sections remain polishing tasks. Existing meal/day/week/month reports and the manual Mira inbox remain available. The live service and the user's data are not modified by the release build. Phase 2 charts are not being planned or implemented until Phase 1 is complete and Rohan is asked.
+`python mcp/test_server.py` checks the six tools of the local adapter, and `node inbox/check.mjs` the seven tools of the inbox.
+
+Only a phone can show the camera and scanner, Samsung's keyboard and home screen, Google's sign-in, live readings from a watch, an update over the signed app, and a restore on another phone. The lists above are for that.

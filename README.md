@@ -1,10 +1,18 @@
 # MiraFit
 
-MiraFit is a personal, offline-first Android diary for food, recipes, nutrition, and health readings. It is written in Kotlin with Jetpack Compose and stores its local data using Room.
+MiraFit is a personal, offline-first Android diary for food, recipes, nutrition, and health readings. It is written in Kotlin with Jetpack Compose and stores its data on the phone using Room. There is no account and no server of its own.
+
+- **Diary** with meals, a week strip, and the steps, sleep, and burned calories of the day.
+- **Kitchen** for ingredients with several units, recipes inside recipes, 7,793 USDA foods offline, and a label scanner that reads on the phone.
+- **Goals** for calories, macros, steps, sleep, and weight. The calorie goal can follow what you burn minus a deficit.
+- **Reports** for health, nutrition, and the way to the target weight.
+- **Eight widgets** for the home screen.
+- **Encrypted backups** to a folder or Google Drive, with copies on the phone and Trash for 30 days.
+- **Health Connect** for readings from a watch or scale, and an optional inbox where an assistant can suggest meals.
 
 ## Open and run
 
-Install Android Studio with JDK 17 or newer and Android SDK 35. Open this directory as the Android Studio project and let Gradle sync. Run the **debug** variant on an Android 14+ emulator. Debug installs as **MiraFit Debug** (`dev.mirafit.debug`) alongside the standard MiraFit app and has its own diary.
+Install Android Studio with JDK 17 and Android SDK 35. Open this directory as the Android Studio project and let Gradle sync. Run the **debug** variant on an Android 14+ emulator. Debug installs as **MiraFit Debug** (`dev.mirafit.debug`) alongside the standard MiraFit app and has its own diary.
 
 From this directory on Windows:
 
@@ -24,14 +32,19 @@ Android Studio sets the SDK directory when it opens the project. From a terminal
 
 | To change | Start here |
 | --- | --- |
-| Diary, meal list, and daily summary | [Dashboard.kt](app/src/main/java/dev/mirafit/Dashboard.kt) |
-| Reports, weight, and date ranges | [Reports.kt](app/src/main/java/dev/mirafit/Reports.kt), [ReportChart.kt](app/src/main/java/dev/mirafit/ReportChart.kt) |
-| Kitchen and recipe editing | [Recipes.kt](app/src/main/java/dev/mirafit/Recipes.kt), [RecipeEditor.kt](app/src/main/java/dev/mirafit/RecipeEditor.kt) |
-| Portions, unit conversion, and wheels | [Portions.kt](app/src/main/java/dev/mirafit/Portions.kt) |
+| Diary, meal list, and daily summary | [Dashboard.kt](app/src/main/java/dev/mirafit/Dashboard.kt), [DiaryPages.kt](app/src/main/java/dev/mirafit/DiaryPages.kt), [Style.kt](app/src/main/java/dev/mirafit/Style.kt) |
+| Reports and their graphs | [Reports.kt](app/src/main/java/dev/mirafit/Reports.kt), [ReportChart.kt](app/src/main/java/dev/mirafit/ReportChart.kt), [NutritionReport.kt](app/src/main/java/dev/mirafit/NutritionReport.kt) |
+| Kitchen, recipes, and ingredients | [Recipes.kt](app/src/main/java/dev/mirafit/Recipes.kt), [RecipeEditor.kt](app/src/main/java/dev/mirafit/RecipeEditor.kt), [Kitchen.kt](app/src/main/java/dev/mirafit/Kitchen.kt) |
+| Food search | [Search.kt](app/src/main/java/dev/mirafit/Search.kt), [Ingredient.kt](app/src/main/java/dev/mirafit/Ingredient.kt), [Picker.kt](app/src/main/java/dev/mirafit/Picker.kt) |
+| Portions, units, and wheels | [Portions.kt](app/src/main/java/dev/mirafit/Portions.kt), [ServingUnits.kt](app/src/main/java/dev/mirafit/ServingUnits.kt), [UnitEditor.kt](app/src/main/java/dev/mirafit/UnitEditor.kt) |
+| Label scanner | [Label.kt](app/src/main/java/dev/mirafit/Label.kt), [LabelText.kt](app/src/main/java/dev/mirafit/LabelText.kt) |
 | Health permissions, Diary tiles, and import | [HealthConnection.kt](app/src/main/java/dev/mirafit/HealthConnection.kt), [DiaryHealth.kt](app/src/main/java/dev/mirafit/DiaryHealth.kt), [Health.kt](app/src/main/java/dev/mirafit/Health.kt) |
-| Saved data, validation, and migration | [Model.kt](app/src/main/java/dev/mirafit/Model.kt), [Storage.kt](app/src/main/java/dev/mirafit/Storage.kt) |
-| Goals and the days met | [GoalPlan.kt](app/src/main/java/dev/mirafit/GoalPlan.kt), [Goals.kt](app/src/main/java/dev/mirafit/Goals.kt), [Progress.kt](app/src/main/java/dev/mirafit/Progress.kt) |
-| Themes and Settings | [Colors.kt](app/src/main/java/dev/mirafit/Colors.kt), [Settings.kt](app/src/main/java/dev/mirafit/Settings.kt), [SettingsParts.kt](app/src/main/java/dev/mirafit/SettingsParts.kt), [BackupPage.kt](app/src/main/java/dev/mirafit/BackupPage.kt) |
+| Saved data and validation | [Model.kt](app/src/main/java/dev/mirafit/Model.kt), [Storage.kt](app/src/main/java/dev/mirafit/Storage.kt), [DiaryRepair.kt](app/src/main/java/dev/mirafit/DiaryRepair.kt) |
+| Backups, copies, and Trash | [Backup.kt](app/src/main/java/dev/mirafit/Backup.kt), [Auto.kt](app/src/main/java/dev/mirafit/Auto.kt), [BackupPage.kt](app/src/main/java/dev/mirafit/BackupPage.kt), [DiaryCopies.kt](app/src/main/java/dev/mirafit/DiaryCopies.kt), [Trash.kt](app/src/main/java/dev/mirafit/Trash.kt) |
+| Goals, days met, and the way to the target weight | [GoalPlan.kt](app/src/main/java/dev/mirafit/GoalPlan.kt), [Goals.kt](app/src/main/java/dev/mirafit/Goals.kt), [Progress.kt](app/src/main/java/dev/mirafit/Progress.kt), [WeightPath.kt](app/src/main/java/dev/mirafit/WeightPath.kt), [PlanCheck.kt](app/src/main/java/dev/mirafit/PlanCheck.kt) |
+| Home screen widgets | [WidgetFacts.kt](app/src/main/java/dev/mirafit/WidgetFacts.kt), [WidgetLayouts.kt](app/src/main/java/dev/mirafit/WidgetLayouts.kt), [Widgets.kt](app/src/main/java/dev/mirafit/Widgets.kt) |
+| Themes, corners, and Settings | [Colors.kt](app/src/main/java/dev/mirafit/Colors.kt), [Corners.kt](app/src/main/java/dev/mirafit/Corners.kt), [Settings.kt](app/src/main/java/dev/mirafit/Settings.kt), [SettingsParts.kt](app/src/main/java/dev/mirafit/SettingsParts.kt) |
+| Mira requests and the private Sheet | [Mira.kt](app/src/main/java/dev/mirafit/Mira.kt), [Requests.kt](app/src/main/java/dev/mirafit/Requests.kt) |
 | Tests | [Android tests](app/src/test/java/dev/mirafit), [Testing guide](docs/TESTING.md) |
 
 ## Project docs
@@ -39,8 +52,16 @@ Android Studio sets the SDK directory when it opens the project. From a terminal
 - [Plan](PLAN.md) records priorities, design choices, release status, and phone checks.
 - [Architecture](docs/ARCHITECTURE.md) describes how data and screens fit together.
 - [Build and release](docs/BUILD-AND-RELEASE.md) covers Git, APK variants, signing, and upgrades.
-- [User guide](docs/USER-GUIDE.md) covers recipes, portions, search, and label scanning.
+- [User guide](docs/USER-GUIDE.md) explains every page of the app.
+- [Testing](docs/TESTING.md) lists the checks on a phone and what the automated tests cover.
 - [Integrations](docs/INTEGRATIONS.md) covers Health Connect, backups, and Mira.
 - [Changelog](CHANGELOG.md) records changes by release.
+- [Design review](docs/UI-REVIEW.md) of 0.6.2 to 0.6.4 is kept as history.
 
-MiraFit 0.6.16 adds home screen widgets, a calorie goal that follows what you burn, a weight goal, and goals for steps and sleep. It also has a Trash that keeps deleted food for 30 days, a new Settings, one page for an ingredient with all its units, and corners you choose yourself. Its signed APK is built from `main` on Rohan's PC. The signed releases before it are 0.6.15, 0.6.14, 0.6.13, and 0.6.12, also on Rohan's PC, and before that 0.6.11. Extract [MiraFit-0.6.11.zip](https://chatgpt.com/library?file_id=libfile_312c7a6300548191a9df989c8e52d0ab&account_id=personal) and open the signed APK to update the standard MiraFit installation. See the [project roadmap](https://chatgpt.com/library?file_id=libfile_8cde51cf9bbc81919c92bc17e154c262&account_id=personal) for previous releases and design decisions.
+## Current version
+
+`main` holds MiraFit 0.6.17. It draws the whole way to the target weight, looks once a week whether you are on it, and protects the diary better: damaged files are kept and repaired, a second copy stays on the phone, every backup is read back, and backups now hold health readings. The [changelog](CHANGELOG.md) has the details. Signed APKs are built from `main` with the owner's key and aren't published in this repository.
+
+## License
+
+Copyright © 2026 aarohan01. All rights reserved. You can read the code here, but not use, copy, change, or share it without written permission. See [LICENSE](LICENSE). The font, the icons, the USDA food data, and the Windows signing tool come from others and keep their own terms, which are listed there.
