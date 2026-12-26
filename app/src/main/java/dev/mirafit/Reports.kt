@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
@@ -411,11 +410,8 @@ private fun ReportDateDialog(
                         if (tooLong) Text("Choose up to 366 days", color = MaterialTheme.colorScheme.error)
                     }
                     HorizontalDivider()
-                    // Android draws the seven days 360 dp wide and cuts off what doesn't fit, so on less they are smaller.
-                    val density = LocalDensity.current
-                    val fit = (width / 360.dp).coerceAtMost(1f)
                     Box(Modifier.weight(1f, fill = false)) {
-                        CompositionLocalProvider(LocalDensity provides Density(density.density * fit, density.fontScale)) {
+                        FittedCalendar(width) {
                             DateRangePicker(
                                 picker,
                                 title = null,

@@ -201,7 +201,7 @@ internal fun GoalsPage(
             }
         }
         add {
-            ValueRow("Sleep", note(HealthMetric.SLEEP, plan.sleep, "Every night")) {
+            WideValueRow("Sleep", note(HealthMetric.SLEEP, plan.sleep, "Every night"), 240.dp) {
                 val minutes = plan.sleep?.roundToInt()
                 fun set(hours: Int?, rest: Int?) = change {
                     it.withPlan(today) {

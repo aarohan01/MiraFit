@@ -25,6 +25,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -144,6 +145,21 @@ internal fun ValueRow(title: String, note: String? = null, value: @Composable Ro
         value()
     }
 }
+
+/** The same for a wide [value], which stands below the name on a screen that is narrower than [beside]. */
+@Composable
+internal fun WideValueRow(title: String, note: String?, beside: Dp, value: @Composable RowScope.() -> Unit) =
+    BoxWithConstraints {
+        if (maxWidth >= beside * LocalDensity.current.fontScale.coerceAtLeast(1f)) ValueRow(title, note, value)
+        else
+            Column {
+                Line(Modifier) { Words(title, note) }
+                Line(Modifier) {
+                    Spacer(Modifier.weight(1f))
+                    value()
+                }
+            }
+    }
 
 /** One of a few answers below each other. */
 @Composable
