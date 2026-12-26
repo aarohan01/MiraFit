@@ -1,5 +1,7 @@
 package dev.mirafit
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.BroadcastReceiver
@@ -40,6 +42,12 @@ internal data class WidgetAdded(
 
 /** How long a widget offers Undo. */
 private const val UNDO_TIME = 60_000L
+
+/** How long the alarm leaves the planned work to be done. */
+private const val ALARM_LATER = 30_000L
+
+/** Sent by the alarm when the widgets are due to be drawn again. */
+internal const val DUE = "dev.mirafit.widget.DUE"
 
 /** How long Health Connect may take for the readings on widgets. What it sent by then is shown. */
 private const val READ_TIME = 60_000L
@@ -159,6 +167,9 @@ internal object Widgets {
             Duration.between(now, change).toMillis(),
             undo?.let { it - now.toInstant().toEpochMilli() } ?: Long.MAX_VALUE,
         )
+        c.getSystemService(AlarmManager::class.java)?.setAndAllowWhileIdle(
+            AlarmManager.RTC, now.toInstant().toEpochMilli() + wait + ALARM_LATER, alarm(c),
+        )
         val work = runCatching { WorkManager.getInstance(c) }.getOrNull() ?: return
         if (hasHealthBackgroundAccess(c))
             work.enqueueUniquePeriodicWork(
@@ -170,6 +181,15 @@ internal object Widgets {
             OneTimeWorkRequestBuilder<WidgetWorker>().setInitialDelay(wait + 500, TimeUnit.MILLISECONDS).build(),
         )
     }
+
+    /**
+     * Stands in for the work of [plan], which Android puts off for as long as the phone saves battery. Every drawing
+     * moves it on, so it only comes when that work didn't.
+     */
+    private fun alarm(c: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            c, 0, Intent(c, WidgetTaps::class.java).setAction(DUE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
     /** Logs the usual amount of a food today, and offers Undo in its place. */
     private suspend fun log(c: Context, id: Int, tap: WidgetTap.Log) {
@@ -218,6 +238,7 @@ internal object Widgets {
         prefs(c).edit().apply { ids.forEach { remove("look-$it").remove("added-$it") } }.apply()
         if (placed(c).isNotEmpty()) return
         ReadingsOfToday(c).forget()
+        c.getSystemService(AlarmManager::class.java)?.cancel(alarm(c))
         runCatching { WorkManager.getInstance(c) }.getOrNull()?.run {
             cancelUniqueWork(NEXT)
             cancelUniqueWork(READINGS)
@@ -255,7 +276,7 @@ class WidgetWorker(private val c: Context, params: WorkerParameters) : Coroutine
     }
 }
 
-/** Receives the taps that change the diary, and hears when the clock was set. */
+/** Receives the taps that change the diary, and hears when the clock was set or something is due. */
 class WidgetTaps : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
         val app = c.applicationContext
@@ -264,7 +285,7 @@ class WidgetTaps : BroadcastReceiver() {
                 val (id, tap) = intent.logTap() ?: return
                 Widgets.work(this) { Widgets.tapped(app, id, tap) }
             }
-            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> Widgets.work(this) { Widgets.draw(app) }
+            DUE, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> Widgets.work(this) { Widgets.draw(app) }
         }
     }
 }

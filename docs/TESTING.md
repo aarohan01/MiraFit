@@ -10,7 +10,8 @@ The newest version comes first. Use MiraFit Debug with made-up data for anything
 4. Log a food from **Usual foods** and delete it in the Diary within a minute. The widget should offer the plus again, and it should work.
 5. Change the target weight and look at **Weight**. The dashed plan should go on from today's average weight, without a line that joins it to the old one.
 6. Make **Today** three rows high, and then as high as it goes. Calories, macros, steps, and sleep should each say how much is done and of how much, with the numbers of the Diary. The higher one should have a line for each.
-7. Repeat step 6 with the largest text on the phone. Macros should still stand below the calories.
+7. Turn on battery saver, don't open MiraFit, and look at **Today** a few minutes after midnight. It should start at zero.
+8. Repeat step 6 with the largest text on the phone. Macros should still stand below the calories.
 
 ## 0.6.17 A diary that can't get lost
 
