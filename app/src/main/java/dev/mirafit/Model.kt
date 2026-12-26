@@ -330,8 +330,8 @@ data class Diary(
         val target = food(key)
         if (target.recipe) return deleteRecipe(key)
         require(!target.deleted)
-        // A USDA food can be found and saved again, so it only leaves Kitchen.
-        val gone = if (key.startsWith("fdc_")) target.copy(catalogOnly = true) else target.copy(deleted = true)
+        // A food of the lists can be found and saved again, so it only leaves Kitchen.
+        val gone = if (target.listed) target.copy(catalogOnly = true) else target.copy(deleted = true)
         return copy(foods = foods.map { if (it.key == key) gone else it }, favorites = favorites - key).validate()
     }
 

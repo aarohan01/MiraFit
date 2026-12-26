@@ -184,6 +184,18 @@ private val aliases =
         "karbmaster" to "carbmaster",
         "daal" to "dal",
         "dhal" to "dal",
+        "dahl" to "dal",
+        "chapatti" to "chapati",
+        "chappatti" to "chapati",
+        "aubergine" to "eggplant",
+        "brinjal" to "eggplant",
+        "subji" to "sabzi",
+        "sabji" to "sabzi",
+        "biriyani" to "biryani",
+        "khichadi" to "khichdi",
+        "khichri" to "khichdi",
+        "mung" to "moong",
+        "gujerati" to "gujarati",
         "garbanzo" to "chickpea",
         "chickpeas" to "chickpea",
         "capsicum" to "pepper",
@@ -286,6 +298,8 @@ data class SearchRow(val f: Food) {
     private val tags =
         tokens(
             (extras[f.key] ?: "") +
+                " " +
+                dishWords[f.key].orEmpty() +
                 " " +
                 (if ("yogurt" in title && "soy" !in title && "almond" !in title) " dairy curd dahi"
                 else "") +
@@ -408,10 +422,13 @@ private object OfflineFoods {
         rows
             ?: synchronized(this) {
                 rows
-                    ?: c.assets
-                        .open("usda.tsv")
-                        .bufferedReader()
-                        .useLines { lines -> lines.map { SearchRow(fromUSDA(it)) }.toList() }
+                    ?: run {
+                            val dishes = c.assets.open("dishes.tsv").bufferedReader().useLines { lines -> lines.map(::fromDish).toList() }
+                            // First the words, because every row looks its own up.
+                            dishWords = dishes.associate { (food, words) -> food.key to words }
+                            dishes.map { SearchRow(it.first) } +
+                                c.assets.open("usda.tsv").bufferedReader().useLines { lines -> lines.map { SearchRow(fromUSDA(it)) }.toList() }
+                        }
                         .also { rows = it }
             }
 }

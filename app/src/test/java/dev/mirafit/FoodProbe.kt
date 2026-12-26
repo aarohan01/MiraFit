@@ -45,12 +45,29 @@ class FoodProbe : ReviewBase() {
             view = emptyList(); press("Type barcode"); snap("$prefix-4-typing"); press("Scan again")
             view = listOf(Seen.Code(CODE)); waitFor("Correct the numbers"); snap("$prefix-5-found"); back()
         }
+        step("dishes") {
+            load(seed().catalogUpdate(), theme); icon("Add to Breakfast")
+            for ((i, q) in listOf("dal", "roti", "chicken", "aloo gobi").withIndex()) {
+                ui.onNode(hasSetTextAction()).performTextReplacement(q); waitFor("Indian dishes", true); snap("$prefix-d$i-search")
+            }
+            ui.onNode(hasSetTextAction()).performTextReplacement("roti"); waitFor("Roti.", true)
+        }
         step("refused") {
             shadowOf(ui.activity.application as android.app.Application).denyPermissions(android.Manifest.permission.CAMERA)
             view = emptyList(); icon("Scan package"); snap("$prefix-6-refused"); back()
             shadowOf(ui.activity.application as android.app.Application).grantPermissions(android.Manifest.permission.CAMERA)
         }
         step("kitchen") { load(seed().catalogUpdate(), theme); tab("Kitchen"); icon("Add to Kitchen"); snap("$prefix-a-kitchen") }
+    }
+
+    @Test fun ranks() {
+        val read = java.io.File("src/main/assets/dishes.tsv").readLines().map(::fromDish)
+        dishWords = read.associate { (f, w) -> f.key to w }
+        val all = read.map { it.first } + java.io.File("src/main/assets/usda.tsv").readLines().map(::fromUSDA)
+        for (q in listOf("dal", "daal", "toor dal", "roti", "chapati", "chole", "rajma", "aloo", "aloo gobi", "paneer", "chicken", "curry", "rice", "biryani", "naan", "tea", "chai", "butter", "ghee", "bread", "potato", "yogurt", "dahi", "lassi", "poha", "pav", "tikka", "butter chicken", "sabzi", "gulab", "cheese", "spinach", "lentils")) {
+            val g = groupFoodSearch(emptyList(), all.matched(q), q)
+            println("PROBE| RANK $q first=${g.dishesFirst} dishes ${g.dishes.size}: ${g.dishes.take(4).map { it.name }} usda ${g.usda.size}: ${g.usda.take(2).map { it.name }}")
+        }
     }
 
     @Test fun dark() = tour("dark")

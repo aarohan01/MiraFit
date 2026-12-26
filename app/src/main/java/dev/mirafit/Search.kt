@@ -13,9 +13,12 @@ data class FoodSearchGroups(
     val usda: List<Food>,
     val other: List<Food>,
     val loading: Boolean,
+    val dishes: List<Food> = emptyList(),
+    // A plain ingredient such as chicken comes before the dishes made with it.
+    val dishesFirst: Boolean = false,
 ) {
     val empty
-        get() = saved.isEmpty() && usda.isEmpty() && other.isEmpty()
+        get() = saved.isEmpty() && usda.isEmpty() && other.isEmpty() && dishes.isEmpty()
 }
 
 // Equivalent visible identities and nutrition only. Different amounts, preparation,
@@ -43,7 +46,8 @@ fun groupFoodSearch(
             .distinctBy { it.key }
             .filter { it.key !in known && !it.deleted }
     val terms = tokens(query)
-    val prioritized = remote.partition { SearchRow(it).primary(terms) }
+    val (dishes, plain) = remote.partition { it.dish }
+    val prioritized = plain.partition { SearchRow(it).primary(terms) }
     val unique = mutableSetOf<Equivalent>()
     val direct = mutableListOf<Food>()
     val additional = mutableListOf<Food>()
@@ -51,7 +55,7 @@ fun groupFoodSearch(
         val signature = Equivalent(tokens(food.name).sorted(), food.n, food.units)
         if (unique.add(signature)) direct.add(food) else additional.add(food)
     }
-    return FoodSearchGroups(saved, direct, additional + prioritized.second, rankedUsda == null)
+    return FoodSearchGroups(saved, direct, additional + prioritized.second, rankedUsda == null, dishes, remote.firstOrNull()?.dish == true)
 }
 
 @Composable
@@ -79,10 +83,13 @@ fun GroupedFoodResults(
     key(query) {
         SearchSection("Your kitchen", groups.saved, 12) { row(it, true) }
         if (groups.loading) Hint("Searching USDA…")
+        val dishes = @Composable { SearchSection("Indian dishes", groups.dishes, 12) { row(it, false) } }
+        if (groups.dishesFirst) dishes()
         SearchSection("USDA foods", groups.usda, 12) { row(it, false) }
+        if (!groups.dishesFirst) dishes()
         if (groups.other.isNotEmpty()) {
             var expanded by remember { mutableStateOf(false) }
-            if (groups.usda.isEmpty() && groups.saved.isEmpty()) {
+            if (groups.usda.isEmpty() && groups.saved.isEmpty() && groups.dishes.isEmpty()) {
                 SearchSection("Other USDA matches", groups.other, 12) { row(it, false) }
             } else {
                 TextAction({ expanded = !expanded }) {
