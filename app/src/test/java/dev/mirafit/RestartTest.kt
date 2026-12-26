@@ -25,7 +25,7 @@ class KeptTest {
 
     private fun place(change: AppPlace.() -> Unit) = AppPlace(today).apply(change)
 
-    private fun AppPlace.back(on: LocalDate = today): AppPlace? =
+    private fun AppPlace.restarted(on: LocalDate = today): AppPlace? =
         AppPlace.saver { on }.let { it.restore(checkNotNull(it.keep(this))) }
 
     @Test
@@ -34,7 +34,7 @@ class KeptTest {
         val back = place {
             selectDate(today.minusDays(2))
             editEntry(d.log.single(), d.food("rice"))
-        }.back()!!
+        }.restarted()!!
         assertEquals(EDIT_ENTRY, back.page)
         assertEquals(d.log.single(), back.entry)
         assertEquals(d.food("rice"), back.food)
@@ -46,9 +46,9 @@ class KeptTest {
     @Test
     fun theNextDayStartsAnewUnlessSomethingWasOpen() {
         val yesterday = place { tab = Tabs.REPORTS }
-        assertEquals(Tabs.REPORTS, yesterday.back()!!.tab)
-        assertNull(yesterday.back(today.plusDays(1)))
-        assertEquals(GOALS, place { open(GOALS) }.back(today.plusDays(1))!!.page)
+        assertEquals(Tabs.REPORTS, yesterday.restarted()!!.tab)
+        assertNull(yesterday.restarted(today.plusDays(1)))
+        assertEquals(GOALS, place { open(GOALS) }.restarted(today.plusDays(1))!!.page)
     }
 
     @Test
