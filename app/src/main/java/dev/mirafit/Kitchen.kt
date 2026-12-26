@@ -204,7 +204,8 @@ fun FoodEditor(
             Modifier.weight(1f).verticalScroll(scroll).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (scanned?.food != null) if (scanned.doubt == null) Hint(sourceHint(null)) else Problem(sourceHint(scanned.doubt))
+            if (scanned?.food != null)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { SourceHint(scanned.code, scanned.doubt) }
             if (showScan)
                 LabelScanner(
                     autoOpen = scan,
@@ -301,7 +302,8 @@ fun FoodEditor(
                 confirmButton = {
                     DialogAction({
                         duplicate = null
-                        submit(old)
+                        // From then on, a scan of the package finds the saved one.
+                        submit(if (barcode != null) old.copy(barcode = barcode) else old)
                     }) {
                         Text("Use existing")
                     }

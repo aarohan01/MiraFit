@@ -287,9 +287,10 @@ fun RecipeEditor(
                     nested = if (it.label) 2 else 1
                 },
                 action = "Add ingredient",
+                chosen = { f -> parts.firstOrNull { it.food == f.key }?.let(f::offered) ?: f.firstPortion() },
             ) { f, p ->
-                if (f.key in excluded) return@BarcodePage
-                add(f, p)
+                val i = parts.indexOfFirst { it.food == f.key }
+                if (i < 0) add(f, p) else parts = parts.toMutableList().apply { set(i, p) }
                 nested = 0
                 query = ""
             }

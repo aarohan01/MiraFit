@@ -13,7 +13,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -21,10 +27,33 @@ import kotlinx.coroutines.launch
 /** What a new ingredient starts with after a scan. [food] has the listed numbers, and with [label] the photo comes next. */
 data class Scanned(val code: String, val title: FoodTitle, val food: Food? = null, val doubt: Doubt? = null, val label: Boolean = false)
 
-/** What there is to know about numbers from Open Food Facts before they are used. */
-internal fun sourceHint(doubt: Doubt?) =
-    if (doubt == Doubt.UNEVEN) "The calories don't fit the other values, so one of them may be wrong. Compare them with the package."
-    else "From $PRODUCT_SOURCE, where anyone can add and change products. Compare the numbers with the package."
+/** What there is to know about numbers from Open Food Facts before they are used, with a link to the product there. */
+@Composable
+internal fun SourceHint(code: String, doubt: Doubt?) {
+    val c = MaterialTheme.colorScheme
+    Text(
+        buildAnnotatedString {
+            append("From ")
+            withLink(LinkAnnotation.Url(PRODUCT_PAGE + code, TextLinkStyles(SpanStyle(color = c.primary)))) { append(PRODUCT_SOURCE) }
+            append(", where anyone can add and change products. Compare the numbers with the package.")
+        },
+        color = c.onSurfaceVariant,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+    )
+    if (doubt == Doubt.UNEVEN) Problem("The calories don’t fit the other values, so one of them may be wrong.")
+}
+
+/** How much a serving is, as the package says it. */
+internal fun Food.servingSize(): String? {
+    val share = units[SERVING] ?: return null
+    val (unit, amount) = units.entries.firstOrNull { it.key == "g" || it.key == "ml" } ?: return null
+    return "A serving is " + (amount / share).shown() + " " + displayUnit(unit) + "."
+}
+
+/** The amount that was logged last, or else what the package calls a serving. */
+private fun Diary.usualPortion(f: Food): Portion =
+    if (log.any { it.portion.food == f.key || it.portion.food in f.former.orEmpty() }) suggestedPortion(f) else f.firstPortion()
 
 private sealed interface Step {
     /** Google's scanner is open, or was closed. */
@@ -54,6 +83,7 @@ fun BarcodePage(
     action: String = "",
     view: (Food) -> Unit = {},
     backLabel: String = "Back",
+    chosen: (Food) -> Portion? = { null },
     use: ((Food, Portion) -> Unit)? = null,
 ) {
     val activity = LocalActivity.current
@@ -64,7 +94,7 @@ fun BarcodePage(
 
     suspend fun look(code: String) {
         d.withBarcode(code)?.let {
-            if (use == null) view(it) else step = Step.Found(it, d.suggestedPortion(it), null, true)
+            if (use == null) view(it) else step = Step.Found(it, chosen(it) ?: d.usualPortion(it), null, true)
             return
         }
         step = Step.Looking(code)
@@ -73,7 +103,7 @@ fun BarcodePage(
             val food = product?.food
             if (food == null) step = Step.Unknown(code, product?.title ?: FoodTitle(""), product?.doubt)
             else if (use == null) fill(Scanned(code, product.title, food, product.doubt))
-            else step = Step.Found(food, product.portion(food), product.doubt, false)
+            else step = Step.Found(food, food.firstPortion(), product.doubt, false)
         } catch (e: ProductsBusy) {
             step = Step.Failed("$PRODUCT_SOURCE isn’t answering", "Try again in a minute, or use the nutrition label.", code)
         } catch (e: IOException) {
@@ -124,9 +154,10 @@ fun BarcodePage(
                     }
                 is Step.Found -> {
                     Panel { PortionEditor(now.food, now.portion, action, open = true) { use?.invoke(now.food, it) } }
-                    if (now.saved) Hint("This is the one in your Kitchen.")
+                    now.food.servingSize()?.let { Hint(it) }
+                    if (now.saved) Hint("You already have this one, so it wasn’t looked up.")
                     else {
-                        if (now.doubt == null) Hint(sourceHint(null)) else Problem(sourceHint(now.doubt))
+                        SourceHint(now.food.barcode.orEmpty(), now.doubt)
                         TextAction({ fill(Scanned(now.food.barcode.orEmpty(), parseTitle(now.food.name), now.food, now.doubt)) }) {
                             Text("Correct the numbers")
                         }
@@ -177,20 +208,3 @@ fun BarcodePage(
         }
     }
 }
-
-/** The two things on a package that can be scanned. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun ScanChoice(close: () -> Unit, barcode: () -> Unit, label: () -> Unit) =
-    ModalBottomSheet(onDismissRequest = close, containerColor = MaterialTheme.colorScheme.background, shape = BottomSheetShape) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Heading("Scan")
-            ListCard {
-                add { SettingRow("Barcode", "Finds the product online", R.drawable.ic_barcode, open = barcode) }
-                add { SettingRow("Nutrition label", "Reads the numbers from a photo", R.drawable.ic_scan, open = label) }
-            }
-        }
-    }
-
-/** Only for comparing the two ways in pictures. */
-internal var scanAsSheet = false

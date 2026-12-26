@@ -52,7 +52,7 @@ class BarcodeTest {
         assertEquals("g", f.units.keys.first())
         assertEquals("Open Food Facts · 8901234567890", f.note)
         assertEquals("8901234567890", f.barcode)
-        assertEquals(156.0, p.portion(f).of(f).kcal, 1e-9)
+        assertEquals(156.0, f.firstPortion().of(f).kcal, 1e-9)
         assertNull(p.doubt)
     }
 

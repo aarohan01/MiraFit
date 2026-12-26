@@ -168,8 +168,6 @@ fun AddSheet(
             if (start != null && original.foods.none { it.key == start.key }) put(start.key, start)
         }
     }
-    var choosing by remember { mutableStateOf(false) }
-    if (choosing) ScanChoice({ choosing = false }, { choosing = false; openNew(3) }) { choosing = false; openNew(2) }
     var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
     // Only the first time, not after every page that lies over the search.
     var searchFirst by remember { mutableStateOf(first == AddStart.SEARCH) }
@@ -229,6 +227,7 @@ fun AddSheet(
                     },
                     action = "Select food",
                     backLabel = "Back to foods",
+                    chosen = { selected[it.key] },
                 ) { f, p ->
                     select(f, p)
                     find = ""
@@ -341,8 +340,8 @@ fun AddSheet(
                         Modifier.fillMaxWidth(),
                         "Search foods and recipes",
                         focus = searchFirst,
-                        scan = { if (scanAsSheet) choosing = true else openNew(2) },
-                        barcode = if (scanAsSheet) null else ({ openNew(3) }),
+                        scan = { openNew(2) },
+                        barcode = { openNew(3) },
                     )
                 }
             }

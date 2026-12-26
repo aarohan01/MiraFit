@@ -516,8 +516,10 @@ internal fun Tracker(
             save(d.copy(health = change.apply(d.health)), undo = true) { healthSetup.undone() }
         }
     fun persistIngredient(f: Food, after: () -> Unit) {
-        if (d.foods.any { it.key == f.key }) after()
-        else save(d.copy(foods = d.foods + f)) { after() }
+        val saved = d.foods.firstOrNull { it.key == f.key }
+        if (saved == null) save(d.copy(foods = d.foods + f)) { after() }
+        else if (saved.barcode == f.barcode) after()
+        else save(d.copy(foods = d.foods.map { if (it.key == f.key) it.copy(barcode = f.barcode) else it })) { after() }
     }
     var replacing by remember { mutableStateOf(false) }
     val editing = page == "Food label" && replacing && chosen != null

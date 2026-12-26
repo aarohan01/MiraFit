@@ -24,17 +24,14 @@ class FoodProbe : ReviewBase() {
         step("found") {
             icon("Add to Breakfast"); snap("$prefix-1-add"); targets("Add food")
             askForProduct = { listed }
-            icon("Scan barcode"); waitFor("Correct the numbers"); snap("$prefix-2-found"); targets("Found")
+            icon("Scan barcode"); waitFor("Correct the numbers"); snap("$prefix-2-found"); ui.onNodeWithText("Correct the numbers").assertExists(); targets("Found")
             press("Select food"); snap("$prefix-3-selected")
         }
-        step("correct") { icon("Scan barcode"); waitFor("in your Kitchen", true); snap("$prefix-4-known"); back(); press("Close"); }
+        step("correct") { icon("Scan barcode"); waitFor("already have", true); snap("$prefix-4-known"); back() }
         step("unknown") {
             load(seed().catalogUpdate(), theme); icon("Add to Breakfast"); askForProduct = { null }
             icon("Scan barcode"); waitFor("Not listed yet"); snap("$prefix-5-unknown"); tap("Type another number"); snap("$prefix-6-typing"); back()
             askForProduct = { throw java.io.IOException() }; icon("Scan barcode"); waitFor("No connection"); snap("$prefix-7-offline"); back()
-        }
-        step("choice") {
-            scanAsSheet = true; ui.onNodeWithText("Search foods and recipes").performClick(); snap("$prefix-8-one-icon"); icon("Scan label"); snap("$prefix-9-sheet"); scanAsSheet = false
         }
         step("kitchen") {
             load(seed().catalogUpdate(), theme); tab("Kitchen"); icon("Add to Kitchen"); snap("$prefix-a-kitchen"); askForProduct = { listed }

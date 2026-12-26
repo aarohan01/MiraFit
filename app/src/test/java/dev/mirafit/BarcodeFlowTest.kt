@@ -1,0 +1,183 @@
+package dev.mirafit
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Scanning a barcode from Add food, Kitchen, and a recipe. The product is made up, and nothing goes online. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w412dp-h850dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class BarcodeFlowTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    private val code = "8901234567890"
+    private val listed =
+        """{"product":{"product_name":"Masala Oats","brands":"Acme","quantity":"400 g","serving_quantity":40,"nutriments":
+            {"energy-kcal_100g":390,"proteins_100g":11.5,"carbohydrates_100g":65,"fat_100g":8.2,"fiber_100g":9}}}"""
+    private val scanner = scanBarcode
+    private val asked = askForProduct
+    private val questions = mutableListOf<String>()
+
+    @Before
+    fun start() {
+        scanBarcode = { code }
+        answers { listed }
+        waitFor("Breakfast")
+    }
+
+    @After
+    fun reset() {
+        scanBarcode = scanner
+        askForProduct = asked
+        val app = ui.activity.applicationContext
+        draftPrefs(app).edit().clear().commit()
+        runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().clearRows() }
+    }
+
+    private fun answers(answer: () -> String?) {
+        askForProduct = {
+            questions += it
+            answer()
+        }
+    }
+
+    private fun shown(s: String) = ui.onAllNodesWithText(s, substring = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitFor(s: String) = ui.waitUntil(20000) { shown(s) }
+
+    private fun tap(s: String) {
+        ui.onAllNodes(hasText(s) and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        ui.waitForIdle()
+    }
+
+    private fun icon(s: String) {
+        ui.onAllNodesWithContentDescription(s).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        ui.waitForIdle()
+    }
+
+    private fun saved(): Diary = runBlocking(Dispatchers.IO) { decode(LocalDb.open(ui.activity).snapshots().get()!!.json) }
+
+    private fun kitchen() = ui.onAllNodes(hasText("Kitchen") and hasClickAction()).onFirst().performClick().let { ui.waitForIdle() }
+
+    @Test
+    fun aProductIsLoggedAndFoundInKitchenTheNextTime() {
+        icon("Add to Breakfast")
+        icon("Scan barcode")
+        waitFor("Masala Oats. Acme.")
+        assertTrue(shown("A serving is 40 g."))
+        assertTrue(shown("156 kcal"))
+        tap("Select food")
+        tap("Log portion")
+        ui.waitUntil(20000) { runCatching { saved().withBarcode(code) != null }.getOrDefault(false) }
+        val food = saved().withBarcode(code)!!
+        assertEquals(156.0, saved().log.last().n.kcal, 1e-9)
+        assertFalse(food.catalogOnly)
+        kitchen()
+        icon("Add to Kitchen")
+        tap("Scan barcode")
+        waitFor("Open Food Facts · $code")
+        assertEquals(listOf(code), questions)
+    }
+
+    @Test
+    fun aProductThatIsNotListedIsTypedOnceAndKnownAfterwards() {
+        answers { null }
+        kitchen()
+        icon("Add to Kitchen")
+        tap("Scan barcode")
+        waitFor("Not listed yet")
+        tap("Type the numbers")
+        ui.onNode(hasSetTextAction() and hasText("Ingredient name")).performTextInput("Oats from the market")
+        tap("Weight")
+        for ((field, value) in listOf("Calories (kcal)" to "400", "Protein (g)" to "11", "Carbs (g)" to "66", "Fat (g)" to "8"))
+            ui.onNode(hasSetTextAction() and hasText(field)).performScrollTo().performTextInput(value)
+        tap("Save")
+        tap("Save ingredient")
+        ui.waitUntil(20000) { runCatching { saved().withBarcode(code) != null }.getOrDefault(false) }
+        assertEquals("Package label", saved().withBarcode(code)!!.note)
+        icon("Add to Kitchen")
+        tap("Scan barcode")
+        waitFor("Oats From The Market.")
+        assertEquals(listOf(code), questions)
+    }
+
+    @Test
+    fun withoutInternetNothingIsLostAndItCanBeTriedAgain() {
+        answers { throw IOException() }
+        icon("Add to Breakfast")
+        icon("Scan barcode")
+        waitFor("No connection")
+        answers { throw ProductsBusy() }
+        tap("Try again")
+        waitFor("isn’t answering")
+        answers { listed }
+        tap("Try again")
+        waitFor("Masala Oats. Acme.")
+        assertEquals(3, questions.size)
+    }
+
+    @Test
+    fun aMisreadNumberIsNotLookedUp() {
+        scanBarcode = { "8901234567891" }
+        icon("Add to Breakfast")
+        icon("Scan barcode")
+        waitFor("wasn’t read correctly")
+        val field = ui.onNode(hasSetTextAction() and hasText("Number below the barcode"))
+        field.performTextInput("8901234567891")
+        assertTrue(shown("One of the digits isn’t right."))
+        assertTrue(questions.isEmpty())
+        field.performTextReplacement(code)
+        tap("Look up")
+        waitFor("Masala Oats. Acme.")
+    }
+
+    @Test
+    fun aClosedScannerLeadsBack() {
+        scanBarcode = { null }
+        icon("Add to Breakfast")
+        icon("Scan barcode")
+        waitFor("Select foods to log")
+        scanBarcode = { throw IllegalStateException() }
+        icon("Scan barcode")
+        waitFor("The scanner didn’t open")
+    }
+
+    @Test
+    fun correctedNumbersAreNoLongerThoseOfTheList() {
+        kitchen()
+        icon("Add to Kitchen")
+        tap("Scan barcode")
+        waitFor("Save ingredient")
+        tap("100 g")
+        ui.onNode(hasSetTextAction() and hasText("Protein (g)")).performScrollTo().performTextReplacement("12")
+        tap("Save")
+        tap("Save ingredient")
+        ui.waitUntil(20000) { runCatching { saved().withBarcode(code) != null }.getOrDefault(false) }
+        val food = saved().withBarcode(code)!!
+        assertEquals("Open Food Facts · $code · edited", food.note)
+        assertEquals(12.0, food.n.protein, 0.0)
+        assertEquals(156.0, food.firstPortion().of(food).kcal, 1e-6)
+    }
+
+    @Test
+    fun aProductGoesIntoARecipe() {
+        kitchen()
+        icon("Add to Kitchen")
+        tap("New recipe")
+        icon("Scan barcode")
+        waitFor("Masala Oats. Acme.")
+        tap("Add ingredient")
+        waitFor("1 serving")
+        assertTrue(shown("156 kcal"))
+    }
+}

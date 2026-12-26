@@ -10,6 +10,9 @@ import kotlinx.coroutines.withContext
 
 private const val PRODUCTS = "https://world.openfoodfacts.org/api/v2/product/"
 
+/** The page about a product, for people. */
+internal const val PRODUCT_PAGE = "https://world.openfoodfacts.org/product/"
+
 /** Open Food Facts asks every app to say what it is. This names no person and no phone. */
 private const val CALLER = "FoodDiary/1.0 (Android)"
 
@@ -25,8 +28,6 @@ data class Product(
     val title: FoodTitle,
     /** Null when the calories are missing or can't be right. */
     val food: Food?,
-    /** How many grams or milliliters the package calls a serving. */
-    val serving: UnitAmount? = null,
     /** Why there is no [food], or what to look at. */
     val doubt: Doubt? = null,
 )
@@ -108,12 +109,12 @@ internal fun readProduct(code: String, answer: String): Product? {
     fun per100(nutrient: String) = n.number(nutrient + "_100g")
     // Only the energy is sometimes given in kilojoules alone.
     val kcal = per100("energy-kcal") ?: (per100("energy-kj") ?: per100("energy"))?.div(4.184)
-    if (kcal == null) return Product(code, title, null, doubt = Doubt.NO_NUMBERS)
+    if (kcal == null) return Product(code, title, null, Doubt.NO_NUMBERS)
     val nutrients = listOf("proteins", "carbohydrates", "fat").map(::per100)
     val fiber = per100("fiber")
     // Room for rounding on the label.
     if (kcal > 910 || (nutrients + fiber).any { it != null && it > 100 } || nutrients.sumOf { it ?: 0.0 } > 105)
-        return Product(code, title, null, doubt = Doubt.IMPOSSIBLE)
+        return Product(code, title, null, Doubt.IMPOSSIBLE)
     // What the package holds says more about that than how it is served: ketchup is poured by the gram.
     val liquid =
         sequenceOf("product_quantity_unit" to "quantity", "serving_quantity_unit" to "serving_size").firstNotNullOfOrNull { (unit, text) ->
@@ -128,7 +129,7 @@ internal fun readProduct(code: String, answer: String): Product? {
     val serving = p.number("serving_quantity")?.takeIf { it in 1.0..2000.0 }
     val food =
         Food(
-                name = title.stored().ifBlank { "Product $code." },
+                name = (if (title.main.isBlank()) title.copy(main = "Product $code") else title).stored(),
                 n =
                     Nutrition(
                         kcal,
@@ -145,10 +146,10 @@ internal fun readProduct(code: String, answer: String): Product? {
             .withPortions()
             .also { it.check() }
     val even = caloriesAgree(values(food.n).map { it?.f().orEmpty() })
-    return Product(code, title, food, serving?.let { UnitAmount(unit, it) }, Doubt.UNEVEN.takeIf { !even })
+    return Product(code, title, food, Doubt.UNEVEN.takeIf { !even })
 }
 
 internal const val SERVING = "serving"
 
 /** A product is logged by what its package calls a serving, when that is known. */
-internal fun Product.portion(f: Food): Portion = if (SERVING in f.units) Portion(f.key, 1.0, SERVING) else f.standard()
+internal fun Food.firstPortion(): Portion = if (barcode != null && SERVING in units) Portion(key, 1.0, SERVING) else standard()
