@@ -170,14 +170,13 @@ class HapticsTest {
         var selected by mutableStateOf(false)
         var selects by mutableStateOf(true)
         show { FoodSearchRow(food, food.standard(), {}, { selected = !selected }, selected, selects = selects) }
-        val plus = ui.onAllNodesWithContentDescription(food.name, substring = true).filterToOne(hasClickAction())
-        plus.performClick()
+        ui.onNodeWithContentDescription("Add " + food.name).performClick()
         assertEquals(listOf(Feel.ON), felt())
-        plus.performClick()
+        ui.onNodeWithContentDescription("Deselect " + food.name).performClick()
         assertEquals(listOf(Feel.OFF), felt())
         // Where the plus leads to another page, it is a button like any other. The row always is.
         selects = false
-        plus.performClick()
+        ui.onNodeWithContentDescription("Add " + food.name).performClick()
         ui.onNode(hasText("Apple.") and hasClickAction()).performClick()
         assertTrue(felt().isEmpty())
     }
