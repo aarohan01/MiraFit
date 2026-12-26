@@ -21,6 +21,15 @@ The newest version comes first. Use MiraFit Debug with made-up data for anything
 3. **S20** Turn automatic backups to a folder off. The copies stay in the folder. Turning them on again asks for the folder again.
 4. **S21** Choose **Export all data** and upload the file to the Mira inbox. It is accepted, and Mira finds foods and meals as before. The file has no `trash` and no `weightGoal` in it.
 
+## Next version: Widgets in step with the app
+
+1. Hide a meal in Settings and log a food in it. It should stand on **Meals** as long as that food is there, as in the Diary.
+2. Tap each widget beside its buttons. **Last 7 days** should open the week in Reports → Nutrition, **Steps and sleep** the week in Reports → Health, and **Weight** Reports → Goals, or Health without a weight goal. All others should open the Diary.
+3. Without **Readings while MiraFit is closed**, leave MiraFit closed for a little over an hour. **Today** should say from when your activity is, or show that time beside Steps when the calorie goal stays the same all day.
+4. Log a food from **Usual foods** and delete it in the Diary within a minute. The widget should offer the plus again, and it should work.
+5. Change the target weight and look at **Weight**. The dashed plan should go on from today's average weight, without a line that joins it to the old one.
+6. Set the largest text on the phone and make **Today** three rows high. It should show macros below the calories.
+
 ## 0.6.17 A diary that can't get lost
 
 Use MiraFit Debug with sample data.
