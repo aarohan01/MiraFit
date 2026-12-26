@@ -15,7 +15,7 @@ What the review of 0.6.18 found is fixed.
 - Say that Open Food Facts is busy when it doesn't answer in time, instead of blaming the connection.
 - Warn when a weight goal gains faster than 0.9 kg a week, as it already did for losing.
 - Refuse a weight above 1,000 kg and impossible readings in a health file.
-- Show Goals, a new ingredient, and the calendar of Reports whole on a narrow screen.
+- Show Goals, a new ingredient, foods on later days, and both calendars whole on a narrow screen and with large text.
 - Copy the photos of a backup to the phone only after you confirm that it replaces the diary.
 - Remove a backup file that could not be written or checked, and start automatic backups with the right connection after moving them between a folder and Google Drive.
 - Open a diary or backup in which an empty list or a note is missing.
