@@ -19,12 +19,15 @@ data class GoalPlan(
     val correction: Double = 0.0,
     val steps: Double? = null,
     val sleep: Double? = null,
+    // The weight that the deficit was worked out from. The way to the target goes on from there.
+    val kg: Double? = null,
 ) {
     fun check() {
         LocalDate.parse(from)
         require(
             listOfNotNull(goal, steps, sleep).all { it.positive() } &&
                 (sleep ?: 0.0) <= 1440 &&
+                (kg == null || kg > 0 && kg <= 1000) &&
                 abs(deficit) <= MOST_DEFICIT &&
                 abs(correction) <= MOST_DEFICIT
         ) {
@@ -96,10 +99,11 @@ internal val Diary.goalMoves: Boolean
 
 /** Changes the goals from [today] on. */
 internal fun Diary.withPlan(today: LocalDate, change: GoalPlan.() -> GoalPlan): Diary {
-    val now = planFor(today)
+    // A weight belongs to the day of its plan, so a later one doesn't take it along.
+    val now = planFor(today).let { if (it.from == today.toString()) it else it.copy(kg = null) }
     val next = now.change().copy(from = today.toString())
     if (next.copy(from = now.from) == now) return this
-    val before = (plans ?: listOf(now)).filter { it.from < next.from }
+    val before = (plans ?: listOf(planFor(today))).filter { it.from < next.from }
     return copy(plans = before + next, goal = next.goal ?: goal)
 }
 
@@ -364,14 +368,15 @@ internal fun dayReached(today: LocalDate, now: Double, target: Double, deficit: 
     return if (days.isFinite() && days > 0 && days <= LONGEST) today.plusDays(ceil(days - 1e-6).toLong()) else null
 }
 
-/** The start stays while the target moves on the same side of it. */
-private fun Diary.withGoal(today: LocalDate, now: Double, target: Double, until: LocalDate): Diary {
+/** The start stays while the target moves on the same side of it. From today the way goes on from the weight [now]. */
+internal fun Diary.withGoal(today: LocalDate, now: Double, target: Double, until: LocalDate): Diary {
     val losing = target < now
     val old = weightGoal?.takeIf { !it.reached(now) && it.losing == losing && (if (losing) target < it.kg else target > it.kg) }
     return copy(
         weightGoal =
-            old?.copy(target = target, until = until.toString()) ?: WeightGoal(today.toString(), now, target, until.toString())
-    )
+            old?.copy(target = target, until = until.toString()) ?: WeightGoal(today.toString(), now, target, until.toString()),
+        planChange = null,
+    ).withPlan(today) { copy(kg = now) }
 }
 
 /** Aims for the [target] on the day [until]. The deficit follows, and at its limit the day moves back. */
@@ -444,16 +449,32 @@ internal fun Diary.withDirection(today: LocalDate, now: Double?, direction: Dire
     return if (kept == null || now == null) next else next.withTarget(today, now, kept.target)
 }
 
-/** What the plan expected to weigh on each day since it started, then straight on to the target. */
-internal fun Diary.plannedWeights(today: LocalDate): List<Pair<LocalDate, Double>> {
+/**
+ * What the plan expected to weigh on each day since it started, then straight on to the target. Where the plan was
+ * changed, a new part begins at the weight of that day, and the part before it ends where it would have been.
+ */
+internal fun Diary.planParts(today: LocalDate): List<List<Pair<LocalDate, Double>>> {
     val goal = weightGoal ?: return emptyList()
     val start = LocalDate.parse(goal.from)
-    val until = maxOf(LocalDate.parse(goal.until), today)
+    if (start > today) return emptyList()
+    val parts = mutableListOf(mutableListOf<Pair<LocalDate, Double>>())
     var kg = goal.kg
-    val past = generateSequence(start) { it.plusDays(1) }.takeWhile { it <= today }.map { day ->
-        (day to kg).also { kg -= planFor(day).deficit / KCAL_PER_KG }
-    }.toList()
-    val (last, planned) = past.lastOrNull() ?: return emptyList()
-    val left = ChronoUnit.DAYS.between(last, until)
-    return past + (1..left).map { last.plusDays(it) to planned + (goal.target - planned) * it / left }
+    generateSequence(start) { it.plusDays(1) }.takeWhile { it <= today }.forEach { day ->
+        val plan = planFor(day)
+        if (plan.kg != null && plan.from == day.toString() && day > start) {
+            parts.last() += day to kg
+            parts.add(mutableListOf())
+            kg = plan.kg
+        }
+        parts.last() += day to kg
+        kg = (kg - plan.deficit / KCAL_PER_KG).let { if (goal.losing) maxOf(it, goal.target) else minOf(it, goal.target) }
+    }
+    val planned = parts.last().last().second
+    val left = ChronoUnit.DAYS.between(today, maxOf(LocalDate.parse(goal.until), today))
+    parts.last() += (1..left).map { today.plusDays(it) to planned + (goal.target - planned) * it / left }
+    return parts
 }
+
+/** One planned weight for each day. */
+internal fun Diary.plannedWeights(today: LocalDate): List<Pair<LocalDate, Double>> =
+    planParts(today).flatten().toMap().toList()

@@ -264,6 +264,12 @@ data class Diary(
     val weightAnswer: String? = null,
     // Days without food on purpose. See [fastedDays].
     val fasts: Set<String>? = null,
+    // Whether MiraFit changes the deficit or the date by itself when the weight is off its plan. Otherwise it asks.
+    val planSelf: Boolean? = null,
+    // The day of the last answer to that question, or of the last change.
+    val planAnswer: String? = null,
+    // What held before the last change by itself, until it is kept or taken back.
+    val planChange: PlanChange? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget
@@ -397,6 +403,8 @@ data class Diary(
         weightGoal?.check()
         weightAnswer?.let { LocalDate.parse(it) }
         fasts.orEmpty().forEach { LocalDate.parse(it) }
+        planAnswer?.let { LocalDate.parse(it) }
+        planChange?.check()
         return this
     }
 }

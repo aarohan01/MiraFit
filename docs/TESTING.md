@@ -12,6 +12,15 @@ Use MiraFit Debug with sample data.
 
 Damaged files, broken entries, newer backups, and files that don't arrive are covered by `DiarySafetyTest.kt`, because they can't be made by hand on a phone.
 
+## Next version: the way to the target weight
+
+1. Open **Reports → Goals** with a weight goal. The graph should run from the start to the target and its date, and stay the same with Week, Month, and Year. Compare the weight, the planned weight, and how far apart they are by hand. Slide a finger along the graph into the days to come.
+2. Change the target or the date in **Settings → Goals → Weight goal**. The path should go on from today's average weight, and the older part should stay.
+3. With an average weight more than 0.5 kg off the plan for two weeks, the Diary should show one line about it. **Look** should lead to the question. Try each answer. The question should be gone afterwards, and Weight goal should show the new deficit or date. The cross on the line should put it away for a week.
+4. Choose **Adjust by itself** in Weight goal. The Diary should say what changed. **Undo** in Reports → Goals should bring back the deficit and the date.
+5. While the question about the burned calories is open, no change of the plan should be offered.
+6. Repeat steps 1 and 3 with large text and in a light theme.
+
 ## 0.6.16 Safer delete, trash, units, and the version page
 
 1. Open **Settings → Version** in MiraFit Debug. This app should come first with its version, and in a preview its number, then MiraFit with the version Android shows under App info. On a phone without the other app, its line should say **Not installed**. Back should return to the end of Settings.
@@ -46,7 +55,7 @@ Damaged files, broken entries, newer backups, and files that don't arrive are co
 4. Open yesterday and a day from before the change. Yesterday's goal should be the fixed one from before.
 5. Turn **Macros follow the calories** off and on. The numbers you typed should come back.
 6. Set goals for steps and sleep, below the calories in Goals. The Goals line in Settings should name both. Below each field stands how far today is. Reports → Health should show both as a line.
-7. Open Reports → Goals. The weight should stand beside the plan, with how far you are. In the calendar below it, count the days met by hand for one week. Leave a day out and count it again.
+7. Open Reports → Goals. The weight should be drawn against the plan. In the calendar below it, count the days met by hand for one week. Leave a day out and count it again.
 8. Turn off the watch's access to total calories in Health Connect. Goals should say that the goal stays at the last fixed one.
 9. Save a backup, change the plan, and restore the backup. The plan should be back.
 10. On a day without food, tap each meal. It should open and close, and offer yesterday's meal only if there was one. Tap **Record fast**, then **Undo**, then **Record fast** again. The calendar in Reports should count the day as met once it is over. Log a food on that day. The fast should be gone.

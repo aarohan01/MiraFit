@@ -11,6 +11,8 @@
 - Open every backup once before it is saved, and read every saved file back. A file that doesn't match is not counted as a backup.
 - Put health readings, such as a typed weight, into backups. A restore fills gaps with them and leaves the readings on the phone as they are. **Export all data** and the spreadsheet still leave them out.
 - Warn before a backup from a newer MiraFit is restored when this version would lose parts of it.
+- Draw the whole way from the starting weight to the target in **Reports → Goals**, whichever dates are chosen. The planned path is a dashed line, the average weight of a week is drawn against it, and the space between them is orange when behind the plan and green when ahead. Above the graph stands how far off the weight is and when the target comes at the present pace. A finger reads any day, also those to come. A changed plan goes on from the weight of its day.
+- Look at the plan once a week. When the average weight is more than half a kilogram off for two weeks, MiraFit suggests a new deficit or a later date. **When you’re off the plan** in Weight goal lets it adjust by itself instead, with **Undo**. Nothing faster than 0.9 kg a week is suggested, and a correction of the burned calories comes first.
 
 ## 0.6.16
 

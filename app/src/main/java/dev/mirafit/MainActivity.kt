@@ -508,6 +508,8 @@ internal fun Tracker(
         if (next != d) commit(next)
     }
     val change: ((Diary) -> Diary) -> Unit = { changes = changes + it }
+    val planNews = diaryHealth.planNews(d, now)
+    AdjustPlan(d, planNews, now.toLocalDate(), change)
     val healthSetup = rememberHealthSetup(d, busy) { next, after -> save(next, undo = true, after = after) }
     if ((page == "" || page == HEALTH) && sheet == "")
         HealthSetupDialogs(healthSetup, d.health, offer = page == "" && tab == 0) { change ->
@@ -927,6 +929,19 @@ internal fun Tracker(
                                                             quietBackupReminder(c, risk, today)
                                                             backup = backupState(c)
                                                         }
+                                                    }
+                                                    planNews?.let { news ->
+                                                        PlanLine(
+                                                            d,
+                                                            news,
+                                                            today,
+                                                            {
+                                                                reports.openWeight(true)
+                                                                scrolls.remove("" to 2)
+                                                                tab = 2
+                                                            },
+                                                            change,
+                                                        )
                                                     }
                                                 },
                                             ) { k, e ->
