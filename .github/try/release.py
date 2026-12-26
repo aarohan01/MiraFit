@@ -76,13 +76,26 @@ def step(f, *a):
         shot("failed-" + f.__name__)
 
 
+def appearance(name=None):
+    """Opens the themes, chooses one if asked, and says what is saved."""
+    must("Diary", scroll=False); must("Settings", scroll=False); must("Appearance"); time.sleep(1)
+    if name: must(name); time.sleep(1)
+    say("APPEARANCE", sh(f"run-as {APP} cat shared_prefs/appearance.xml").replace("\n", " "))
+    shot("themes-" + (name or "kept").replace(" ", "-")); texts(); back()
+
+
+def new_themes():
+    for name in ("Paper", "Wallpaper light", "Wallpaper dark", "Graphite", "Sky"):
+        appearance(name); must("Diary", scroll=False); shot("diary-" + name.replace(" ", "-"))
+
+
 def old():
-    say(adb("install", "-r", OLD).strip()); start(); quiet(); log("Breakfast"); shot("old-diary"); texts(); save("old")
+    say(adb("install", "-r", OLD).strip()); start(); quiet(); appearance("Sky"); must("Diary", scroll=False); log("Breakfast"); shot("old-diary"); texts(); save("old")
 
 
 def update():
     say(adb("install", "-r", NEW).strip()); start(); quiet(); shot("new-diary"); texts()
-    must("Settings", scroll=False); must("Version"); shot("version"); texts(); back(); must("Diary", scroll=False)
+    must("Settings", scroll=False); must("Version"); shot("version"); texts(); back(); appearance(); must("Diary", scroll=False)
 
 
 def second():
@@ -107,6 +120,7 @@ def killed():
 
 step(old)
 step(update)
+step(new_themes)
 step(second)
 step(killed)
 step(restore, "new", -1)

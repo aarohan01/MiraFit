@@ -71,8 +71,8 @@ class ThemeProbe : ReviewBase() {
             snap("$p-19-quantity"); back(); icon("Close"); if (shown("Discard")) press("Discard")
         }
         step("$p-food") {
-            home(); tab("Kitchen"); tap("Foods"); ui.onAllNodesWithText("Apple", substring = true).onFirst().performClick(); ui.waitForIdle(); snap("$p-20-food"); back()
-            tap("Favorites"); snap("$p-21-favorites"); tap("Recipes"); tap("Tikka • example"); snap("$p-22-recipe"); back(); tab("Diary")
+            home(); tab("Kitchen"); tap("Foods"); snap("$p-25-foods"); tap("Favorites"); snap("$p-21-favorites"); tap("Recipes"); ui.onNode(hasSetTextAction() and hasText("Search your kitchen")).performTextInput("apple"); waitFor("Apple."); tap("Apple."); snap("$p-20-food"); back(); icon("Clear search")
+            tap("Tikka • example"); snap("$p-22-recipe"); back(); tab("Diary")
         }
         step("$p-entry") {
             home(); press("Protein oats"); snap("$p-23-entry"); back()
