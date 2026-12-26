@@ -1,0 +1,46 @@
+MiraFit
+
+Copyright (c) 2026 aarohan01 (https://github.com/aarohan01)
+All rights reserved.
+
+This repository is public so that the code can be read. No license is granted.
+Nobody may use, copy, change, build, share, publish, sell, or sublicense
+MiraFit or any part of it without written permission from the copyright holder.
+The only exception is what the GitHub Terms of Service allow every GitHub user
+to do with a public repository on GitHub, which is to view and to fork it there.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE. MiraFit is not
+a medical device, and its numbers are not medical advice.
+
+
+Parts made by others
+
+The parts below are not covered by the notice above. They belong to their
+authors and keep their own terms.
+
+- DM Sans, the font in app/src/main/res/font/dm_*.ttf.
+  Copyright 2014 The DM Sans Project Authors.
+  SIL Open Font License 1.1, in app/src/main/assets/font-license.txt.
+
+- Lucide icons, in app/src/main/res/drawable and drawable-nodpi (ic_*).
+  Copyright (c) 2026 Lucide Icons and Contributors, ISC License. Some come from
+  Feather, Copyright (c) 2013-present Cole Bemis, MIT License.
+  Both texts are in app/src/main/assets/icon-license.txt.
+
+- USDA food data, in app/src/main/assets/usda.tsv.
+  U.S. Department of Agriculture, Agricultural Research Service, FoodData
+  Central, SR Legacy, April 2018. Public domain (CC0 1.0).
+
+- apksig, in tools/windows/apksig-8.9.2.jar.
+  Copyright (c) 2016, The Android Open Source Project. Apache License 2.0, in
+  tools/windows/LICENSE-Apache-2.0.txt and tools/windows/NOTICE.txt.
+
+- Gradle wrapper, in gradle/wrapper, gradlew, and gradlew.bat.
+  Copyright the original authors. Apache License 2.0.
+
+- Libraries that the build downloads, such as AndroidX, Google Play services,
+  ML Kit, and Gson, keep the licenses of their projects.
+
+Product and brand names in the food lists belong to their owners.

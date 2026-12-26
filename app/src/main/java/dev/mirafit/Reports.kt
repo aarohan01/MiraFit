@@ -145,7 +145,6 @@ internal data class ReportPages(
 private val healthMetrics =
     setOf(HealthMetric.TOTAL, HealthMetric.ACTIVE, HealthMetric.STEPS, HealthMetric.WEIGHT, HealthMetric.SLEEP)
 private val nutritionMetrics = setOf(HealthMetric.TOTAL)
-internal val goalMetrics = setOf(HealthMetric.WEIGHT)
 
 /** Chooses between health, nutrition, and goals, beside the Reports title. */
 @Composable
@@ -234,7 +233,7 @@ fun Reports(
         for (page in listOf(pager.settledPage, pager.settledPage - 1, pager.settledPage + 1)) {
             if (page !in 0 until pages.count) continue
             val (from, until) = pages.dates(page)
-            health.load(from.minusDays(6), until, listOf(healthMetrics, nutritionMetrics, goalMetrics)[section])
+            health.load(from.minusDays(6), until, listOf(healthMetrics, nutritionMetrics, emptySet())[section])
             if (section == 1 && d.goalMoves) health.load(from.minusDays(USUAL_DAYS), until, burnMetrics)
         }
         // Custom dates have no neighbouring page, so read the days they are compared with.
@@ -335,7 +334,7 @@ fun Reports(
                         NutritionReports(report, period, style, health, switches, macro, { macro = it }, place.sources, save, openDay)
                     }
                     else -> {
-                        GoalReports(d, now, from, until, period, health, place, change)
+                        GoalReports(d, now, until, health, place, change)
                         TextAction(openGoals) { Text("Open Goals") }
                     }
                 }

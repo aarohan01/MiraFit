@@ -279,8 +279,8 @@ internal fun Tracker(
     var pendingUndo by remember { mutableStateOf<DiaryUndo?>(null) }
     val snackbars = remember { SnackbarHostState() }
     var busy by remember { mutableStateOf(false) }
-    var loadFailed by remember { mutableStateOf(false) }
-    var unreadableSnapshot by remember { mutableStateOf<String?>(null) }
+    var trouble by remember { mutableStateOf<Throwable?>(null) }
+    var repairs by remember { mutableStateOf<Repairs?>(null) }
     var loadAttempt by remember { mutableIntStateOf(0) }
     var backup by remember { mutableStateOf(BackupState()) }
     fun say(t: String) {
@@ -289,50 +289,51 @@ internal fun Tracker(
     val elsewhere by DiaryStore.elsewhere.collectAsState()
     var seen by remember { mutableIntStateOf(elsewhere) }
     LaunchedEffect(loadAttempt, elsewhere) {
-        var raw: String? = null
         val version = elsewhere
         try {
             // The diary replaces the whole screen, so it is set on the main thread. Tests can resume elsewhere.
             withContext(Dispatchers.Main.immediate) {
-                raw = DiaryStore.json(c)
                 // Read before the Diary opens, so the line about it doesn't push the day down later.
                 backup = withContext(Dispatchers.IO) { backupState(c) }
-                data = withContext(Dispatchers.IO) { (raw?.let(::decode) ?: seed()).catalogUpdate().tidyTrash(clock().toLocalDate(), draftFoods(c)) }
+                data = withContext(Dispatchers.IO) { (DiaryStore.open(c) ?: seed()).catalogUpdate().tidyTrash(clock().toLocalDate(), draftFoods(c)) }
                 // An Undo from before would take back what a widget logged.
                 if (seen != version) pendingUndo = null
                 seen = version
+                repairs = withContext(Dispatchers.IO) { notedRepairs(c) }
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            unreadableSnapshot = raw
-            loadFailed = true
+        } catch (e: Exception) {
+            trouble = e
         }
     }
     LaunchedEffect(data != null) {
         val opened = data ?: return@LaunchedEffect
         withContext(Dispatchers.IO) {
             runCatching {
-                val copy = recoverySnapshotFile(c).takeIf { it.baseFile.isFile }?.readFully()?.decodeToString()
-                val drafts = draftPrefs(c).all.values.map { it.toString() }
-                FoodPhotos.clean(c, drafts + encode(opened) + listOfNotNull(copy))
+                tidyCopies(c)
+                // A damaged diary file can name photos that nothing else does.
+                if (damagedFiles(c).listFiles().isNullOrEmpty()) {
+                    val drafts = draftPrefs(c).all.values.map { it.toString() }
+                    FoodPhotos.clean(c, drafts + encode(opened) + diaryCopies(c).map { it.json() })
+                }
             }
+            runCatching { DiaryStore.keepSecondCopy(c) }
         }
     }
     val d =
         data
             ?: run {
-                if (loadFailed)
+                val problem = trouble
+                if (problem != null)
                     DiaryRecovery(
-                        unreadableSnapshot,
+                        problem,
                         retry = {
-                            loadFailed = false
-                            unreadableSnapshot = null
+                            trouble = null
                             loadAttempt++
                         },
                         recovered = {
-                            unreadableSnapshot = null
-                            loadFailed = false
+                            trouble = null
                             data = it
                         },
                     )
@@ -353,7 +354,16 @@ internal fun Tracker(
     var diarySlides by remember { mutableStateOf(false) }
     // The sum behind the daily goal stays open from day to day, and is closed when MiraFit is opened again.
     var sumOpen by remember { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { sumOpen = false }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        sumOpen = false
+        scope.launch { runCatching { DiaryStore.keepSecondCopy(c) } }
+    }
+    repairs?.let {
+        RepairDialog(it) {
+            forgetRepairs(c)
+            repairs = null
+        }
+    }
     fun selectDate(day: LocalDate, slide: Boolean = false) {
         if (day == date) return
         diarySlides = slide
@@ -439,7 +449,7 @@ internal fun Tracker(
         val version = seen
         scope.launch(Dispatchers.Main.immediate) {
             try {
-                if (keepCopy) withContext(Dispatchers.IO) { keepRecoverySnapshot(recoverySnapshotFile(c), encode(d)) }
+                if (keepCopy) withContext(Dispatchers.IO) { keepReplaced(c, encode(d)) }
                 DiaryStore.save(c, next, version)
                 runCatching { scheduleBackup(c) }
                 Widgets.changed(c)
@@ -498,6 +508,8 @@ internal fun Tracker(
         if (next != d) commit(next)
     }
     val change: ((Diary) -> Diary) -> Unit = { changes = changes + it }
+    val planNews = diaryHealth.planNews(d, now)
+    AdjustPlan(d, planNews, now.toLocalDate(), change)
     val healthSetup = rememberHealthSetup(d, busy) { next, after -> save(next, undo = true, after = after) }
     if ((page == "" || page == HEALTH) && sheet == "")
         HealthSetupDialogs(healthSetup, d.health, offer = page == "" && tab == 0) { change ->
@@ -907,14 +919,29 @@ internal fun Tracker(
                                                     val today = now.toLocalDate()
                                                     val later = remember(d, today) { d.laterEntries(today).size }
                                                     if (later > 0) LaterLine(later) { open(LATER) }
-                                                    d.backupReminder(backup, today)?.let { text ->
+                                                    val risk = d.backupTrouble(backup, today)
+                                                    if (risk != null) d.backupReminder(backup, today)?.let { text ->
                                                         BackupLine(
                                                             text,
+                                                            risk.quietDays,
                                                             { open(BACKUP) },
                                                         ) {
-                                                            quietBackupReminder(c, today)
+                                                            quietBackupReminder(c, risk, today)
                                                             backup = backupState(c)
                                                         }
+                                                    }
+                                                    planNews?.let { news ->
+                                                        PlanLine(
+                                                            d,
+                                                            news,
+                                                            today,
+                                                            {
+                                                                reports.openWeight(true)
+                                                                scrolls.remove("" to 2)
+                                                                tab = 2
+                                                            },
+                                                            change,
+                                                        )
                                                     }
                                                 },
                                             ) { k, e ->

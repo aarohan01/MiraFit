@@ -1,9 +1,7 @@
 package dev.mirafit
 
-import android.content.Context
-import android.util.AtomicFile
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -16,29 +14,11 @@ import androidx.compose.ui.unit.dp
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
-import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-internal fun recoverySnapshotFile(context: Context): AtomicFile =
-    AtomicFile(File(context.noBackupFilesDir, "previous-diary-recovery.json"))
-
-internal fun keepRecoverySnapshot(file: AtomicFile, json: String) {
-    val bytes = json.toByteArray()
-    val output = file.startWrite()
-    try {
-        output.write(bytes)
-        output.fd.sync()
-    } catch (e: Exception) {
-        file.failWrite(output)
-        throw e
-    }
-    file.finishWrite(output)
-    // AtomicFile reports some finalization errors only in the system log.
-    check(file.readFully().contentEquals(bytes)) { "Could not verify the previous diary copy" }
-}
 
 internal fun validLocalHealth(raw: String?): Map<String, Reading> {
     if (raw == null) return emptyMap()
@@ -64,152 +44,109 @@ internal fun installRecoveredDiary(database: LocalDb, diary: Diary, keep: (Strin
     return recovered
 }
 
-@Composable
-internal fun RecoveryExportButton(
-    pass: String,
-    label: String,
-    enabled: Boolean = true,
-    snapshot: () -> String,
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var waiting by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf("") }
-    val export =
-        rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
-            if (uri == null) {
-                waiting = false
-                return@rememberLauncherForActivityResult
-            }
-            scope.launch {
-                try {
-                    withContext(Dispatchers.IO) {
-                        val raw = snapshot()
-                        val payload = encryptedRecoveryCopy(raw, pass, FoodPhotos.read(context, raw))
-                        checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use {
-                            it.write(payload)
-                        }
-                    }
-                    result = "Encrypted recovery copy saved."
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    result = "Couldn’t save the recovery copy. Check the destination."
-                } finally {
-                    waiting = false
-                }
-            }
-        }
-    SecondAction(label, enabled && pass.length >= 10 && !waiting) {
-        waiting = true
-        export.launch("MiraFit-recovery-" + java.time.LocalDate.now() + ".mfr")
-    }
-    if (result.isNotBlank()) Hint(result)
-}
+private const val EXPORT = "Export recovery copy"
+private const val CHOOSE = "Choose backup"
 
+/** What opens instead of the diary when it can't be read. [trouble] says why, and holds the diary if it is there. */
 @Composable
-internal fun DiaryRecovery(raw: String?, retry: () -> Unit, recovered: (Diary) -> Unit) {
-    val context = LocalContext.current
+internal fun DiaryRecovery(trouble: Throwable, retry: () -> Unit, recovered: (Diary) -> Unit) {
+    val c = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pass by remember { mutableStateOf("") }
-    var info by remember { mutableStateOf("") }
+    val raw = (trouble as? UnreadableDiary)?.raw
+    var told by remember { mutableStateOf<Told?>(null) }
+    var problem by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<Diary?>(null) }
-    val choose =
-        rememberLauncherForActivityResult(OpenDocument()) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
-            scope.launch {
-                busy = true
-                info = "Checking backup…"
-                preview = null
-                try {
-                    preview =
-                        withContext(Dispatchers.IO) {
-                            val bytes =
-                                checkNotNull(context.contentResolver.openInputStream(uri)).use {
-                                    it.readBytes()
-                                }
-                            recoverDiaryBackup(bytes, pass, validLocalHealth(raw)) {
-                                FoodPhotos.restore(context, it)
-                            }
-                        }
-                    info = "Backup verified."
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    info = "Couldn’t open this backup. Check the file and passphrase."
-                } finally {
-                    busy = false
-                }
-            }
-        }
+    var exporting by remember { mutableStateOf(false) }
+    var file by remember { mutableStateOf<Uri?>(null) }
+    var found by remember { mutableStateOf<Restorable?>(null) }
+    val copies by produceState(emptyList<DiaryCopy>()) { value = withContext(Dispatchers.IO) { diaryCopies(c) } }
+    val saver = rememberFileSaver { told = it }
+    val open = rememberLauncherForActivityResult(OpenDocument()) { file = it }
     Column(
         Modifier.fillMaxSize()
             .safeDrawingPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Panel {
             Heading("Diary recovery")
-            Hint("MiraFit couldn’t open your diary. The saved data is still on this device.")
+            Hint(
+                if (trouble is DiaryGone) "Your saved diary is no longer on this phone. Open a copy or a backup to go on."
+                else "MiraFit couldn’t open your diary. Its file is damaged, but nothing was deleted. Open a copy or a backup to go on."
+            )
+            if (problem.isNotEmpty()) Problem(problem)
             TextAction(retry, enabled = !busy) { Text("Retry opening diary") }
-            Input("Passphrase · 10+ characters", pass, secret = true, enter = Enter.CLOSE) {
-                pass = it
-                preview = null
+        }
+        if (copies.isNotEmpty()) {
+            GroupTitle(COPIES)
+            CopyList(copies, !busy) { copy ->
+                scope.launch {
+                    problem = ""
+                    found = withContext(Dispatchers.IO) { runCatching { Restorable(openDiary(copy.json())) }.getOrNull() }
+                    if (found == null) problem = "That copy can’t be opened. Try another one, or a backup."
+                }
             }
-            if (raw != null) {
-                Hint(
-                    "Export an encrypted copy of your original snapshot before restoring if you want to keep it off this device."
-                )
-                RecoveryExportButton(pass, "Export recovery copy", !busy) { raw }
-            } else {
-                Hint("Export is unavailable because MiraFit couldn’t read the local snapshot.")
+        }
+        GroupTitle("Files")
+        ListCard(inset = BesideIcon) {
+            add {
+                TaskRow(CHOOSE, "Shows what’s in it first", R.drawable.ic_restore, told, !busy) {
+                    told = null
+                    open.launch(arrayOf("*/*"))
+                }
             }
-            SecondAction("Choose backup", pass.length >= 10 && !busy) { choose.launch(arrayOf("*/*")) }
-            if (info.isNotBlank()) Hint(info)
+            if (raw != null)
+                add {
+                    TaskRow(EXPORT, "Your diary as it is now, encrypted", R.drawable.ic_filedown, told, !busy) {
+                        exporting = true
+                    }
+                }
         }
     }
-    preview?.let { diary ->
-        AlertDialog(
-            onDismissRequest = { preview = null },
-            title = { Text("Restore this diary?") },
-            text = {
-                Text(
-                    "Restore " +
-                        diary.log.size +
-                        " entries and " +
-                        diary.foods.size +
-                        " foods and recipes. MiraFit keeps a recovery copy of the previous snapshot when it can read it."
-                )
-            },
-            confirmButton = {
-                DialogAction({
-                    preview = null
-                    busy = true
-                    scope.launch {
-                        try {
-                            val restored =
-                                withContext(Dispatchers.IO) {
-                                    installRecoveredDiary(LocalDb.open(context), diary) {
-                                        keepRecoverySnapshot(recoverySnapshotFile(context), it)
-                                    }
-                                }
-                            runCatching { scheduleBackup(context) }
-                            recovered(restored)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            info = "Couldn’t restore the diary. The existing snapshot was kept."
-                        } finally {
-                            busy = false
-                        }
+    if (exporting && raw != null)
+        AskSheet(EXPORT, { exporting = false }) {
+            PassphraseForm(Passphrase.NEW) { pass ->
+                Action("Choose where to save", pass != null) {
+                    exporting = false
+                    saver.save(EXPORT, "MiraFit-recovery-" + LocalDate.now() + ".mfr") {
+                        encryptedRecoveryCopy(raw, pass!!, FoodPhotos.read(c, raw))
                     }
-                }) {
-                    Text("Restore diary")
                 }
+            }
+        }
+    file?.let { uri ->
+        OpenWithPassphrase(
+            CHOOSE,
+            uri,
+            { bytes, pass ->
+                val here = raw ?: diaryCopies(c, CopyKind.SECOND).firstOrNull()?.let { runCatching { it.json() }.getOrNull() }
+                Restorable(openBackup(bytes, pass), validLocalHealth(here)).also { FoodPhotos.restore(c, it.photos) }
             },
-            dismissButton = { DialogAction({ preview = null }) { Text("Cancel") } },
-        )
+            { file = null },
+        ) {
+            found = it
+        }
+    }
+    found?.let { next ->
+        val before = if (trouble is DiaryGone) "" else "The one that can’t be opened stays on this phone."
+        RestoreQuestion(next, "Restore this diary?", "Restore diary", before, { found = null }) {
+            busy = true
+            problem = ""
+            scope.launch {
+                try {
+                    val diary = DiaryStore.recover(c, next.diary)
+                    runCatching { scheduleBackup(c) }
+                    recovered(diary)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    problem = "Couldn’t restore the diary. What was saved is still there."
+                } finally {
+                    busy = false
+                }
+            }
+        }
     }
 }

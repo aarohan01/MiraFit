@@ -55,7 +55,7 @@ class DiaryRestoreTest {
             error("A clean database has no prior snapshot")
         }
         val reopened = decode(clean.snapshots().get()!!.json)
-        assertEquals(original.copy(health = emptyMap()), reopened)
+        assertEquals(original, reopened)
         assertEquals(original.log.map { it.n }, reopened.log.map { it.n })
     }
 

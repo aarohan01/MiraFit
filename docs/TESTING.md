@@ -1,5 +1,28 @@
 # MiraFit verification
 
+The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
+
+## 0.6.17 A diary that can't get lost
+
+Use MiraFit Debug with sample data.
+
+1. Open **Settings → Backup → Save a backup file**. The passphrase is asked twice, and the button waits until both are the same. After saving, the line says **Saved and checked**.
+2. Save it into a folder on the phone, with three days of meals in the Diary. The Diary and Settings should say that the backups are only on this phone. Save one to Google Drive, and both should stop.
+3. Type a weight, save a backup, delete the weight, and restore the backup. The weight should be back. Then type another weight and restore again. The typed one should stay.
+4. Restore two different backups, one after the other. **Copies on this phone** should list the diaries from before each, and a tap on the older one should bring it back.
+5. On a spare installation, turn on automatic backups to a folder and delete that folder. After the next change, the Diary should say that the last backup failed.
+
+Damaged files, broken entries, newer backups, and files that don't arrive are covered by `DiarySafetyTest.kt`, because they can't be made by hand on a phone.
+
+## 0.6.17 The way to the target weight
+
+1. Open **Reports → Goals** with a weight goal. The graph should run from the start to the target and its date, and stay the same with Week, Month, and Year. Compare the weight, the planned weight, and how far apart they are by hand. Slide a finger along the graph into the days to come.
+2. Change the target or the date in **Settings → Goals → Weight goal**. The path should go on from today's average weight, and the older part should stay.
+3. With an average weight more than 0.5 kg off the plan for two weeks, the Diary should show one line about it. **Look** should lead to the question. Try each answer. The question should be gone afterwards, and Weight goal should show the new deficit or date. The cross on the line should put it away for a week.
+4. Choose **Adjust by itself** in Weight goal. The Diary should say what changed. **Undo** in Reports → Goals should bring back the deficit and the date.
+5. While the question about the burned calories is open, no change of the plan should be offered.
+6. Repeat steps 1 and 3 with large text and in a light theme.
+
 ## 0.6.16 Safer delete, trash, units, and the version page
 
 1. Open **Settings → Version** in MiraFit Debug. This app should come first with its version, and in a preview its number, then MiraFit with the version Android shows under App info. On a phone without the other app, its line should say **Not installed**. Back should return to the end of Settings.
@@ -9,7 +32,7 @@
 5. Make a backup with something in the trash and restore it. The trash should have the same items and days left.
 6. Tap the amount on a wheel in the Diary and in a recipe. The number should stand level with the unit beside it, with Done below. Repeat with large text.
 7. Tap a food and a recipe in the Diary. All nutrients should show below the calories and protein, one per line. Hide them, go back, and open it again. They should show again.
-8. Open New ingredient. **Save** should be gray. Type only a name and calories and tap Save. It should say that the protein is missing and put the cursor there. Fill in the rest and save. The line should say 100 g with a tick.
+8. Open New ingredient. Weight, Volume, Count, and Your own should all be closed, each with **Add**, and **Save ingredient** should be gray. Type a name and tap it. It should ask for a unit. Tap **Add** beside Weight. The cursor should be in the calories, and **Save** should be gray. Type only calories and tap Save. It should say that the protein is missing and put the cursor there. Fill in the rest and save. The line should say 100 g with a tick.
 9. Tap **Volume** and type only calories. The other numbers should be worked out in gray. Tap **1 cup**, choose ⅓ and mL, and go back to 1 cup. Scroll the page with a finger on the amount. Nothing should change. Save, then add a **Count** and a unit of **Your own**. With a half-filled one, **Save ingredient** should not be offered before it is saved or canceled.
 10. Tap 1 cup in the list, change it, then remove it and use Undo. Change the calories of 100 g. The worked-out numbers of the cup should follow, the typed ones should not.
 11. On the page of a saved ingredient, open 1 cup to see its nutrients. Tap **Add or change units** and change a unit that a meal and a recipe use. The meal should keep its calories, and the recipe should have new ones. Remove a unit that a recipe uses. The page should name the recipe, which keeps its old numbers.
@@ -34,7 +57,7 @@
 4. Open yesterday and a day from before the change. Yesterday's goal should be the fixed one from before.
 5. Turn **Macros follow the calories** off and on. The numbers you typed should come back.
 6. Set goals for steps and sleep, below the calories in Goals. The Goals line in Settings should name both. Below each field stands how far today is. Reports → Health should show both as a line.
-7. Open Reports → Goals. The weight should stand beside the plan, with how far you are. In the calendar below it, count the days met by hand for one week. Leave a day out and count it again.
+7. Open Reports → Goals. The weight should be drawn against the plan. In the calendar below it, count the days met by hand for one week. Leave a day out and count it again.
 8. Turn off the watch's access to total calories in Health Connect. Goals should say that the goal stays at the last fixed one.
 9. Save a backup, change the plan, and restore the backup. The plan should be back.
 10. On a day without food, tap each meal. It should open and close, and offer yesterday's meal only if there was one. Tap **Record fast**, then **Undo**, then **Record fast** again. The calendar in Reports should count the day as met once it is over. Log a food on that day. The fast should be gone.
@@ -62,7 +85,7 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 1. Look at buttons, fields, chips, food pictures, cards, dialogs, menus, and the bottom sheets in a dark and a light theme. Buttons and boxes should have barely rounded corners and cards slightly more.
 2. Open every tab and page. Titles should stand at one height, and the Back arrow, titles, cards, and page-level text buttons should start at the same left edge.
 3. In cards, compare the left edge of headings, text buttons, and fields, and the right edge of numbers, arrows, plus signs, and hearts.
-4. Open New ingredient, Quick add, and Reports → Log weight. The keyboard should open in the first field. Press Enter through each form. The last field should close the keyboard. In New ingredient, the name goes on to the calories.
+4. Open New ingredient, Quick add, and Reports → Log weight. The keyboard should open in the first field. Press Enter through each form. The last field should close the keyboard. In New ingredient, the name closes it too, because no unit is open yet.
 5. Open Kitchen, Add food, Settings, and Health. The keyboard should stay closed until a field is tapped.
 6. In Settings → Goals, tap Calories and press Enter. The next number should be selected, so typing replaces it.
 7. In the recipe builder, open Total weight. The keyboard should open on the number, and Enter should close the dialog. The simulated tests cannot open a dialog with a text field.
@@ -75,7 +98,7 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 14. Leave a new recipe with only a name. Swipe it away under **Not saved yet** in Kitchen and bring it back with Undo.
 15. Swipe an ingredient away in Kitchen → Foods and bring it back. Delete a saved USDA food from its page, then find it under USDA search and save it again.
 16. In New recipe, the picture should be as tall as the name field and line up with it, also with large text. There and in New ingredient, add a photo with **Take** and with **Choose**, and remove it. Saving should not ask about a photo.
-17. In New ingredient, fill in 100 g. Its line should say "Also in oz". Tap **Volume**, give 1 cup only its calories, and save it. The rest of the cup should be worked out. No line should start with "=".
+17. In New ingredient, tap **Weight** and fill in 100 g. Its line should say "Also in oz". Tap **Volume**, give 1 cup only its calories, and save it. The rest of the cup should be worked out. No line should start with "=".
 18. Open a saved ingredient, tap **Add or change units**, and add 1 cup to it. Its calories for 100 g should not change. Add it to a recipe. It should start at 100 g, and the unit wheel should show only g, oz, cup, mL, fl oz, tsp, and tbsp. Cup should start at 1, with ¼, ⅓, ½, ⅔, and ¾ above it. Tap the amount and type 0.22.
 19. Swipe a food slowly in the Diary. A bin should appear beside the row, gray at first and red once the phone vibrates. Let go before that, and the row should slide back. Let go after it, and the rows below should move up. Repeat with App motion set to Off.
 20. Look at Add food and a day in the Diary. Recipes should say "Recipe" at the right end of the row, and ingredients nothing.
@@ -242,14 +265,14 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 4. Open the keyboard in Add food; the empty disabled footer and extra meal header should hide. Clear the search, hide the keyboard and confirm the meal/date and browse controls return.
 5. Repeat on one light and one dark theme and at larger text size. This is a real-device acceptance check; synthetic insets cannot reproduce every SwiftKey/Samsung setting.
 
-## New 0.6.2 device checks
+## 0.6.2 device checks
 
 1. Open Add food without a query. Verify the Favorites chip is fully visible, along with Frequent, Recent and Recipes. Increase the phone's font/display size temporarily; chips should reflow rather than clip. Try a long meal category and a quantity such as large apple.
 2. In Settings → Appearance choose Subtle. Tap between tabs, open/close Add food, open a quantity, and return. The motion should be quick, not a blocking transition. Tap an ingredient several times and check the selection count and totals. Try Reduced, then Off. Relaunch the app to check preference retention. Platform-native motion follows Android's animation settings.
 3. Search eg (eggplant is a legitimate prefix result); verify that eggplant is never shown with the egg artwork. Try eggp, two foods, and Review selected foods. Check that the selected quantities survive.
 4. Check Diary title/date/Undo and the navigation bar at narrow display sizes. Real Galaxy frame pacing and keyboard/IME rendering require a physical-device check.
 
-## New 0.6.1 acceptance checks
+## 0.6.1 acceptance checks
 
 - In Diary, Kitchen and a new recipe search **egg**. The saved egg should be under Your kitchen; fresh raw and common cooked USDA eggs under USDA foods. Eggplant and eggnog should not appear for egg. Egg-containing dishes and less common preparations are available under Other USDA matches.
 - Search **e**, **eg**, **eggp**, then **eggplant**. Confirm prefix matches, correct icon and no egg icon on eggplant, egg rolls, egg noodles or eggnog.
@@ -272,8 +295,17 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 
 ## Automated coverage
 
-All 83 Android tests passed across 15 suites with no skips. Lint reported 0 errors, 25 warnings. Both APKs built and passed alignment checks. The signed APK uses the same certificate as 0.6.3. The optional signer, local six-tool MCP and hosted seven-tool inbox passed verification. See the 0.6.4 release ZIP for the original evidence and the Gradle reports directory for local runs. The unit and simulated Android tests cover nested nutrition and version isolation, prefix and brand searches, portion conversions, scanner parsing and review, local database persistence, navigation, food logging, deletion/undo, theme colors, reports, backups, request validation and manual health/import behavior. The tests use simulated Android rather than a physical Galaxy. Camera/photo recognition, Samsung keyboard layout, Google authorization, live Health Connect, watch sync, recovery on another phone and the Mira online round trip require the device checks above.
+`./gradlew testDebugUnitTest lintDebug assembleDebug` runs 404 Android tests and lint. GitHub runs the same for every pull request and for `main`. The tests use a simulated Android (Robolectric). They cover:
 
-## Scope remaining
+- nutrition, portions, units, recipes inside recipes, and earlier versions of foods,
+- search and label reading,
+- the Diary, Kitchen, Reports, Settings, forms, Undo, Trash, and navigation,
+- goals that follow the burned calories, the weight path, the weekly look at the plan, fasts, and corrections,
+- backups, copies, damaged diaries, and backups of newer versions,
+- diaries and backups written by released versions, which must open unchanged,
+- readings, sources, time zones, and imports from Health Connect,
+- requests from Mira, and the facts and layouts of the widgets.
 
-Curated offline concept matching covers the USDA catalog and local entries, but a trained semantic model and broader food-specific measures are still to be explored. Long-press shortcuts, report date-range picker and collapsible Settings sections remain polishing tasks. Existing meal/day/week/month reports and the manual Mira inbox remain available. The live service and the user's data are not modified by the release build. Phase 2 charts are not being planned or implemented until Phase 1 is complete and Rohan is asked.
+`python mcp/test_server.py` checks the six tools of the local adapter, and `node inbox/check.mjs` the seven tools of the inbox.
+
+Only a phone can show the camera and scanner, Samsung's keyboard and home screen, Google's sign-in, live readings from a watch, an update over the signed app, and a restore on another phone. The lists above are for that.
