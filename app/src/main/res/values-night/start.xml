@@ -1,0 +1,3 @@
+<resources>
+    <color name="start_as_phone">@color/start_dark</color>
+</resources>

@@ -179,7 +179,7 @@ internal fun Picture(icon: String?, automatic: Int, size: Int, modifier: Modifie
 @Composable
 internal fun rememberIconSheet(icon: String?, automatic: Int, change: (String?) -> Unit): () -> Unit {
     var open by remember { mutableStateOf(false) }
-    if (open) IconSheet(icon, automatic, { open = false }, change)
+    Passing(true.takeIf { open }) { IconSheet(icon, automatic, { open = false }, change) }
     return remember { { open = true } }
 }
 
@@ -276,7 +276,7 @@ internal fun rememberPhotoSource(problem: (String) -> Unit, done: (String) -> Un
 }
 
 /** The built-in icons, and a photo from the camera or the phone. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IconSheet(current: String?, automatic: Int, close: () -> Unit, change: (String?) -> Unit) {
     var problem by remember { mutableStateOf("") }
@@ -286,12 +286,7 @@ private fun IconSheet(current: String?, automatic: Int, close: () -> Unit, chang
     }
     val photo = rememberPhotoSource({ problem = it }, ::pick)
     val c = MaterialTheme.colorScheme
-    ModalBottomSheet(
-        onDismissRequest = close,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surface,
-        shape = BottomSheetShape,
-    ) {
+    BottomCard(close) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),

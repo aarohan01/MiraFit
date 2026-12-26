@@ -56,7 +56,7 @@ class KitchenPlace {
         }
     }
 
-    private companion object {
+    internal companion object {
         const val PAGE = 40
     }
 }
@@ -121,101 +121,120 @@ fun Kitchen(
     val global = search.isNotBlank() && section != 3
     val notice = remember { RemovalNotice() }
     notice.Watch()
-    Column(
-        Modifier.fillMaxSize().padding(top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (!keyboardVisible)
+    Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
+        Fold(!keyboardVisible) {
             Chips(
                 listOf("Recipes", "Foods", "Favorites", "USDA search"),
                 if (global) -1 else section,
                 flat = true,
                 action = place::open,
             )
-        if (section == 3) {
-            Lookup(d, place, change, view)
-            return@Column
+            Spacer(Modifier.height(10.dp))
         }
-        InlineSearch(search, { place.search = it }, label = "Search your kitchen")
-        Column(
-            Modifier.weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(place.scroll)
-                .semantics { testTag = "kitchen results" }
-                .padding(bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (global) {
-                val groups = sharedFoodSearch(d.foods, search)
-                GroupedFoodResults(groups, search) { f, saved ->
-                    if (saved) {
-                        SwipeRow(remove = { delete(f) }, asks = true) {
-                            CatalogSearchRow(f, { view(f) }) {
-                                KitchenActions(d, f, change, edit, delete, Modifier.overhang(Edge.END, 16.dp))
-                            }
-                        }
-                    } else {
-                        CatalogSearchRow(f, { view(f) }) { SaveCatalogFood(d, f, change) }
-                    }
-                }
-                TextAction({ create(true) }) { Text("Scan a missing ingredient") }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (section == 3) {
+                Lookup(d, place, change, view)
                 return@Column
             }
-            val results =
-                remember(d, section, search) {
-                    d.foods
-                        .asReversed()
-                        .filter {
-                            !it.deleted &&
-                                (global ||
-                                    when (section) {
-                                        0 -> it.recipe
-                                        1 -> !it.recipe && !it.catalogOnly
-                                        else -> it.key in d.favorites
-                                    })
-                        }
-                        .matched(search)
-                }
-            if (section == 0) UnsavedRecipes(d, notice, continueDraft)
-            if (results.isEmpty()) Hint("No matching items")
-            results.take(place.limit).forEach { f ->
-                key(f.key) {
-                    SwipeRow(remove = { delete(f) }, asks = true) {
-                        Row(
-                            // The dots have empty space of their own at the end.
-                            Modifier.padding(start = 16.dp, top = 9.dp, bottom = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(
-                                Modifier.weight(1f).clickable { view(f) },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Artwork(f)
-                                val p = f.standard()
-                                val n = p.of(f)
-                                Column(Modifier.weight(1f)) {
-                                    FoodName(f)
-                                    Text(
-                                        p.label() + " · " + kcalText(n.kcal) + " · " + grams(n.protein) + " protein",
-                                        fontSize = 13.sp,
-                                        lineHeight = 17.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+            InlineSearch(search, { place.search = it }, label = "Search your kitchen")
+            Column(
+                Modifier.weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(place.scroll)
+                    .semantics { testTag = "kitchen results" }
+                    .padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (global) {
+                    val groups = sharedFoodSearch(d.foods, search)
+                    GroupedFoodResults(groups, search) { f, saved ->
+                        if (saved) {
+                            SwipeRow(remove = { delete(f) }, asks = true) {
+                                CatalogSearchRow(f, { view(f) }) {
+                                    KitchenActions(d, f, change, edit, delete, Modifier.overhang(Edge.END, 16.dp))
                                 }
-                                // The list of recipes says it already.
-                                if (section != 0) RecipeMark(f)
                             }
-                            KitchenActions(d, f, change, edit, delete)
+                        } else {
+                            CatalogSearchRow(f, { view(f) }) { SaveCatalogFood(d, f, change) }
+                        }
+                    }
+                    TextAction({ create(true) }) { Text("Scan a missing ingredient") }
+                    return@Column
+                }
+                val results =
+                    remember(d, section, search) {
+                        d.foods
+                            .asReversed()
+                            .filter {
+                                !it.deleted &&
+                                    (global ||
+                                        when (section) {
+                                            0 -> it.recipe
+                                            1 -> !it.recipe && !it.catalogOnly
+                                            else -> it.key in d.favorites
+                                        })
+                            }
+                            .matched(search)
+                    }
+                if (section == 0) UnsavedRecipes(d, notice, continueDraft)
+                if (results.isEmpty()) Hint("No matching items")
+                val arrives = rememberArrivals()
+                results.take(place.limit).chunked(KitchenPlace.PAGE).forEachIndexed { page, foods ->
+                    key(page) {
+                        Fold(true, opened = page == 0 || remember { !arrives() }) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                foods.forEach { f -> key(f.key) { KitchenRow(d, f, section != 0, view, change, edit, delete) } }
+                            }
                         }
                     }
                 }
+                if (results.size > place.limit) TextAction(place::more) { Text("Show more") }
             }
-            if (results.size > place.limit) TextAction(place::more) { Text("Show more") }
+            if (notice.showing) notice.Host()
         }
-        if (notice.showing) notice.Host()
     }
 }
+
+/** A saved food. All of its card opens it, except the heart and the dots on top. [marked] tells recipes from ingredients. */
+@Composable
+private fun KitchenRow(
+    d: Diary,
+    f: Food,
+    marked: Boolean,
+    view: (Food) -> Unit,
+    change: ((Diary) -> Diary) -> Unit,
+    edit: (Food, Boolean) -> Unit,
+    delete: (Food) -> Unit,
+) =
+    SwipeRow(remove = { delete(f) }, asks = true) {
+        Row(
+            // The dots have empty space of their own at the end.
+            Modifier.fillMaxWidth().clip(CardShape).clickable { view(f) }.padding(start = 16.dp, top = 9.dp, bottom = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Artwork(f)
+                val p = f.standard()
+                val n = p.of(f)
+                Column(Modifier.weight(1f)) {
+                    FoodName(f)
+                    Text(
+                        p.label() + " · " + kcalText(n.kcal) + " · " + grams(n.protein) + " protein",
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // The list of recipes says it already.
+                if (marked) RecipeMark(f)
+            }
+            KitchenActions(d, f, change, edit, delete)
+        }
+    }
 
 /** Recipes that were changed and left without saving, so they are not lost from sight. */
 @Composable
@@ -301,10 +320,9 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
                     )
                 }
             }
-            if (expanded)
-                Column(Modifier.padding(start = if (depth < 3) 12.dp else 0.dp)) {
-                    Breakdown(d, child, e.scale, depth + 1)
-                }
+            Fold(expanded, Modifier.padding(start = if (depth < 3) 12.dp else 0.dp)) {
+                Breakdown(d, child, e.scale, depth + 1)
+            }
         }
     }
 }

@@ -10,7 +10,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -144,10 +146,10 @@ internal fun BackupLine(text: String, days: Long, open: () -> Unit, later: () ->
 /** One quiet line above the day, with one thing to do. The cross closes it, and is named by what that does. */
 @Composable
 internal fun QuietLine(text: String, action: String, closing: String, open: () -> Unit, close: () -> Unit) {
-    Liner {
+    QuietRow(open) {
         Text(
             text,
-            Modifier.weight(1f).clickable(onClick = open).padding(vertical = 6.dp),
+            Modifier.weight(1f).padding(vertical = 6.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -157,3 +159,13 @@ internal fun QuietLine(text: String, action: String, closing: String, open: () -
         }
     }
 }
+
+/** A quiet line of which every part opens the same, except the buttons on top of it. */
+@Composable
+internal fun QuietRow(open: () -> Unit, body: @Composable RowScope.() -> Unit) =
+    Row(
+        Modifier.fillMaxWidth().clip(ControlShape).clickable(onClick = open),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = body,
+    )

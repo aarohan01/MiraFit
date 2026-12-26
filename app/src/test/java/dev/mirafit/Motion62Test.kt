@@ -124,8 +124,8 @@ class Motion62Test {
             ui.onNodeWithText("Screen " + index).assertDoesNotExist()
         }
         Assert.assertEquals(3, taps)
-        Assert.assertTrue(Motion.SUBTLE.enterMillis <= 160)
-        Assert.assertEquals(0f, Motion.REDUCED.distanceDp)
+        Assert.assertEquals(NORMAL, Motion.SUBTLE.enterMillis)
+        Assert.assertEquals(QUICK, Motion.REDUCED.enterMillis)
         Assert.assertEquals(0, Motion.OFF.enterMillis)
         ui.activity.getSharedPreferences("appearance", 0).edit().putInt("motion", 2).commit()
         // Preference was exercised through actual UI and verified on disk for relaunch.

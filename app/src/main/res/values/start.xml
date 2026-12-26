@@ -1,0 +1,20 @@
+<resources>
+    <!-- What Android shows while MiraFit starts. The app says which one fits its theme, by these names, so they must stay. -->
+    <color name="start_dark">#101214</color>
+    <color name="start_light">#E3EAEC</color>
+    <color name="start_as_phone">@color/start_light</color>
+    <!-- A new MiraFit is dark. -->
+    <style name="Start" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/start_dark</item>
+        <item name="android:windowSplashScreenBackground">@color/start_dark</item>
+    </style>
+    <style name="StartDark" parent="Start"/>
+    <style name="StartLight" parent="Start">
+        <item name="android:windowBackground">@color/start_light</item>
+        <item name="android:windowSplashScreenBackground">@color/start_light</item>
+    </style>
+    <style name="StartAsPhone" parent="Start">
+        <item name="android:windowBackground">@color/start_as_phone</item>
+        <item name="android:windowSplashScreenBackground">@color/start_as_phone</item>
+    </style>
+</resources>

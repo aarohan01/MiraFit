@@ -318,7 +318,7 @@ fun FoodEditor(
             // The title keeps its words whole, so the button is shorter on a narrow screen.
             val narrow = maxWidth < 300.dp
             PageHeader(if (replace) "Edit ingredient" else "New ingredient", back, backLabel, enabled = !busy) {
-                if (busy) CircularProgressIndicator(Modifier.size(20.dp))
+                Busy(busy)
                 TextAction({ showScan = !showScan }, edge = Edge.END) {
                     if (!narrow && LocalDensity.current.fontScale <= 1.2f) {
                         Glyph(R.drawable.ic_scan, null, 19)
@@ -334,16 +334,20 @@ fun FoodEditor(
         ) {
             if (scanned?.food != null)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { SourceHint(scanned.code.orEmpty(), scanned.doubt) }
-            if (showScan)
-                LabelScanner(
-                    autoOpen = scan,
-                    packagePhoto = {
-                        fields.packagePhoto = it
-                        fields.more = true
-                    },
-                    apply = fields::take,
-                )
-            NameAndExtras(fields, nameField)
+            Column {
+                Fold(showScan) {
+                    LabelScanner(
+                        autoOpen = scan,
+                        packagePhoto = {
+                            fields.packagePhoto = it
+                            fields.more = true
+                        },
+                        apply = fields::take,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
+                NameAndExtras(fields, nameField)
+            }
             UnitsCard(forms, fields.asked, fields.read) {
                 val name = checkNotNull(forms.changing).label
                 removed.show("$name removed", forms.remove())
@@ -457,14 +461,15 @@ private fun NameAndExtras(fields: IngredientFields, nameField: FocusRequester) {
                 }
         }
     }
-    if (fields.more)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Fold(fields.more) {
+        Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Extra("Brand (optional)", "optional", fields.brand, Modifier.focusRequester(brandField)) { fields.brand = it }
             StartTyping(brandField, opened)
             Extra("Details, e.g. raw, skinless", "e.g. raw, skinless", fields.details) { fields.details = it }
             Extra("Source", "optional", fields.label, enter = last) { fields.label = it }
             PhotoLine(fields.icon, fields.packagePhoto) { fields.icon = it }
         }
+    }
 }
 
 /** What an edit of [food] means for the meals and recipes that have it. */

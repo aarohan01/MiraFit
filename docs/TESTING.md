@@ -2,6 +2,22 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.2 Smoother movement
+
+1. Close MiraFit and open it in a dark and in a light theme. The start should have the color of the theme, without a white flash. The first start after the update can still be dark, because Android learns the theme from the app.
+2. Go into a few pages in Settings and Kitchen and back. In comes from the right, back from the left. Open **Add food**: it should rise as one page.
+3. In Kitchen, tap the plus and choose **New ingredient**. The sheet should slide away while the page is already there. Do the same with **Move to** in the menu of a food.
+4. Open and close a meal, the sum behind the goal, and **All nutrients**. They should unfold and fold away.
+5. Delete a food from its menu and tap **Undo**. The row should slide out and unfold again, and the page should not jump when the bar comes.
+6. Tap the search in Kitchen and in **Add food**, and close the keyboard. The tabs should stay below it, without a stutter.
+7. Pick a day in the calendar, tap the dates in Reports after going back a few weeks, and swipe on the dates and on the empty space below a short day.
+8. Log a food. The bars on top of the Diary should grow.
+9. Turn both wheels of an amount. Each value should be felt.
+10. Press and hold a meal, a food, and rows in Kitchen, **Add food**, and a recipe. The highlight should reach both edges of the card.
+11. Set **Motion** to **Off**, and then turn on **Remove animations** in the accessibility settings of Android. Nothing should move, and Appearance should say why.
+
+`MovementTest.kt` and `MovementPartsTest.kt` look at the frames of these movements.
+
 ## 0.7.1 Clearer themes
 
 1. Update over 0.7.0. The theme from before should still be chosen, in the app and on each widget with a theme of its own.
