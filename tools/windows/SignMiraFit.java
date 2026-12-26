@@ -33,7 +33,9 @@ class SignMiraFit {
             var cert=(X509Certificate)keys.getCertificate("mirafit");
             var key=(PrivateKey)keys.getKey("mirafit",password);
             String fingerprint=hash("SHA-256",cert);
-            if(Files.exists(pin)&&!Files.readAllLines(pin).get(0).equals(fingerprint))
+            String pinned=Files.exists(pin)?Files.readString(pin).lines().findFirst().orElse("").strip():fingerprint;
+            if(pinned.isEmpty()) throw new IllegalStateException(pin+" is empty. Restore it from your backup before continuing.");
+            if(!pinned.equals(fingerprint))
                 throw new IllegalStateException("Signing key has changed. Restore the original before continuing.");
             var config=new ApkSigner.SignerConfig.Builder("mirafit",key,List.of(cert)).build();
             Path temp=Files.createTempFile(Path.of("."),"verification-",".apk");

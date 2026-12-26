@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -109,8 +110,8 @@ internal fun SuggestedFoods(foods: List<Food>, list: Any, row: @Composable (Food
 /** Chooses another food for a meal in the Diary, with the same lists and search as Add food. */
 @Composable
 fun ReplaceFood(d: Diary, category: Int, current: Food, choose: (Food) -> Unit) {
-    var find by remember { mutableStateOf("") }
-    var kind by remember { mutableIntStateOf(0) }
+    var find by rememberSaveable { mutableStateOf("") }
+    var kind by rememberSaveable { mutableIntStateOf(0) }
     @Composable
     fun Row(f: Food, related: Boolean = false) =
         FoodSearchRow(f, d.suggestedPortion(f, category), { choose(f) }, { choose(f) }, related = related)
@@ -132,42 +133,63 @@ enum class AddStart { FOODS, SEARCH, SCAN, QUICK }
 /** The foods that are about to be logged, with how much of each. It can start with one, as from its page in Kitchen. */
 @Stable
 private class SelectedFoods(original: Diary, start: Food?, meal: Int) {
-    private val opened = start?.let { mapOf(it.key to original.suggestedPortion(it, meal)) }.orEmpty()
-    private val portions = mutableStateMapOf<String, Portion>().apply { putAll(opened) }
+    private var opened = start?.let { mapOf(it.key to original.suggestedPortion(it, meal)) }.orEmpty()
+
+    /** In the order in which they were selected, which is also how they are logged. */
+    private var portions by mutableStateOf(opened)
 
     /** Selected foods that the diary doesn't have yet. */
-    private val extras = mutableStateMapOf<String, Food>()
+    private var extras by mutableStateOf(listOfNotNull(start).filter { s -> original.foods.none { it.key == s.key } })
     val notice = RemovalNotice()
-
-    init {
-        if (start != null && original.foods.none { it.key == start.key }) extras[start.key] = start
-    }
 
     val parts: List<Portion>
         get() = portions.values.toList()
 
     val changed
-        get() = portions.toMap() != opened
+        get() = portions != opened
 
     operator fun contains(f: Food) = f.key in portions
 
     operator fun get(f: Food): Portion? = portions[f.key]
 
-    fun foodsWith(original: Diary): Diary = original.include(extras.values, parts)
+    fun foodsWith(original: Diary): Diary = original.include(extras, parts)
 
     fun select(original: Diary, f: Food, p: Portion) {
-        if (original.foods.none { it.key == f.key }) extras[f.key] = f
-        portions[f.key] = p
+        if (original.foods.none { it.key == f.key }) extras = extras.filter { it.key != f.key } + f
+        portions = portions + (f.key to p)
     }
 
     fun deselect(f: Food) {
-        portions.remove(f.key)
+        portions = portions - f.key
     }
 
     /** Deselects [f] and offers to take that back, because its amount would be lost. */
     fun remove(f: Food) {
-        val p = portions.remove(f.key) ?: return
-        notice.show("Food removed") { if (f !in this) portions[f.key] = p }
+        val p = portions[f.key] ?: return
+        val place = portions.keys.indexOf(f.key)
+        portions = portions - f.key
+        notice.show("Food removed") {
+            if (f !in this)
+                portions = portions.toList().toMutableList().apply { add(place.coerceAtMost(size), f.key to p) }.toMap()
+        }
+    }
+
+    companion object {
+        private class Kept(val opened: List<Portion>, val portions: List<Portion>, val extras: List<Food>)
+
+        fun saver(original: Diary, meal: Int) =
+            keptAs<SelectedFoods, Kept>(
+                Kept::class.java,
+                { Kept(it.opened.values.toList(), it.parts, it.extras) },
+            ) { kept ->
+                SelectedFoods(original, null, meal).apply {
+                    opened = kept.opened.associateBy { it.food }
+                    portions = kept.portions.associateBy { it.food }
+                    extras = kept.extras
+                    // The diary can have changed in between.
+                    foodsWith(original).let { d -> parts.forEach { d.calc(it) } }
+                }
+            }
     }
 }
 
@@ -192,7 +214,23 @@ private class QuickEntry {
 
     val started
         get() = listOf(label, calories, protein).any { it.isNotBlank() }
+
+    companion object {
+        private class Kept(val label: String, val calories: String, val protein: String)
+
+        val saver =
+            keptAs<QuickEntry, Kept>(Kept::class.java, { Kept(it.label, it.calories, it.protein) }) { kept ->
+                QuickEntry().apply {
+                    label = kept.label
+                    calories = kept.calories
+                    protein = kept.protein
+                }
+            }
+    }
 }
+
+/** A food whose amount is being set. */
+private class Setting(val food: Food, val portion: Portion)
 
 /** Logs foods for a day and a meal. It can open with one food already selected, as from its page in Kitchen. */
 @Composable
@@ -210,19 +248,20 @@ fun AddSheet(
     ingredientGuard: LeaveGuard = remember { LeaveGuard() },
     done: (Diary, LocalDate) -> Unit,
 ) {
-    var category by remember { mutableIntStateOf(initial) }
-    var day by remember { mutableStateOf(minOf(date, today)) }
+    var category by rememberSaveable { mutableIntStateOf(initial) }
+    var day by rememberSaveable { mutableStateOf(minOf(date, today)) }
     var calendar by remember { mutableStateOf(false) }
     if (calendar) DayCalendar(day, today, { calendar = false }) { day = it }
-    var quick by remember { mutableStateOf(first == AddStart.QUICK) }
-    val typed = remember { QuickEntry() }
-    var find by remember { mutableStateOf("") }
-    var kind by remember { mutableIntStateOf(0) }
-    val ingredient = remember { NewIngredient(scanning = first == AddStart.SCAN) }
-    val selected = remember { SelectedFoods(original, start, initial) }
-    var editing by remember { mutableStateOf<Pair<Food, Portion>?>(null) }
+    var quick by rememberSaveable { mutableStateOf(first == AddStart.QUICK) }
+    val typed = rememberSaveable(saver = QuickEntry.saver) { QuickEntry() }
+    var find by rememberSaveable { mutableStateOf("") }
+    var kind by rememberSaveable { mutableIntStateOf(0) }
+    val ingredient = rememberSaveable(saver = NewIngredient.saver) { NewIngredient(scanning = first == AddStart.SCAN) }
+    val selected =
+        rememberSaveable(saver = SelectedFoods.saver(original, initial)) { SelectedFoods(original, start, initial) }
+    var editing by rememberSaveable(saver = keptOrNull(Setting::class.java)) { mutableStateOf(null) }
     // Only the first time, not after every page that lies over the search.
-    var searchFirst by remember { mutableStateOf(first == AddStart.SEARCH) }
+    var searchFirst by rememberSaveable { mutableStateOf(first == AddStart.SEARCH) }
     LaunchedEffect(ingredient.step, editing) { if (ingredient.step != null || editing != null) searchFirst = false }
     selected.notice.Watch()
     val parts = selected.parts
@@ -321,13 +360,13 @@ fun AddSheet(
     ) {
         val open = editing
         if (open != null)
-            SelectedPortion(original, open.first, open.second, selected) { editing = null }
+            SelectedPortion(original, open.food, open.portion, selected) { editing = null }
         else if (quick)
             QuickAdd(typed, if (priorMeals.isEmpty()) null else ({ repeatAll = true }))
         else {
             val groups = sharedFoodSearch(d.foods, find)
             val local = remember(d, category, kind) { d.suggestions(category, "", kind) }
-            val edit = { f: Food, p: Portion -> editing = f to p }
+            val edit = { f: Food, p: Portion -> editing = Setting(f, p) }
             if (find.isNotBlank()) FoundFoods(original, d, category, find, groups, selected, ingredient, edit)
             else {
                 val prev = priorMeals.filter { it.category == category }

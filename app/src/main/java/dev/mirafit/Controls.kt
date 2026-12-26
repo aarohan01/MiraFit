@@ -267,6 +267,20 @@ enum class FieldLook {
 /** The space between the words and the box of a field without its name in the frame. */
 val FieldPadding = 10.dp
 
+private val grouped = Regex("\\s*\\d{1,3}(,\\d{3})+(\\.\\d*)?\\s*")
+
+/**
+ * Many keyboards write one and a half as 1,5. The comma turns into a dot in sight of the person. In a number like 1,250
+ * that was pasted as a whole, commas only separate thousands. [before] is what was in the field.
+ */
+internal fun withDot(typed: String, before: String): String =
+    when {
+        ',' !in typed -> typed
+        grouped.matches(typed) && typed.replace(",", "") != before -> typed.replace(",", "")
+        typed.count { it == ',' || it == '.' } == 1 -> typed.replace(',', '.')
+        else -> typed
+    }
+
 /**
  * A field of a form. Enter moves on to the next field, and in the last one, with [Enter.CLOSE], it
  * closes the keyboard. [entered] replaces that. A cursor that arrives by itself stands behind the text,
@@ -298,9 +312,12 @@ fun Input(
     val shown = if (typed.text == s) typed else TextFieldValue(s, TextRange(if (focused) s.length else 0))
     val current by rememberUpdatedState(shown)
     val change: (TextFieldValue) -> Unit = { next ->
-        val text = next.text.take(120)
+        val text = (if (num) withDot(next.text, typed.text) else next.text).take(120)
         val changed = text != typed.text || text != s
-        typed = if (text == next.text) next else TextFieldValue(text, TextRange(text.length))
+        // A comma that became a dot leaves the cursor where it is.
+        typed =
+            if (text == next.text) next
+            else TextFieldValue(text, if (text.length == next.text.length) next.selection else TextRange(text.length))
         if (changed) update(text)
     }
     val field =

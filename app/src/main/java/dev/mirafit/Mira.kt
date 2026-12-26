@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -198,8 +199,8 @@ private fun exchange(c: Context, d: Diary, token: String): List<String> {
 internal fun MiraPage(d: Diary, save: (Diary) -> Unit) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
-    var raw by remember { mutableStateOf("") }
-    var pasting by remember { mutableStateOf(false) }
+    var raw by rememberSaveable { mutableStateOf("") }
+    var pasting by rememberSaveable { mutableStateOf(false) }
     var told by remember { mutableStateOf<Told?>(null) }
     var info by remember { mutableStateOf<String?>(null) }
     var queue by remember { mutableStateOf(emptyList<String>()) }

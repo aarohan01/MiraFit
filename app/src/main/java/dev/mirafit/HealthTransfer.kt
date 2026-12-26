@@ -22,11 +22,7 @@ fun readHealthFile(bytes: ByteArray, pass: String): Map<String, Reading> {
         .also { map ->
             map.forEach { (day, r) ->
                 LocalDate.parse(day)
-                require(
-                    listOfNotNull(r.kg, r.steps, r.active, r.burn).all {
-                        it.isFinite() && it in 0.0..1e7
-                    } && (r.kg ?: 1.0) > 0 && (r.steps ?: 0.0) % 1.0 == 0.0
-                )
+                require(r.possible) { "Check the readings of $day" }
             }
         }
 }

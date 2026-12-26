@@ -164,6 +164,9 @@ fun level(value: Double, goal: Double, minimum: Boolean = false): Intake {
     }
 }
 
+/** The orange of a thin bar on a light theme. What is still empty of that bar stays lighter than beside other colors. */
+internal val BarOrange = Color(0xFFEB6000)
+
 @Composable
 fun intakeColor(state: Intake, bar: Boolean = false): Color =
     intakeShade(state, MaterialTheme.colorScheme.surface.luminance() < .5, bar)
@@ -177,7 +180,7 @@ fun intakeShade(state: Intake, dark: Boolean, bar: Boolean): Color {
         Intake.BUILDING ->
             when {
                 dark -> Color(0xFFFFAC50)
-                bar -> Color(0xFFEB6000)
+                bar -> BarOrange
                 else -> Color(0xFF943D02)
             }
         Intake.ABOVE -> if (dark) Color(0xFFFF6D75) else Color(0xFFAE2439)
@@ -186,7 +189,7 @@ fun intakeShade(state: Intake, dark: Boolean, bar: Boolean): Color {
 
 /** What is still empty of a bar in this [color]. */
 internal fun intakeTrack(color: Color, onSurface: Color): Color =
-    if (color == Color(0xFFEB6000)) Color(0xFFF4F4F4) else onSurface.copy(alpha = .105f)
+    if (color == BarOrange) Color(0xFFF4F4F4) else onSurface.copy(alpha = .105f)
 
 @Composable
 fun IntakeLine(

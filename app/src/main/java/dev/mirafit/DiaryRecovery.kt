@@ -122,7 +122,7 @@ internal fun DiaryRecovery(trouble: Throwable, retry: () -> Unit, recovered: (Di
             uri,
             { bytes, pass ->
                 val here = raw ?: diaryCopies(c, CopyKind.SECOND).firstOrNull()?.let { runCatching { it.json() }.getOrNull() }
-                Restorable(openBackup(bytes, pass), validLocalHealth(here)).also { FoodPhotos.restore(c, it.photos) }
+                Restorable(openBackup(bytes, pass), validLocalHealth(here))
             },
             { file = null },
         ) {
@@ -136,6 +136,7 @@ internal fun DiaryRecovery(trouble: Throwable, retry: () -> Unit, recovered: (Di
             problem = ""
             scope.launch {
                 try {
+                    next.keepPhotos(c)
                     val diary = DiaryStore.recover(c, next.diary)
                     runCatching { scheduleBackup(c) }
                     recovered(diary)

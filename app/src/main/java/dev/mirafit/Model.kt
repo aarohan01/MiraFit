@@ -441,7 +441,27 @@ internal fun validateHealthHistory(health: Map<String, Reading>) {
 
 fun encode(d: Diary) = Gson().toJson(d)
 
-fun decode(s: String) = Gson().fromJson(s, Diary::class.java).validate()
+fun decode(s: String) = Gson().fromJson(s, Diary::class.java).whole().validate()
+
+/** Without a list of ingredients or a source it has empty ones, because Gson leaves null in their place. */
+internal fun Food.whole(): Food =
+    if (listOf<Any?>(parts, note).none { it == null }) this else copy(parts = parts.or(emptyList()), note = note.or(""))
+
+/** The same for the diary, so that what a file leaves out is empty instead of a fault later on. */
+private fun Diary.whole(): Diary {
+    val named = foods.map { it.whole() }
+    if (named == foods && listOf<Any?>(log, categories, hidden, favorites, complete, health, applied).none { it == null }) return this
+    return copy(
+        foods = named,
+        log = log.or(emptyList()),
+        categories = categories.or(emptyList()),
+        hidden = hidden.or(emptySet()),
+        favorites = favorites.or(emptySet()),
+        complete = complete.or(emptySet()),
+        health = health.or(emptyMap()),
+        applied = applied.or(emptySet()),
+    )
+}
 
 fun range(day: LocalDate, mode: Int): Pair<LocalDate, LocalDate> {
     val start =

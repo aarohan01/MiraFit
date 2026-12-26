@@ -319,7 +319,7 @@ private fun CalorieGoal(
                 Subheading("Calorie goal")
                 Chips(listOf("Fixed", "By weight"), if (fixed) 0 else 1) { i ->
                     asking = i == 1 && !d.hadGoalByWeight(today)
-                    if (!asking) change { if (i == 0) it.withFixedGoal(today) else it.withGoalByWeight(today) }
+                    if (!asking) change { if (i == 0) it.withFixedGoal(today) else it.withGoalByWeight(today, now) }
                 }
                 Hint(if (fixed) "The same number every day." else "It follows what you burn each day, to bring you to the weight you want.")
             }
@@ -338,9 +338,13 @@ private fun CalorieGoal(
                 }
             else ->
                 add {
-                    ValueRow("Calories") {
-                        AmountField("Calories", typed.f(), "kcal", ::targetText, 128.dp, 40.dp, large = true) { text ->
-                            change { it.withPlan(today) { copy(goal = text.toDouble()) } }
+                    BoxWithConstraints {
+                        // Beside the large number a narrow screen has no room for the word. The card says it already.
+                        val room = maxWidth >= 280.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                        ValueRow(if (room) "Calories" else "") {
+                            AmountField("Calories", typed.f(), "kcal", ::targetText, 128.dp, 40.dp, large = true) { text ->
+                                change { it.withPlan(today) { copy(goal = text.toDouble()) } }
+                            }
                         }
                     }
                 }
@@ -621,7 +625,9 @@ private const val LIGHT = 40.0
 /** Says when a plan is harder than is good. [eat] is what it leaves to eat on a usual day, and [target] the weight by its date. */
 internal fun paceWarning(deficit: Double, eat: Double?, target: Double? = null): String? {
     val reason = when {
-        deficit <= 0 -> return null
+        deficit <= 0 ->
+            return if (-deficit * 7 / KCAL_PER_KG <= FASTEST) null
+            else "That is gaining faster than $FASTEST kg a week. Pick " + (if (target == null) "" else "a later date or ") + "less extra a day."
         target != null && target < LIGHT ->
             return "Below " + kgText(LIGHT) + " is underweight for almost every adult. Pick a higher target or a smaller deficit."
         eat != null && eat < 1200 -> "That leaves less than 1,200 kcal to eat."

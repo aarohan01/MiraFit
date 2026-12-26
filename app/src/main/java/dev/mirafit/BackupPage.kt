@@ -1,5 +1,6 @@
 package dev.mirafit
 
+import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
@@ -80,6 +81,11 @@ internal class Restorable(
         backup: OpenedBackup,
         health: Map<String, Reading>,
     ) : this(backup.diary.copy(health = health.filledFrom(backup.diary.health)), backup.photos, backup.repairs, backup.unknown)
+
+    /** Puts its photos on this phone, once it is about to be used. One that can't be saved doesn't keep the diary away. */
+    suspend fun keepPhotos(c: Context) {
+        withContext(Dispatchers.IO) { runCatching { FoodPhotos.restore(c, photos) } }
+    }
 }
 
 /** Asks before [next] takes the place of the diary in use. [before] says what becomes of that one. */
@@ -315,7 +321,7 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
         OpenWithPassphrase(
             RESTORE,
             uri,
-            { bytes, pass -> Restorable(openBackup(bytes, pass), d.health).also { FoodPhotos.restore(c, it.photos) } },
+            { bytes, pass -> Restorable(openBackup(bytes, pass), d.health) },
             { file = null },
         ) {
             preview = it
@@ -326,8 +332,11 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
             next, "Replace diary?", "Replace diary", "Your current one stays on this phone, and $UNDO_RESTORE brings it back.",
             { preview = null },
         ) {
-            replaceDiary(next.diary)
             told = null
+            scope.launch {
+                next.keepPhotos(c)
+                replaceDiary(next.diary)
+            }
         }
     }
 }

@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import java.text.Normalizer
 import java.util.Locale
 import kotlinx.coroutines.*
 
@@ -33,6 +34,12 @@ fun descriptors(s: String) =
         .map { it.trim().trimEnd('.') }
         .filter { it.isNotEmpty() }
         .joinToString(", ") { it.replaceFirstChar { c -> c.titlecase(Locale.US) } }
+
+/** Whether two names say the same. Without a word in them, such as with only a picture, they have to be equal. */
+internal fun sameName(a: String, b: String): Boolean {
+    val words = tokens(a)
+    return if (words.isEmpty()) a.trim() == b.trim() else words == tokens(b)
+}
 
 fun formatLabel(name: String, brand: String, detail: String) =
     FoodTitle(titleWords(name.trimEnd('.')), brand.trim(), descriptors(detail))
@@ -200,7 +207,37 @@ private val aliases =
         "chickpeas" to "chickpea",
         "capsicum" to "pepper",
         "cilantro" to "coriander",
+        "mangos" to "mango",
+        "mangoes" to "mango",
+        "avocados" to "avocado",
+        "quiches" to "quiche",
+        "ceviches" to "ceviche",
     )
+
+// They don't end in "y" when there is one of them.
+private val otherIes =
+    setOf(
+        "cookies", "brownies", "smoothies", "veggies", "calories", "movies", "hoagies", "sweeties", "smokies",
+        "species", "series",
+    )
+
+/** Berries and berry, or peaches and peach, are one word. So is what is typed on the way, such as berrie. */
+private fun singular(word: String): String =
+    when {
+        word.length < 5 || word in otherIes -> word
+        word.endsWith("ies") -> word.dropLast(3) + "y"
+        word.endsWith("rrie") -> word.dropLast(2) + "y"
+        word.endsWith("rri") -> word.dropLast(1) + "y"
+        word.endsWith("ches") || word.endsWith("shes") -> word.dropLast(2)
+        else -> word
+    }
+
+private val accents = Regex("[\\u0300-\\u036f]+")
+
+/** Jalapeño as jalapeno. The signs of Hindi and other scripts stay, because they are part of the word there. */
+private fun withoutAccents(text: String): String =
+    if (text.all { it.code < 128 }) text
+    else Normalizer.normalize(Normalizer.normalize(text, Normalizer.Form.NFD).replace(accents, ""), Normalizer.Form.NFC)
 private val extras =
     mapOf(
         "thigh" to "meat only",
@@ -222,12 +259,12 @@ private val extras =
         "onion" to "pyaaz pyaz kanda",
         "oil" to "tel",
     )
-private val space = Regex("[^a-z0-9%]+")
+private val space = Regex("[^\\p{L}\\p{M}\\p{Nd}%]+")
 private val carbSpace = Regex("\\b[ck]arb\\s*master\\b")
 private val nonfat = Regex("\\b(non[ -]*fat|fat[ -]*free|0%[ -]*fat)\\b")
 
 fun tokens(text: String) =
-    text
+    withoutAccents(text)
         .lowercase(Locale.US)
         .replace("'", "")
         .replace("’", "")
@@ -235,7 +272,7 @@ fun tokens(text: String) =
         .replace(nonfat, "nonfat")
         .split(space)
         .filter { it.isNotEmpty() }
-        .map { aliases[it] ?: it }
+        .map { aliases[it] ?: singular(it) }
 
 private fun nearWord(a: String, b: String): Boolean {
     if (a.length < 5 || b.length < 5 || kotlin.math.abs(a.length - b.length) > 1) return false

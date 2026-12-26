@@ -138,9 +138,13 @@ fun scheduleBackup(c: Context, now: Boolean = false) {
                     setRequiredNetworkType(NetworkType.CONNECTED)
             }
             .build()
+    // Only Google Drive needs the internet, so another place changes what the daily backup waits for.
+    val place = if (prefs.getString("dest", "") == "drive") "drive" else "folder"
+    val same = prefs.getString("daily", null) == place
+    if (!same) prefs.edit().putString("daily", place).apply()
     w.enqueueUniquePeriodicWork(
         "daily",
-        ExistingPeriodicWorkPolicy.KEEP,
+        if (same) ExistingPeriodicWorkPolicy.KEEP else ExistingPeriodicWorkPolicy.UPDATE,
         PeriodicWorkRequestBuilder<DiaryWorker>(12, TimeUnit.HOURS)
             .setConstraints(limits)
             .setInitialDelay(12, TimeUnit.HOURS)
@@ -171,7 +175,13 @@ interface BackupStore {
 
 fun safeWrite(store: BackupStore, name: String, bytes: ByteArray): String {
     val ref = store.write(name, bytes)
-    verifyCopy(bytes, store.read(ref, bytes.size + 1))
+    try {
+        verifyCopy(bytes, store.read(ref, bytes.size + 1))
+    } catch (e: Exception) {
+        // A copy that may be broken must not lie among the good ones.
+        runCatching { store.drop(ref) }
+        throw e
+    }
     return ref
 }
 
@@ -188,7 +198,12 @@ private class Folder(c: Context, private val tree: Uri) : BackupStore {
             checkNotNull(
                 DocumentsContract.createDocument(files, root, "application/octet-stream", name)
             )
-        checkNotNull(files.openOutputStream(ref, "wt")).use { it.write(bytes) }
+        try {
+            checkNotNull(files.openOutputStream(ref, "wt")).use { it.write(bytes) }
+        } catch (e: Exception) {
+            runCatching { drop(ref.toString()) }
+            throw e
+        }
         return ref.toString()
     }
 
