@@ -1,5 +1,6 @@
 package dev.mirafit
 
+import com.google.gson.Gson
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -46,7 +47,7 @@ class MoreNutrientsTest {
         val form = forms.openFor(UnitAmount(draft.unit, draft.amount.toDouble()))
         draft.fields.forEachIndexed { i, v -> if (v.isNotBlank()) form.write(i, v) }
         forms.alongside(draft.along)
-        assertNull(forms.keep())
+        while (forms.open != null) assertNull(forms.keep())
         return forms.food("Dry Milk Powder. Swiss Miss. • Nonfat.", "Package label", null)
     }
 
@@ -148,13 +149,93 @@ class MoreNutrientsTest {
         assertFalse(forms.open!!.toSave)
         forms.alongside(parseNutrition(milk).along)
         assertTrue("The cup alone can be saved", forms.open!!.toSave)
-        assertNull(forms.keep())
+        while (forms.open != null) assertNull(forms.keep())
         val f = forms.food(old.name, old.note, null)
         assertEquals(old.n, f.n)
         assertEquals(.25, f.units.getValue("cup"), 1e-9)
         // Nothing but units came along, so recipes and meals keep the same food.
         val d = seed().copy(foods = seed().foods + old).editIngredient(old, f)
         assertTrue("serving" in d.food(old.key).units)
+    }
+
+    /** The label of the milk powder, right after its scan. */
+    private fun scanned(forms: ServingForms = ServingForms()): ServingForms {
+        val draft = parseNutrition(milk)
+        val form = forms.openFor(UnitAmount("g", 23.0))
+        draft.fields.forEachIndexed { i, v -> if (v.isNotBlank()) form.write(i, v) }
+        forms.alongside(draft.along)
+        return forms
+    }
+
+    private val ServingForms.lines
+        get() = rows.filter { it.form != null }.map { it.form!!.label to it.state }
+
+    @Test
+    fun theUnitsOfALabelAreSavedOneAfterTheOther() {
+        val forms = scanned()
+        assertEquals(listOf("23 g" to RowState.OPEN, "¼ cup" to RowState.WAITING, "1 serving" to RowState.WAITING), forms.lines)
+        // A number that is corrected before saving counts for the next units too.
+        forms.open!!.write(0, "90")
+        assertNull(forms.keep())
+        assertEquals(listOf("23 g" to RowState.SAVED, "¼ cup" to RowState.OPEN, "1 serving" to RowState.WAITING), forms.lines)
+        assertEquals("The line that was just saved glows", "23 g", forms.latest!!.label)
+        assertEquals(listOf("90", "8", "12", "0", "0"), forms.open!!.fields.take(5))
+        assertEquals("270", forms.open!!.fields[More.CALCIUM.field(false)])
+        assertTrue(forms.open!!.toSave)
+        // Android can end the app in between.
+        val again = ServingForms.open(null, Gson().fromJson(Gson().toJson(ServingForms.keep(forms)), ServingForms.Companion.Kept::class.java))
+        for (f in listOf(forms, again)) {
+            assertNull(f.keep())
+            assertEquals("1 serving", f.open!!.label)
+            assertNull(f.keep())
+            assertNull(f.open)
+            assertFalse(f.unfinished)
+            assertEquals(listOf("23 g", "¼ cup", "1 serving").map { it to RowState.SAVED }, f.lines)
+            // The others follow the weight when that is corrected later.
+            f.change(f.first)
+            f.open!!.write(0, "46")
+            assertNull(f.keep())
+            val powder = f.food("Milk Powder.", "", null)
+            assertEquals(46.0, Portion(powder.key, .25, "cup").of(powder).kcal, 1e-6)
+        }
+    }
+
+    @Test
+    fun aUnitOfALabelCanBeLeftOutOrChanged() {
+        val forms = scanned()
+        assertNull(forms.keep())
+        forms.cancel()
+        assertEquals("1 serving", forms.open!!.label)
+        forms.open!!.write(0, "100")
+        assertNull(forms.keep())
+        val f = forms.food("Milk Powder.", "", null)
+        assertFalse("cup" in f.units)
+        assertEquals(100.0, Portion(f.key, 1.0, "serving").of(f).kcal, 1e-6)
+        assertEquals(80.0, Portion(f.key, 23.0, "g").of(f).kcal, 1e-6)
+        // Without the unit that the label is about, nothing of it stays.
+        val none = scanned()
+        none.cancel()
+        assertFalse(none.unfinished)
+        // Another one can go first.
+        val cup = scanned()
+        cup.resume(cup.rows.first { it.form?.label == "¼ cup" }.form!!)
+        assertEquals("80", cup.open!!.fields[0])
+        assertNull(cup.keep())
+        assertNull(cup.keep())
+        assertEquals(listOf("23 g" to RowState.WAITING, "¼ cup" to RowState.SAVED, "1 serving" to RowState.SAVED), cup.lines)
+    }
+
+    @Test
+    fun aSearchSaysTheOtherName() {
+        val f = powder().copy(otherNames = listOf("Skimmed Milk", "Doodh Powder"))
+        fun found(q: String) = SearchRow(f).foundAs(tokens(q))
+        assertEquals("Skimmed Milk", found("skimmed milk"))
+        assertEquals("Doodh Powder", found("dood"))
+        assertEquals("Doodh Powder", found("swiss miss doodh"))
+        for (own in listOf("", "milk", "milk powder", "swiss", "nonfat")) assertNull(own, found(own))
+        assertEquals("Swiss Miss".length, parseTitle(f.name).brandLength)
+        assertEquals(0, FoodTitle("Swiss Miss Cocoa", "Swiss Miss").brandLength)
+        assertEquals(0, FoodTitle("Eggs").brandLength)
     }
 
     @Test

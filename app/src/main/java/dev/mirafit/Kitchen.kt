@@ -127,7 +127,7 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
             val form = forms.open
             val missing = asked?.missing
             return when {
-                form != null && form === blocking -> "Save or cancel " + form.label + " first."
+                form != null && form === blocking -> (if (form.captured) "Save or leave out " else "Save or cancel ") + form.label + " first."
                 missing?.field == TITLE -> missing.text.takeIf { noName(name) }
                 form != null -> missing?.takeIf { forms.missing()?.field == it.field }?.text
                 else -> missing?.takeIf { it.field == UNITS && made() == null }?.text

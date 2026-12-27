@@ -2,11 +2,20 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.6 Units of a label, brands, and other names
+
+1. Scan a label such as "1/4 cup (23g)". 23 g should be open, with ¼ cup and 1 serving as small lines marked **From the label, not saved yet**.
+2. Tap **Save**. ¼ cup should open with the numbers of the label. Save again for 1 serving. Then all three should say **Saved**.
+3. Scan again, correct the calories before the first **Save**, and check that the next units have the corrected number. **Leave out** should skip only that unit, and **Cancel** on the first one drops all of the label.
+4. Close MiraFit from the recent apps between two units and open it again. The units should be where you left them.
+5. Look at the lists in Kitchen, Diary, and the search, also in a light theme. The brand should be gray and the name bold.
+6. Give a food two other names and search for one of them. Only that one should stand below the name, together with the preparation and the calories. A search for the main name shows none.
+
 ## 0.7.5 Labels, other names, and Edit inside a recipe
 
 1. Scan a label such as "1/4 cup (23g)" with a real camera. The list should show the weight, the cup, and 1 serving, and **Additional nutrients** should match the package.
 2. Add that food to a recipe. The unit wheel should have g, oz, cup, and serving, and the nutrients should be open.
-3. Give a food another name and search for it. The list should show the main name, with the brand first.
+3. Give a food another name and search for it. The list should show the main name, with the brand first, and the other name below it.
 4. Press an ingredient in the search of a recipe, change it, and save. The recipe should be as you left it.
 5. Type a name in New ingredient. The scan bar should appear above **Save ingredient**, also with the keyboard open, and **Discard** should ask first.
 6. Choose a photo from **Gallery** and from **Files**. Files should start at the images. Turn on **Always use this** and change it again in **Settings → Appearance**.

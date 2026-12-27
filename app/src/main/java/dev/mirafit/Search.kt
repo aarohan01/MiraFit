@@ -145,28 +145,30 @@ fun GroupedFoodResults(
 ) {
     if (query.isBlank()) return
     if (groups.empty && !groups.loading) Hint(emptyText)
-    key(query) {
-        SearchSection("Your kitchen", groups.saved, 12) { row(it, true) }
-        if (groups.loading) Hint("Searching USDA…")
-        val dishes = @Composable { SearchSection("Indian dishes", groups.dishes, 12) { row(it, false) } }
-        if (groups.dishesFirst) dishes()
-        SearchSection("USDA foods", groups.usda, 12) { row(it, false) }
-        if (!groups.dishesFirst) dishes()
-        if (groups.other.isNotEmpty()) {
-            var expanded by remember { mutableStateOf(false) }
-            if (groups.usda.isEmpty() && groups.saved.isEmpty() && groups.dishes.isEmpty()) {
-                SearchSection("Other USDA matches", groups.other, 12) { row(it, false) }
-            } else {
-                Column {
-                    TextAction({ expanded = !expanded }) {
-                        Text(
-                            if (expanded) "Hide other USDA matches"
-                            else "Other USDA matches (" + groups.other.size + ")"
-                        )
-                    }
-                    Fold(expanded) {
-                        Spacer(Modifier.height(10.dp))
-                        SearchSection("Other USDA matches", groups.other, 12) { row(it, false) }
+    CompositionLocalProvider(LocalSearched provides remember(query) { tokens(query) }) {
+        key(query) {
+            SearchSection("Your kitchen", groups.saved, 12) { row(it, true) }
+            if (groups.loading) Hint("Searching USDA…")
+            val dishes = @Composable { SearchSection("Indian dishes", groups.dishes, 12) { row(it, false) } }
+            if (groups.dishesFirst) dishes()
+            SearchSection("USDA foods", groups.usda, 12) { row(it, false) }
+            if (!groups.dishesFirst) dishes()
+            if (groups.other.isNotEmpty()) {
+                var expanded by remember { mutableStateOf(false) }
+                if (groups.usda.isEmpty() && groups.saved.isEmpty() && groups.dishes.isEmpty()) {
+                    SearchSection("Other USDA matches", groups.other, 12) { row(it, false) }
+                } else {
+                    Column {
+                        TextAction({ expanded = !expanded }) {
+                            Text(
+                                if (expanded) "Hide other USDA matches"
+                                else "Other USDA matches (" + groups.other.size + ")"
+                            )
+                        }
+                        Fold(expanded) {
+                            Spacer(Modifier.height(10.dp))
+                            SearchSection("Other USDA matches", groups.other, 12) { row(it, false) }
+                        }
                     }
                 }
             }
