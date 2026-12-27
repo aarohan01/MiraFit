@@ -2,7 +2,7 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
-## Next version: seven text sizes
+## Next version: seven text sizes and new icons
 
 1. Go through Diary, Add food, Kitchen, Reports, and Settings. Names should have the same size everywhere, and so should the lighter lines below them.
 2. Open Kitchen, Foods. A long name should take two lines in the same size as the short ones, and the line with calories and protein should stay on one line on most phones.
@@ -11,6 +11,8 @@ The newest version comes first. Use MiraFit Debug with made-up data for anything
 5. Compare the numbers under Activity, in a food, and above the charts of Reports with the title of their card. The numbers should be larger. Under Calories burned, all three should stand on one line on most phones.
 6. Set Android's font size to the largest and repeat step 3. The tabs may take two lines, but every word should stay whole. In Appearance, the themes should stand in two columns, with whole names.
 7. Look at every widget on the home screen.
+8. Look at MiraFit and MiraFit Debug on the home screen, also with themed icons. Both should show the ring with nothing cut off, and only MiraFit Debug should say DEV.
+9. Close MiraFit and open it in a dark and in a light theme. The ring should be easy to see while it starts.
 
 `TextSizesTest.kt` fails when a text on a main page has a size of its own.
 

@@ -2,13 +2,14 @@
 
 ## Next version, in preview
 
-- Read the whole app in seven text sizes instead of fourteen. Names and amounts have one size on every page, and so have the lighter lines below them. Both are a little larger than before where they were small.
+- Read the whole app in seven text sizes instead of fourteen. Names and amounts have one size on every page, and so have the lighter lines below them.
 - Show the titles of cards a little smaller, so they stand clearly below the name of the page.
 - Read the number a card is about first: calories burned, steps, sleep, the calories of a food or recipe, and the numbers above the charts are now larger than the title of their card.
 - Leave a gap between the words and the box for **Protein** in **Goals**.
 - Keep a long food name in the same size as all others. It takes a second line instead of shrinking.
 - Show themes in two columns with very large text, so their names stay whole.
 - Use the same sizes on the widgets.
+- Give MiraFit and MiraFit Debug new icons: a ring in three pieces on a dark background. MiraFit is white, green, and blue. MiraFit Debug is white, orange, and coral, with DEV in the ring. Both follow Android's themed icons.
 
 ## 0.7.3
 
