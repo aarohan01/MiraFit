@@ -1002,7 +1002,9 @@ class FlowTest {
         text("Foods").performClick()
         waitFor("Kroger CARBmaster My Cocoa.")
         tap("Kroger CARBmaster My Cocoa.")
-        text("80 kcal").assertExists()
+        // The label is for 240 mL.
+        text("Nutrition for 100 mL").assertExists()
+        text("33 kcal").assertExists()
     }
 
     @Test
@@ -1041,6 +1043,12 @@ class FlowTest {
         text("doodh").performTextReplacement("milk powder")
         waitFor("Swiss Miss Dry Milk Powder.")
         ui.onNodeWithText("Also called", substring = true).assertDoesNotExist()
+        // The label says 23 g and ¼ cup. Saved foods are shown for 100 g and 1 cup.
+        ui.onNodeWithText("100 g · 348 kcal", substring = true).assertExists()
+        text("Swiss Miss Dry Milk Powder.").performClick()
+        waitFor("Nutrition for 100 g")
+        text("1 cup").performScrollTo().assertExists()
+        text("320 kcal · 32 g protein").assertExists()
     }
 
     @Test
@@ -1150,7 +1158,8 @@ class FlowTest {
         file.parentFile!!.mkdirs()
         file.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         tap("Kroger CARBmaster Chocolate Milk.")
-        text("80 kcal").assertExists()
+        text("Nutrition for 100 mL").assertExists()
+        text("33 kcal").assertExists()
     }
 
     @Test

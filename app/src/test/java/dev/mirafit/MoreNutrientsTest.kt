@@ -330,4 +330,25 @@ class MoreNutrientsTest {
         val f = Food(name = "\tTea", n = Nutrition(1.0), units = mapOf("g" to 100.0))
         assertTrue("\"'\tTea\"" in csv(seed().copy(foods = seed().foods + f).put("2026-12-27", 0, Portion(f.key, 1.0, "g"))))
     }
+
+    @Test
+    fun aSavedFoodIsShownForUsualAmounts() {
+        val f = powder()
+        assertEquals(listOf("100 g", "1 cup", "1 serving (23 g)"), f.shownPortions().map { it.shownLabel(f) })
+        assertEquals(listOf(348, 320, 80), f.shownPortions().map { Math.round(it.of(f).kcal).toInt() })
+        assertEquals(Portion(f.key, 100.0, "g"), f.shownPortion())
+        // What the label says stays saved, and the diary still starts with it.
+        assertEquals(UnitAmount("g", 23.0), f.unitGroups().first())
+        assertEquals(Portion(f.key, 23.0, "g"), f.standard())
+        // A serving with other calories than the label's amount has no weight that anyone stated.
+        fun typed(n: Nutrition) = f.copy(units = f.units - SERVING, servings = null).withServing(Serving(SERVING, 1.0, n))
+        assertEquals("1 serving", typed(f.n * 1.5).let { it.shownPortions().last().shownLabel(it) })
+        assertEquals("1 serving (23 g)", typed(f.n).let { it.shownPortions().last().shownLabel(it) })
+        // A product found by its barcode states its serving in grams.
+        val oats = Food(name = "Oats", n = Nutrition(390.0, 11.5, 65.0, 8.2), units = mapOf("g" to 100.0, SERVING to 2.5))
+        assertEquals(listOf("100 g", "1 serving (40 g)"), oats.shownPortions().map { it.shownLabel(oats) })
+        val drink = Food(name = "Juice", n = Nutrition(110.0, 0.0, 27.0, 0.0), units = mapOf("ml" to 240.0)).withPortions()
+        assertEquals("100 mL", drink.shownPortion().shownLabel(drink))
+        assertEquals(110 / 2.4, drink.shownPortion().of(drink).kcal, 1e-9)
+    }
 }

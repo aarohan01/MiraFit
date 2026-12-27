@@ -191,7 +191,7 @@ private fun SearchSection(
 
 @Composable
 fun CatalogSearchRow(f: Food, choose: (() -> Unit)?, action: @Composable () -> Unit) {
-    val p = f.standard()
+    val p = f.shownPortion()
     val n = p.of(f)
     // The whole row opens the food, except what [action] puts on top of it.
     val touch = if (choose != null) Modifier.clickable(onClick = choose) else Modifier
