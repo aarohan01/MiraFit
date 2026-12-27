@@ -1,5 +1,13 @@
 # MiraFit changelog
 
+## Next version, in preview
+
+- Read the whole app in seven text sizes instead of fourteen. Names and amounts have one size on every page, and so have the lighter lines below them. Both are a little larger than before where they were small.
+- Show the titles of cards a little smaller, so they stand clearly below the name of the page.
+- Keep a long food name in the same size as all others. It takes a second line instead of shrinking.
+- Show themes in two columns with very large text, so their names stay whole.
+- Use the same sizes on the widgets.
+
 ## 0.7.3
 
 Colored meals, new app icons, one meaning for everything you can feel, and a look at the page before while you swipe back.

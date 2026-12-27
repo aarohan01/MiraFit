@@ -123,16 +123,19 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
         val availableWidth = maxWidth
         val density = LocalDensity.current
         val measure = rememberTextMeasurer()
-        val style = LocalTextStyle.current.copy(fontSize = TextSize.SMALL)
+        // Any tab can be the one in bold letters.
+        val style = LocalTextStyle.current.copy(fontSize = TextSize.SMALL, fontWeight = if (flat) FontWeight.SemiBold else null)
         val widths =
             labels.map {
                 with(density) { measure.measure(it, style, maxLines = 1).size.width.toDp() } + 22.dp
             }
         val total = widths.fold(0.dp) { a, w -> a + w } + (labels.size - 1).coerceAtLeast(0) * 6.dp
+        // Tabs that are too wide for the line give up the space around their words first.
+        val spare = if (flat && total > maxWidth) 14.dp else 0.dp
         // Keep four compact filters on one line when possible. At narrower widths a
         // balanced two-by-two arrangement avoids an orphaned final chip.
         val columns =
-            if (total <= maxWidth) labels.size.coerceAtLeast(1)
+            if (total - spare * labels.size <= maxWidth) labels.size.coerceAtLeast(1)
             else if (labels.size == 4) 2 else labels.size.coerceAtLeast(1)
         val line = remember { Underline() }
         FlowRow(
@@ -149,7 +152,7 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
                 Surface(
                     modifier =
                         line.of(i).widthIn(max = availableWidth)
-                            .then(if (flat) Modifier.weight(widths[i].value) else Modifier)
+                            .then(if (flat) Modifier.weight((widths[i] - spare).value) else Modifier)
                             .heightIn(min = 44.dp)
                             .pressMotion(interaction)
                             .clip(ControlShape)

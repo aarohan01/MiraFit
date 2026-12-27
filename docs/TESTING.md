@@ -2,6 +2,17 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## Next version: seven text sizes
+
+1. Go through Diary, Add food, Kitchen, Reports, and Settings. Names should have the same size everywhere, and so should the lighter lines below them.
+2. Open Kitchen, Foods. A long name should take two lines in the same size as the short ones, and the line with calories and protein should stay on one line on most phones.
+3. Look at the tabs in Kitchen, Add food, and Reports. They should stay on one line, with every word whole.
+4. Fill in an ingredient, a recipe, and a goal. The numbers should fit their boxes.
+5. Set Android's font size to the largest and repeat step 3. In Appearance, the themes should stand in two columns, with whole names.
+6. Look at every widget on the home screen.
+
+`TextSizesTest.kt` fails when a text on a main page has a size of its own.
+
 ## 0.7.3 Swiping back
 
 The phone needs gesture navigation. With buttons for navigation, everything stays as it was.
