@@ -25,9 +25,13 @@ concurrency:
 
 jobs:
   try:
-    name: Virtual phone
+    name: Virtual phone ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((inputs.script || 'release') == 'release' && '[1, 2]' || '[1]') }}
     env:
       API: ${{ inputs.api || '34' }}
       SCRIPT: ${{ inputs.script || 'release' }}
@@ -99,5 +103,6 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' ||
             { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
-          old=(); [ "$SCRIPT" != release ] || old=("$RUNNER_TEMP/old.apk")
-          "$RUNNER_TEMP/py/bin/python" ".github/try/$SCRIPT.py" "${old[@]}" "$RUNNER_TEMP/new.apk"
+          apps=("$RUNNER_TEMP/new.apk")
+          [ "$SCRIPT" != release ] || apps=("$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/new.apk" ${{ matrix.part }})
+          "$RUNNER_TEMP/py/bin/python" ".github/try/$SCRIPT.py" "${apps[@]}"

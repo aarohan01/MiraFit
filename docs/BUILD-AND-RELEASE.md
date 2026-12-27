@@ -18,7 +18,7 @@ Run `./gradlew testDebugUnitTest lintDebug assembleDebug`, or use `.\gradlew.bat
 
 Saved data must survive every update. `app/src/test/resources` holds diaries and backups that were written by released versions, such as `saved0616.json`, and tests that open them. Never write these files anew. For a release, add a pair that the version before it wrote, and check that it opens unchanged. A new field of `Diary` needs a default or must be nullable.
 
-A pull request that raises `versionCode` is also tried on a virtual phone (`.github/workflows/try.yml`): the app is updated from the version on `main` with a filled diary, a new backup is saved, Android ends the app while something is typed, and both backups are restored. Any other script in `.github/try` can be started by hand on its branch.
+A pull request that raises `versionCode` is also tried on two virtual phones (`.github/workflows/try.yml`): the app is updated from the version on `main` with a filled diary, one phone saves a new backup and restores it, and the other has Android end the app while something is typed and restores the old backup. Any other script in `.github/try` can be started by hand on its branch.
 
 Use preview APKs for layout and visual review. Verify functional changes separately using the production app path and the relevant real-device or integration checks.
 

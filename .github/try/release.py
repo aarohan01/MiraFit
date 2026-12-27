@@ -1,8 +1,8 @@
-"""The fixed check of a release: updates the version on main with a filled diary, saves a new backup, has Android end the
-app while something is typed, and restores the new backup and the old one."""
+"""The fixed check of a release: updates the version on main with a filled diary. After that, one phone saves a new backup
+and restores it. The other one has Android end the app while something is typed, and restores the old backup."""
 from phone import *
 
-OLD, NEW = sys.argv[1:]
+OLD, NEW, PART = sys.argv[1:]
 MEALS = ("Breakfast", "Morning snack", "Lunch", "Evening snack", "Dinner", "Late snack")
 
 
@@ -48,7 +48,7 @@ def save(age):
     shot("saved-" + age)
 
 
-def restore(age, which, meals):
+def restore(age, meals):
     fresh()
     must("Settings", scroll=False)
     must("Backup")
@@ -56,9 +56,9 @@ def restore(age, which, meals):
     until(".mfit", 60)
     files = sorted((n for n in nodes() if re.fullmatch(r"MiraFit-.*\.mfit", n["text"])), key=lambda n: n["text"])
     say("FILES THERE", [n["text"] for n in files])
-    if len(files) != 2:
-        raise LookupError("two backups should be there")
-    l, t, r, b = files[which]["box"]
+    if len(files) != (2 if age == "new" else 1):
+        raise LookupError("a backup is missing")
+    l, t, r, b = files[-1]["box"]
     at((l + r) // 2, (t + b) // 2, 3)
     fields(["sample-key-1"])
     must("Open the file", scroll=False, wait=0)
@@ -132,8 +132,11 @@ def killed():
     must("Kitchen", scroll=False)
     must("Add to Kitchen")
     must("New ingredient")
-    time.sleep(2)
-    fields(["Greek yogurt"])
+    until("Ingredient name", 20)
+    time.sleep(1)
+    type_("Greek yogurt", 1)  # The cursor is there already.
+    if not find("Greek yogurt"):
+        raise LookupError("nothing was typed")
     was = sh(f"pidof {APP}").strip()
     sh("input keyevent 3")
     time.sleep(3)
@@ -148,8 +151,10 @@ def killed():
 
 step(old)
 step(update)
-step(second)
-step(killed)
-step(restore, "new", 1, ["Breakfast", "Lunch"])
-step(restore, "old", 0, ["Breakfast"])
+if PART == "1":
+    step(second)
+    step(restore, "new", ["Breakfast", "Lunch"])
+else:
+    step(killed)
+    step(restore, "old", ["Breakfast"])
 finish()
