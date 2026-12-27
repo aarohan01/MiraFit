@@ -218,7 +218,7 @@ private fun KitchenRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Artwork(f)
-                val p = f.standard()
+                val p = f.shownPortion()
                 val n = p.of(f)
                 Column(Modifier.weight(1f)) {
                     FoodName(f)
@@ -341,7 +341,8 @@ fun Detail(
     remove: (() -> Unit)?,
     icon: ((String?) -> Unit)? = null,
 ) {
-    val p = f.standard()
+    val p = f.shownPortion()
+    val label = p.shownLabel(f)
     val n = p.of(f)
     val choosePicture = icon?.let { rememberIconSheet(f.icon, remember(f.name, f.recipe) { foodIcon(f) }, it) }
     Liner {
@@ -353,8 +354,8 @@ fun Detail(
         Liner {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Hint(
-                    "Nutrition for " + p.label() +
-                        (p.gramsOf(f)?.takeIf { p.unit != "g" }?.let {
+                    "Nutrition for " + label +
+                        (p.gramsOf(f)?.takeIf { p.unit != "g" && !label.endsWith(")") }?.let {
                             // The weight of a unit with nutrition of its own is worked out from calories.
                             if (f.servings == null) " · " + it.shown() + " g" else " · about " + whole(it) + " g"
                         } ?: "")

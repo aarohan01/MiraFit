@@ -1041,6 +1041,12 @@ class FlowTest {
         text("doodh").performTextReplacement("milk powder")
         waitFor("Swiss Miss Dry Milk Powder.")
         ui.onNodeWithText("Also called", substring = true).assertDoesNotExist()
+        // The label says 23 g and ¼ cup. Saved foods are shown for 100 g and 1 cup.
+        ui.onNodeWithText("100 g · 348 kcal", substring = true).assertExists()
+        text("Swiss Miss Dry Milk Powder.").performClick()
+        waitFor("Nutrition for 100 g")
+        text("1 cup").performScrollTo().assertExists()
+        text("320 kcal · 32 g protein").assertExists()
     }
 
     @Test

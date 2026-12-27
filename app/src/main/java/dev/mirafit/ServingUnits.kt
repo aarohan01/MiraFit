@@ -24,6 +24,37 @@ internal fun Food.unitGroups(): List<UnitAmount> {
     return groups
 }
 
+/**
+ * What a saved food's nutrition is shown for: 100 g, 100 mL, or 1 of every other unit, so that foods can be compared.
+ * The amounts of the label stay as they were saved. A new entry in the diary still starts from [standard].
+ */
+internal fun Food.shownPortions(): List<Portion> =
+    if (recipe) listOf(standard())
+    else unitGroups().map { group ->
+        Portion(key, startAmount(group.unit), group.unit).takeIf { runCatching { it.of(this) }.isSuccess }
+            ?: Portion(key, group.amount, group.unit)
+    }
+
+/** The first of the [shownPortions], or the portion of a dish that its table lists first. */
+internal fun Food.shownPortion(): Portion = household() ?: shownPortions().first()
+
+/** The amount with its unit. One serving also says how much that is, when the package told it. */
+internal fun Portion.shownLabel(f: Food): String {
+    val label = UnitAmount(unit, amount).label
+    if (unit != SERVING || f.recipe) return label
+    val (first, reference) = f.units.entries.first()
+    if (first != "g" && first != "ml") return label
+    val own = f.servingWith(SERVING)
+    val size =
+        when {
+            own == null -> amount / f.units.getValue(SERVING) * reference
+            // Calories lead from one to the other, so only the same nutrition is the same amount.
+            own.n.kcal > 0 && own.n == f.n -> amount / own.amount * reference
+            else -> return label
+        }
+    return label + " (" + size.shown() + " " + displayUnit(first) + ")"
+}
+
 /** The nutrition of each of the [unitGroups]. The first is what the food's own values are for. */
 internal fun Food.servingList(): List<Serving> =
     unitGroups().map { Serving(it.unit, it.amount, Portion(key, it.amount, it.unit).of(this)) }

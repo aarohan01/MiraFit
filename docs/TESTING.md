@@ -2,6 +2,12 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.7 The same amounts for every ingredient
+
+1. Open an ingredient that was scanned from a label such as "1/4 cup (23g)". It should say **Nutrition for 100 g**, with 1 cup and **1 serving (23 g)** under Units. Kitchen and its search should show 100 g too.
+2. Tap **Edit**. The weight should still be the label's own, 23 g with 80 kcal.
+3. Add it to the diary for the first time. The amount should start at 23 g.
+
 ## 0.7.6 Units of a label, brands, and other names
 
 1. Scan a label such as "1/4 cup (23g)". 23 g should be open, with ¼ cup and 1 serving as small lines marked **From the label, not saved yet**.

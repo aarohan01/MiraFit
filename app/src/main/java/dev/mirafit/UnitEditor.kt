@@ -50,9 +50,9 @@ private fun LineCard(title: String, body: @Composable ColumnScope.() -> Unit) {
 
 /** What an amount holds, and which units come with it. */
 @Composable
-private fun UnitFacts(form: ServingForm, n: Nutrition?) {
+private fun UnitFacts(unit: String, n: Nutrition?) {
     if (n != null) Hint(kcalText(n.kcal) + " · " + (n.knownProtein?.let { grams(it) + " protein" } ?: "protein unknown"))
-    val others = unitsLike(form.unit)
+    val others = unitsLike(unit)
     if (others.isNotEmpty()) Hint("Also in " + listed(others.map(::displayUnit)))
 }
 
@@ -150,7 +150,7 @@ internal fun UnitsCard(forms: ServingForms, asked: Ask?, read: ServingForm?, rem
                                     }
                                 },
                             ) {
-                                UnitFacts(form, forms.nutrition(form))
+                                UnitFacts(form.unit, forms.nutrition(form))
                             }
                         }
                 }
@@ -488,19 +488,19 @@ private fun Choices(names: List<String>, selected: Int, choose: (Int) -> Unit) {
  */
 @Composable
 internal fun FoodUnits(f: Food, edit: (() -> Unit)?) {
-    val forms = remember(f) { ServingForms(f) }
+    val portions = remember(f) { f.shownPortions() }
     var open by remember(f.key) { mutableStateOf<String?>(null) }
     LineCard("Units") {
-        forms.kept.forEachIndexed { i, form ->
+        portions.forEachIndexed { i, p ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            val n = forms.nutrition(form)
-            val shown = open == form.unit
-            key(form.unit) {
+            val n = p.of(f)
+            val shown = open == p.unit
+            key(p.unit) {
                 UnitLine(
-                    form.label,
+                    p.shownLabel(f),
                     if (shown) "Hide nutrients" else "Show nutrients",
                     false,
-                    if (i == 0) null else ({ open = form.unit.takeUnless { shown } }),
+                    if (i == 0) null else ({ open = p.unit.takeUnless { shown } }),
                     {
                         // The arrow, not the space around it, ends where the text of the card ends.
                         if (i > 0)
@@ -512,9 +512,9 @@ internal fun FoodUnits(f: Food, edit: (() -> Unit)?) {
                             )
                     },
                 ) {
-                    UnitFacts(form, n)
+                    UnitFacts(p.unit, n)
                 }
-                if (i > 0 && n != null)
+                if (i > 0)
                     Fold(shown) { NutrientList(n.text(), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) }
             }
         }

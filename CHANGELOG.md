@@ -1,5 +1,9 @@
 # MiraFit changelog
 
+## 0.7.7
+
+- Compare ingredients in Kitchen by the same amounts. A label for 23 g is now shown for 100 g, 1 cup, and **1 serving (23 g)**, also for ingredients you saved before. The numbers of the label stay as they are when you check a scan or edit an ingredient, and the diary still starts with the label's amount.
+
 ## 0.7.6
 
 Label scans that show every unit before it is saved, and clearer names in lists.
