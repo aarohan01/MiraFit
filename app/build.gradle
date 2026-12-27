@@ -23,7 +23,7 @@ android {
         applicationId 'dev.mirafit'
         minSdk 34
         targetSdk 35
-        versionCode 30
+        versionCode 31
         versionName '0.7.3'
         resValue 'string', 'mirafit_app_name', 'MiraFit'
     }
