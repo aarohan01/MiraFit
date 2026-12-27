@@ -246,7 +246,7 @@ private fun figureText(value: String): AnnotatedString {
 @Composable
 private fun ChartFigures(figures: List<ChartFigure>) {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         figures.forEach { one ->
