@@ -145,9 +145,34 @@ jobs:
     needs: [known, check]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - run: echo "${{ needs.known.outputs.files }}" > checked
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: checked-${{ needs.known.outputs.files }}
           path: checked
+      # A preview also goes into a release that stays a draft, so only owners of the repository see it. The storage of
+      # run artifacts can't be reached from everywhere. The newest 12 previews stay.
+      - name: Hand over the preview
+        if: github.event_name != 'push' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.id == github.repository_id)
+        run: |
+          gh run download "$GITHUB_RUN_ID" -p 'MiraFit-Debug-*' -D app || { echo "No preview in this run."; exit 0; }
+          apk=$(ls app/*/*.apk) && name=$(basename "$apk" .apk)
+          case $name in *-preview.*) ;; *) echo "$name is not a preview."; exit 0 ;; esac
+          zip="${name}_${COMMIT:0:12}.zip"
+          (cd "$(dirname "$apk")" && zip -q "$GITHUB_WORKSPACE/$zip" "$name.apk")
+          draft() { gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.draft and .tag_name == "previews")][0] | .id // empty'; }
+          id=$(draft)
+          [ -n "$id" ] || id=$(gh api "repos/$GH_REPO/releases" -f tag_name=previews -f name="Previews (draft, not public)" -F draft=true \
+            -f body="Kept by the checks for handing over previews. Never publish this." --jq .id)
+          gh api "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq "sort_by(.created_at) | reverse | (.[11:][], (.[] | select(.name == \"$zip\"))) | .id" |
+            sort -u | while read -r asset; do gh api -X DELETE "repos/$GH_REPO/releases/assets/$asset"; done
+          curl -fsS --retry 3 --max-time 120 -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" --data-binary "@$zip" \
+            "https://uploads.github.com/repos/$GH_REPO/releases/$id/assets?name=$zip" -o answer
+          echo "$zip $(sha256sum < "$zip" | cut -c1-64)" | tee -a "$GITHUB_STEP_SUMMARY"
