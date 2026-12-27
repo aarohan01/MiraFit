@@ -7,8 +7,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -215,7 +213,7 @@ private fun ChartSwitchRow(
                 if (track != null && tracks.size == 1) "Actual" else name,
                 color,
                 chosen,
-                Modifier.toggleable(chosen, role = Role.Checkbox) { switches.flip(chart, name, names, on) },
+                Modifier.toggleable(chosen, role = Role.Checkbox, onValueChange = felt { switches.flip(chart, name, names, on) }),
                 line = track == null,
                 mark = if (chosen) color else muted,
             )
@@ -600,7 +598,7 @@ internal fun ReportChart(
         val dayName = day?.let { listOf(it.format(format)) + points.mapNotNull { (_, point) -> point.note }.distinct() }
             ?.joinToString(" · ")
         ChartReadings(view, points, day, dayName, byMonth, label)
-        val haptics = LocalHapticFeedback.current
+        val haptics = LocalHaptics.current
         fun place(date: LocalDate): Float = if (view.onLine) slots.exact(date) else slots.middle(date)
         ChartGraph(
             view, slots, ChartScale.of(view.values(goals), scaleFromZero), goals, selected,
@@ -612,9 +610,7 @@ internal fun ReportChart(
                     else days.minByOrNull { kotlin.math.abs(place(it) - fraction * slots.count) }
                 if (nearest != selected) {
                     selected = nearest
-                    haptics.performHapticFeedback(
-                        if (days.size > 31) HapticFeedbackType.SegmentFrequentTick else HapticFeedbackType.SegmentTick
-                    )
+                    haptics.play(Feel.STEP)
                 }
             },
         ) {

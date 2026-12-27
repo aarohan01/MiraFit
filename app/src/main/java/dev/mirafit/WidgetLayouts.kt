@@ -271,7 +271,8 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
 
     /** A meal with its calories. A tap adds food to it. */
     private fun badge(meal: Int, kcal: Double?): Piece {
-        val box = Tile(ink, Glyphic(ink, mealPicture(meal), 21f, c.primary), c.primary.copy(alpha = MEAL_BOX), px(40), px(40))
+        val color = facts.d.mealColor(meal).on(c)
+        val box = Tile(ink, Glyphic(ink, facts.d.mealIcon(meal).image, 21f, color), color.copy(alpha = MEAL_BOX), px(40), px(40))
         return Tall(
             Press(
                 Middle(stack(6, Middle(box), small(kcal?.let { whole(it) } ?: "Add", align = Paint.Align.CENTER))),

@@ -29,12 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -177,7 +175,13 @@ internal fun DiaryPages(
     val choose by rememberUpdatedState(select)
     SideEffect { days.today = today }
     LaunchedEffect(date) { days.open(date, slide && animated) }
-    LaunchedEffect(days) { days.follow { choose(it, true) } }
+    val haptics = LocalHaptics.current
+    LaunchedEffect(days) {
+        days.follow {
+            haptics.play(Feel.TURN)
+            choose(it, true)
+        }
+    }
     LaunchedEffect(days.pager.settledPage) { days.settled() }
     LocalSidePages.current?.Hold(days.pager)
     if (d.hideDiaryWeek != true) Week(d, date, today, days, animated, goal, select)
@@ -240,7 +244,7 @@ private fun Week(
     val state = remember {
         LazyListState((if (date >= today.minusDays(6)) last - 6 else dayPage(date) - 6).coerceAtLeast(0))
     }
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHaptics.current
     val choose by rememberUpdatedState(select)
     val open by rememberUpdatedState(date)
     var finger by remember { mutableFloatStateOf(0f) }
@@ -254,8 +258,9 @@ private fun Week(
         val day = dayAt(x) ?: return
         if (day == days.picked) return
         days.picked = day
-        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        haptics.play(Feel.STEP)
     }
+    FeelScroll(state)
     // The page follows the finger. Days passed faster than a page can open are skipped.
     LaunchedEffect(days) {
         snapshotFlow { days.picked }.collectLatest {

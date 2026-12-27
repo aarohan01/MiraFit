@@ -154,7 +154,7 @@ class SettingsPagesTest {
         val inside =
             mapOf(
                 "Goals" to "What the colors mean",
-                "Meals" to "Tap a name to change it.",
+                "Meals" to "Tap an icon or a name to change it.",
                 "Health Connect" to "Manual entries",
                 "Appearance" to "Motion",
                 "Diary and Reports" to "Dates in Reports",

@@ -584,8 +584,9 @@ private fun Modifier.whileTouched(change: (Boolean) -> Unit): Modifier =
 fun StartTyping(field: FocusRequester, start: Boolean = true) {
     val keyboard = LocalSoftwareKeyboardController.current
     val window = LocalWindowInfo.current
+    val behind = LocalBehind.current
     LaunchedEffect(field) {
-        if (!start) return@LaunchedEffect
+        if (!start || behind) return@LaunchedEffect
         // A dialog's keyboard only opens once its window has the focus.
         snapshotFlow { window.isWindowFocused }.first { it }
         field.requestFocus()

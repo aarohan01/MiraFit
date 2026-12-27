@@ -4,9 +4,53 @@ The newest version comes first. Use MiraFit Debug with made-up data for anything
 
 ## Next version
 
+1. Look at MiraFit and MiraFit Debug on the home screen, also with themed icons. The leaves should be a little narrower than the bowl, with nothing cut off.
+
+## 0.7.3 Swiping back
+
+The phone needs gesture navigation. With buttons for navigation, everything stays as it was.
+
+1. Open a page in Settings, and slowly swipe back from the left edge. Settings should show behind the page, a little darker, before you let go. Let go: the page leaves to the right, and Settings stays as it is.
+2. Do the same and turn around before you let go. The page should come back to its place, scrolled as before.
+3. Swipe back from the right edge. The page should give way to the left.
+4. Try it from Kitchen to the Diary, from Themes, from the amount of a food in **Add food**, and from the search in a recipe.
+5. Type something in Quick add, close the keyboard, and swipe back. Nothing should show behind, and **Leave without saving?** should come.
+6. Swipe back from the Diary. Android should show the home screen behind MiraFit.
+7. Set **Motion** to **Off**. Swiping back should work without the page behind.
+
+`BackSwipeTest.kt` covers the rest, such as two quick swipes and what Android keeps when it ends the app.
+
+## 0.7.3 Colored meal icons
+
+1. Open the Diary. Every meal should have its own color. Breakfast and Dinner should not look like the orange of a goal.
+2. In **Settings → Meals**, tap the icon of Dinner. Choose another icon and then another color. The sheet should stay open without moving, and all icons on it should take the color at once.
+3. Go back to the Diary, and open **Move to** in the menu of a food. Both should show the new icon.
+4. Put the **Meals** widget on the home screen, or look at the one there. It should show the same icons and colors.
+5. Tap the icon of Dinner again and choose **Use the first icon and color**. The pink sunset should be back.
+6. Look at the Diary in a light theme, in one from the wallpaper, and with large text.
+7. Save a backup with a chosen icon and restore it. The icon should come back.
+
+## 0.7.3 New app icons
+
 1. Look at MiraFit and MiraFit Debug on the home screen, in the app list, and among the recent apps. Both should fill the shape of the other icons, with nothing cut off, and be easy to tell apart.
 2. Turn on themed icons in the wallpaper settings, in light and in dark mode. Both should take the color of the wallpaper, and MiraFit Debug should still say DEV.
 3. Close MiraFit and open it again. The icon should be easy to see while it starts.
+
+## 0.7.3 Vibration
+
+Touch vibration has to be on in the settings of the phone. The volume makes no difference.
+
+1. Scroll the week strip slowly and then fast. Every day that passes should be felt, and a fast scroll should stay a row of ticks. Drag from the selected day: it should feel the same.
+2. Swipe the Diary to another day, and Reports to another period. One click should come as the new page takes over. The arrows and the calendar's choice should be silent.
+3. Open the calendar, and scroll through a few months. Each month should be felt.
+4. Slide along a chart with a week, one with three months, and the weight plan in Settings. All should feel the same.
+5. Turn both wheels of an amount, also in a recipe. Each value should be felt.
+6. Swipe a food left until the bin is red, and pull it back. Both ways should be felt.
+7. Turn a switch in Settings on and off. Do the same with a line of a chart, and with **Count in averages** in Reports.
+8. In **Add food**, tap the plus of a food and tap it again. Then log it: a confirm should come once it is in the Diary. Try **Quick add** and yesterday's meals too.
+9. Save a weight, an ingredient, and a recipe. Each should confirm. **Undo**, tabs, and buttons should be silent.
+10. Scan a barcode and a nutrition label. Both should confirm when the camera finds them. Turn on airplane mode and scan a product that is not in Kitchen: two short ones should follow.
+11. Turn off **Vibration** in **Settings → Appearance**. Nothing in MiraFit should be felt, also after a restart. Turn it on again: the switch should be felt at once.
 
 ## 0.7.2 Smoother movement
 

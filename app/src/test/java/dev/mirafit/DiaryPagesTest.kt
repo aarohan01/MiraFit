@@ -82,12 +82,14 @@ class DiaryPagesTest {
         }
         ui.onNodeWithText("Meal 1").assertDoesNotExist()
         day(0).assertIsSelected()
+        Assert.assertFalse(ui.runOnIdle { ui.activity.lastFelt(Feel.TURN) })
 
         pages.performTouchInput { swipe(Offset(left + 24f, top + 60f), Offset(right - 24f, top + 60f)) }
         ui.onNodeWithText("Yesterday").assertIsDisplayed()
         ui.onNodeWithText("Meal 1").assertExists()
         ui.onNodeWithText("Meal 0").assertDoesNotExist()
         day(1).assertIsSelected()
+        Assert.assertTrue(ui.runOnIdle { ui.activity.lastFelt(Feel.TURN) })
     }
 
     @Test
@@ -99,6 +101,8 @@ class DiaryPagesTest {
         }
         day(7).assertExists()
         day(0).assertDoesNotExist()
+        Assert.assertTrue(ticked())
+        ui.runOnIdle { ui.activity.forgetFelt() }
         ui.onNodeWithText("Today").assertIsDisplayed()
         ui.onNodeWithText("Meal 0").assertExists()
         capture("Diary-calendar-row-scrolled")
@@ -114,6 +118,8 @@ class DiaryPagesTest {
         ui.onNodeWithText("Meal 7").assertExists()
         ui.onNodeWithText("Meal 0").assertDoesNotExist()
         day(7).assertIsSelected()
+        // A tap is not a step, and neither is the row following along.
+        Assert.assertFalse(ticked())
 
         // Swiping on from the newest day brings the row along.
         repeat(7) {
@@ -126,17 +132,7 @@ class DiaryPagesTest {
         ui.onNodeWithContentDescription(today.plusDays(1).toString()).assertDoesNotExist()
     }
 
-    private fun ticked(): Boolean {
-        fun views(view: android.view.View): List<android.view.View> = listOf(view) +
-            ((view as? android.view.ViewGroup)?.let { group -> (0 until group.childCount).flatMap { views(group.getChildAt(it)) } }
-                ?: emptyList())
-        return ui.runOnIdle {
-            views(ui.activity.window.decorView).any {
-                org.robolectric.Shadows.shadowOf(it).lastHapticFeedbackPerformed() ==
-                    android.view.HapticFeedbackConstants.SEGMENT_TICK
-            }
-        }
-    }
+    private fun ticked(): Boolean = ui.runOnIdle { ui.activity.lastFelt(Feel.STEP) }
 
     /** The page opens a moment after the finger reaches a day, which waiting for idle does not cover. */
     private fun dragTo(ago: Int) {
