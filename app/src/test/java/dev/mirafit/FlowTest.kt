@@ -1002,7 +1002,9 @@ class FlowTest {
         text("Foods").performClick()
         waitFor("Kroger CARBmaster My Cocoa.")
         tap("Kroger CARBmaster My Cocoa.")
-        text("80 kcal").assertExists()
+        // The label is for 240 mL.
+        text("Nutrition for 100 mL").assertExists()
+        text("33 kcal").assertExists()
     }
 
     @Test
@@ -1156,7 +1158,8 @@ class FlowTest {
         file.parentFile!!.mkdirs()
         file.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         tap("Kroger CARBmaster Chocolate Milk.")
-        text("80 kcal").assertExists()
+        text("Nutrition for 100 mL").assertExists()
+        text("33 kcal").assertExists()
     }
 
     @Test
