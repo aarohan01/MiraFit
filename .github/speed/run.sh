@@ -16,6 +16,15 @@ G="./gradlew -I $RUNNER_TEMP/i.gradle -Dorg.gradle.internal.repository.max.tenta
 t() { local n=$1 s=$(date +%s); shift; "$@" > "$RUNNER_TEMP/out" 2>&1; local c=$?; echo "STEP $n exit $c $(( $(date +%s) - s )) s"; grep -E '^TASK|FROM-CACHE|FAILED|went wrong|^BUILD|OutOfMemory' -A1 "$RUNNER_TEMP/out" | grep -vE '^--|^$' | head -90; }
 nproc; free -g | sed -n 2p
 case $1 in
+boot) s=$(date +%s)
+  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+  sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+  export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+  (yes || true) | sdkmanager --install emulator platform-tools "system-images;android-34;google_apis;x86_64" > /dev/null; echo "STEP image $(( $(date +%s) - s )) s"
+  mkdir -p "$ANDROID_AVD_HOME"; echo no | avdmanager create avd -n phone -k "system-images;android-34;google_apis;x86_64" -d pixel_7 > /dev/null
+  printf 'hw.keyboard=no\nhw.ramSize=4096\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+  nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+  timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; echo "STEP booted exit $? $(( $(date +%s) - s )) s" ;;
 c1_*) t compile $G --no-daemon compileDebugUnitTestKotlin packageDebugUnitTestForUnitTest
   for n in $(echo ${1#c1_} | tr - ' '); do rm -rf app/build/test-results; FORKS=$n TJVM="-XX:TieredStopAtLevel=1" t c1-forks-$n $G --no-daemon --continue testDebugUnitTest; python3 $OLDPWD/.github/speed/times.py | head -4; done ;;
 combotests_*) SHARD=${1#*_} t tests $G --no-daemon --build-cache --continue testDebugUnitTest; python3 $OLDPWD/.github/speed/times.py; du -sh ~/.gradle/caches ;;

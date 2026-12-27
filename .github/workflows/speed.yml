@@ -27,6 +27,8 @@ jobs:
       matrix:
         name: ${{ fromJSON(needs.plan.outputs.names) }}
     name: ${{ matrix.name }}
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
