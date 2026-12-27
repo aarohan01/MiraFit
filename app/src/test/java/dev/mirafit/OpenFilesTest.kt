@@ -113,7 +113,7 @@ class FileKindTest {
         assertEquals(2, recipe.parts.size)
         assertEquals(old.recipe(recipe.name, recipe.parts, 1.0, "serving", 200.0, key = "again").n, recipe.n)
         val product = recipe.parts.first().food
-        assertEquals("Acme Masala Oats.", old.food(product).titleLine)
+        assertEquals("Acme Masala Oats", old.food(product).titleLine)
         val next = old.editIngredient(old.food(product), ServingForms(old.food(product)).apply { first.fields[0] = "300" }.food(old.food(product).name, "Label", null))
         assertEquals(2, next.latest("oats-dal")!!.parts.size)
         assertEquals(old.log, next.log)
