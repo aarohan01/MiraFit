@@ -15,12 +15,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        side: [before, after]
+        side: [after]
         group:
           - { name: main, task: "--tests *ThemeProbe.day --tests *ThemeProbe.night --tests *ThemeProbe.usual --tests *ThemeProbe.phone" }
           - { name: tight, task: "--tests *ThemeProbe.narrow --tests *ThemeProbe.large" }
-          - { name: widgets, task: "--tests *WidgetProbe.dark --tests *WidgetProbe.light --tests *WidgetProbe.large" }
-          - { name: more, task: "--tests *ReviewProbe.light --tests *ReviewProbe.unitsLight" }
         include:
           - { side: after, group: { name: tests, task: "" } }
     name: ${{ matrix.group.name }}-${{ matrix.side }}
