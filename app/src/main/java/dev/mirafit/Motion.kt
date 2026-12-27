@@ -99,11 +99,14 @@ internal enum class From(val x: Float, val y: Float, val alpha: Float) {
 }
 
 // Only animate the entering content. Do not leave an old interactive screen composed
-// (would duplicate callbacks, focus, launchers and accessibility nodes).
+// (would duplicate callbacks, focus, launchers and accessibility nodes). Only a swipe
+// back shows two pages, and BackSwipes keeps the one behind out of reach.
 @Composable
 internal fun Modifier.enterMotion(destination: Any, from: From? = From.BELOW): Modifier {
     val motion = LocalMotion.current.now
-    val way = remember(destination) { from }
+    // A page that showed through behind another one is in its place already.
+    val behind = LocalBehind.current
+    val way = remember(destination) { from.takeIf { !behind } }
     if (motion == Motion.OFF || way == null) return this
     val phase = remember(destination, motion) { Animatable(0f) }
     LaunchedEffect(phase) {

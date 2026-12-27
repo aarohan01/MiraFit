@@ -18,9 +18,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -119,7 +117,7 @@ fun ScanPage(
     use: ((Food, Portion) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHaptics.current
     var step by rememberSaveable(saver = stepSaver) { mutableStateOf<Step>(Step.Scanning) }
     var typed by rememberSaveable { mutableStateOf("") }
 
@@ -134,13 +132,17 @@ fun ScanPage(
             try {
                 val product = findProduct(code)
                 val food = product?.food
-                if (food == null) step = Step.Unknown(code, product?.title ?: FoodTitle(""), product?.doubt)
-                else if (use == null) fill(Scanned(code, product.title, food, product.doubt))
+                if (food == null) {
+                    step = Step.Unknown(code, product?.title ?: FoodTitle(""), product?.doubt)
+                    haptics.play(Feel.FAILED)
+                } else if (use == null) fill(Scanned(code, product.title, food, product.doubt))
                 else step = Step.Found(food, food.firstPortion(), product.doubt, false)
             } catch (e: ProductsBusy) {
                 step = Step.Failed(code, "$PRODUCT_SOURCE isn’t answering", "Try again in a minute, or use the nutrition label.")
+                haptics.play(Feel.FAILED)
             } catch (e: IOException) {
                 step = Step.Failed(code, "No connection", "New products are looked up online. The nutrition label works without internet.")
+                haptics.play(Feel.FAILED)
             }
         }
     }
@@ -154,10 +156,7 @@ fun ScanPage(
         if (step == Step.Scanning)
             Viewfinder(
                 Modifier.weight(1f),
-                code = {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    look(it)
-                },
+                code = ::look,
                 label = { label(null, FoodTitle("")) },
                 type = { step = Step.Typing },
             )
@@ -242,6 +241,7 @@ private enum class CameraState { ASKING, REFUSED, READY, FAILED }
 private fun Viewfinder(m: Modifier, code: (String) -> Unit, label: () -> Unit, type: () -> Unit) {
     val c = LocalContext.current
     val activity = LocalActivity.current
+    val haptics = LocalHaptics.current
     val frame = MaterialTheme.colorScheme.surfaceVariant
     var camera by remember { mutableStateOf(if (c.mayUseCamera()) CameraState.READY else CameraState.ASKING) }
     var near by remember { mutableStateOf(false) }
@@ -264,6 +264,7 @@ private fun Viewfinder(m: Modifier, code: (String) -> Unit, label: () -> Unit, t
                             near = it == Seen.LabelNear
                             if (!found && (it is Seen.Code || it == Seen.Label)) {
                                 found = true
+                                haptics.play(Feel.DONE)
                                 if (it is Seen.Code) code(it.code) else label()
                             }
                         },

@@ -274,6 +274,8 @@ data class Diary(
     val planAnswer: String? = null,
     // What held before the last change by itself, until it is kept or taken back.
     val planChange: PlanChange? = null,
+    // The icons and colors chosen for meals, by their place in [categories]. Absent while all have their first ones.
+    val mealLooks: Map<Int, MealLook>? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget

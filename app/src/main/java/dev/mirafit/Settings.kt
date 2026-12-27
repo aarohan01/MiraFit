@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -196,25 +197,27 @@ internal fun Settings(
     }
 }
 
-/** The page behind Meals: their names, and which ones the Diary shows. */
+/** The page behind Meals: their icons and names, and which ones the Diary shows. */
 @Composable
 internal fun MealsPage(d: Diary, change: ((Diary) -> Diary) -> Unit) {
+    var icon by rememberSaveable { mutableStateOf<Int?>(null) }
     // Beside the picture of the meal, 38 dp wide.
     ListCard(inset = 66.dp) {
-        d.categories.forEachIndexed { i, name -> add { key(i) { MealRow(d, i, name, change) } } }
+        d.categories.forEachIndexed { i, name -> add { key(i) { MealRow(d, i, name, { icon = i }, change) } } }
         add { NewMeal(d) { name -> change { if (it.canNameMeal(name)) it.copy(categories = it.categories + name) else it } } }
     }
-    CardNote("Tap a name to change it. A meal that is switched off leaves the Diary, and its foods stay saved.")
+    CardNote("Tap an icon or a name to change it. A meal that is switched off leaves the Diary, and its foods stay saved.")
+    Passing(icon) { MealLookSheet(d, it, { icon = null }, change) }
 }
 
 private val mealRow = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 5.dp, bottom = 5.dp)
 
 @Composable
-private fun MealRow(d: Diary, i: Int, name: String, change: ((Diary) -> Diary) -> Unit) {
+private fun MealRow(d: Diary, i: Int, name: String, openIcons: () -> Unit, change: ((Diary) -> Diary) -> Unit) {
     var taken by remember { mutableStateOf(false) }
     val on = i !in d.hidden
     Row(mealRow, verticalAlignment = Alignment.CenterVertically) {
-        MealBadge(i)
+        MealBadge(d, i, Modifier.changesMealLook(name, openIcons))
         // The words stand 12 dp from the picture. The box around them shows while they are typed.
         Spacer(Modifier.width(2.dp))
         Column(Modifier.weight(1f)) {
@@ -239,7 +242,7 @@ private fun MealRow(d: Diary, i: Int, name: String, change: ((Diary) -> Diary) -
         Spacer(Modifier.width(12.dp))
         Switch(
             on,
-            { change { it.withMealToggled(i) } },
+            felt { change { it.withMealToggled(i) } },
             Modifier.semantics { contentDescription = "Show $name in the Diary" },
             // The last meal in sight stays.
             enabled = d.withMealToggled(i) !== d,
@@ -286,6 +289,7 @@ internal fun AppearancePage() {
     Panel { ThemeGrid() }
     Panel { CornerSettings() }
     Panel { MotionSettings() }
+    VibrationSettings()
 }
 
 /** The page behind Diary and Reports: what both of them show. */

@@ -1,5 +1,21 @@
 # MiraFit changelog
 
+## 0.7.3
+
+Colored meals, new app icons, one meaning for everything you can feel, and a look at the page before while you swipe back.
+
+- See the page before behind the one in view while you slowly swipe back from the edge of the screen. Turn around, and nothing changes. It works on pages, tabs, themes, and inside **Add food** and recipes. From the Diary, Android shows your home screen the same way. Where something you typed would be lost, the question comes first, as before.
+- Go back as before, without the page behind, when **Motion** is **Reduced** or **Off** or your phone removes animations.
+- Give every meal a color of its own again: gold, green, blue, brown, pink, and violet, in the Diary, in Settings, and on the **Meals** widget. None of them is the green, orange, or red of the goals.
+- Tap the icon of a meal in **Settings → Meals** to choose one of 24 icons and one of nine colors, or the color of the theme.
+- Give MiraFit and MiraFit Debug new icons: two leaves over a bowl. MiraFit is green and white on dark gray. MiraFit Debug is orange, with DEV on the bowl. Both fill the shape your phone gives to icons and follow Android's themed icons.
+- Vibrate by the same rules everywhere: a tick is one step further, a click is a switch or another page, a confirm means that it worked, and a double means that it didn't. Plain taps stay silent.
+- Tick for every day that passes while you scroll the week strip, and for every month in a calendar. All charts, the weight plan, and both wheels tick alike, and never so fast that it turns into one long buzz.
+- Click when a swipe brings another day in the Diary or another period in Reports, and when you turn a switch on or off.
+- Confirm once food is logged, or a recipe, an ingredient, a weight, or other readings are saved, and when the camera finds a nutrition label, as it did for a barcode. Vibrate twice when a barcode isn't listed or can't be looked up.
+- Feel the plus in **Add food** turn into a check, and the bin turn gray again when you pull a food back.
+- Turn all of it off with **Settings → Appearance → Vibration**.
+
 ## 0.7.2
 
 Everything that moves in MiraFit now follows the same rules. How it works and what is saved stay the same.

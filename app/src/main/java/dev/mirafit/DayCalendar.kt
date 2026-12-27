@@ -89,6 +89,7 @@ fun DayCalendar(
                 },
             )
         }
+    FeelMonths { picker.displayedMonthMillis }
     fun pick(chosen: LocalDate) {
         choose(chosen)
         close()

@@ -136,14 +136,14 @@ internal fun NutritionCards(
     goals: GoalDays,
     burned: Map<LocalDate, Double>,
     choice: SourceChoice,
-    save: (Diary) -> Unit,
+    change: ((Diary) -> Diary) -> Unit,
     openDay: (LocalDate) -> Unit,
 ) {
     AverageCard(report, before, goals)
     if (report.days.isEmpty()) return
     if (report.entries.isNotEmpty()) SourcesCard(report, choice)
-    if (report.start != report.end) DaysCard(report, goals, burned, save, openDay)
-    else if (report.start < report.today) Panel { CountSwitch(report, report.start, save) }
+    if (report.start != report.end) DaysCard(report, goals, burned, change, openDay)
+    else if (report.start < report.today) Panel { CountSwitch(report, report.start, change) }
 }
 
 /** A name with its [below] on the left, and an amount with its [change] on the right. */
@@ -344,11 +344,15 @@ private fun SourcesCard(report: Report, choice: SourceChoice) {
 
 /** Lets a past day with food count in the averages, or leaves it out. */
 @Composable
-private fun CountSwitch(report: Report, day: LocalDate, save: (Diary) -> Unit) {
+private fun CountSwitch(report: Report, day: LocalDate, change: ((Diary) -> Diary) -> Unit) {
     val counts = day.toString() in report.includedDays
     Row(
         Modifier.fillMaxWidth()
-            .toggleable(counts, role = Role.Switch) { save(report.d.includeDayInReports(day.toString(), it)) }
+            .toggleable(
+                counts,
+                role = Role.Switch,
+                onValueChange = felt { on -> change { it.includeDayInReports(day.toString(), on) } },
+            )
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -362,7 +366,7 @@ private fun DaysCard(
     report: Report,
     goals: GoalDays,
     burned: Map<LocalDate, Double>,
-    save: (Diary) -> Unit,
+    change: ((Diary) -> Diary) -> Unit,
     openDay: (LocalDate) -> Unit,
 ) {
     val days = remember(report) { report.days.keys.sortedDescending().map(LocalDate::parse) }
@@ -418,7 +422,7 @@ private fun DaysCard(
                             }
                             if (!today) {
                                 HorizontalDivider(color = line)
-                                CountSwitch(report, day, save)
+                                CountSwitch(report, day, change)
                             }
                             TextAction({ openDay(day) }) { Text("Open in Diary") }
                         }

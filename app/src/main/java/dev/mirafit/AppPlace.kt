@@ -25,13 +25,24 @@ internal const val FOOD_FORM = "Food label"
 internal const val SCAN_PAGE = "Scan"
 
 /** What can lie over a tab or page. */
-internal enum class Over { NEW_IN_KITCHEN, DESTINATION, THEMES, ADD_FOOD, CALENDAR }
+internal enum class Over(val whole: Boolean = false) {
+    NEW_IN_KITCHEN,
+    DESTINATION,
+
+    /** These two fill the screen, so what lies below them is not drawn. */
+    THEMES(true),
+    ADD_FOOD(true),
+    CALENDAR,
+}
 
 /** Where the app is, to see whether it is still there later. A tab without a page over it has an empty [page]. */
 internal data class Spot(val tab: Int, val page: String, val date: LocalDate)
 
 /** A page that lies under the one in view, and the food it shows. */
 private data class PageBelow(val page: String, val food: Food?)
+
+/** What fills the screen: a [tab], a [page] over it with the [food] that it is about, or what lies [over] both. */
+internal data class Screen(val tab: Int, val page: String = "", val food: Food? = null, val over: Over? = null)
 
 /** A logged food on its way to another day or meal. */
 internal data class EntryTransfer(val entry: Entry, val duplicate: Boolean)
@@ -83,6 +94,18 @@ internal class AppPlace(today: LocalDate) {
 
     val spot
         get() = Spot(tab, page, date)
+
+    val screen
+        get() = Screen(tab, page, food, over?.takeIf { it.whole })
+
+    /** The screen that the way back leads to, or null when it leads out of MiraFit. */
+    val below: Screen?
+        get() = when {
+            over?.whole == true -> Screen(tab, page, food)
+            page != "" -> behind.lastOrNull().let { Screen(tab, it?.page.orEmpty(), it?.food) }
+            tab != Tabs.DIARY -> Screen(Tabs.DIARY)
+            else -> null
+        }
 
     val kitchen = KitchenPlace()
     val reports = ReportPlace()
@@ -149,7 +172,7 @@ internal class AppPlace(today: LocalDate) {
     }
 
     fun dismiss() {
-        if (over == Over.THEMES || over == Over.ADD_FOOD) came = From.UNDER
+        if (over?.whole == true) came = From.UNDER
         over = null
         transfer = null
     }
@@ -167,8 +190,9 @@ internal class AppPlace(today: LocalDate) {
         openedDay = today
     }
 
-    /** How far the page in view is scrolled, or the tab without one. */
-    fun scroll(): ScrollState = scrolls.getOrPut(if (page == "") "" to tab else page) { ScrollState(0) }
+    /** How far the page of the [screen] is scrolled, or the tab without one. */
+    fun scroll(screen: Screen): ScrollState =
+        scrolls.getOrPut(if (screen.page == "") "" to screen.tab else screen.page) { ScrollState(0) }
 
     /** How far [tab] was scrolled when it was last in view. */
     fun scrollOf(tab: Int): ScrollState? = if (tab == Tabs.KITCHEN) kitchen.scroll else scrolls["" to tab]

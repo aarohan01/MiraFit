@@ -1,6 +1,5 @@
 package dev.mirafit
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -82,6 +81,13 @@ private class RecipeSum(val estimated: Double?, val mass: Double?, val total: Nu
 
 /** The amount of an ingredient while it is being set. A new one has no place in the list yet, so its [index] is -1. */
 private class Quantity(val index: Int, val food: Food, val portion: Portion)
+
+/** What the editor shows: the amount of an ingredient, a step to a new one, the search, or without them the recipe. */
+private data class RecipePage(
+    val searching: Boolean,
+    val quantity: Quantity? = null,
+    val step: NewIngredient.Step? = null,
+)
 
 /** The search for ingredients. It stays as it was left while another page covers it. */
 @Stable
@@ -189,25 +195,42 @@ fun RecipeEditor(
         formerKeys.forEach { clearDraft(c, it) }
     }
     guard.Question("The new ingredient has not been saved.")
-    BackHandler(ingredient.step != null || quantity != null || search.open) {
-        if (quantity != null) quantity = null
-        else if (ingredient.step != null) guard.leave(ingredient::close)
-        else endSearch()
-    }
     if (discard)
         DiscardDraft({ discard = false }) {
             clearDraft(c, k)
             close()
         }
-    // The recipe itself comes with its page. What lies over it comes and goes like a page of its own.
-    val inner = if (quantity != null) "quantity" else ingredient.step ?: "search".takeIf { search.open }
-    val way = rememberWay(inner, if (inner == null) 0 else if (inner == "search") 1 else 2, null)
     val excluded = base?.let { if (replace) original.dependents(it.key) else setOf(it.key) }.orEmpty()
     val groups = sharedFoodSearch(d.foods, if (search.open) search.query else "", excluded)
+    // Both start at their top whenever the search opens or closes.
     val scroll = remember(search.open) { ScrollState(0) }
-    LaunchedEffect(search.query) { if (search.open) scroll.scrollTo(0) }
-    when (ingredient.step) {
-        NewIngredient.Step.SCAN -> {
+    val found = remember(search.open) { ScrollState(0) }
+    LaunchedEffect(search.query) { if (search.open) found.scrollTo(0) }
+    val sum = recipe.sum(d, base)
+    if (weigh) TotalWeight(recipe, sum.estimated) { weigh = false }
+    if (nutrients && sum.total != null) AllNutrients(d, parts, sum.mass) { nutrients = false }
+    BackSwipes(
+        { RecipePage(search.open, quantity, ingredient.step) },
+        {
+            when {
+                quantity != null || ingredient.step != null -> RecipePage(search.open).takeIf { !guard.filled }
+                search.open -> RecipePage(false)
+                else -> null
+            }
+        },
+        on = quantity != null || ingredient.step != null || search.open,
+        back = {
+            if (quantity != null) quantity = null
+            else if (ingredient.step != null) guard.leave(ingredient::close)
+            else endSearch()
+        },
+    ) { page ->
+        val searching = page.searching
+        // The recipe itself comes with its page. What lies over it comes and goes like a page of its own.
+        val inner = if (page.quantity != null) "quantity" else page.step ?: "search".takeIf { searching }
+        val way = rememberWay(inner, if (inner == null) 0 else if (inner == "search") 1 else 2, null)
+        if (page.quantity != null) QuantityPage(page.quantity, recipe, way, ::add) { quantity = null }
+        else if (page.step == NewIngredient.Step.SCAN)
             Column(Modifier.fillMaxSize().enterMotion("scan", way)) {
                 ScanPage(
                     d, ingredient::close,
@@ -221,9 +244,7 @@ fun RecipeEditor(
                     search.query = ""
                 }
             }
-            return
-        }
-        NewIngredient.Step.FORM -> {
+        else if (page.step == NewIngredient.Step.FORM) {
             val scanned = ingredient.scanned
             Column(Modifier.fillMaxSize().enterMotion("ingredient", way)) {
                 FoodEditor(
@@ -239,93 +260,84 @@ fun RecipeEditor(
                     }
                 }
             }
-            return
-        }
-        null -> {}
-    }
-    val sum = recipe.sum(d, base)
-    quantity?.let {
-        QuantityPage(it, recipe, way, ::add) { quantity = null }
-        return
-    }
-    if (weigh) TotalWeight(recipe, sum.estimated) { weigh = false }
-    if (nutrients && sum.total != null) AllNutrients(d, parts, sum.mass) { nutrients = false }
-    Column(
-        Modifier.fillMaxSize().padding(bottom = 8.dp).enterMotion(search.open, way),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (search.open)
-            Liner {
-                InlineSearch(
-                    search.query,
-                    { search.query = it },
-                    Modifier.weight(1f),
-                    "Add ingredient",
-                    search.typing,
-                    scan = ::scan,
-                )
-                Box(Modifier.besideField()) { TextAction({ endSearch() }, edge = Edge.END) { Text("Done") } }
-            }
-        else
-            PageHeader("Build recipe", close, note = if (unsaved) "Draft, not saved yet" else null) {
-                TextAction({ discard = true }, edge = Edge.END) {
-                    Text("Discard", color = MaterialTheme.colorScheme.error)
-                }
-            }
-        key(search.open) {
+        } else
             Column(
-                Modifier.weight(1f).verticalScroll(scroll),
+                Modifier.fillMaxSize().padding(bottom = 8.dp).enterMotion(searching, way),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (search.open)
-                    IngredientPicker(
-                        d,
-                        groups,
-                        search.query,
-                        parts,
-                        excluded,
-                        search.kind,
-                        { search.kind = it },
-                        ::openQuantity,
-                        ::add,
-                        { recipe.remove(it) },
-                        ::newIngredient,
-                        ::scan,
-                    )
-                else {
-                    PictureAndName(recipe.icon, remember(recipe.name) { foodIcon(recipe.name, true) }, change = { recipe.icon = it }) { m ->
-                        Input(
-                            "Name",
-                            recipe.name,
-                            m = m.focusRequester(nameField),
-                            textStyle =
-                                MaterialTheme.typography.headlineSmall.copy(
-                                    fontWeight = FontWeight.Bold
-                                ),
-                            entered = search::start,
-                        ) {
-                            recipe.name = it
+                if (searching)
+                    Liner {
+                        InlineSearch(
+                            search.query,
+                            { search.query = it },
+                            Modifier.weight(1f),
+                            "Add ingredient",
+                            search.typing,
+                            scan = ::scan,
+                        )
+                        Box(Modifier.besideField()) { TextAction({ endSearch() }, edge = Edge.END) { Text("Done") } }
+                    }
+                else
+                    PageHeader("Build recipe", close, note = if (unsaved) "Draft, not saved yet" else null) {
+                        TextAction({ discard = true }, edge = Edge.END) {
+                            Text("Discard", color = MaterialTheme.colorScheme.error)
                         }
                     }
-                    RecipeIngredients(recipe, d, expanded, ::openQuantity)
-                    RecipeWeight(recipe, start, sum.estimated) { weigh = true }
+                key(searching) {
+                    Column(
+                        Modifier.weight(1f).verticalScroll(if (searching) found else scroll),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (searching)
+                            IngredientPicker(
+                                d,
+                                groups,
+                                search.query,
+                                parts,
+                                excluded,
+                                search.kind,
+                                { search.kind = it },
+                                ::openQuantity,
+                                ::add,
+                                { recipe.remove(it) },
+                                ::newIngredient,
+                                ::scan,
+                            )
+                        else {
+                            PictureAndName(recipe.icon, remember(recipe.name) { foodIcon(recipe.name, true) }, change = { recipe.icon = it }) { m ->
+                                Input(
+                                    "Name",
+                                    recipe.name,
+                                    m = m.focusRequester(nameField),
+                                    textStyle =
+                                        MaterialTheme.typography.headlineSmall.copy(
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                    entered = search::start,
+                                ) {
+                                    recipe.name = it
+                                }
+                            }
+                            RecipeIngredients(recipe, d, expanded, ::openQuantity)
+                            RecipeWeight(recipe, start, sum.estimated) { weigh = true }
+                        }
+                    }
+                }
+                recipe.notice.Host()
+                if (searching) {
+                    if (parts.isNotEmpty() && sum.total != null) PickedSoFar(parts, sum.total, search)
+                } else {
+                    AddIngredientBar(search::start, ::scan)
+                    if (sum.total != null) TotalLine(parts, sum.total, sum.mass) { nutrients = true }
+                    if (sum.food == null) StillNeeded(recipe)
+                    Action("Save recipe", sum.food != null) {
+                        submit(recipe.foods(), sum.food!!) {
+                            clearDraft(c, k)
+                            close()
+                        }
+                    }
                 }
             }
-        }
-        recipe.notice.Host()
-        if (search.open) {
-            if (parts.isNotEmpty() && sum.total != null) PickedSoFar(parts, sum.total, search)
-        } else {
-            AddIngredientBar(search::start, ::scan)
-            if (sum.total != null) TotalLine(parts, sum.total, sum.mass) { nutrients = true }
-            if (sum.food == null) StillNeeded(recipe)
-            Action("Save recipe", sum.food != null) {
-                submit(recipe.foods(), sum.food!!) {
-                    clearDraft(c, k)
-                    close()
-                }
-            }
-        }
     }
 }
 

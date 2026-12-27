@@ -1,6 +1,5 @@
 package dev.mirafit
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -33,7 +32,8 @@ internal fun Tracker(
     val scope = rememberCoroutineScope()
     val elsewhere by DiaryStore.elsewhere.collectAsState()
     val place = rememberSaveable(saver = AppPlace.saver { clock().toLocalDate() }) { AppPlace(clock().toLocalDate()) }
-    val keeper = remember { DiaryKeeper(c, scope, place, elsewhere) }
+    val haptics = LocalHaptics.current
+    val keeper = remember { DiaryKeeper(c, scope, place, elsewhere) { haptics.play(Feel.DONE) } }
     LaunchedEffect(keeper.attempt, elsewhere) { keeper.read(elsewhere) { clock().toLocalDate() } }
     LaunchedEffect(keeper.open != null) { keeper.open?.let { keeper.tidyFiles(it.d) } }
     val diary = keeper.open
@@ -79,7 +79,6 @@ private fun OpenTracker(
     clock: () -> ZonedDateTime,
 ) {
     val c = LocalContext.current
-    val scope = rememberCoroutineScope()
     val d = diary.d
     val keeper = diary.keeper
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
@@ -117,10 +116,6 @@ private fun OpenTracker(
     guards.page.Question(
         if (place.editsIngredient) "The changes have not been saved." else "The new ingredient has not been saved."
     )
-    val leavePage = { guards.page.leave(place::back) }
-    BackHandler(place.page != "" || place.tab != Tabs.DIARY) {
-        if (place.page == "") place.tab = Tabs.DIARY else leavePage()
-    }
     LaunchedEffect(asked) {
         val tap = asked ?: return@LaunchedEffect
         answered()
@@ -131,27 +126,59 @@ private fun OpenTracker(
     }
     Passing(place.over.takeIf { it == Over.NEW_IN_KITCHEN }) { NewInKitchen(place) }
     Passing(place.transfer.takeIf { place.over == Over.DESTINATION }) { Destination(diary, place, it, today) }
-    when (place.over) {
-        Over.CALENDAR -> DayCalendar(place.date, today, place::dismiss) { place.selectDate(it, slide = true) }
-        // These two fill the screen, so the page below them is not drawn.
-        Over.THEMES -> {
-            ThemeSheet(place::dismiss)
-            return
-        }
-        Over.ADD_FOOD -> {
-            AddFood(diary, place, today, guards)
-            return
-        }
-        else -> {}
-    }
+    if (place.over == Over.CALENDAR)
+        DayCalendar(place.date, today, place::dismiss) { place.selectDate(it, slide = true) }
 
-    val add: (Int?, AddStart, Food?) -> Unit = { meal, start, food -> place.add(d, clock().hour, meal, start, food) }
+    val guard = if (place.over == Over.ADD_FOOD) guards.addFood else guards.page
+    BackSwipes(
+        place::screen,
+        // The question about unsaved text comes first, so nothing shows through before it.
+        { place.below.takeIf { !guard.filled } },
+        on = place.below != null,
+        back = {
+            when {
+                place.over?.whole == true -> guard.leave(place::dismiss)
+                place.page != "" -> guard.leave(place::back)
+                else -> place.tab = Tabs.DIARY
+            }
+        },
+    ) { screen ->
+        when (screen.over) {
+            Over.THEMES -> ThemeSheet(place::dismiss)
+            Over.ADD_FOOD -> AddFood(diary, place, today, guards)
+            else -> OpenScreen(diary, place, screen, now, health, setup, news, guards, snackbars) { meal, start, food ->
+                place.add(d, clock().hour, meal, start, food)
+            }
+        }
+    }
+}
+
+/** A tab with the bar below it, or a page over a tab. */
+@Composable
+private fun OpenScreen(
+    diary: OpenDiary,
+    place: AppPlace,
+    screen: Screen,
+    now: ZonedDateTime,
+    health: HealthPages,
+    setup: HealthSetup,
+    news: PlanNews?,
+    guards: Guards,
+    snackbars: SnackbarHostState,
+    add: (Int?, AddStart, Food?) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val d = diary.d
+    val keeper = diary.keeper
+    val today = now.toLocalDate()
+    val leavePage = { guards.page.leave(place::back) }
     val keyboard by keyboardShown()
     val moves = moves()
     Scaffold(
         bottomBar = {
             BottomBar(
                 place,
+                screen,
                 toTop = { tab -> scope.launch { place.scrollOf(tab)?.toTop(moves) } },
                 add = { add(null, AddStart.FOODS, null) },
             )
@@ -164,27 +191,27 @@ private fun OpenTracker(
                 room.fillMaxSize()
                     .semantics { testTag = "tracker viewport" }
                     .padding(horizontal = 16.dp)
-                    .enterMotion(place.tab to place.page, place.came)
+                    .enterMotion(screen.tab to screen.page, place.came)
             ) {
                 Spacer(Modifier.height(9.dp))
-                when (place.page) {
+                when (screen.page) {
                     // These have a header of their own.
                     RECIPE_FORM -> RecipeForm(diary, place, guards)
                     SCAN_PAGE -> KitchenScan(d, place)
                     FOOD_FORM -> IngredientForm(diary, place, guards, leavePage)
                     else -> {
-                        val kitchen = place.page == "" && place.tab == Tabs.KITCHEN
+                        val kitchen = screen.page == "" && screen.tab == Tabs.KITCHEN
                         // While someone types in Kitchen, the title makes room for the results.
                         Fold(!(kitchen && keyboard)) {
-                            TrackerHeader(place, today, keeper.busy, if (place.page == "") null else leavePage)
+                            TrackerHeader(place, screen, today, keeper.busy, if (screen.page == "") null else leavePage)
                         }
                         if (kitchen) KitchenTab(diary, place, keyboard)
                         else
-                            ScrollingPage(place) { scroll ->
+                            ScrollingPage(place, screen) { scroll ->
                                 when {
-                                    place.page != "" -> OpenedPage(diary, place, now, health, setup, guards, add)
-                                    place.tab == Tabs.DIARY -> DiaryTab(diary, place, now, health, setup, news, add)
-                                    place.tab == Tabs.REPORTS -> ReportsTab(diary, place, now, scroll)
+                                    screen.page != "" -> OpenedPage(diary, place, screen, now, health, setup, guards, add)
+                                    screen.tab == Tabs.DIARY -> DiaryTab(diary, place, now, health, setup, news, add)
+                                    screen.tab == Tabs.REPORTS -> ReportsTab(diary, place, now, scroll)
                                     else ->
                                         Settings(d, today, keeper.backup, setup.access, health.syncedAt(today), { place.open(it) })
                                 }
@@ -193,7 +220,7 @@ private fun OpenTracker(
                 }
             }
             // It lies over the page, which keeps its size.
-            SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).then(room))
+            if (!LocalBehind.current) SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).then(room))
         }
     }
 }
@@ -232,17 +259,17 @@ private fun OfferUndo(diary: OpenDiary, place: AppPlace, snackbars: SnackbarHost
 
 /** The tabs with the plus. */
 @Composable
-private fun BottomBar(place: AppPlace, toTop: (Int) -> Unit, add: () -> Unit) {
-    if (place.page == "")
+private fun BottomBar(place: AppPlace, screen: Screen, toTop: (Int) -> Unit, add: () -> Unit) {
+    if (screen.page == "")
         BottomTabs(
-            place.tab,
+            screen.tab,
             {
                 // A tap on the tab in view goes to its top.
-                if (it == place.tab) toTop(it)
+                if (it == screen.tab) toTop(it)
                 place.tab = it
             },
             {
-                if (place.tab == Tabs.KITCHEN) place.over = Over.NEW_IN_KITCHEN else add()
+                if (screen.tab == Tabs.KITCHEN) place.over = Over.NEW_IN_KITCHEN else add()
             },
         )
     // The tabs clear the phone's navigation bar themselves. Without them the page must.
@@ -251,15 +278,15 @@ private fun BottomBar(place: AppPlace, toTop: (Int) -> Unit, add: () -> Unit) {
 
 /** The title, with what belongs beside it. Large text moves that to a line of its own in the Diary and in Reports. */
 @Composable
-private fun TrackerHeader(place: AppPlace, today: LocalDate, busy: Boolean, leave: (() -> Unit)?) {
-    val tab = place.tab.takeIf { place.page == "" }
+private fun TrackerHeader(place: AppPlace, screen: Screen, today: LocalDate, busy: Boolean, leave: (() -> Unit)?) {
+    val tab = screen.tab.takeIf { screen.page == "" }
     val diary = tab == Tabs.DIARY
     val charts = tab == Tabs.REPORTS
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = (diary || charts) && (maxWidth < 300.dp || LocalDensity.current.fontScale > 1.2f)
         Column {
             val title =
-                if (tab == null) place.page
+                if (tab == null) screen.page
                 else if (diary)
                     when (place.date) {
                         today -> "Today"
@@ -315,9 +342,9 @@ private fun Ring(size: Int, color: Color, modifier: Modifier = Modifier, inside:
 
 /** A page that scrolls as a whole. It is still where it was when the way back leads to it. */
 @Composable
-private fun ScrollingPage(place: AppPlace, content: @Composable ColumnScope.(ScrollState) -> Unit) {
-    key(place.page, place.tab) {
-        val scroll = remember { place.scroll() }
+private fun ScrollingPage(place: AppPlace, screen: Screen, content: @Composable ColumnScope.(ScrollState) -> Unit) {
+    key(screen.page, screen.tab) {
+        val scroll = remember { place.scroll(screen) }
         val foot = remember { PageFoot() }
         val side = remember { SidePages() }
         KeepPlace(scroll)

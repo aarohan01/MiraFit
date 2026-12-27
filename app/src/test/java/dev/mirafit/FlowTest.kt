@@ -65,15 +65,7 @@ class FlowTest {
     fun intoMeal(name: String) =
         ui.onNode(hasText(name) and hasAnyAncestor(hasTestTag("entry destination"))).reveal().performClick()
 
-    private fun lastHaptics(): Set<Int> {
-        fun views(view: android.view.View): List<android.view.View> = listOf(view) +
-            ((view as? android.view.ViewGroup)?.let { group -> (0 until group.childCount).flatMap { views(group.getChildAt(it)) } }
-                ?: emptyList())
-        return ui.runOnIdle {
-            views(ui.activity.window.decorView)
-                .map { org.robolectric.Shadows.shadowOf(it).lastHapticFeedbackPerformed() }.toSet()
-        }
-    }
+    private fun lastFelt(feel: Feel) = ui.runOnIdle { ui.activity.lastFelt(feel) }
 
     fun plus(name: String) =
         ui.onAllNodesWithContentDescription("Add " + name)
@@ -160,8 +152,10 @@ class FlowTest {
         ui.onNodeWithContentDescription("Add to Breakfast").reveal().performClick()
         plus("Protein oats")
         ui.waitForIdle()
+        Assert.assertTrue(lastFelt(Feel.ON))
         text("Log portion").performClick()
         waitFor("Reports")
+        Assert.assertTrue(lastFelt(Feel.DONE))
         text("Protein oats").assertExists()
         text("Undo").assertDoesNotExist()
         text("Reports").performClick()
@@ -173,6 +167,8 @@ class FlowTest {
         ui.onNodeWithContentDescription("Later").assertIsNotEnabled()
         ui.onNodeWithContentDescription("Earlier").performClick()
         text(reportLabel(ReportPeriod.YEAR, pages = -1)).assertExists()
+        // An arrow is a tap, and only a swipe to another period is felt.
+        Assert.assertFalse(lastFelt(Feel.TURN))
         ui.onNodeWithContentDescription("Later").assertIsEnabled().performClick()
         text(reportLabel(ReportPeriod.YEAR)).assertExists()
         tap("Month")
@@ -385,6 +381,7 @@ class FlowTest {
         ui.onNode(hasSetTextAction() and hasText("Weight (kg)")).performScrollTo().performTextInput("86.7")
         tap("Save weight")
         waitFor("Undo")
+        Assert.assertTrue(lastFelt(Feel.DONE))
         ui.onNodeWithContentDescription("Weight graph, 1 recorded days").assertExists()
         captureSearch("Reports-weight")
         ui.onAllNodesWithText("Sleep").onFirst().reveal().assertIsDisplayed()
@@ -456,6 +453,7 @@ class FlowTest {
         counts.reveal().assertIsOn().performClick()
         ui.waitUntil(20000) { ui.onAllNodes(hasText("Count in averages") and isOff()).fetchSemanticsNodes().isNotEmpty() }
         ui.onNode(hasText("Not counted", substring = true)).assertExists()
+        Assert.assertTrue(lastFelt(Feel.OFF))
         // From there it is one tap to the day itself.
         tap("Open in Diary")
         text("Yesterday").assertIsDisplayed()
@@ -658,6 +656,7 @@ class FlowTest {
         }
         swipePage(left = false)
         text(reportLabel(ReportPeriod.WEEK, pages = -1)).assertIsDisplayed()
+        Assert.assertTrue(lastFelt(Feel.TURN))
         swipePage(left = true)
         text(reportLabel(ReportPeriod.WEEK)).assertIsDisplayed()
         swipePage(left = true)
@@ -672,7 +671,7 @@ class FlowTest {
             moveTo(center)
         }
         text("6,270").assertExists()
-        Assert.assertTrue(android.view.HapticFeedbackConstants.SEGMENT_TICK in lastHaptics())
+        Assert.assertTrue(lastFelt(Feel.STEP))
         captureSearch("Reports-chart-slide")
         chart.performTouchInput {
             moveTo(Offset(right - 8f, centerY))

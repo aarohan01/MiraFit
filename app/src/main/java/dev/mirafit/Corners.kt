@@ -12,9 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -95,7 +93,7 @@ fun CornerSettings() {
 @Composable
 private fun CornerSlider(name: String, chosen: Int, change: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHaptics.current
     Column {
         // The slider below says the same to a screen reader.
         Row(
@@ -110,7 +108,7 @@ private fun CornerSlider(name: String, chosen: Int, change: (Int) -> Unit) {
             onValueChange = {
                 val next = it.roundToInt()
                 if (next != chosen) {
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    haptics.play(Feel.STEP)
                     change(next)
                 }
             },

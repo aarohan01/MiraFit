@@ -96,6 +96,7 @@ class BarcodeFlowTest {
         icon("Add to Breakfast")
         icon("Scan package")
         waitFor("Masala Oats. Acme.")
+        assertTrue(ui.runOnIdle { ui.activity.lastFelt(Feel.DONE) })
         assertTrue(shown("A serving is 40 g."))
         assertTrue(shown("156 kcal"))
         tap("Select food")
@@ -117,6 +118,7 @@ class BarcodeFlowTest {
         icon("Add to Kitchen")
         tap("Scan package")
         waitFor("Not listed yet")
+        assertTrue(ui.runOnIdle { ui.activity.lastFelt(Feel.FAILED) })
         tap("Type the numbers")
         ui.onNode(hasSetTextAction() and hasText("Ingredient name")).performTextInput("Oats from the market")
         tap("Weight")
@@ -137,6 +139,7 @@ class BarcodeFlowTest {
         icon("Add to Breakfast")
         icon("Scan package")
         waitFor("No connection")
+        assertTrue(ui.runOnIdle { ui.activity.lastFelt(Feel.FAILED) })
         answers { throw ProductsBusy() }
         tap("Try again")
         waitFor("isn’t answering")
@@ -171,6 +174,7 @@ class BarcodeFlowTest {
         view = listOf(Seen.LabelNear, Seen.Label, Seen.Label)
         waitFor("New ingredient")
         waitFor("Nutrition facts")
+        assertTrue(ui.runOnIdle { ui.activity.lastFelt(Feel.DONE) })
         assertTrue(questions.isEmpty())
     }
 

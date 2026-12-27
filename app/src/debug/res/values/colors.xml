@@ -1,0 +1,4 @@
+<resources>
+    <!-- Behind the icon of MiraFit Debug, the orange of the goals. -->
+    <color name="mark_back">#FFAC50</color>
+</resources>
