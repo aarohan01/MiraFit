@@ -359,7 +359,7 @@ fun Detail(
                             if (f.servings == null) " · " + it.shown() + " g" else " · about " + whole(it) + " g"
                         } ?: "")
                 )
-                Heading(kcalText(n.kcal))
+                Text(kcalText(n.kcal), style = figure)
             }
             // A recipe is edited at its ingredients. Foods that are not in Kitchen can only be copied.
             if (!f.recipe && remove != null) TextAction({ edit(false) }, edge = Edge.END) { Text("Edit") }

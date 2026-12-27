@@ -249,21 +249,17 @@ private fun ChartFigures(figures: List<ChartFigure>) {
         horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        figures.forEach { figure ->
+        figures.forEach { one ->
             Column {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ChartMark(figure.color, figure.line)
-                    Text(figure.name, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ChartMark(one.color, one.line)
+                    Text(one.name, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelMedium)
                 }
-                Text(
-                    figureText(figure.value),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
+                Text(figureText(one.value), style = figure)
             }
         }
     }

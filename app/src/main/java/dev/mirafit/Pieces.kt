@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -21,6 +22,16 @@ import androidx.compose.ui.unit.*
 @Composable
 fun Heading(t: String) =
     Text(t, fontWeight = FontWeight.Bold, fontSize = TextSize.TITLE, letterSpacing = (-0.5).sp)
+
+/** The number a card is about, larger than the title of the card. */
+internal val figure =
+    TextStyle(
+        fontFamily = dm,
+        fontWeight = FontWeight.Bold,
+        fontSize = TextSize.PAGE,
+        lineHeight = TextSize.PAGE_LINE,
+        letterSpacing = (-0.5).sp,
+    )
 
 @Composable
 fun Hint(t: String) =

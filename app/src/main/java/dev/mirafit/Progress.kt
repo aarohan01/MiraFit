@@ -163,9 +163,7 @@ internal fun DaysMet(
                 Text(
                     told.count { it.met }.toString(),
                     Modifier.alignByBaseline(),
-                    fontSize = TextSize.TITLE,
-                    lineHeight = TextSize.TITLE_LINE,
-                    fontWeight = FontWeight.Bold,
+                    style = figure,
                 )
                 Text(
                     " of " + told.size + (if (kind == GoalKind.SLEEP) " nights" else " days") + " in $name",

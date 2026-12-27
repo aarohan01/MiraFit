@@ -212,7 +212,7 @@ internal fun DiaryHealth(
                                     if (goal == null || compact) AnnotatedString(value) else value.withGoal(goal),
                                     style =
                                         if (compact) MaterialTheme.typography.titleSmall
-                                        else MaterialTheme.typography.titleLarge,
+                                        else figure,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = if (compact) 1 else Int.MAX_VALUE,
                                     overflow = TextOverflow.Ellipsis,

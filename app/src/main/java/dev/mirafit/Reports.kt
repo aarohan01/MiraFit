@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
-import androidx.compose.ui.text.font.FontWeight
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -739,11 +738,7 @@ private fun WeightReports(
         Liner {
             Column(Modifier.weight(1f)) {
                 Text("Latest in this period", style = MaterialTheme.typography.labelMedium)
-                Text(
-                    latest?.let { it.value.f() + " kg" } ?: "—",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
+                Text(latest?.let { it.value.f() + " kg" } ?: "—", style = figure)
                 latest?.let { Hint(listOfNotNull(it.day.shown(), it.source).joinToString(" · ")) }
             }
             TextAction({ edit = minOf(anchor.coerceIn(start, end), LocalDate.now()) }, edge = Edge.END) {

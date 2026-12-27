@@ -17,7 +17,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -178,9 +177,7 @@ internal fun WeightProgress(d: Diary, today: LocalDate, health: HealthPages) {
                 Text(
                     text.amount,
                     Modifier.alignByBaseline(),
-                    fontSize = TextSize.TITLE,
-                    lineHeight = TextSize.TITLE_LINE,
-                    fontWeight = FontWeight.Bold,
+                    style = figure,
                 )
                 if (text.words.isNotEmpty()) Text(" " + text.words, Modifier.alignByBaseline(), color = c.onSurfaceVariant)
             }

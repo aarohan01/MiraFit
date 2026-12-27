@@ -565,11 +565,7 @@ private fun TotalLine(parts: List<Portion>, total: Nutrition, mass: Double?, nut
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f).alignByBaseline()) {
             Hint("Recipe total")
-            Text(
-                kcalText(total.kcal),
-                fontSize = TextSize.TITLE,
-                fontWeight = FontWeight.Bold,
-            )
+            Text(kcalText(total.kcal), style = figure)
             if (mass != null && parts.isNotEmpty())
                 Hint(kcalText(total.kcal * 100 / mass) + " per 100 g")
         }

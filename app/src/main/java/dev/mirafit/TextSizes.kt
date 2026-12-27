@@ -23,11 +23,11 @@ internal object TextSize {
     val NORMAL = 16.sp
     val NORMAL_LINE = 21.sp
 
-    /** Titles of cards, sheets, and foods, and the figures of a card. */
+    /** Titles of cards, sheets, and foods. */
     val TITLE = 20.sp
     val TITLE_LINE = 26.sp
 
-    /** The name of a page, and the calorie goal where it is typed. */
+    /** The name of a page, the number a card is about, and the calorie goal where it is typed. */
     val PAGE = 24.sp
     val PAGE_LINE = 28.sp
 

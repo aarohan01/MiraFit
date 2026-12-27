@@ -254,6 +254,7 @@ internal fun GoalsPage(
                     Text(name, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
                     if (note != null) Hint(note)
                 }
+                Spacer(Modifier.width(12.dp))
                 field()
             }
         }
@@ -266,7 +267,7 @@ internal fun GoalsPage(
         }
         add {
             val perKg = weight?.let { ", " + (d.protein / it.kg * 10).roundToInt() / 10.0 + " g per kg" }.orEmpty()
-            Amount("Protein", 0, if (follow) "The same every day$perKg" else share(0)) {
+            Amount("Protein", 0, if (follow) "Same every day$perKg" else share(0)) {
                 AmountField("Protein (g)", d.protein.f(), "g", ::targetText, last = follow) { text ->
                     change { it.copy(protein = text.toDouble()) }
                 }
