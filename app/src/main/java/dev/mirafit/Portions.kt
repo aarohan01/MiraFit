@@ -459,6 +459,8 @@ fun PortionEditor(
     /** Asks before a changed amount is dropped, and one of a food that was [replaced] in any case. */
     guard: LeaveGuard? = null,
     replaced: Boolean = false,
+    /** Opens the food itself to change it. It gets the amount that is set so far. */
+    edit: ((Portion) -> Unit)? = null,
     submit: (Portion) -> Unit,
 ) {
     var p by rememberSaveable(f.key, original, saver = keptState(Portion::class.java)) { mutableStateOf(original ?: f.standard()) }
@@ -488,8 +490,18 @@ fun PortionEditor(
         editAmount = false
     }
     Liner {
-        Box(Modifier.weight(1f)) { FoodName(f, title = true) }
+        Column(Modifier.weight(1f)) {
+            FoodName(f, title = true)
+            OtherNames(f)
+        }
         RecipeMark(f)
+        if (edit != null)
+            TextAction({
+                keyboard?.hide()
+                edit(if (cur.amount.positive()) cur else p)
+            }, edge = Edge.END) {
+                Text("Edit")
+            }
     }
     Row(
         Modifier.fillMaxWidth(),
@@ -609,10 +621,24 @@ fun FoodSearchRow(
     related: Boolean = false,
     /** Whether the plus selects the food, and can be felt. Otherwise it leads on, like any button. */
     selects: Boolean = true,
+    /** What a long press on the row does: it opens the food itself to change it. */
+    edit: (() -> Unit)? = null,
 ) {
     val haptics = LocalHaptics.current
+    val touch =
+        if (edit == null) Modifier.clickable(onClick = choose)
+        else
+            Modifier.combinedClickable(
+                onLongClickLabel = "Edit",
+                onLongClick = {
+                    haptics.play(Feel.HELD)
+                    edit()
+                },
+                hapticFeedbackEnabled = false,
+                onClick = choose,
+            )
     // The whole row opens the food. The amount and the plus lie on top of it.
-    BoxWithConstraints(Modifier.fillMaxWidth().clickable(onClick = choose).padding(LocalRowRoom.current)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().then(touch).padding(LocalRowRoom.current)) {
         val compact =
             maxWidth < 278.dp ||
                 LocalDensity.current.fontScale > 1.25f ||

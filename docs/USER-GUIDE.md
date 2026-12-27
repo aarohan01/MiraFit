@@ -114,7 +114,7 @@ What you delete in the Diary or in Kitchen stays in Trash for 30 days. Open it w
 
 ### Icons and photos
 
-Tap the picture of a recipe or an ingredient to change it, in Kitchen or while you create it. Choose a built-in icon, take a photo, or pick one from your phone. While you create something new, **Photo (optional)** below its name has **Take** and **Choose**. In New ingredient, **Add brand, details or a photo** shows it. After a scan with a photo of the front of the package, you can use that one too. On the page of a saved recipe or ingredient, **Change picture** does the same.
+Tap the picture of a recipe or an ingredient to change it, in Kitchen or while you create it. Choose a built-in icon, take a photo, or pick one from your phone. While you create something new, **Photo (optional)** below its name has **Take** and **Choose**. In New ingredient, **Add brand, other names or a photo** shows it. After a scan with a photo of the front of the package, you can use that one too. On the page of a saved recipe or ingredient, **Change picture** does the same.
 
 ## Scan a package
 

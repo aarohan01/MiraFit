@@ -117,7 +117,7 @@ class LabelTextTest {
         assertTrue(d.nutrients.all { it.isEmpty() })
         assertEquals(
             listOf(
-                LabelColumn("Per serving", "48", "g", listOf("130", "2", "24", "3.5", "0")),
+                LabelColumn("Per serving", "48", "g", listOf("130", "2", "24", "3.5", "0"), along = listOf(UnitAmount("pouch", 1.0), UnitAmount("serving", 1.0))),
                 LabelColumn("Per container", "240", "g", listOf("670", "12", "118", "18", "2")),
             ),
             d.columns,

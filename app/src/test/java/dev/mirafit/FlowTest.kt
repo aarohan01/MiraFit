@@ -997,8 +997,8 @@ class FlowTest {
         text("Save ingredient").performClick()
         waitFor("Undo")
         text("Foods").performClick()
-        waitFor("My Cocoa. Kroger CARBmaster.")
-        tap("My Cocoa. Kroger CARBmaster.")
+        waitFor("Kroger CARBmaster My Cocoa.")
+        tap("Kroger CARBmaster My Cocoa.")
         text("80 kcal").assertExists()
     }
 
@@ -1088,7 +1088,7 @@ class FlowTest {
         goBack()
         text("Kitchen").performClick()
         text("Search your kitchen").performTextInput("karbmaster")
-        waitFor("Chocolate Milk. Kroger CARBmaster.")
+        waitFor("Kroger CARBmaster Chocolate Milk.")
         ui.waitUntil(20000) {
             ui.onAllNodesWithText("Searching USDA…").fetchSemanticsNodes().isEmpty()
         }
@@ -1108,7 +1108,7 @@ class FlowTest {
         val file = java.io.File("build/previews/Carbmaster.png")
         file.parentFile!!.mkdirs()
         file.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        tap("Chocolate Milk. Kroger CARBmaster.")
+        tap("Kroger CARBmaster Chocolate Milk.")
         text("80 kcal").assertExists()
     }
 

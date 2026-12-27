@@ -79,14 +79,21 @@ fun KnownAmount.proteinText(): String =
     }
 
 /** Nutrition as it is shown, one amount for each nutrient. */
-data class NutritionText(val kcal: Double, val amounts: Map<Nutrient, Stated>) {
+data class NutritionText(
+    val kcal: Double,
+    val amounts: Map<Nutrient, Stated>,
+    val more: List<MoreLine> = emptyList(),
+    val moreNote: String? = null,
+) {
     /** One line for each, for places that can only show plain text. */
     fun summary(): String =
         kcalText(kcal) + listedNutrients.joinToString("") { "\n" + it.title + " " + amounts.getValue(it) }
 }
 
-fun Iterable<Nutrition>.text() =
-    NutritionText(sumOf { it.kcal }, Nutrient.entries.associateWith { known(it).text() })
+fun Iterable<Nutrition>.text(): NutritionText {
+    val (more, note) = toList().moreText()
+    return NutritionText(sumOf { it.kcal }, Nutrient.entries.associateWith { known(it).text() }, more, note)
+}
 
 fun Nutrition.text() = listOf(this).text()
 
@@ -121,7 +128,7 @@ fun NutrientRow(name: String, amount: Stated, part: Boolean = false, highlight: 
     }
 }
 
-/** All nutrients, one below the other. The [calories] can be left out where they already stand above it. */
+/** All nutrients, one below the other, and the additional ones of a label behind a line that opens them. The [calories] can be left out where they already stand above it. */
 @Composable
 fun NutrientList(n: NutritionText, modifier: Modifier = Modifier, calories: Boolean = true) {
     val line = MaterialTheme.colorScheme.outlineVariant
@@ -131,6 +138,7 @@ fun NutrientList(n: NutritionText, modifier: Modifier = Modifier, calories: Bool
             if (calories || i > 0) HorizontalDivider(color = line)
             NutrientRow(x.listName, n.amounts.getValue(x), part = x == Nutrient.FIBER)
         }
+        MoreList(n)
     }
 }
 

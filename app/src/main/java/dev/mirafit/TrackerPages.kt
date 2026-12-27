@@ -76,7 +76,17 @@ internal fun RecipeForm(diary: OpenDiary, place: AppPlace, guards: Guards) {
     val d = diary.d
     val replace = place.form.replace
     val base = place.food
-    RecipeEditor(d, base, replace, place::back, diary::keepIngredient, guards.ingredient) { items, f, after ->
+    fun edit(original: Food, version: Food, after: (Diary) -> Unit) {
+        // A food of the lists or of a scan is not in the diary before it is used.
+        val from = if (d.foods.any { it.key == original.key }) d else d.copy(foods = d.foods + original)
+        val next = from.editIngredient(original, version)
+        // The recipe goes on with what was saved here, so there is no Undo behind its back.
+        diary.save(next, felt = true) {
+            base?.let { next.latest(it.key) }?.let(place::recipeIsNow)
+            after(next)
+        }
+    }
+    RecipeEditor(d, base, replace, place::back, diary::keepIngredient, ::edit, guards.ingredient) { items, f, after ->
         diary.save(d.include(items, f.parts).reviseForFuture(if (replace) base else null, f), felt = true) {
             // An edited recipe is still where it was in Kitchen. A new one is the first of its list.
             if (!replace) place.kitchen.open(0)

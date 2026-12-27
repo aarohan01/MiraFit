@@ -233,6 +233,11 @@ internal class AppPlace(today: LocalDate) {
     /** Opens the saved [food] to edit it, or a copy of it. */
     fun editFood(food: Food, copy: Boolean) = openForm(if (food.recipe) RECIPE_FORM else FOOD_FORM, food, FoodForm(replace = !copy))
 
+    /** The recipe on the form was saved again under another key, because one of its ingredients was changed there. */
+    fun recipeIsNow(food: Food) {
+        if (page == RECIPE_FORM) this.food = food
+    }
+
     /** Goes on with a recipe that was left without saving. */
     fun continueDraft(draft: UnsavedRecipe) = openForm(RECIPE_FORM, draft.base, FoodForm(replace = draft.replace))
 

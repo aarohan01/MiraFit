@@ -83,6 +83,7 @@ private fun describe(draft: LabelDraft, text: String): String {
     return listOfNotNull(
             "Read ${5 - missing.size} of 5 values.",
             missing.takeIf { it.isNotEmpty() }?.let { "Not found: ${it.joinToString(", ")}." },
+            draft.more.count { it.isNotEmpty() }.takeIf { it > 0 }?.let { "Also read $it additional nutrient" + if (it == 1) "." else "s." },
             small
                 .takeIf { it.isNotEmpty() }
                 ?.let { "Less than 1 g is entered as 0.5 g for ${it.joinToString(" and ")}." },

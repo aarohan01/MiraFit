@@ -23,6 +23,9 @@ internal enum class Feel(val constant: Int) {
     ON(HapticFeedbackConstants.TOGGLE_ON),
     OFF(HapticFeedbackConstants.TOGGLE_OFF),
 
+    /** A long press opened something. */
+    HELD(HapticFeedbackConstants.LONG_PRESS),
+
     /** From here on, letting go does something. */
     ARMED(HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE),
 

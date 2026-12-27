@@ -116,7 +116,7 @@ class ConsistencyTest {
         waitFor("Includes 100 g")
         nothingFocused()
         // The extras open with the cursor in the first one.
-        tap("Add brand, details or a photo")
+        tap("Add brand, other names or a photo")
         field("Brand (optional)").assertIsFocused()
         for (label in listOf("Brand (optional)", "Details, e.g. raw, skinless")) field(label).assertIsFocused().performImeAction()
         field("Source").assertIsFocused()
@@ -220,7 +220,7 @@ class ConsistencyTest {
         assertEquals(screen - dp(32), words("Cancel").right, 2f)
         // The extras stand under the name of the ingredient, with their own names at the edge of the page.
         val name = field("Ingredient name").fetchSemanticsNode().boundsInRoot.left
-        tap("Add brand, details or a photo")
+        tap("Add brand, other names or a photo")
         for (label in listOf("Brand (optional)", "Source")) assertEquals(label, name, field(label).fetchSemanticsNode().boundsInRoot.left, 2f)
     }
 }

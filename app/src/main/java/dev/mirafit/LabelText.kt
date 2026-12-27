@@ -12,6 +12,10 @@ data class LabelColumn(
     val amount: String,
     val unit: String,
     val nutrients: List<String>,
+    /** The fields of [More], as in [moreFields]. */
+    val more: List<String> = emptyList(),
+    /** What else the label calls the same amount, such as ¼ cup and 1 serving. */
+    val along: List<UnitAmount> = emptyList(),
 )
 
 data class LabelDraft(
@@ -22,7 +26,13 @@ data class LabelDraft(
     /** More than one column was found, so [nutrients] stays empty until one is chosen. */
     val ambiguous: Boolean,
     val columns: List<LabelColumn> = emptyList(),
+    val more: List<String> = emptyList(),
+    val along: List<UnitAmount> = emptyList(),
 ) {
+    /** In the order of [ServingForm.fields]. */
+    internal val fields: List<String>
+        get() = nutrients + more
+
     fun pick(column: LabelColumn) =
         copy(
             amount = column.amount,
@@ -30,6 +40,8 @@ data class LabelDraft(
             nutrients = column.nutrients,
             ambiguous = false,
             columns = emptyList(),
+            more = column.more,
+            along = column.along,
         )
 }
 
@@ -165,6 +177,13 @@ private val labelWords =
         "cholesterol",
         "sugars",
         "nutrition",
+        "vitamin",
+        "calcium",
+        "potassium",
+        "riboflavin",
+        "phosphorus",
+        "magnesium",
+        "pantothenic",
     )
 
 private fun edits(a: String, b: String): Int {
@@ -184,7 +203,7 @@ private fun cleanLabel(raw: String): String =
     raw.lowercase()
         .replace('’', '\'')
         .replace(Regex("[‹«≤]"), "<")
-        .replace(Regex("""(?<=\d),(?=\d{3}\b)"""), "")
+        .replace(Regex("""(?<=\d),(?=\d{3}(?!\d))"""), "")
         .replace(Regex("""(?<=\d),(?=\d)"""), ".")
         .replace(Regex("[ \\t]+"), " ")
         // 0g, 1g and 10g are often read as Og, lg and lOg, and 55g as 55q.
@@ -347,7 +366,7 @@ fun caloriesAgree(n: List<String>): Boolean {
     return kcal in (energyRange(n) ?: return true)
 }
 
-private fun servingBasis(s: String): Pair<String, String> {
+private fun servingBasis(s: String): LabelBasis {
     val metric = Regex("""(\d+(?:\.\d+)?) ?(ml|milliliters?|g|grams?)\b""")
     val rows = s.lines()
     val at = rows.indexOfFirst { Regex("""serving ?size|serv\.? size""").containsMatchIn(it) }
@@ -360,18 +379,26 @@ private fun servingBasis(s: String): Pair<String, String> {
             rows.drop(at + 1).take(3).mapNotNull {
                 Regex("""\( ?\d+(?:\.\d+)? ?(?:ml|g)\b.*?\)""").find(it)?.value
             }
+        val named = householdSizes(own).ifEmpty { if (own.any(Char::isLetterOrDigit)) emptyList() else householdSizes(next) }
+        fun basis(amount: String, unit: String) =
+            LabelBasis(
+                amount,
+                unit,
+                named.filter { !sameKind(it.unit, unit) && (unit != "g" || it.fits(amount.toDouble())) } + UnitAmount(SERVING, 1.0),
+            )
         for (text in listOf(own, next) + near) {
             metric.find(text)?.let {
-                return it.groupValues[1] to if (it.groupValues[2].startsWith("m")) "ml" else "g"
+                return basis(it.groupValues[1], if (it.groupValues[2].startsWith("m")) "ml" else "g")
             }
             // The unit in "(55g)" is often read as a 9.
             Regex("""\( ?(\d+)9 ?\)""").find(text)?.let {
-                return it.groupValues[1] to "g"
+                return basis(it.groupValues[1], "g")
             }
         }
+        named.firstOrNull()?.let { return LabelBasis(precise(it.amount), it.unit, listOf(UnitAmount(SERVING, 1.0))) }
     }
-    val per = Regex("""\bper (\d+(?:\.\d+)?) ?(ml|g)\b""").find(s) ?: return "" to ""
-    return per.groupValues[1] to per.groupValues[2]
+    val per = Regex("""\bper (\d+(?:\.\d+)?) ?(ml|g)\b""").find(s) ?: return LabelBasis("", "")
+    return LabelBasis(per.groupValues[1], per.groupValues[2])
 }
 
 private data class Heading(val title: String, val amount: String?, val unit: String)
@@ -379,7 +406,7 @@ private data class Heading(val title: String, val amount: String?, val unit: Str
 private val wholePack = listOf("Per container", "Per package")
 
 /** The column titles, when one row holds more than one. An unknown amount is null. */
-private fun headings(s: String, basis: Pair<String, String>): List<Heading> {
+private fun headings(s: String, basis: LabelBasis): List<Heading> {
     val servings =
         Regex("""(?<!about |[\d.])(\d+(?:\.\d+)?) servings? per (?:container|package)""")
             .find(s)
@@ -394,12 +421,12 @@ private fun headings(s: String, basis: Pair<String, String>): List<Heading> {
         .orEmpty()
         .map { match ->
             val name = match.value.replaceFirstChar { it.uppercase() }
-            val whole = servings?.let { n -> basis.first.toDoubleOrNull()?.times(n) }
+            val whole = servings?.let { n -> basis.amount.toDoubleOrNull()?.times(n) }
             when {
                 match.groupValues[2].isNotEmpty() ->
                     Heading(name, match.groupValues[1], match.groupValues[2])
-                name == "Per serving" -> Heading(name, basis.first, basis.second)
-                name in wholePack && whole != null -> Heading(name, whole.f(), basis.second)
+                name == "Per serving" -> Heading(name, basis.amount, basis.unit)
+                name in wholePack && whole != null -> Heading(name, whole.f(), basis.unit)
                 else -> Heading(name, null, "")
             }
         }
@@ -436,6 +463,7 @@ fun parseNutrition(raw: String): LabelDraft {
             ?: all.firstNotNullOfOrNull(pick)
     }
     val values = (0..4).map { kind -> first(kind) { it.values.ifEmpty { null } } ?: emptyList() }
+    val more = findMore(s, panel)
     val heads = headings(s, basis)
     val (size, rows) =
         values
@@ -451,15 +479,17 @@ fun parseNutrition(raw: String): LabelDraft {
         val columns =
             List(if (rows > 1 || titled) size else 0) { i ->
                 val head = heads.getOrNull(i).takeIf { titled }
-                val first = if (i == 0) basis else "" to ""
+                val first = if (i == 0) basis else LabelBasis("", "")
                 LabelColumn(
                     head?.title ?: "Column ${i + 1}",
-                    head?.amount ?: first.first,
-                    if (head?.amount != null) head.unit else first.second,
+                    head?.amount ?: first.amount,
+                    if (head?.amount != null) head.unit else first.unit,
                     values.map { if (it.size == size) it[i] else "" },
+                    moreFields(more.mapValues { (_, all) -> all.getOrNull(i).takeIf { all.size == size } }),
+                    basis.along.takeIf { head?.title == "Per serving" || head?.amount == null && i == 0 }.orEmpty(),
                 )
             }
-        return LabelDraft(title, basis.first, basis.second, List(5) { "" }, true, columns)
+        return LabelDraft(title, basis.amount, basis.unit, List(5) { "" }, true, columns)
     }
     val read = values.map { it.singleOrNull() ?: "" }.toMutableList()
     val range = energyRange(read)
@@ -479,7 +509,7 @@ fun parseNutrition(raw: String): LabelDraft {
                     energy != null && read[KCAL].toDoubleOrNull()?.let { it in energy } == true
                 }
                 .singleOrNull() ?: ""
-    return LabelDraft(title, basis.first, basis.second, read, false)
+    return LabelDraft(title, basis.amount, basis.unit, read, false, more = moreFields(more.mapValues { it.value.first() }), along = basis.along)
 }
 
 private val labelNames = listOf("calories|energy", "protein", "carb", "\\bfat\\b", "fib(?:er|re)").map { Regex(it, RegexOption.IGNORE_CASE) }

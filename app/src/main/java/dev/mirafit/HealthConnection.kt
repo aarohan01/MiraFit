@@ -314,7 +314,7 @@ internal fun HealthTimeline.lateSleep(today: LocalDate): String? {
     val nights = samples[HealthMetric.SLEEP] ?: return null
     if (HealthMetric.SLEEP in failed || HealthMetric.SLEEP in pending) return null
     val newest = nights.maxByOrNull { it.day }
-        ?: return "Health Connect has no sleep from the last $SYNCED_DAYS days. Check in Zepp that it shares sleep."
+        ?: return "Health Connect has no sleep from the last $SYNCED_DAYS days. Check in your watch app that it shares sleep."
     if (newest.day >= today) return null
     return "Health Connect has no sleep from last night yet. The newest is ${newest.day.named(today)}, " +
         "from ${newest.source}. Sync the watch with its own app, then press Sync now."

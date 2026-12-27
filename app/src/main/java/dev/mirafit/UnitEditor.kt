@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -23,6 +24,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
@@ -182,6 +184,7 @@ private fun UnitEditor(
     // The orange edge goes as soon as the field is filled in.
     val missing = asked?.missing?.takeIf { forms.missing()?.field == it.field }
     var panel by remember(form) { mutableStateOf(false) }
+    var more by rememberSaveable(form.place) { mutableStateOf(false) }
     val name = remember(form) { FocusRequester() }
     val cells = remember(form) { List(fieldNames.size) { FocusRequester() } }
     val place = remember(form) { BringIntoViewRequester() }
@@ -191,7 +194,7 @@ private fun UnitEditor(
             null, Missing.NONE -> {}
             Missing.NAME -> if (form.own) name.requestFocus()
             Missing.AMOUNT -> panel = true
-            else -> cells.getOrNull(field)?.requestFocus()
+            else -> if (field < MAIN_FIELDS) cells.getOrNull(field)?.requestFocus() else more = true
         }
     }
     StartTyping(if (form.own) name else cells[0], typing)
@@ -268,12 +271,15 @@ private fun UnitEditor(
                 last = if (source == null) line == fieldOrder.lastIndex else i == 0 || line == fieldOrder.lastIndex,
                 cells[i],
             ) {
-                form.fields[i] = it
+                form.write(i, it)
             }
         }
+        HorizontalDivider(color = c.outlineVariant)
+        MoreFields(form, n, source, missing?.field, asked, more) { more = !more }
         val hints =
             listOfNotNull(
                 "Read from the label. Check the amount and every number before you save.".takeIf { read },
+                form.along.takeIf { it.isNotEmpty() }?.let { "The label calls this " + listed(it.map(UnitAmount::label)) + ", so that is saved too." },
                 source?.let {
                     if (follows) "All of this is worked out from " + it.label + " until you tap a number and type."
                     else "Only calories are needed. The rest is worked out from " + it.label + " until you tap it and type."
@@ -299,23 +305,26 @@ private fun NutrientField(
     wrong: Boolean,
     last: Boolean,
     cell: FocusRequester,
+    part: Boolean = label == fieldNames[4],
+    unit: String = if (label == fieldNames[0]) "kcal" else "g",
+    /** Changes the unit, which stands behind the cell then. */
+    turn: (() -> Unit)? = null,
     update: (String) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val calories = label == fieldNames[0]
-    val fiber = label == fieldNames[4]
     val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
     Row(
         Modifier.fillMaxWidth()
             .pointerInput(cell) { detectTapGestures { cell.requestFocus() } }
             .heightIn(min = if (calories) 66.dp else 50.dp)
-            .padding(start = if (fiber) 16.dp else 0.dp),
+            .padding(start = if (part) 16.dp else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                if (fiber) "of which fiber" else label.substringBefore(" ("),
+                if (label == fieldNames[4]) "of which fiber" else label.substringBefore(" ("),
                 fontSize = TextSize.NORMAL,
                 fontFamily = if (calories) dmMedium else null,
             )
@@ -335,10 +344,60 @@ private fun NutrientField(
             enter = if (last) Enter.CLOSE else Enter.NEXT,
             look = look,
             hint = hint,
-            unit = if (calories) "kcal" else "g",
+            unit = if (turn == null) unit else "",
             wrong = wrong,
             update = update,
         )
+        if (turn != null) UnitTurn(label, unit, scale, turn)
+    }
+}
+
+/** The unit of an additional nutrient. A tap changes between an amount and a percentage of the daily value. */
+@Composable
+private fun UnitTurn(label: String, unit: String, scale: Float, turn: () -> Unit) =
+    TextAction(turn, Modifier.width(52.dp * scale).semantics { contentDescription = "$label in $unit. Change the unit" }, edge = null, padding = PaddingValues(0.dp)) {
+        Text(unit, fontSize = TextSize.SMALL, maxLines = 1)
+    }
+
+/** The nutrients of a label beside the main ones, below a line that opens them. */
+@Composable
+private fun MoreFields(form: ServingForm, n: Nutrition?, source: ServingForm?, wrong: Int?, asked: Ask?, open: Boolean, toggle: () -> Unit) {
+    val cells = remember(form) { List(More.entries.size) { FocusRequester() } }
+    val values = values(n)
+    MoreTitle(open, More.entries.count { x -> listOf(true, false).any { values[x.field(it)] != null || form.fields[x.field(it)].isNotBlank() } }, toggle)
+    LaunchedEffect(asked) { asked?.missing?.field?.takeIf { it >= MAIN_FIELDS }?.let { runCatching { cells[More.at(it).ordinal].requestFocus() } } }
+    Fold(open) {
+        More.entries.forEachIndexed { i, x ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            var chosen by remember(form) { mutableStateOf<Boolean?>(null) }
+            val filled = listOf(false, true).firstOrNull { form.fields[x.field(it)].isNotBlank() }
+            val percent = filled ?: chosen ?: (n?.moreOf(x)?.percent == true)
+            val field = x.field(percent)
+            val worked = values[field]?.takeIf { form.fields[field].isBlank() }
+            NutrientField(
+                x.title,
+                form.fields[field],
+                worked?.f() ?: if (source != null) "–" else "",
+                look = if (source != null && form.fields[field].isBlank()) FieldLook.QUIET else FieldLook.CELL,
+                optional = false,
+                wrong = wrong == field,
+                last = i == More.entries.lastIndex,
+                cells[i],
+                part = x.part,
+                unit = if (percent) "%" else x.unit,
+                turn =
+                    if (x.daily == null) null
+                    else ({
+                        chosen = !percent
+                        val typed = form.fields[field]
+                        form.fields[field] = ""
+                        form.fields[x.field(!percent)] = typed
+                    }),
+            ) {
+                form.write(field, it)
+            }
+        }
+        Column(Modifier.padding(top = 10.dp)) { Hint("Fill in what the label says. The rest stays empty. A tap on mg or mcg changes to a percentage of the daily value.") }
     }
 }
 

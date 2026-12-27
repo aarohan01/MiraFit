@@ -30,15 +30,19 @@ internal enum class FileKind(private val rounds: Int, private val headerChecked:
         // What the key comes from doesn't stay in memory longer than it is needed.
         val chars = pass.toCharArray()
         val spec = PBEKeySpec(chars, salt, rounds, 256)
-        chars.fill(' ')
         val bytes =
             try {
                 SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
             } finally {
+                chars.fill(' ')
                 spec.clearPassword()
             }
-        val key = SecretKeySpec(bytes, "AES")
-        bytes.fill(0)
+        val key =
+            try {
+                SecretKeySpec(bytes, "AES")
+            } finally {
+                bytes.fill(0)
+            }
         return Cipher.getInstance("AES/GCM/NoPadding").apply {
             init(mode, key, GCMParameterSpec(128, iv))
             if (headerChecked) updateAAD(name.toByteArray())
@@ -188,7 +192,9 @@ internal fun Diary.forExport(today: LocalDate): Diary =
 
 fun csv(d: Diary): String {
     fun quote(x: String): String {
-        val safe = if (x.trimStart().firstOrNull() in listOf('=', '+', '-', '@')) "'" + x else x
+        // A spreadsheet takes these for a formula, also behind spaces, and drops a tab or a line break at the start.
+        val formula = x.trimStart().firstOrNull() in listOf('=', '+', '-', '@') || x.firstOrNull() in listOf('\t', '\r')
+        val safe = if (formula) "'" + x else x
         return "\"" + safe.replace("\"", "\"\"") + "\""
     }
     return "date,category,food,amount,unit,edible_percent,kcal,protein_g,carbs_g,fat_g,fiber_g\r\n" +
