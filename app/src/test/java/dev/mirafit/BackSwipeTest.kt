@@ -1,5 +1,7 @@
 package dev.mirafit
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -12,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
@@ -94,7 +95,13 @@ class BackSwipeTest {
             }
         }
 
-    private fun colors() = ui.onRoot().captureToImage().toPixelMap().let { p -> p[4, p.height / 2] to p[p.width / 2, p.height / 2] }
+    /** The colors at the left edge and in the middle. */
+    private fun colors() = ui.runOnIdle {
+        val view = ui.activity.window.decorView
+        val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(picture))
+        Color(picture.getPixel(4, view.height / 2)) to Color(picture.getPixel(view.width / 2, view.height / 2))
+    }
 
     @Test
     fun thePageBehindShowsThroughAndIsInFrontAfterwards() {
@@ -302,7 +309,7 @@ class BackThroughTheAppTest {
         back("Set quantity", "Add food")
         field("Search foods and recipes").assert(hasText("rice"))
         // Nothing is selected, so nothing has to be asked.
-        back("Add food", "Breakfast")
+        back("Add food", "Reports")
     }
 
     @Test

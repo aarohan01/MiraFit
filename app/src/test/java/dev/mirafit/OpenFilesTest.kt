@@ -88,6 +88,14 @@ class FileKindTest {
         assertNotNull(old.activeWeightGoal(LocalDate.of(2026, 12, 26)))
     }
 
+    @Test
+    fun filesFromTheReleased0702Open() {
+        val old = opensUnchanged("diary0702")
+        assertNotNull(old.withBarcode("8901234567890"))
+        // 0.7.3 brought icons and colors of the owner's choice. Without any, each meal has its first ones.
+        assertNull(old.mealLooks)
+    }
+
     /** Nothing in the files with this [name] changes when they are opened, kept up to date, and saved again. */
     private fun opensUnchanged(name: String): Diary {
         val json = file("$name.json").decodeToString()

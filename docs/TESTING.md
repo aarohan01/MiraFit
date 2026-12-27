@@ -2,7 +2,21 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
-## Next version: colored meal icons
+## 0.7.3 Swiping back
+
+The phone needs gesture navigation. With buttons for navigation, everything stays as it was.
+
+1. Open a page in Settings, and slowly swipe back from the left edge. Settings should show behind the page, a little darker, before you let go. Let go: the page leaves to the right, and Settings stays as it is.
+2. Do the same and turn around before you let go. The page should come back to its place, scrolled as before.
+3. Swipe back from the right edge. The page should give way to the left.
+4. Try it from Kitchen to the Diary, from Themes, from the amount of a food in **Add food**, and from the search in a recipe.
+5. Type something in Quick add, close the keyboard, and swipe back. Nothing should show behind, and **Leave without saving?** should come.
+6. Swipe back from the Diary. Android should show the home screen behind MiraFit.
+7. Set **Motion** to **Off**. Swiping back should work without the page behind.
+
+`BackSwipeTest.kt` covers the rest, such as two quick swipes and what Android keeps when it ends the app.
+
+## 0.7.3 Colored meal icons
 
 1. Open the Diary. Every meal should have its own color. Breakfast and Dinner should not look like the orange of a goal.
 2. In **Settings → Meals**, tap the icon of Dinner. Choose another icon and then another color. The sheet should stay open without moving, and all icons on it should take the color at once.
@@ -12,13 +26,13 @@ The newest version comes first. Use MiraFit Debug with made-up data for anything
 6. Look at the Diary in a light theme, in one from the wallpaper, and with large text.
 7. Save a backup with a chosen icon and restore it. The icon should come back.
 
-## Next version: new app icons
+## 0.7.3 New app icons
 
 1. Look at MiraFit and MiraFit Debug on the home screen, in the app list, and among the recent apps. Both should fill the shape of the other icons, with nothing cut off, and be easy to tell apart.
 2. Turn on themed icons in the wallpaper settings, in light and in dark mode. Both should take the color of the wallpaper, and MiraFit Debug should still say DEV.
 3. Close MiraFit and open it again. The icon should be easy to see while it starts.
 
-## Next version: vibration
+## 0.7.3 Vibration
 
 Touch vibration has to be on in the settings of the phone. The volume makes no difference.
 

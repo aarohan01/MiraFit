@@ -1,7 +1,11 @@
 # MiraFit changelog
 
-## Next version, in preview
+## 0.7.3
 
+Colored meals, new app icons, one meaning for everything you can feel, and a look at the page before while you swipe back.
+
+- See the page before behind the one in view while you slowly swipe back from the edge of the screen. Turn around, and nothing changes. It works on pages, tabs, themes, and inside **Add food** and recipes. From the Diary, Android shows your home screen the same way. Where something you typed would be lost, the question comes first, as before.
+- Go back as before, without the page behind, when **Motion** is **Reduced** or **Off** or your phone removes animations.
 - Give every meal a color of its own again: gold, green, blue, brown, pink, and violet, in the Diary, in Settings, and on the **Meals** widget. None of them is the green, orange, or red of the goals.
 - Tap the icon of a meal in **Settings → Meals** to choose one of 24 icons and one of nine colors, or the color of the theme.
 - Give MiraFit and MiraFit Debug new icons: two leaves over a bowl. MiraFit is green and white on dark gray. MiraFit Debug is orange, with DEV on the bowl. Both fill the shape your phone gives to icons and follow Android's themed icons.
