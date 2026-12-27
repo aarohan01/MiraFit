@@ -27,11 +27,20 @@ def log(meal):
 
 
 def fields(words):
-    """Types into the fields one by one, with a tap on each, because the keyboard may come late."""
+    """Types into the fields one by one, with a tap on each. The keyboard comes by itself, sometimes late, and moves the
+    fields. A tap before that could hit a key instead."""
+    for _ in range(20):
+        if keyboard():
+            break
+        time.sleep(0.5)
+    time.sleep(1)
     for i, w in enumerate(words):
         l, t, r, b = [n for n in nodes() if "EditText" in n["cls"]][i]["box"]
         at(l + (r - l) // 3, (t + b) // 2, 1.5)
         type_(w, 1)
+        typed = [n for n in nodes() if "EditText" in n["cls"]][i]["text"]
+        if len(typed) != len(w):
+            raise LookupError(f"{len(typed)} characters came for {len(w)} typed ones")
 
 
 def save(age):
