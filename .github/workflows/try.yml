@@ -1,0 +1,108 @@
+name: Virtual phone
+
+# Uses MiraFit Debug on an emulator the way a person does, with fingers and keyboard, and prints pictures in the log.
+# A pull request that raises the version gets the check of a release (.github/try/release.py) without being asked. Any
+# other script in .github/try can be started by hand on its branch.
+"on":
+  pull_request:
+    paths: [app/build.gradle]
+  workflow_dispatch:
+    inputs:
+      script:
+        description: Script in .github/try, without .py
+        default: release
+      api:
+        description: Android version (34 is Android 14)
+        default: "34"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: try-${{ github.event.pull_request.number || github.ref }}-${{ inputs.script }}-${{ inputs.api }}
+  cancel-in-progress: true
+
+jobs:
+  try:
+    name: Virtual phone ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((inputs.script || 'release') == 'release' && '[1, 2]' || '[1]') }}
+    env:
+      API: ${{ inputs.api || '34' }}
+      SCRIPT: ${{ inputs.script || 'release' }}
+      ANDROID_AVD_HOME: /home/runner/avd
+      ANDROID_USER_HOME: /home/runner/.android-preview
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # Exact commits, so that these can't change without us noticing.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: A new version?
+        id: new
+        run: |
+          git fetch -q --depth 1 origin main
+          code() { git show "$1:app/build.gradle" | sed -n 's/^ *versionCode //p'; }
+          echo "main has $(code origin/main), this has $(code HEAD)"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$(code HEAD)" != "$(code origin/main)" ]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        if: steps.new.outputs.yes
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Start the phone
+        if: steps.new.outputs.yes
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          image="system-images;android-$API;google_apis;x86_64"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          for try in 1 2 3; do (yes || true) | timeout 240 "$sdk/sdkmanager" --install emulator platform-tools "$image" > /dev/null && break; done
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$sdk/avdmanager" create avd -n phone -k "$image" -d pixel_7
+          printf 'hw.keyboard=no\nhw.ramSize=4096\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -camera-back virtualscene -gpu swiftshader_indirect -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow==11.0.0
+      # The checks have already built the apps, of this version and of the one on main. They are found by the exact files
+      # that they were built from. An app is only built here when there is none.
+      - name: Get the finished apps
+        if: steps.new.outputs.yes
+        env:
+          PREVIEW_KEYSTORE: ${{ secrets.MIRAFIT_PREVIEW_KEYSTORE_B64 }}
+        run: |
+          app() { # commit, file, tries
+            for try in $(seq "$3"); do
+              id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=emulator-$(git rev-parse "$1^{tree}")" --jq "[.artifacts[] |
+                select(.expired == false and .workflow_run.head_repository_id == $GITHUB_REPOSITORY_ID)][0].id // empty") || id=
+              if [ -n "$id" ] && gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/app.zip"; then
+                unzip -p "$RUNNER_TEMP/app.zip" MiraFit-Debug.apk > "$2" && echo "$1 was already built" && return
+              fi
+              [ "$try" = "$3" ] || sleep 10
+            done
+            echo "$1 is built here"
+            mkdir -p "$ANDROID_USER_HOME"
+            printf %s "$PREVIEW_KEYSTORE" | tr -d '[:space:]' | base64 -d > "$ANDROID_USER_HOME/debug.keystore"
+            git worktree add -q --detach "$RUNNER_TEMP/code" "$1"
+            mkdir -p "$RUNNER_TEMP/code/.github" && rm -rf "$RUNNER_TEMP/code/.github/checks"
+            cp -r .github/checks "$RUNNER_TEMP/code/.github/"
+            (cd "$RUNNER_TEMP/code" && .github/checks/gradle.sh -q assembleDebug)
+            cp "$RUNNER_TEMP/code/app/build/outputs/apk/debug/app-debug.apk" "$2"
+            git worktree remove --force "$RUNNER_TEMP/code"
+          }
+          app HEAD "$RUNNER_TEMP/new.apk" ${{ github.event_name == 'pull_request' && 50 || 1 }}
+          [ "$SCRIPT" != release ] || app origin/main "$RUNNER_TEMP/old.apk" 1
+      - name: Try
+        if: steps.new.outputs.yes
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' ||
+            { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          apps=("$RUNNER_TEMP/new.apk")
+          [ "$SCRIPT" != release ] || apps=("$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/new.apk" ${{ matrix.part }})
+          "$RUNNER_TEMP/py/bin/python" ".github/try/$SCRIPT.py" "${apps[@]}"
