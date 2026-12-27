@@ -156,8 +156,15 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
      */
     val fields = mutableStateListOf<String>()
 
-    /** What the label calls the same amount, such as ¼ cup and 1 serving. It is saved together with this unit. */
-    internal var along by mutableStateOf(emptyList<UnitAmount>())
+    /** The unit whose numbers are those of this one too, because a label names both for the same amount of food. */
+    internal var like by mutableStateOf<String?>(null)
+
+    /** Whether a label named this unit beside another one, and it isn't saved yet. */
+    val captured: Boolean
+        get() = like != null
+
+    /** Whether a label was just read for this unit. */
+    internal var scanned by mutableStateOf(false)
 
     /** Nutrients that the saved food says nothing about, so they aren't asked for. */
     private var unknown: Set<Int> = emptySet()
@@ -186,9 +193,9 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
     val changed: Boolean
         get() = content != opened
 
-    /** Whether there is something to save, if only the other units of a label. */
+    /** Whether there is something to save, if only what a label says. */
     val toSave: Boolean
-        get() = changed || along.isNotEmpty()
+        get() = changed || captured || scanned
 
     /** Exactly what the saved food says, as long as nothing here is different. */
     internal val untouched: Nutrition?
@@ -202,6 +209,14 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
         fields.clear()
         fields.addAll(exact.map { it?.f().orEmpty() })
         unknown = if (n == null) emptySet() else exact.indices.filter { exact[it] == null }.toSet()
+    }
+
+    /** Shows the numbers [n] that a label gives for this amount, as long as nobody changed anything. */
+    internal fun show(n: Nutrition) {
+        fill(n)
+        saved = n
+        savedContent = content
+        opened = content
     }
 
     /** Leaves the values empty that are worked out from [base] anyway, so that they go on following it. */
@@ -259,14 +274,15 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
             val savedContent: List<String>,
             val opened: List<String>,
             val place: Int,
-            val along: List<UnitAmount>?,
+            val like: String?,
+            val scanned: Boolean,
         )
 
         internal fun keep(form: ServingForm) =
             with(form) {
                 Kept(
                     own, unit, name, exactAmount.first, exactAmount.second, amountText, exact, fields.toList(), unknown, saved,
-                    savedContent, opened, place, along,
+                    savedContent, opened, place, like, scanned,
                 )
             }
 
@@ -284,7 +300,8 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
                 savedContent = kept.savedContent
                 opened = kept.opened
                 place = kept.place
-                along = kept.along.orEmpty()
+                like = kept.like
+                scanned = kept.scanned
             }
     }
 
@@ -485,6 +502,10 @@ class ServingForms(base: Food? = null) {
             .also { it.check() }
     }
 
+    /** The next unit that a label named and that isn't saved yet. */
+    private val next: ServingForm?
+        get() = aside.map { it.form }.filter { it.captured }.minByOrNull { it.place }
+
     /** Puts the open unit aside when something was typed for it. */
     private fun close() {
         open?.takeIf { it.toSave }?.let { aside += Aside(it, changing) }
@@ -513,12 +534,20 @@ class ServingForms(base: Food? = null) {
         close()
         open = typed.form
         changing = typed.changing
+        if (typed.form.captured && !typed.form.changed) labelled(typed.form)?.let(::nutrition)?.let(typed.form::show)
     }
 
-    /** Closes the open unit and drops what was typed for it. */
+    /** The unit that has the numbers of a [captured][ServingForm.captured] one. */
+    private fun labelled(form: ServingForm): ServingForm? =
+        (kept + aside.map { it.form }).firstOrNull { it !== form && sameUnit(it.unit, form.like.orEmpty()) }
+
+    /** Closes the open unit and drops what was typed for it. What a label named goes with it, or comes next. */
     fun cancel() {
+        val gone = open
         open = null
         changing = null
+        if (gone?.scanned == true) aside.removeAll { it.form.captured }
+        if (gone?.captured == true) next?.let(::resume)
     }
 
     /** What the open unit still needs. */
@@ -549,7 +578,7 @@ class ServingForms(base: Food? = null) {
         }
     }
 
-    /** Saves the open unit, or says what it still needs. */
+    /** Saves the open unit, or says what it still needs. Then the next one of a label opens. */
     fun keep(): Missing? {
         val form = open ?: return null
         missing()?.let { return it }
@@ -566,10 +595,11 @@ class ServingForms(base: Food? = null) {
         }
         open = null
         changing = null
-        latest = form
-        val more = missingFrom(form.along)
-        form.along = emptyList()
-        more.forEach { add(form, it) }
+        val saved = if (form.captured && !form.changed && old == null && labelled(form) === first) follow(form) else form
+        form.like = null
+        form.scanned = false
+        next?.let(::resume)
+        latest = saved
         return null
     }
 
@@ -577,21 +607,28 @@ class ServingForms(base: Food? = null) {
     private fun missingFrom(amounts: List<UnitAmount>): List<UnitAmount> =
         amounts.filter { a -> (kept + aside.map { it.form } + listOfNotNull(open)).none { sameUnit(it.unit, a.unit) } }
 
-    /** Remembers what else a label calls the amount of the open unit. */
+    /** Remembers what else a label calls the amount of the open unit. Each of [amounts] opens once the one before it is saved. */
     fun alongside(amounts: List<UnitAmount>) {
-        open?.along = missingFrom(amounts)
+        val form = open ?: return
+        aside.removeAll { it.form.captured }
+        form.scanned = true
+        missingFrom(amounts).forEach { same ->
+            aside += Aside(ServingForm(same.unit, same.amount).also { it.place = places++; it.like = form.unit }, null)
+        }
     }
 
-    /** Saves another unit for the same amount of food as [form]. Beside the first unit it goes on following that one. */
-    private fun add(form: ServingForm, same: UnitAmount) {
-        kept +=
-            if (form === first) {
-                val reference = following[form.unit] ?: form.amount
-                following = following + (form.unit to reference) + (same.unit to same.amount * reference / form.amount)
-                ServingForm(same.unit, same.amount)
-            } else ServingForm(same.unit, same.amount, nutrition(form))
-        kept.last().place = places++
+    /** Lets the saved [form] go on following the first unit, because both are the same amount of food. */
+    private fun follow(form: ServingForm): ServingForm {
+        val reference = following[first.unit] ?: first.amount
+        following = following + (first.unit to reference) + (form.unit to form.amount * reference / first.amount)
+        val follower = ServingForm(form.unit, form.amount).also { it.place = form.place }
+        kept[kept.lastIndex] = follower
+        return follower
     }
+
+    /** What the label also calls the open amount, in the order in which it comes next. */
+    internal val upcoming: List<ServingForm>
+        get() = if (open?.scanned == true) aside.map { it.form }.filter { it.captured } else emptyList()
 
     /** Takes the saved unit away that is open. What was worked out from it keeps its numbers. The result undoes it. */
     fun remove(): () -> Unit {

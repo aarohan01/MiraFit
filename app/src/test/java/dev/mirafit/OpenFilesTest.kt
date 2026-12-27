@@ -119,6 +119,16 @@ class FileKindTest {
         assertEquals(old.log, next.log)
     }
 
+    @Test
+    fun filesFromTheReleased0705Open() {
+        val old = opensUnchanged("diary0705")
+        val powder = old.food("powder-1")
+        assertEquals(listOf("Milk Powder", "Doodh Powder"), powder.otherNames)
+        assertEquals(MoreAmount(270.0), powder.n.moreOf(More.CALCIUM))
+        assertEquals(MoreAmount(2.0, percent = true), powder.n.moreOf(More.VITAMIN_C))
+        assertEquals(2, old.food("milk-tea").parts.size)
+    }
+
     /** Nothing in the files with this [name] changes when they are opened, kept up to date, and saved again. */
     private fun opensUnchanged(name: String): Diary {
         val json = file("$name.json").decodeToString()

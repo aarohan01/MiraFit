@@ -5,7 +5,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.*
 import java.text.Normalizer
 import java.util.Locale
@@ -18,6 +22,10 @@ data class FoodTitle(val main: String, val brand: String = "", val traits: Strin
     /** The first line, with the brand before the name. A name that begins with its brand says it only once. */
     val first
         get() = (if (parts.size == 2 && (parts[0] + " ").startsWith(parts[1] + " ", ignoreCase = true)) parts[0] else parts.asReversed().joinToString(" ")) + "."
+
+    /** The part of [first] that is the brand, when it stands before the name. */
+    val brandLength
+        get() = if (parts.size == 2 && !(parts[0] + " ").startsWith(parts[1] + " ", ignoreCase = true)) parts[1].length else 0
 
     val second
         get() = traits.trim().trimEnd('.').let { if (it.isBlank()) "" else "$it." }
@@ -87,44 +95,53 @@ internal fun otherNames(typed: String, main: String): List<String>? =
 internal val Food.titleLine: String
     get() = if (recipe || note == "Quick add") name else parseTitle(name).first.trimEnd('.')
 
-/** Says what the food is also called. The lists show only its own name. */
+/** Says what the food is also called. The lists show only its own name, and a search also the one it was found by. */
 @Composable
 internal fun OtherNames(f: Food) {
     if (!f.otherNames.isNullOrEmpty()) Hint("Also called " + listed(f.otherNames))
+}
+
+/** What is searched for, so that a food found by another name can say so. */
+internal val LocalSearched = compositionLocalOf { emptyList<String>() }
+
+/** The [name] that a search found the food by, when it isn't the one above. */
+@Composable
+private fun FoundAs(name: String?) {
+    if (name != null)
+        Text(
+            "Also called $name",
+            fontFamily = dmMedium,
+            fontSize = TextSize.SMALL,
+            lineHeight = TextSize.SMALL_LINE,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
 }
 
 @Composable
 fun FoodName(f: Food, modifier: Modifier = Modifier, title: Boolean = false) {
     val size = if (title) TextSize.TITLE else TextSize.NORMAL
     val line = if (title) TextSize.TITLE_LINE else TextSize.NORMAL_LINE
-    if (f.recipe || f.note == "Quick add") {
-        Text(
-            f.name,
-            modifier,
-            fontWeight = FontWeight.Bold,
-            fontSize = size,
-            letterSpacing = (-0.25).sp,
-            lineHeight = line,
-        )
-        return
-    }
-    val t = remember(f.name) { parseTitle(f.name) }
+    val searched = LocalSearched.current
+    val other = remember(f, searched) { if (title || searched.isEmpty() || f.otherNames.isNullOrEmpty()) null else SearchRow(f).foundAs(searched) }
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val plain = f.recipe || f.note == "Quick add"
+    val t = remember(f.name, plain) { if (plain) FoodTitle(f.name) else parseTitle(f.name) }
     Column(modifier) {
         Text(
-            t.first,
+            if (plain) AnnotatedString(f.name)
+            else
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = quiet)) { append(t.first.take(t.brandLength)) }
+                    append(t.first.drop(t.brandLength))
+                },
             fontWeight = FontWeight.Bold,
             fontSize = size,
             letterSpacing = (-0.25).sp,
             lineHeight = line,
         )
         if (t.second.isNotBlank())
-            Text(
-                t.second,
-                fontWeight = FontWeight.Normal,
-                fontSize = TextSize.SMALL,
-                lineHeight = TextSize.SMALL_LINE,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(t.second, fontWeight = FontWeight.Normal, fontSize = TextSize.SMALL, lineHeight = TextSize.SMALL_LINE, color = quiet)
+        FoundAs(other)
     }
 }
 
@@ -426,6 +443,13 @@ data class SearchRow(val f: Food) {
     fun score(q: List<String>): Int {
         val own = scoreHere(q)
         return if (others.isEmpty()) own else (others.map { it.score(q) } + own).filter { it >= 0 }.minOrNull() ?: -1
+    }
+
+    /** The other name that fits the words [q] best, when the food's own name doesn't have them. */
+    fun foundAs(q: List<String>): String? {
+        if (q.isEmpty() || others.isEmpty() || scoreHere(q) >= 0 && !relatedHere(q)) return null
+        val best = others.indices.map { it to others[it] }.filter { (_, name) -> name.score(q) >= 0 && !name.related(q) }.minByOrNull { (_, name) -> name.score(q) }
+        return best?.let { f.otherNames!![it.first] }
     }
 
     private fun scoreHere(q: List<String>): Int {

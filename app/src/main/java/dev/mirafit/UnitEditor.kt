@@ -112,7 +112,7 @@ internal fun UnitsCard(forms: ServingForms, asked: Ask?, read: ServingForm?, rem
             val form = row.form
             key(form?.place ?: row.kind?.name ?: "own") {
                 when (row.state) {
-                    RowState.OPEN -> UnitEditor(forms, form!!, asked, form === added, form === read, remove)
+                    RowState.OPEN -> UnitEditor(forms, form!!, asked, form === added, form === read || form.captured, remove)
                     RowState.ADD ->
                         UnitLine(
                             row.kind?.title ?: "Your own",
@@ -129,7 +129,7 @@ internal fun UnitsCard(forms: ServingForms, asked: Ask?, read: ServingForm?, rem
                     RowState.WAITING ->
                         UnitLine(form!!.label, "Open", false, { forms.resume(form) }, { LineWord("Open") }) {
                             Text(
-                                "Not saved yet",
+                                if (form.captured) "From the label, not saved yet" else "Not saved yet",
                                 color = intakeColor(Intake.APPROACHING),
                                 fontSize = TextSize.SMALL,
                                 lineHeight = TextSize.SMALL_LINE,
@@ -254,8 +254,10 @@ private fun UnitEditor(
                     )
                 }
             }
-            TextAction(forms::cancel, edge = Edge.END) { Text("Cancel") }
+            TextAction(forms::cancel, edge = Edge.END) { Text(if (form.captured) "Leave out" else "Cancel") }
         }
+        if (forms.upcoming.isNotEmpty())
+            Column(Modifier.padding(top = 8.dp)) { Hint("The label also names " + listed(forms.upcoming.map { it.label }) + ", which come" + (if (forms.upcoming.size == 1) "s" else "") + " next.") }
         Fold(panel) { AmountPanel(form, missing?.field == Missing.AMOUNT, asked) }
         Spacer(Modifier.height(6.dp))
         fieldOrder.forEachIndexed { line, i ->
@@ -280,8 +282,7 @@ private fun UnitEditor(
         val hints =
             listOfNotNull(
                 "Read from the label. Check the amount and every number before you save.".takeIf { read },
-                form.along.takeIf { it.isNotEmpty() }?.let { "The label calls this " + listed(it.map(UnitAmount::label)) + ", so that is saved too." },
-                source?.let {
+                source?.takeUnless { form.captured }?.let {
                     if (follows) "All of this is worked out from " + it.label + " until you tap a number and type."
                     else "Only calories are needed. The rest is worked out from " + it.label + " until you tap it and type."
                 },

@@ -1,5 +1,13 @@
 # MiraFit changelog
 
+## 0.7.6
+
+Label scans that show every unit before it is saved, and clearer names in lists.
+
+- Save the units of a scanned label one after the other. "1/4 cup (23 g)" opens the weight first, with the others as small lines below it, marked **From the label, not saved yet**. **Save** opens the next one with its numbers. **Leave out** skips a unit you don't want.
+- See the brand in gray before the bold name of a food.
+- See which of its other names a food was found by, such as **Also called Skimmed Milk**.
+
 ## 0.7.5
 
 Everything a nutrition label says, other names for a food, and changes to an ingredient from inside a recipe.
