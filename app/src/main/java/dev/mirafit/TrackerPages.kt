@@ -212,6 +212,7 @@ private fun DiaryNotes(diary: OpenDiary, place: AppPlace, today: LocalDate, news
 internal fun OpenedPage(
     diary: OpenDiary,
     place: AppPlace,
+    screen: Screen,
     now: ZonedDateTime,
     health: HealthPages,
     setup: HealthSetup,
@@ -222,10 +223,10 @@ internal fun OpenedPage(
     val d = diary.d
     val change = diary.keeper::change
     val today = now.toLocalDate()
-    when (place.page) {
+    when (screen.page) {
         EDIT_ENTRY -> {
             val entry = place.entry!!
-            val f = place.food!!
+            val f = screen.food!!
             val portion = entry.portion.takeIf { it.food == f.key } ?: d.suggestedPortion(f, entry.category)
             EntryForm(d, entry, f, portion, { place.open(REPLACE_FOOD, f) }) { food, p ->
                 diary.save(
@@ -235,11 +236,11 @@ internal fun OpenedPage(
                 )
             }
         }
-        REPLACE_FOOD -> ReplaceFood(d, place.entry!!.category, place.food!!, place::replaceWith)
+        REPLACE_FOOD -> ReplaceFood(d, place.entry!!.category, screen.food!!, place::replaceWith)
         RECIPE_PAGE,
         FOOD_PAGE -> {
             // Changing the icon updates the saved food behind this page.
-            val opened = place.food!!
+            val opened = screen.food!!
             val saved = d.foods.firstOrNull { it.key == opened.key }
             val f = saved ?: opened
             Detail(

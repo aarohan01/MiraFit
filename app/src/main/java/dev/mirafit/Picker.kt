@@ -21,7 +21,18 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.*
 
-/** Full-height, flat navigation page rather than a floating rounded modal. */
+/** How far the pages of a [Sheet] are scrolled. Kept apart from it, because a swipe back shows two pages at once. */
+@Stable
+class SheetScroll {
+    private val states = mutableMapOf<String, ScrollState>()
+
+    /** What the page was last at the top for. */
+    internal var key: Any? = null
+
+    internal fun of(title: String) = states.getOrPut(title) { ScrollState(0) }
+}
+
+/** Full-height, flat navigation page rather than a floating rounded modal. The way back belongs to what opens it. */
 @Composable
 fun Sheet(
     title: String,
@@ -29,17 +40,18 @@ fun Sheet(
     footer: @Composable () -> Unit = {},
     header: @Composable () -> Unit = {},
     scrollKey: Any? = null,
+    scrolls: SheetScroll = remember { SheetScroll() },
     innerPage: Boolean = false,
     /** What lies over the page that this sheet began with, or null. It comes and goes like a page of a tab. */
     inner: Any? = null,
     whole: (@Composable ColumnScope.() -> Unit)? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
-    val scrollStates = remember { mutableMapOf<String, ScrollState>() }
-    val scroll = scrollStates.getOrPut(title) { ScrollState(0) }
-    LaunchedEffect(scrollKey) { scroll.scrollTo(0) }
-    // Android Back first dismisses the IME, then navigates to the parent.
-    androidx.activity.compose.BackHandler(onBack = close)
+    val scroll = scrolls.of(title)
+    LaunchedEffect(scrollKey) {
+        if (scrolls.key != scrollKey) scroll.scrollTo(0)
+        scrolls.key = scrollKey
+    }
     val way = rememberWay(inner, if (inner == null) 0 else 1, From.WHOLE)
     Column(
         Modifier.fillMaxSize()
@@ -241,6 +253,9 @@ private class QuickEntry {
 /** A food whose amount is being set. */
 private class Setting(val food: Food, val portion: Portion)
 
+/** What Add food shows: the amount of a food, a step to a new ingredient, or without both the foods themselves. */
+private data class AddPage(val setting: Setting? = null, val step: NewIngredient.Step? = null)
+
 /** Logs foods for a day and a meal. It can open with one food already selected, as from its page in Kitchen. */
 @Composable
 fun AddSheet(
@@ -288,117 +303,120 @@ fun AddSheet(
         else "The selected foods have not been logged."
     )
     ingredientGuard.Question("The new ingredient has not been saved.")
-    Sheet(
-        if (editing != null) "Set quantity" else if (quick) "Quick add" else "Add food",
-        if (editing != null) {
-            { editing = null }
-        } else if (ingredient.step != null) {
-            { ingredientGuard.leave(ingredient::close) }
-        } else {
-            { guard.leave(close) }
-        },
-        scrollKey = find,
-        innerPage = editing != null,
-        inner = if (editing != null) "quantity" else ingredient.step,
-        whole =
-            if (ingredient.step == null || editing != null) null
-            else if (ingredient.step == NewIngredient.Step.SCAN) ({
-                ScanPage(
-                    d, ingredient::close,
-                    fill = { ingredient.fillIn(it) },
-                    action = "Select food",
-                    backLabel = "Back to foods",
-                    chosen = { selected[it] },
-                ) { f, p ->
-                    selected.select(original, f, p)
-                    find = ""
-                    ingredient.close()
-                }
-            })
-            else ({
-                val scanned = ingredient.scanned
-                FoodEditor(
-                    scanned?.food, { ingredientGuard.leave(ingredient::close) }, scanned?.label == true, original.foods,
-                    ingredientGuard, backLabel = "Back to foods", scanned = scanned,
-                ) { f ->
-                    persist(f) {
-                        selected.select(original, f, f.standard())
+    val scrolls = remember { SheetScroll() }
+    val back: () -> Unit = { if (editing != null) editing = null else ingredientGuard.leave(ingredient::close) }
+    BackSwipes(
+        { AddPage(editing, ingredient.step) },
+        { AddPage().takeIf { (editing != null || ingredient.step != null) && !ingredientGuard.filled } },
+        on = editing != null || ingredient.step != null,
+        back = back,
+    ) { (setting, step) ->
+        Sheet(
+            if (setting != null) "Set quantity" else if (quick) "Quick add" else "Add food",
+            if (setting != null || step != null) back else ({ guard.leave(close) }),
+            scrollKey = find,
+            scrolls = scrolls,
+            innerPage = setting != null,
+            inner = if (setting != null) "quantity" else step,
+            whole =
+                if (step == null || setting != null) null
+                else if (step == NewIngredient.Step.SCAN) ({
+                    ScanPage(
+                        d, ingredient::close,
+                        fill = { ingredient.fillIn(it) },
+                        action = "Select food",
+                        backLabel = "Back to foods",
+                        chosen = { selected[it] },
+                    ) { f, p ->
+                        selected.select(original, f, p)
+                        find = ""
                         ingredient.close()
                     }
-                }
-            }),
-        footer = {
-            if (editing == null) {
-                selected.notice.Host()
-                Fold(!keyboardVisible || quick || parts.isNotEmpty()) {
-                    Column(
-                        Modifier.padding(top = 6.dp, bottom = 9.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (quick)
-                            Action("Add to diary", typed.valid) {
-                                done(d.quick(day, category, typed.label, typed.energy!!, typed.proteinGrams), day)
-                            }
-                        else
-                            LogSelected(parts, total, find.isNotBlank(), { find = "" }) {
-                                done(d.addMeal(day, category, parts), day)
-                            }
+                })
+                else ({
+                    val scanned = ingredient.scanned
+                    FoodEditor(
+                        scanned?.food, { ingredientGuard.leave(ingredient::close) }, scanned?.label == true, original.foods,
+                        ingredientGuard, backLabel = "Back to foods", scanned = scanned,
+                    ) { f ->
+                        persist(f) {
+                            selected.select(original, f, f.standard())
+                            ingredient.close()
+                        }
+                    }
+                }),
+            footer = {
+                if (setting == null) {
+                    selected.notice.Host()
+                    Fold(!keyboardVisible || quick || parts.isNotEmpty()) {
+                        Column(
+                            Modifier.padding(top = 6.dp, bottom = 9.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (quick)
+                                Action("Add to diary", typed.valid) {
+                                    done(d.quick(day, category, typed.label, typed.energy!!, typed.proteinGrams), day)
+                                }
+                            else
+                                LogSelected(parts, total, find.isNotBlank(), { find = "" }) {
+                                    done(d.addMeal(day, category, parts), day)
+                                }
+                        }
                     }
                 }
-            }
-        },
-        header = {
-            if (editing == null) {
-                Spacer(Modifier.height(8.dp))
-                Fold(!keyboardVisible || quick) {
-                    MealAndDay(
-                        d, category, { category = it }, day, { calendar = true }, quick,
-                        if (parts.isEmpty()) ({ quick = !quick }) else null,
-                    )
-                    if (!quick) Spacer(Modifier.height(10.dp))
+            },
+            header = {
+                if (setting == null) {
+                    Spacer(Modifier.height(8.dp))
+                    Fold(!keyboardVisible || quick) {
+                        MealAndDay(
+                            d, category, { category = it }, day, { calendar = true }, quick,
+                            if (parts.isEmpty()) ({ quick = !quick }) else null,
+                        )
+                        if (!quick) Spacer(Modifier.height(10.dp))
+                    }
+                    if (!quick) {
+                        InlineSearch(
+                            find,
+                            { find = it },
+                            Modifier.fillMaxWidth(),
+                            "Search foods and recipes",
+                            focus = searchFirst,
+                            scan = { ingredient.scan() },
+                        )
+                    }
                 }
-                if (!quick) {
-                    InlineSearch(
-                        find,
-                        { find = it },
-                        Modifier.fillMaxWidth(),
-                        "Search foods and recipes",
-                        focus = searchFirst,
-                        scan = { ingredient.scan() },
-                    )
-                }
-            }
-        },
-    ) {
-        val open = editing
-        if (open != null)
-            SelectedPortion(original, open.food, open.portion, selected) { editing = null }
-        else if (quick)
-            QuickAdd(typed, if (priorMeals.isEmpty()) null else ({ repeatAll = true }))
-        else {
-            val groups = sharedFoodSearch(d.foods, find)
-            val local = remember(d, category, kind) { d.suggestions(category, "", kind) }
-            val edit = { f: Food, p: Portion -> editing = Setting(f, p) }
-            if (find.isNotBlank()) FoundFoods(original, d, category, find, groups, selected, ingredient, edit)
+            },
+        ) {
+            if (setting != null)
+                SelectedPortion(original, setting.food, setting.portion, selected) { editing = null }
+            else if (quick)
+                QuickAdd(typed, if (priorMeals.isEmpty()) null else ({ repeatAll = true }))
             else {
-                val prev = priorMeals.filter { it.category == category }
-                if (prev.isNotEmpty() && parts.isEmpty())
-                    TextAction({ repeated(d.repeat(day, category), day) }) {
-                        Text("Repeat yesterday’s meal · " + itemCount(prev.size))
+                val groups = sharedFoodSearch(d.foods, find)
+                val local = remember(d, category, kind) { d.suggestions(category, "", kind) }
+                val edit = { f: Food, p: Portion -> editing = Setting(f, p) }
+                if (find.isNotBlank()) FoundFoods(original, d, category, find, groups, selected, ingredient, edit)
+                else {
+                    val prev = priorMeals.filter { it.category == category }
+                    if (prev.isNotEmpty() && parts.isEmpty())
+                        TextAction({ repeated(d.repeat(day, category), day) }) {
+                            Text("Repeat yesterday’s meal · " + itemCount(prev.size))
+                        }
+                    Chips(foodLists, kind, flat = true) { kind = it }
+                    if (parts.isNotEmpty()) SelectedList(d, selected, edit)
+                    SuggestedFoods(local.filter { it !in selected }, category to kind) { f ->
+                        val p = d.suggestedPortion(f, category)
+                        FoodSearchRow(f, p, { edit(f, p) }, { selected.select(original, f, p) })
                     }
-                Chips(foodLists, kind, flat = true) { kind = it }
-                if (parts.isNotEmpty()) SelectedList(d, selected, edit)
-                SuggestedFoods(local.filter { it !in selected }, category to kind) { f ->
-                    val p = d.suggestedPortion(f, category)
-                    FoodSearchRow(f, p, { edit(f, p) }, { selected.select(original, f, p) })
                 }
+                if (parts.isNotEmpty() && total != null)
+                    Panel {
+                        Nutrients(parts.map { d.calc(it) }.text(), "Selected nutrition", boxed = false)
+                        val left = goals.kcal - current.kcal - total.kcal
+                        Hint(kcalText(abs(left)) + if (left < 0) " over" else " left")
+                    }
             }
-            if (parts.isNotEmpty() && total != null)
-                Panel {
-                    Nutrients(parts.map { d.calc(it) }.text(), "Selected nutrition", boxed = false)
-                    val left = goals.kcal - current.kcal - total.kcal
-                    Hint(kcalText(abs(left)) + if (left < 0) " over" else " left")
-                }
         }
     }
 }

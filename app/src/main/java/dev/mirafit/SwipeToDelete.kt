@@ -228,7 +228,8 @@ internal class RemovalNotice {
 
     /** The notice lies over what is above it, so that the page keeps its size. */
     @Composable
-    fun Host() =
+    fun Host() {
+        if (LocalBehind.current) return
         SnackbarHost(
             host,
             Modifier.layout { measurable, constraints ->
@@ -236,4 +237,5 @@ internal class RemovalNotice {
                 layout(placeable.width, 0) { placeable.place(0, -placeable.height) }
             },
         )
+    }
 }
