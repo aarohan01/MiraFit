@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -157,17 +156,17 @@ private fun AverageLine(row: AverageRow) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(row.name, fontSize = 15.sp, lineHeight = 20.sp)
-            Text(row.goal, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant)
+            Text(row.name, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
+            Text(row.goal, fontSize = TextSize.SMALL, lineHeight = TextSize.SMALL_LINE, color = c.onSurfaceVariant)
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 row.amount,
                 fontWeight = if (row.part) FontWeight.Normal else FontWeight.SemiBold,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
+                fontSize = TextSize.NORMAL,
+                lineHeight = TextSize.NORMAL_LINE,
             )
-            row.change?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant) }
+            row.change?.let { Text(it, fontSize = TextSize.SMALL, lineHeight = TextSize.SMALL_LINE, color = c.onSurfaceVariant) }
         }
     }
 }
@@ -252,7 +251,7 @@ private fun OpeningRow(
             Text(
                 amount,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
+                fontSize = TextSize.NORMAL,
                 color = if (quiet) c.onSurfaceVariant else c.onSurface,
             )
             // The shares line up below each other, whatever their length.
@@ -261,7 +260,7 @@ private fun OpeningRow(
                     share,
                     Modifier.width(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
                     color = c.onSurfaceVariant,
-                    fontSize = 14.sp,
+                    fontSize = TextSize.SMALL,
                     textAlign = TextAlign.End,
                     maxLines = 1,
                     softWrap = false,
@@ -323,7 +322,7 @@ private fun SourcesCard(report: Report, choice: SourceChoice) {
                     OpeningRow(
                         name = {
                             if (source.food != null) FoodName(source.food, Modifier.weight(1f))
-                            else Text(source.name, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 20.sp)
+                            else Text(source.name, Modifier.weight(1f), fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
                         },
                         amount = amountText(source.amount, nutrient),
                         label = source.name,
@@ -356,7 +355,7 @@ private fun CountSwitch(report: Report, day: LocalDate, change: ((Diary) -> Diar
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Count in averages", Modifier.weight(1f), fontSize = 15.sp, lineHeight = 20.sp)
+        Text("Count in averages", Modifier.weight(1f), fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
         Switch(counts, null)
     }
 }
@@ -394,7 +393,7 @@ private fun DaysCard(
                     val foods = remember(report, day) { report.entries.filter { it.date == day.toString() }.map { it.n } }
                     val name = if (today) "Today" else day.named(report.today)
                     OpeningRow(
-                        name = { Text(name, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 20.sp) },
+                        name = { Text(name, Modifier.weight(1f), fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE) },
                         amount = kcalText(n.kcal),
                         label = name,
                         open = open == day,

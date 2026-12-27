@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
@@ -189,7 +188,7 @@ private fun RemovalHint(label: String, ready: Boolean, modifier: Modifier) {
                 label,
                 Modifier.graphicsLayer { alpha = turned },
                 color = c.error,
-                fontSize = 14.sp,
+                fontSize = TextSize.SMALL,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )

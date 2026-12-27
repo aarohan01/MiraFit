@@ -279,7 +279,7 @@ class HealthSetupTest {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         HealthConnection(diary.health, setup, pages)
-                        ManualReadings(diary, yesterday, yesterday.plusDays(2)) { diary = it }
+                        ManualReadings(diary, yesterday, yesterday.plusDays(2), LeaveGuard()) { diary = it }
                     }
                 }
             }

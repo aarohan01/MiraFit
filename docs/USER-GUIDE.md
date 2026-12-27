@@ -182,7 +182,7 @@ MiraFit reads what other apps, such as the one of your watch or scale, share wit
 - **Connect and import** asks once for steps, weight, active and total calories, sleep, workouts, and older history, then imports everything up to yesterday. Keep MiraFit open while it works. The import adds missing days and leaves saved values alone. **Undo** on the last screen removes only what it added. Today's readings show by themselves.
 - **Not now** keeps the offer away. A line under Activity and the button on the Health Connect page start the same steps later. If Android stops asking after two refusals, that button opens Health Connect instead, where **App permissions** leads to MiraFit.
 - **Sync now** reads the last 30 days again.
-- **Manual entries** takes weight, steps, calories, and sleep for the day you were looking at. Change its date for another day. Sleep belongs to the day you woke up. What you type takes the place of the synced reading, in the Diary and in Reports. Empty a field and save to go back to the synced one.
+- **Manual entries** takes weight, steps, calories, and sleep for the day you were looking at. Change its date for another day. Sleep belongs to the day you woke up. What you type takes the place of the synced reading, in the Diary and in Reports. Empty a field and save to go back to the synced one. MiraFit asks before you leave with readings that are not saved.
 - When sleep from last night is missing, the page names the newest night that Health Connect has and the app it is from.
 - **Save readings to a file** and **Load readings from a file** move the readings to another phone, encrypted. Loading adds only the days you don't have.
 
@@ -198,7 +198,7 @@ Press and hold an empty place on the home screen, choose **Widgets**, and look f
 
 ## Settings
 
-Settings is a list. Each line opens a page and says how things stand, such as your calorie goal or the last backup. Orange means that something needs attention. Everything saves by itself. If something can't be saved, the earlier value comes back when you leave the field.
+Settings is a list. Each line opens a page and says how things stand, such as your calorie goal or the last backup. Orange means that something needs attention. Everything saves by itself. What you type is saved once you are done: with Enter, a tap somewhere else, closing the keyboard, going back, or leaving MiraFit. The box then lights up for a second, and **Saved** shows beside the name of the page. An orange outline and **Not saved** mean that the value can't be used. The earlier one comes back when you leave the field.
 
 - **Meals:** tap the icon of a meal to choose another icon and color for it. **Theme** gives it the main color of your theme. Widgets show the same icons. Tap a name to change it, and switch a meal off to take it out of the Diary. Its foods stay saved. Two meals can't have the same name, and one meal always stays on.
 - **Appearance:** all dark and light themes are shown at once. Tap one to use it. **Wallpaper dark** and **Wallpaper light** take their colors from the wallpaper of your phone and follow when you change it. Widgets follow the next time MiraFit is opened or the widget changes. With **Follow phone** on, one of each is marked, and MiraFit changes between them with the phone.

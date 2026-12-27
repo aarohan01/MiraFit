@@ -224,8 +224,8 @@ private fun KitchenRow(
                     FoodName(f)
                     Text(
                         p.label() + " · " + kcalText(n.kcal) + " · " + grams(n.protein) + " protein",
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp,
+                        fontSize = TextSize.SMALL,
+                        lineHeight = TextSize.SMALL_LINE,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -289,7 +289,7 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
                 Liner {
                     if (depth < 2) Artwork(child)
                     Column(Modifier.weight(1f)) {
-                        FoodName(child, size = 14)
+                        FoodName(child)
                         Hint(
                             child.offered(e.portion).label() +
                                 " · " +
@@ -297,7 +297,7 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
                                 "% of calories"
                         )
                     }
-                    Text(kcalText(e.kcal), fontSize = 13.sp)
+                    Text(kcalText(e.kcal), fontSize = TextSize.SMALL)
                     if (child.recipe)
                         Icon(
                             if (expanded) Icons.Default.KeyboardArrowUp
@@ -347,7 +347,7 @@ fun Detail(
     Liner {
         if (choosePicture == null) Artwork(f, 75)
         else Box(Modifier.changesPicture(choosePicture)) { Artwork(f, 75) }
-        Box(Modifier.weight(1f)) { FoodName(f, size = 22) }
+        Box(Modifier.weight(1f)) { FoodName(f, title = true) }
     }
     Panel {
         Liner {
@@ -359,7 +359,7 @@ fun Detail(
                             if (f.servings == null) " · " + it.shown() + " g" else " · about " + whole(it) + " g"
                         } ?: "")
                 )
-                Heading(kcalText(n.kcal))
+                Text(kcalText(n.kcal), style = figure)
             }
             // A recipe is edited at its ingredients. Foods that are not in Kitchen can only be copied.
             if (!f.recipe && remove != null) TextAction({ edit(false) }, edge = Edge.END) { Text("Edit") }

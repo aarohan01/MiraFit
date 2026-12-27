@@ -146,7 +146,7 @@ internal fun KitchenTab(diary: OpenDiary, place: AppPlace, keyboardVisible: Bool
 @Composable
 internal fun ReportsTab(diary: OpenDiary, place: AppPlace, now: ZonedDateTime, scroll: ScrollState) =
     Reports(
-        diary.d, now, diary::record, diary.keeper::change, { place.open(HEALTH) }, { place.open(GOALS) },
+        diary.d, now, diary::record, diary.keeper::change, diary.keeper::tell, { place.open(HEALTH) }, { place.open(GOALS) },
         { day ->
             place.selectDate(day)
             place.openAtTop(Tabs.DIARY)
@@ -228,7 +228,7 @@ internal fun OpenedPage(
             val entry = place.entry!!
             val f = screen.food!!
             val portion = entry.portion.takeIf { it.food == f.key } ?: d.suggestedPortion(f, entry.category)
-            EntryForm(d, entry, f, portion, { place.open(REPLACE_FOOD, f) }) { food, p ->
+            EntryForm(d, entry, f, portion, guards.page, { place.open(REPLACE_FOOD, f) }) { food, p ->
                 diary.save(
                     d.include(listOf(food), listOf(p)).put(entry.date, entry.category, p, entry.key),
                     felt = true,
@@ -254,11 +254,11 @@ internal fun OpenedPage(
         }
         HEALTH -> {
             HealthConnection(d.health, setup, health)
-            ManualReadings(d, place.date, today, diary::record)
+            ManualReadings(d, place.date, today, guards.page, diary::record)
             HealthTransfer(d, diary::commit)
         }
         GOALS -> GoalsPage(d, now, health, { place.open(it) }, change)
-        PLAN -> PlanPage(d, now, health, { place.open(it) }, change)
+        PLAN -> PlanPage(d, now, health, { place.open(it) }, diary.keeper::tell, change)
         MEALS -> MealsPage(d, change)
         APPEARANCE -> AppearancePage()
         DISPLAY -> DisplayPage(d, change)

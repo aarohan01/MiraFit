@@ -172,6 +172,10 @@ fun Diary.suggestedPortion(f: Food, category: Int? = null): Portion =
         }
         ?.let { f.offered(it.portion.copy(food = f.key)) } ?: f.standard()
 
+/** Whether it is more than another way to write the [other] one. */
+private fun Portion.differs(other: Portion) =
+    unit != other.unit || precise(amount) != precise(other.amount) || precise(edible) != precise(other.edible)
+
 fun precise(v: Double) = String.format(Locale.US, "%.8f", v).trimEnd('0').trimEnd('.')
 
 fun displayUnit(u: String) =
@@ -234,7 +238,7 @@ fun PortionChip(p: Portion, f: Food, muted: Boolean = false, click: () -> Unit) 
         ) {
             Text(
                 p.shortLabel(),
-                fontSize = 13.sp,
+                fontSize = TextSize.SMALL,
                 fontWeight = if (muted) FontWeight.Medium else FontWeight.Bold,
                 color = ink,
             )
@@ -452,6 +456,9 @@ fun PortionEditor(
     original: Portion?,
     action: String,
     open: Boolean = false,
+    /** Asks before a changed amount is dropped, and one of a food that was [replaced] in any case. */
+    guard: LeaveGuard? = null,
+    replaced: Boolean = false,
     submit: (Portion) -> Unit,
 ) {
     var p by rememberSaveable(f.key, original, saver = keptState(Portion::class.java)) { mutableStateOf(original ?: f.standard()) }
@@ -470,6 +477,7 @@ fun PortionEditor(
                 else p.amount,
             edible = if (p.unit == "g" && waste) edible.toDoubleOrNull() ?: 0.0 else p.edible,
         )
+    guard?.Watch(replaced || cur.differs(original ?: f.standard()))
     val units = remember(f, original) { f.unitChoices(original?.unit) }
     val keyboard = LocalSoftwareKeyboardController.current
     fun finishAmount() {
@@ -480,7 +488,7 @@ fun PortionEditor(
         editAmount = false
     }
     Liner {
-        Box(Modifier.weight(1f)) { FoodName(f, size = 20) }
+        Box(Modifier.weight(1f)) { FoodName(f, title = true) }
         RecipeMark(f)
     }
     Row(

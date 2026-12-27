@@ -77,7 +77,7 @@ private fun UnitLine(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp)
+            Text(title, fontWeight = FontWeight.Bold, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
             facts()
         }
         end()
@@ -89,7 +89,7 @@ private fun LineWord(text: String, strong: Boolean = false) =
     Text(
         text,
         color = MaterialTheme.colorScheme.primary,
-        fontSize = 14.sp,
+        fontSize = TextSize.SMALL,
         fontWeight = if (strong) FontWeight.Bold else FontWeight.Medium,
         fontFamily = if (strong) dm else dmMedium,
     )
@@ -128,8 +128,8 @@ internal fun UnitsCard(forms: ServingForms, asked: Ask?, read: ServingForm?, rem
                             Text(
                                 "Not saved yet",
                                 color = intakeColor(Intake.APPROACHING),
-                                fontSize = 14.sp,
-                                lineHeight = 18.sp,
+                                fontSize = TextSize.SMALL,
+                                lineHeight = TextSize.SMALL_LINE,
                             )
                         }
                     RowState.SAVED ->
@@ -316,7 +316,7 @@ private fun NutrientField(
         Column(Modifier.weight(1f)) {
             Text(
                 if (fiber) "of which fiber" else label.substringBefore(" ("),
-                fontSize = if (calories) 17.sp else 16.sp,
+                fontSize = TextSize.NORMAL,
                 fontFamily = if (calories) dmMedium else null,
             )
             if (optional) Hint("optional")
@@ -330,8 +330,8 @@ private fun NutrientField(
                     .heightIn(min = if (calories) 54.dp else 44.dp)
                     .focusRequester(cell),
             textStyle =
-                if (calories) TextStyle(fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-1).sp, fontWeight = FontWeight.Bold)
-                else TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+                if (calories) TextStyle(fontSize = TextSize.LARGE, lineHeight = TextSize.LARGE_LINE, letterSpacing = (-1).sp, fontWeight = FontWeight.Bold)
+                else TextStyle(fontSize = TextSize.NORMAL, fontWeight = FontWeight.Bold),
             enter = if (last) Enter.CLOSE else Enter.NEXT,
             look = look,
             hint = hint,
@@ -357,7 +357,7 @@ private fun AmountPanel(form: ServingForm, wrong: Boolean, asked: Ask?) {
             form.amountText,
             num = true,
             m = m.focusRequester(field),
-            textStyle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+            textStyle = TextStyle(fontSize = TextSize.NORMAL, fontWeight = FontWeight.Bold),
             enter = Enter.CLOSE,
             look = FieldLook.CELL,
             unit = if (parts && !large) "" else displayUnit(form.unit),
@@ -409,7 +409,7 @@ private fun Choices(names: List<String>, selected: Int, choose: (Int) -> Unit) {
                     name,
                     color = if (on) c.onPrimaryContainer else c.onSurfaceVariant,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                    fontSize = 15.sp,
+                    fontSize = TextSize.NORMAL,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )

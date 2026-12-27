@@ -42,13 +42,13 @@ fun NameAndValue(name: String, value: String, highlight: Boolean = false) {
         Text(
             name,
             Modifier.padding(end = 8.dp),
-            fontSize = 15.sp,
+            fontSize = TextSize.NORMAL,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             value,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 16.sp,
+            fontSize = TextSize.NORMAL,
             color =
                 if (highlight) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurface,
@@ -107,13 +107,13 @@ fun NutrientRow(name: String, amount: Stated, part: Boolean = false, highlight: 
             .padding(start = if (part) 16.dp else 0.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(name, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 20.sp, color = c.onSurfaceVariant)
+        Text(name, Modifier.weight(1f), fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE, color = c.onSurfaceVariant)
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 amount.amount,
                 fontWeight = if (part) FontWeight.Normal else FontWeight.SemiBold,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
+                fontSize = TextSize.NORMAL,
+                lineHeight = TextSize.NORMAL_LINE,
                 color = if (highlight) c.primary else c.onSurface,
             )
             amount.note?.let { Hint(it) }
@@ -140,7 +140,7 @@ fun Nutrients(n: NutritionText, title: String = "Nutrition", boxed: Boolean = tr
         if (boxed) Modifier.clip(ControlShape).background(MaterialTheme.colorScheme.background).padding(14.dp)
         else Modifier
     Column(Modifier.fillMaxWidth().semantics { testTag = title }.then(box)) {
-        Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text(title, fontWeight = FontWeight.Bold, fontSize = TextSize.NORMAL)
         NutrientList(n)
     }
 }
@@ -238,7 +238,7 @@ fun Measure(
 ) {
     val amount = known.value
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(name, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp)
+        Text(name, fontWeight = FontWeight.Medium, fontSize = TextSize.SMALL, lineHeight = TextSize.SMALL_LINE)
         IntakeLine(amount, target, name, minimum, finished = finished)
         Text(
             if (amount == null) "Unknown"
@@ -250,15 +250,15 @@ fun Measure(
                         minimum || amount == target -> "Goal met"
                         else -> grams(amount - target) + " over"
                     },
-            fontSize = 13.sp,
-            lineHeight = 17.sp,
+            fontSize = TextSize.SMALL,
+            lineHeight = TextSize.SMALL_LINE,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (amount != null && !known.complete)
             Text(
                 "+ " + itemCount(known.unknown) + " unknown",
-                fontSize = 13.sp,
-                lineHeight = 17.sp,
+                fontSize = TextSize.SMALL,
+                lineHeight = TextSize.SMALL_LINE,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
     }
@@ -296,22 +296,22 @@ fun Overview(
                         Text(
                             whole(abs(left)),
                             Modifier.alignByBaseline(),
-                            fontSize = 36.sp,
+                            fontSize = TextSize.HUGE,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-1.2).sp,
-                            lineHeight = 41.sp,
+                            lineHeight = TextSize.HUGE_LINE,
                         )
                         Text(
                             " kcal",
                             Modifier.alignByBaseline(),
-                            fontSize = 15.sp,
+                            fontSize = TextSize.NORMAL,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Text(
                         kcalText(d.goal),
                         Modifier.alignByBaseline(),
-                        fontSize = 17.sp,
+                        fontSize = TextSize.NORMAL,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -337,7 +337,7 @@ fun Overview(
                     if (abs(left) < 0.000001) "Goal reached" else kcalText(n.kcal) + " eaten",
                     Modifier.weight(1f),
                     color = if (n.kcal > 0) tint else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
+                    fontSize = TextSize.SMALL,
                     fontWeight = FontWeight.Medium,
                 )
                 Hint("${(n.kcal/d.goal*100).roundToInt()}%")

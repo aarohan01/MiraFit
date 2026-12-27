@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
-import androidx.compose.ui.text.font.FontWeight
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -199,6 +198,7 @@ fun Reports(
     now: ZonedDateTime,
     save: (Diary) -> Unit,
     change: ((Diary) -> Diary) -> Unit,
+    tell: (String, (Diary) -> Diary) -> Unit,
     openHealth: () -> Unit,
     openGoals: () -> Unit,
     openDay: (LocalDate) -> Unit,
@@ -376,7 +376,7 @@ fun Reports(
                         NutritionReports(report, period, style, health, switches, macro, { macro = it }, place.sources, change, openDay)
                     }
                     else -> {
-                        GoalReports(d, now, until, health, place, change)
+                        GoalReports(d, now, until, health, place, tell, change)
                         TextAction(openGoals) { Text("Open Goals") }
                     }
                 }
@@ -739,11 +739,7 @@ private fun WeightReports(
         Liner {
             Column(Modifier.weight(1f)) {
                 Text("Latest in this period", style = MaterialTheme.typography.labelMedium)
-                Text(
-                    latest?.let { it.value.f() + " kg" } ?: "—",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
+                Text(latest?.let { it.value.f() + " kg" } ?: "—", style = figure)
                 latest?.let { Hint(listOfNotNull(it.day.shown(), it.source).joinToString(" · ")) }
             }
             TextAction({ edit = minOf(anchor.coerceIn(start, end), LocalDate.now()) }, edge = Edge.END) {

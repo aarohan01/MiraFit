@@ -63,12 +63,12 @@ internal fun Diary.withReadings(day: LocalDate, reading: Reading): Diary {
 
 /** Weight, activity, and sleep typed by hand for one day. It opens on the day the Diary was showing. */
 @Composable
-internal fun ManualReadings(d: Diary, shown: LocalDate, today: LocalDate, save: (Diary) -> Unit) {
+internal fun ManualReadings(d: Diary, shown: LocalDate, today: LocalDate, guard: LeaveGuard, save: (Diary) -> Unit) {
     var day by rememberSaveable(shown) { mutableStateOf(minOf(shown, today)) }
     val saved = d.health[day.toString()] ?: Reading()
     Panel {
         Heading("Manual entries")
-        DateStrip(day, today) { day = minOf(it, today) }
+        DateStrip(day, today) { next -> guard.leave { day = minOf(next, today) } }
         key(day, saved) {
             val sleep = saved.sleepMinutes?.roundToInt()
             val before = remember {
@@ -76,6 +76,7 @@ internal fun ManualReadings(d: Diary, shown: LocalDate, today: LocalDate, save: 
                     listOf(sleep?.div(60), sleep?.rem(60)).map { it?.toString().orEmpty() }
             }
             var typed by rememberSaveable { mutableStateOf(before) }
+            guard.Watch(typed != before)
             val labels = listOf(
                 "Weight (kg)", "Steps", "Active (kcal)", "Burned (kcal)", "Sleep (h)", "Sleep (min)",
             )

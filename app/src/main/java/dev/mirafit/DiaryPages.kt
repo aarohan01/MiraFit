@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -371,8 +370,8 @@ private fun Week(
                 val newMonth = day.dayOfMonth == 1
                 Text(
                     day.format(if (newMonth) month else weekday),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
+                    fontSize = TextSize.TINY,
+                    lineHeight = TextSize.TINY_LINE,
                     fontWeight = if (newMonth) FontWeight.Bold else null,
                     color = if (selected) dayColor else if (newMonth) c.primary else c.onSurfaceVariant,
                 )

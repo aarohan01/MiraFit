@@ -17,9 +17,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -179,9 +177,7 @@ internal fun WeightProgress(d: Diary, today: LocalDate, health: HealthPages) {
                 Text(
                     text.amount,
                     Modifier.alignByBaseline(),
-                    fontSize = 22.sp,
-                    lineHeight = 28.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = figure,
                 )
                 if (text.words.isNotEmpty()) Text(" " + text.words, Modifier.alignByBaseline(), color = c.onSurfaceVariant)
             }
@@ -237,7 +233,6 @@ private fun PathGraph(path: WeightPath, day: LocalDate, days: List<LocalDate>, p
                     kgText(kg),
                     Modifier.offset(y = tall * height(kg) - line / 2),
                     style = MaterialTheme.typography.labelSmall,
-                    lineHeight = 16.sp,
                 )
         }
         Column(Modifier.weight(1f)) {

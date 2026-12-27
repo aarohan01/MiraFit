@@ -83,6 +83,8 @@ private fun OpenTracker(
     val keeper = diary.keeper
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         place.sumOpen = false
+        // The screen stands still from here on, so what was typed last can't wait for it.
+        keeper.saveChanges()
         keeper.keepSecondCopy()
     }
     keeper.repairs?.let { RepairDialog(it, keeper::closeRepairs) }
@@ -104,6 +106,8 @@ private fun OpenTracker(
     val snackbars = remember { SnackbarHostState() }
     OfferUndo(diary, place, snackbars)
     LaunchedEffect(keeper.busy, keeper.changes) { keeper.saveChanges() }
+    val sign = remember { SaveSign() }
+    ShowSaves(sign, d, settled = !keeper.busy && keeper.changes.isEmpty())
     val news = health.planNews(d, now)
     AdjustPlan(d, news, today, keeper::change)
     val setup = rememberHealthSetup(d, keeper.busy) { next, after -> diary.save(next, undo = true, after = after) }
@@ -114,7 +118,11 @@ private fun OpenTracker(
 
     val guards = remember { Guards() }
     guards.page.Question(
-        if (place.editsIngredient) "The changes have not been saved." else "The new ingredient has not been saved."
+        when {
+            place.editsIngredient || place.page == EDIT_ENTRY -> "The changes have not been saved."
+            place.page == HEALTH -> "The readings have not been saved."
+            else -> "The new ingredient has not been saved."
+        }
     )
     LaunchedEffect(asked) {
         val tap = asked ?: return@LaunchedEffect
@@ -146,9 +154,12 @@ private fun OpenTracker(
         when (screen.over) {
             Over.THEMES -> ThemeSheet(place::dismiss)
             Over.ADD_FOOD -> AddFood(diary, place, today, guards)
-            else -> OpenScreen(diary, place, screen, now, health, setup, news, guards, snackbars) { meal, start, food ->
-                place.add(d, clock().hour, meal, start, food)
-            }
+            else ->
+                CompositionLocalProvider(LocalSaveSign provides sign) {
+                    OpenScreen(diary, place, screen, now, health, setup, news, guards, snackbars) { meal, start, food ->
+                        place.add(d, clock().hour, meal, start, food)
+                    }
+                }
         }
     }
 }
@@ -175,6 +186,7 @@ private fun OpenScreen(
     val keyboard by keyboardShown()
     val moves = moves()
     Scaffold(
+        Modifier.endsTyping(LocalSaveSign.current),
         bottomBar = {
             BottomBar(
                 place,
@@ -296,6 +308,8 @@ private fun TrackerHeader(place: AppPlace, screen: Screen, today: LocalDate, bus
                 else Tabs.names.getValue(tab)
             PageHeader(title, leave, enabled = !busy) {
                 Busy(busy)
+                // Someone who goes back right after typing sees it there.
+                if (tab == null || tab == Tabs.SETTINGS) SavedWord(LocalSaveSign.current)
                 if (diary && !compact) DiaryControls(place, false)
                 if (tab == Tabs.KITCHEN)
                     EdgeIcon({ place.open(TRASH) }, Edge.END, 4.dp) { Glyph(R.drawable.ic_trash, "Trash") }

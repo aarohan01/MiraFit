@@ -189,8 +189,8 @@ fun PageHeader(
         Column(Modifier.weight(1f)) {
             Text(
                 title,
-                fontSize = 24.sp,
-                lineHeight = 27.sp,
+                fontSize = TextSize.PAGE,
+                lineHeight = TextSize.PAGE_LINE,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-.7).sp,
             )
@@ -222,7 +222,7 @@ fun Modifier.besideField(): Modifier =
 
 /** The name of one group of choices inside a card. */
 @Composable
-fun Subheading(t: String) = Text(t, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp)
+fun Subheading(t: String) = Text(t, fontWeight = FontWeight.Bold, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
 
 /** The one main button of a card or screen. */
 @Composable
@@ -328,6 +328,7 @@ fun Input(
     hint: String = "",
     unit: String = "",
     wrong: Boolean = false,
+    glow: () -> Float = { 0f },
     update: (String) -> Unit,
 ) {
     val focus = LocalFocusManager.current
@@ -368,8 +369,8 @@ fun Input(
         )
     if (look != FieldLook.LABELED) {
         val interaction = remember { MutableInteractionSource() }
-        if (look == FieldLook.IN_PLACE) InPlaceInput(label, shown, change, field, textStyle, keyboard, keys, interaction)
-        else PlainInput(label, shown, change, field, textStyle, keyboard, keys, look, hint, unit, wrong, focused, interaction)
+        if (look == FieldLook.IN_PLACE) InPlaceInput(label, shown, change, field, textStyle, keyboard, keys, wrong, glow, interaction)
+        else PlainInput(label, shown, change, field, textStyle, keyboard, keys, look, hint, unit, wrong, glow, focused, interaction)
         return
     }
     var readable by remember { mutableStateOf(!secret) }
@@ -410,15 +411,23 @@ private fun InPlaceInput(
     style: TextStyle,
     keyboard: KeyboardOptions,
     keys: KeyboardActions,
+    wrong: Boolean,
+    glow: () -> Float,
     interaction: MutableInteractionSource,
 ) {
     val c = MaterialTheme.colorScheme
-    val colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent)
+    val warning = intakeColor(Intake.APPROACHING)
+    val colors =
+        OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = if (wrong) warning else c.primary,
+            unfocusedBorderColor = if (wrong) warning else Color.Transparent,
+        )
     val written = LocalTextStyle.current.merge(style)
     BasicTextField(
         value,
         change,
         modifier.defaultMinSize(minHeight = 48.dp)
+            .glowing(glow, c.primary)
             .semantics(mergeDescendants = true) { text = AnnotatedString(label) },
         textStyle = written.copy(color = written.color.takeOrElse { c.onSurface }),
         keyboardOptions = keyboard,
@@ -487,6 +496,7 @@ private fun PlainInput(
     hint: String,
     unit: String,
     wrong: Boolean,
+    glow: () -> Float,
     focused: Boolean,
     interaction: MutableInteractionSource,
 ) {
@@ -539,6 +549,7 @@ private fun PlainInput(
             else
                 Row(
                     Modifier.background(if (look == FieldLook.QUIET && !focused) Color.Transparent else c.surfaceVariant, ControlShape)
+                        .glowing(glow, c.primary)
                         .then(if (marked) Modifier.border(2.dp, edge, ControlShape) else Modifier)
                         .padding(horizontal = FieldPadding),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -557,7 +568,7 @@ private fun PlainInput(
                         inner()
                     }
                     if (unit.isNotEmpty())
-                        Text(unit, Modifier.clearAndSetSemantics {}, fontSize = 14.sp, color = c.onSurfaceVariant, maxLines = 1)
+                        Text(unit, Modifier.clearAndSetSemantics {}, fontSize = TextSize.SMALL, color = c.onSurfaceVariant, maxLines = 1)
                 }
         },
     )

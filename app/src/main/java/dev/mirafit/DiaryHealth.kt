@@ -212,7 +212,7 @@ internal fun DiaryHealth(
                                     if (goal == null || compact) AnnotatedString(value) else value.withGoal(goal),
                                     style =
                                         if (compact) MaterialTheme.typography.titleSmall
-                                        else MaterialTheme.typography.titleLarge,
+                                        else figure,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = if (compact) 1 else Int.MAX_VALUE,
                                     overflow = TextOverflow.Ellipsis,
@@ -259,7 +259,7 @@ internal fun DiaryHealth(
 private fun String.withGoal(goal: String): AnnotatedString = buildAnnotatedString {
     append(this@withGoal)
     val quiet =
-        SpanStyle(MaterialTheme.colorScheme.onSurfaceVariant, 14.sp, FontWeight.Normal, letterSpacing = 0.sp)
+        SpanStyle(MaterialTheme.colorScheme.onSurfaceVariant, TextSize.SMALL, FontWeight.Normal, letterSpacing = 0.sp)
     withStyle(quiet) { append(" " + goal.replace(' ', '\u00A0')) }
 }
 

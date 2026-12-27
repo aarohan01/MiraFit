@@ -220,26 +220,28 @@ internal fun PlanLine(d: Diary, news: PlanNews, today: LocalDate, open: () -> Un
 
 /** Asks what to do about a weight that is off its plan, or tells what was changed by itself. */
 @Composable
-internal fun PlanQuestion(d: Diary, news: PlanNews, today: LocalDate, change: ((Diary) -> Diary) -> Unit) {
+internal fun PlanQuestion(d: Diary, news: PlanNews, today: LocalDate, tell: (String, (Diary) -> Diary) -> Unit) {
     if (news is PlanNews.Changed)
         Panel {
             Heading(news.change.title(d, today))
             Text(news.change.reason(d, today))
             ButtonPair(
-                { Action("Keep it") { change { it.copy(planChange = null) } } },
-                { SecondAction("Undo") { change { it.withoutPlanChange(today) } } },
+                { Action("Keep it") { tell("Change kept") { it.copy(planChange = null) } } },
+                { SecondAction("Undo") { tell("Change taken back") { it.withoutPlanChange(today) } } },
             )
         }
     val check = (news as? PlanNews.Off)?.check?.takeIf { !it.waits && d.planSelf != true } ?: return
-    val leave = { change { it.copy(planAnswer = today.toString()) } }
+    val leave = { tell("MiraFit asks again in a week") { it.copy(planAnswer = today.toString()) } }
     val later = check.until?.let { "Move to " + it.ahead(today) }
     Panel {
         Heading(check.title())
         Text(check.reason(d, today))
         @Composable
         fun Deficit(kcal: Double) =
-            Action((if (kcal > 0) "Deficit " else "Extra ") + kcalText(abs(kcal))) { change { it.withDeficitOf(check, today) } }
-        val move = { change { it.withDateOf(check, today) } }
+            Action((if (kcal > 0) "Deficit " else "Extra ") + kcalText(abs(kcal))) {
+                tell((if (kcal > 0) "Deficit" else "Extra") + " is now " + kcalText(abs(kcal)) + " a day") { it.withDeficitOf(check, today) }
+            }
+        val move = { tell("Target date moved to " + check.until?.ahead(today)) { it.withDateOf(check, today) } }
         if (check.deficit != null && later != null) {
             ButtonPair({ Deficit(check.deficit) }, { SecondAction(later, click = move) })
             TextAction(leave) { Text("Leave it for a week") }

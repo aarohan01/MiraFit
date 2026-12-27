@@ -2,6 +2,34 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.4 Signs that a change was saved
+
+1. In **Settings → Goals**, change the calories and press Enter. The box should light up for about a second, **Saved** should show beside the name of the page and fade, and the phone should vibrate once. Nothing should move.
+2. Change a number and tap somewhere else, close the keyboard, go back, or leave MiraFit. Each time the new number should be there when you return.
+3. Type 0 for the steps and wait. The box should get an orange outline, with **Not saved** beside the name of the page. Leave the field: the earlier number should come back.
+4. In **Weight goal**, without a weight from the last days, type a weight slowly, such as 72.5. The field should stay until you are done.
+5. With a target weight, choose **Keep**. A bar should say **Target weight removed**, and **Undo** should bring the target and its date back.
+6. In **Reports → Goals**, answer a question about the weight plan. A bar should say what changed, with **Undo**.
+7. Rename a meal in **Settings → Meals**. The same sign should show as for a goal.
+8. Open the settings of a widget. **Done** should close them.
+9. Type a weight in **Manual entries**, or change the amount of a logged food, and go back. MiraFit should ask first. Without a change it should not ask.
+
+`SavedAtOnceTest.kt`, `GoalsFlowTest.kt`, and `PlacesTest.kt` check when something is saved, Undo, and the questions.
+
+## 0.7.4 Seven text sizes and new icons
+
+1. Go through Diary, Add food, Kitchen, Reports, and Settings. Names should have the same size everywhere, and so should the lighter lines below them.
+2. Open Kitchen, Foods. A long name should take two lines in the same size as the short ones, and the line with calories and protein should stay on one line on most phones.
+3. Look at the tabs in Kitchen, Add food, and Reports. They should stay on one line, with every word whole.
+4. Fill in an ingredient, a recipe, and a goal. The numbers should fit their boxes.
+5. Compare the numbers under Activity, in a food, and above the charts of Reports with the title of their card. The numbers should be larger. Under Calories burned, slide over the graph in 3 mo: the three numbers should stay on one line on every day, and the graph should stay in place.
+6. Set Android's font size to the largest and repeat step 3. The tabs may take two lines, but every word should stay whole. In Appearance, the themes should stand in two columns, with whole names.
+7. Look at every widget on the home screen.
+8. Look at MiraFit and MiraFit Debug on the home screen, also with themed icons. Both should show the ring with nothing cut off, and only MiraFit Debug should say DEV.
+9. Close MiraFit and open it in a dark and in a light theme. The ring should be easy to see while it starts.
+
+`TextSizesTest.kt` fails when a text on a main page has a size of its own.
+
 ## 0.7.3 Swiping back
 
 The phone needs gesture navigation. With buttons for navigation, everything stays as it was.

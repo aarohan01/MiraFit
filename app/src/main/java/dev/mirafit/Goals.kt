@@ -152,8 +152,8 @@ internal fun AmountField(
         look = FieldLook.CELL,
         textStyle =
             TextStyle(
-                fontSize = if (large) 26.sp else 16.sp,
-                lineHeight = if (large) 32.sp else 21.sp,
+                fontSize = if (large) TextSize.PAGE else TextSize.NORMAL,
+                lineHeight = if (large) TextSize.PAGE_LINE else TextSize.NORMAL_LINE,
                 fontWeight = FontWeight.Bold,
             ),
         unit = unit,
@@ -251,9 +251,10 @@ internal fun GoalsPage(
                     Spacer(Modifier.width(11.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(name, fontSize = 16.sp, lineHeight = 21.sp)
+                    Text(name, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
                     if (note != null) Hint(note)
                 }
+                Spacer(Modifier.width(12.dp))
                 field()
             }
         }
@@ -266,7 +267,7 @@ internal fun GoalsPage(
         }
         add {
             val perKg = weight?.let { ", " + (d.protein / it.kg * 10).roundToInt() / 10.0 + " g per kg" }.orEmpty()
-            Amount("Protein", 0, if (follow) "The same every day$perKg" else share(0)) {
+            Amount("Protein", 0, if (follow) "Same every day$perKg" else share(0)) {
                 AmountField("Protein (g)", d.protein.f(), "g", ::targetText, last = follow) { text ->
                     change { it.copy(protein = text.toDouble()) }
                 }
@@ -439,12 +440,12 @@ internal fun LedgerLines(l: Ledger, today: Boolean) {
             Text(
                 name,
                 Modifier.weight(1f).padding(end = 8.dp),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
+                fontSize = TextSize.SMALL,
+                lineHeight = TextSize.SMALL_LINE,
                 fontWeight = if (sum) FontWeight.Bold else null,
                 color = if (sum) c.onSurface else c.onSurfaceVariant,
             )
-            Text(amount, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+            Text(amount, fontSize = TextSize.SMALL, lineHeight = TextSize.SMALL_LINE, fontWeight = FontWeight.Bold)
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -461,6 +462,7 @@ internal fun PlanPage(
     now: ZonedDateTime,
     health: HealthPages,
     open: (String) -> Unit,
+    tell: (String, (Diary) -> Diary) -> Unit,
     change: ((Diary) -> Diary) -> Unit,
 ) {
     val today = now.toLocalDate()
@@ -476,9 +478,12 @@ internal fun PlanPage(
     var wrongSide by remember(direction) { mutableStateOf(false) }
     var tooMuch by remember(direction) { mutableStateOf(false) }
     var calendar by remember { mutableStateOf(false) }
+    val sign = LocalSaveSign.current
     Panel {
         Chips(Direction.entries.map { it.label }, direction.ordinal) { i ->
-            change { it.withDirection(today, kg, Direction.entries[i]) }
+            val turn = { it: Diary -> it.withDirection(today, kg, Direction.entries[i]) }
+            // The target belongs to the old direction. Nothing else here would say that it is gone.
+            if (d.weightGoal != null && turn(d).weightGoal == null) tell("Target weight removed", turn) else change(turn)
         }
         Hint(
             when (direction) {
@@ -551,6 +556,7 @@ internal fun PlanPage(
                     }
                     if (calendar && until != null)
                         DayCalendar(maxOf(until, today.plusDays(1)), close = { calendar = false }, first = today.plusDays(1)) { day ->
+                            sign.expect()
                             change { it.withUntil(today, kg, day) }
                         }
                 }
@@ -654,7 +660,7 @@ private fun Samples(vararg samples: Triple<String, Float, Intake>?) {
                             .background(intakeColor(state, bar = true))
                     )
                 }
-                Text(text, fontSize = 13.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text, fontSize = TextSize.SMALL, lineHeight = TextSize.SMALL_LINE, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

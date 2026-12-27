@@ -75,15 +75,17 @@ fun usdaTitle(raw: String): FoodTitle {
 }
 
 @Composable
-fun FoodName(f: Food, modifier: Modifier = Modifier, size: Int = 15) {
+fun FoodName(f: Food, modifier: Modifier = Modifier, title: Boolean = false) {
+    val size = if (title) TextSize.TITLE else TextSize.NORMAL
+    val line = if (title) TextSize.TITLE_LINE else TextSize.NORMAL_LINE
     if (f.recipe || f.note == "Quick add") {
         Text(
             f.name,
             modifier,
             fontWeight = FontWeight.Bold,
-            fontSize = size.sp,
+            fontSize = size,
             letterSpacing = (-0.25).sp,
-            lineHeight = (size + 5).sp,
+            lineHeight = line,
         )
         return
     }
@@ -92,16 +94,16 @@ fun FoodName(f: Food, modifier: Modifier = Modifier, size: Int = 15) {
         Text(
             t.first,
             fontWeight = FontWeight.Bold,
-            fontSize = (if (size == 15 && t.first.length >= 29) 14 else size).sp,
+            fontSize = size,
             letterSpacing = (-0.25).sp,
-            lineHeight = (size + 5).sp,
+            lineHeight = line,
         )
         if (t.second.isNotBlank())
             Text(
                 t.second,
                 fontWeight = FontWeight.Normal,
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
+                fontSize = TextSize.SMALL,
+                lineHeight = TextSize.SMALL_LINE,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
     }
@@ -115,8 +117,8 @@ fun RecipeMark(f: Food, modifier: Modifier = Modifier) {
             "Recipe",
             modifier,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
+            fontSize = TextSize.TINY,
+            lineHeight = TextSize.TINY_LINE,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
         )

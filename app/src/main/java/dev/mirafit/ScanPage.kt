@@ -29,7 +29,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.io.IOException
 import kotlinx.coroutines.launch
@@ -48,8 +47,8 @@ internal fun SourceHint(code: String, doubt: Doubt?) {
             append(", where anyone can add and change products. Compare the numbers with the package.")
         },
         color = c.onSurfaceVariant,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
+        fontSize = TextSize.SMALL,
+        lineHeight = TextSize.SMALL_LINE,
     )
     if (doubt == Doubt.UNEVEN) Problem("The calories don’t fit the other values, so one of them may be wrong.")
 }

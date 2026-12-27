@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -20,15 +21,25 @@ import androidx.compose.ui.unit.*
 
 @Composable
 fun Heading(t: String) =
-    Text(t, fontWeight = FontWeight.Bold, fontSize = 22.sp, letterSpacing = (-0.6).sp)
+    Text(t, fontWeight = FontWeight.Bold, fontSize = TextSize.TITLE, letterSpacing = (-0.5).sp)
+
+/** The number a card is about, larger than the title of the card. */
+internal val figure =
+    TextStyle(
+        fontFamily = dm,
+        fontWeight = FontWeight.Bold,
+        fontSize = TextSize.PAGE,
+        lineHeight = TextSize.PAGE_LINE,
+        letterSpacing = (-0.5).sp,
+    )
 
 @Composable
 fun Hint(t: String) =
     Text(
         t,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
+        fontSize = TextSize.SMALL,
+        lineHeight = TextSize.SMALL_LINE,
     )
 
 @Composable
@@ -123,17 +134,20 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
         val availableWidth = maxWidth
         val density = LocalDensity.current
         val measure = rememberTextMeasurer()
-        val style = LocalTextStyle.current.copy(fontSize = 13.sp)
+        // Any tab can be the one in bold letters.
+        val style = LocalTextStyle.current.copy(fontSize = TextSize.SMALL, fontWeight = if (flat) FontWeight.SemiBold else null)
         val widths =
             labels.map {
                 with(density) { measure.measure(it, style, maxLines = 1).size.width.toDp() } + 22.dp
             }
         val total = widths.fold(0.dp) { a, w -> a + w } + (labels.size - 1).coerceAtLeast(0) * 6.dp
-        // Keep four compact filters on one line when possible. At narrower widths a
-        // balanced two-by-two arrangement avoids an orphaned final chip.
+        // Tabs that are too wide for the line give up the space around their words first.
+        val spare = if (flat && total > maxWidth) 14.dp else 0.dp
+        // Keep tabs and four compact filters on one line when possible. At narrower widths
+        // two balanced lines avoid an orphaned final chip.
         val columns =
-            if (total <= maxWidth) labels.size.coerceAtLeast(1)
-            else if (labels.size == 4) 2 else labels.size.coerceAtLeast(1)
+            if (total - spare * labels.size <= maxWidth) labels.size.coerceAtLeast(1)
+            else if (flat || labels.size == 4) (labels.size + 1) / 2 else labels.size.coerceAtLeast(1)
         val line = remember { Underline() }
         FlowRow(
             Modifier.fillMaxWidth()
@@ -149,7 +163,7 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
                 Surface(
                     modifier =
                         line.of(i).widthIn(max = availableWidth)
-                            .then(if (flat) Modifier.weight(widths[i].value) else Modifier)
+                            .then(if (flat) Modifier.weight((widths[i] - spare).value) else Modifier)
                             .heightIn(min = 44.dp)
                             .pressMotion(interaction)
                             .clip(ControlShape)
@@ -177,12 +191,13 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
                     Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
                         Text(
                             label,
-                            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            // Tabs have no frame, so on a narrow screen their words may come closer.
+                            Modifier.padding(horizontal = if (flat) 4.dp else 8.dp, vertical = 6.dp),
                             fontWeight =
                                 if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            fontSize = 13.sp,
+                            fontSize = TextSize.SMALL,
                             textAlign = TextAlign.Center,
-                            lineHeight = 17.sp,
+                            lineHeight = TextSize.SMALL_LINE,
                         )
                     }
                 }
