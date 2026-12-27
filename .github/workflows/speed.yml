@@ -7,26 +7,53 @@ name: Speed trial
 permissions:
   contents: read
 concurrency:
-  group: speed
-  cancel-in-progress: true
+  group: speed-${{ github.sha }}
 jobs:
-  trial:
+  plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    outputs:
+      names: ${{ steps.p.outputs.names }}
+      ref: ${{ steps.p.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: cat .github/speed/plan >> "$GITHUB_OUTPUT"
+  trial:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        name: [tests-1, tests-2, tests-3, tests-4, lint, pc-settings, more-memory, cache, loop]
+        name: ${{ fromJSON(needs.plan.outputs.names) }}
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          path: code
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
       - uses: actions/cache/restore@v4
         with:
           path: ~/.m2/repository
           key: robolectric-android-14
-      - run: bash .github/speed/run.sh ${{ matrix.name }}
+      - id: kind
+        run: n=${{ matrix.name }}; echo "kind=${n%%_*}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: startsWith(matrix.name, 'combo')
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: speed-${{ steps.kind.outputs.kind }}-${{ github.sha }}
+          restore-keys: speed-${{ steps.kind.outputs.kind }}-
+      - run: cd code && bash ../.github/speed/run.sh ${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        if: matrix.name == 'unsigned'
+        with:
+          name: unsigned
+          path: code/app/build/outputs/apk/personal/*.apk
