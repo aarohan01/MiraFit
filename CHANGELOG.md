@@ -5,6 +5,7 @@
 - Read the whole app in seven text sizes instead of fourteen. Names and amounts have one size on every page, and so have the lighter lines below them. Hints, notes, and buttons share the size of those lighter lines, so some of them are a little smaller than before.
 - Show the titles of cards a little smaller, so they stand clearly below the name of the page.
 - Read the number a card is about first: calories burned, steps, sleep, the calories of a food or recipe, and the numbers above the charts are now larger than the title of their card.
+- Keep the three numbers above **Calories burned** in **Reports** on one line on every day, so the graph no longer jumps while you slide over it. A day without a reading shows a dash.
 - Leave a gap between the words and the box for **Protein** in **Goals**.
 - Keep a long food name in the same size as all others. It takes a second line instead of shrinking.
 - Show themes in two columns with very large text, so their names stay whole.

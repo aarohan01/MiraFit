@@ -17,7 +17,7 @@ jobs:
       matrix:
         side: [after]
         group:
-          - { name: main, task: "--tests *ThemeProbe.phone --tests *ThemeProbe.usual" }
+          - { name: main, task: "--tests *ThemeProbe.phone --tests *ThemeProbe.usual --tests *ChartFiguresTest" }
           - { name: tight, task: "--tests *ThemeProbe.narrow --tests *ThemeProbe.large --tests *ThemeProbe.night" }
           - { name: widgets, task: "--tests *WidgetDrawingTest --tests *WidgetProbe.dark --tests *WidgetProbe.light --tests *WidgetProbe.large" }
         include:

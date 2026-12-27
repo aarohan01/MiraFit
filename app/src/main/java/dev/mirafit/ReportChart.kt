@@ -34,14 +34,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -167,8 +170,10 @@ private fun ChartButton(
 /** A dot stands for readings and a short line for an average. */
 @Composable
 private fun ChartMark(color: Color, line: Boolean) {
-    Box(if (line) Modifier.size(14.dp, 3.dp).background(color, BarShape) else Modifier.size(10.dp).background(color, CircleShape))
+    Box(if (line) Modifier.size(markWidth(true), 3.dp).background(color, BarShape) else Modifier.size(markWidth(false)).background(color, CircleShape))
 }
+
+private fun markWidth(line: Boolean): Dp = if (line) 14.dp else 10.dp
 
 /** The switch that shows or hides a chart's average, beside one switch for each of its readings. */
 private const val AVERAGE = "Average"
@@ -226,43 +231,88 @@ private fun averageTint(color: Color): Color = MaterialTheme.colorScheme.average
 
 internal fun ColorScheme.averageTint(color: Color): Color = lerp(color, onSurface, .55f)
 
-private data class ChartFigure(val name: String, val value: String, val color: Color, val line: Boolean = false)
+/**
+ * One number above a chart. [all] holds what it shows on the other days, so its place is wide enough for each of them.
+ * Without room for its [name] it goes by [short].
+ */
+private data class ChartFigure(
+    val name: String,
+    val value: String,
+    val color: Color,
+    val line: Boolean = false,
+    val short: String = name,
+    val all: List<String> = emptyList(),
+)
 
 /** Splits "2,050 kcal" into its number and its unit. Texts such as "7h 15m" stay whole. */
 private val numberAndUnit = Regex("(-?[\\d.,]+)( (?:kcal|kg|g))")
 
-/** Every chart uses one size for its numbers. The unit is smaller, so three of them fit in a row. */
-@Composable
-private fun figureText(value: String): AnnotatedString {
-    val (number, unit) = numberAndUnit.matchEntire(value)?.destructured ?: return AnnotatedString(value)
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+/** The number, and its unit in smaller letters unless the graph below has to name it. */
+private fun figureText(value: String, unit: SpanStyle?): AnnotatedString {
+    val (number, word) = numberAndUnit.matchEntire(value)?.destructured ?: return AnnotatedString(value)
     return buildAnnotatedString {
         append(number)
-        withStyle(SpanStyle(muted, TextSize.SMALL, FontWeight.Normal)) { append(unit) }
+        if (unit != null) withStyle(unit) { append(word) }
     }
 }
 
+/** What the numbers above a chart give up to stay on one line, from nothing to most. */
+private enum class FigureFit(val short: Boolean, val small: Boolean, val units: Boolean) {
+    FULL(false, false, true),
+    SHORT(true, false, true),
+    SMALLER(true, true, true),
+    BARE(true, true, false),
+}
+
+private val figureGap = 14.dp
+
+/**
+ * The numbers above a chart. Those of several readings stand on one line, whatever the day. How they fit is worked out
+ * from the widest number of each, so nothing moves while a finger slides over the graph.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChartFigures(figures: List<ChartFigure>) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        figures.forEach { one ->
-            Column {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ChartMark(one.color, one.line)
-                    Text(one.name, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium)
-                }
-                Text(figureText(one.value), style = figure)
+private fun ChartFigures(figures: List<ChartFigure>, oneLine: Boolean) = BoxWithConstraints {
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer(0)
+    val unit = SpanStyle(MaterialTheme.colorScheme.onSurfaceVariant, TextSize.SMALL, FontWeight.Normal)
+    val nameStyle = MaterialTheme.typography.labelMedium
+    val smaller = figure.copy(fontSize = TextSize.TITLE, lineHeight = TextSize.TITLE_LINE)
+    fun width(text: AnnotatedString, style: TextStyle): Dp =
+        with(density) { (measurer.measure(text, style, softWrap = false, maxLines = 1).size.width + 1).toDp() }
+
+    // Only the numbers of other days count here, not the one of the day in view.
+    val everyDay = figures.map { it.all }
+    val widest = remember(everyDay, density, unit) {
+        FigureFit.entries.associateWith { fit ->
+            everyDay.map { all ->
+                all.maxOfOrNull { width(figureText(it, unit.takeIf { fit.units }), if (fit.small) smaller else figure) } ?: 0.dp
             }
         }
     }
+    fun widths(fit: FigureFit) = figures.mapIndexed { i, one ->
+        val name = width(AnnotatedString(if (fit.short) one.short else one.name), nameStyle) + markWidth(one.line) + 6.dp
+        maxOf(name, widest.getValue(fit)[i])
+    }
+    val gaps = figureGap * (figures.size - 1).coerceAtLeast(0)
+    val fit = if (oneLine) FigureFit.entries.firstOrNull { widths(it).fold(gaps, Dp::plus) <= maxWidth } else null
+    val shown = fit ?: FigureFit.FULL
+    val places = widths(shown)
+
+    @Composable
+    fun Figure(i: Int, one: ChartFigure) =
+        Column(Modifier.widthIn(min = places[i].coerceAtMost(maxWidth))) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                ChartMark(one.color, one.line)
+                Text(if (shown.short) one.short else one.name, color = MaterialTheme.colorScheme.onSurfaceVariant, style = nameStyle)
+            }
+            Text(figureText(one.value, unit.takeIf { shown.units }), style = if (shown.small) smaller else figure)
+        }
+    if (fit != null) Row(horizontalArrangement = Arrangement.spacedBy(figureGap)) { figures.forEachIndexed { i, one -> Figure(i, one) } }
+    else
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(figureGap), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            figures.forEachIndexed { i, one -> Figure(i, one) }
+        }
 }
 
 /** The average of the whole period stands out a little from the comparison that follows it. */
@@ -637,24 +687,32 @@ private fun ChartReadings(
     label: (Double) -> String,
 ) {
     if (dayName != null && (view.compare || view.onLine)) Text(dayName, style = MaterialTheme.typography.labelLarge)
-    ChartFigures(
-        points.map { (track, point) ->
-            ChartFigure(if (view.compare) track.name else dayName.orEmpty(), label(point.value),
-                track.tint?.invoke(point) ?: track.color)
+    // Beside another reading, one that is missing on this day keeps its place.
+    val read = if (view.compare && points.isNotEmpty()) view.shown.map { track -> track to points.firstOrNull { it.first == track }?.second } else points
+    val figures =
+        read.map { (track, point) ->
+            ChartFigure(
+                if (view.compare) track.name else dayName.orEmpty(),
+                point?.let { label(it.value) } ?: "—",
+                point?.let { track.tint?.invoke(it) } ?: track.color,
+                all = remember(track.values) { track.values.map { label(it.value) }.distinct() },
+            )
         } + view.averaged.map { track ->
             val average = track.average!!
-            val color = averageTint(track.color)
             // A month's bar has no single 7-day average, so it stands beside the mean of the period.
-            if (average.line.isEmpty() || byMonth)
-                ChartFigure(view.averageName(track, "Average"), label(average.mean), color, line = true)
-            else ChartFigure(
-                view.averageName(track, "7-day average"),
-                average.near(day)?.let { label(it.value) } ?: "—",
-                color,
+            val whole = average.line.isEmpty() || byMonth
+            val name = if (whole) "Average" else "7-day average"
+            ChartFigure(
+                view.averageName(track, name),
+                if (whole) label(average.mean) else average.near(day)?.let { label(it.value) } ?: "—",
+                averageTint(track.color),
                 line = true,
+                // With one average the color of its line tells whose it is.
+                short = if (view.averaged.size == 1) name else view.averageName(track, name),
+                all = remember(average, whole) { if (whole) listOf(label(average.mean)) else average.line.map { label(it.value) }.distinct() },
             )
         }
-    )
+    ChartFigures(figures, oneLine = view.compare && figures.size <= 3)
     view.averaged.singleOrNull { it.summary != null }?.let { track ->
         val summary = track.summary!!
         val period = if (track.average!!.line.isEmpty() || byMonth) null
