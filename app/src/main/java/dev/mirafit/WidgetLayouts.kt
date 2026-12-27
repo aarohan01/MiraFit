@@ -49,12 +49,12 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
     private fun px(dp: Number) = ink.px(dp.toFloat())
 
     private fun small(text: String, color: Color = quiet, cut: Boolean = false, align: Paint.Align = Paint.Align.LEFT) =
-        Words.of(ink, text, TextSize.SMALL.value, 17f, color, ink.fonts.regular, cut = cut, align = align)
+        Words.of(ink, text, TextSize.SMALL.value, 16f, color, ink.fonts.regular, cut = cut, align = align)
 
-    private fun unit(text: String) = Words.of(ink, text, TextSize.NORMAL.value, 20f, quiet, ink.fonts.regular)
+    private fun unit(text: String) = Words.of(ink, text, TextSize.NORMAL.value, 19f, quiet, ink.fonts.regular)
 
     private fun name(text: String, cut: Boolean = false) =
-        Words.of(ink, text, TextSize.SMALL.value, 17f, c.onSurface, ink.fonts.medium, cut = cut)
+        Words.of(ink, text, TextSize.SMALL.value, 16f, c.onSurface, ink.fonts.medium, cut = cut)
 
     private fun number(text: String, size: Float) =
         Words.of(ink, text, size, size * 1.06f, c.onSurface, ink.fonts.bold, spacing = -size / 32)
@@ -309,7 +309,7 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
                     ink,
                     Below(
                         listOf(Tall(Start(Glyphic(ink, R.drawable.ic_plus, 28f, c.onPrimary)))) + lines.map {
-                            Words.of(ink, it, TextSize.NORMAL.value, 20f, c.onPrimary, ink.fonts.bold, cut = true, least = least)
+                            Words.of(ink, it, TextSize.NORMAL.value, 19f, c.onPrimary, ink.fonts.bold, cut = true, least = least)
                         },
                         0f,
                     ),
@@ -322,7 +322,7 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
             Press(
                 Tile(
                     ink,
-                    Tall(Beside(listOf(Glyphic(ink, R.drawable.ic_search, 20f, quiet), small(words)), px(10), setOf(1))),
+                    Tall(Beside(listOf(Glyphic(ink, R.drawable.ic_search, 20f, quiet), unit(words)), px(10), setOf(1))),
                     ink.box, px(110), px(48), px(14), leastCorner = corner,
                 ),
                 meal, WidgetTap.Open(Shortcut.SEARCH, facts.meal), px(48),
@@ -366,7 +366,7 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
         val detail = if (item.entry != null) "Added" else if (narrow) kcalText(item.kcal) else item.detail
         val words = stack(
             0,
-            Words.of(ink, f.name, TextSize.NORMAL.value, 19f, c.onSurface, ink.fonts.medium, cut = true, least = if (narrow) 44f else 100f),
+            Words.of(ink, f.name, TextSize.NORMAL.value, 18f, c.onSurface, ink.fonts.medium, cut = true, least = if (narrow) 44f else 100f),
             small(detail, cut = true),
         )
         // Where it is narrow, the name needs the space of the picture.

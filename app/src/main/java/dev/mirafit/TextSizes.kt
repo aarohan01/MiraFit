@@ -11,17 +11,17 @@ import androidx.compose.ui.unit.sp
  * its own. Widgets fit their large numbers to their space, and take everything smaller from here too.
  */
 internal object TextSize {
-    /** Names of tabs and days, and the figures along a chart. */
+    /** Names at the bottom bar, days, and the figures along a chart. */
     val TINY = 12.sp
     val TINY_LINE = 16.sp
 
-    /** Buttons, choices, and the lighter line below a name. */
-    val SMALL = 14.sp
+    /** Buttons, tabs, choices, hints, and the lighter line below a name. */
+    val SMALL = 13.sp
     val SMALL_LINE = 18.sp
 
-    /** Names, amounts, and whole sentences. */
-    val NORMAL = 16.sp
-    val NORMAL_LINE = 21.sp
+    /** Names, amounts, and what you type. */
+    val NORMAL = 15.sp
+    val NORMAL_LINE = 20.sp
 
     /** Titles of cards, sheets, and foods. */
     val TITLE = 20.sp
@@ -43,7 +43,7 @@ internal object TextSize {
 /** Android's own styles in the app's font and sizes, for its buttons, fields, dialogs, and calendar. */
 internal val typography =
     Typography().let { t ->
-        fun TextStyle.sized(size: TextUnit = fontSize, line: TextUnit = lineHeight) =
+        fun TextStyle.sized(size: TextUnit, line: TextUnit = lineHeight) =
             copy(fontFamily = dm, fontSize = size, lineHeight = line)
         t.copy(
             displayLarge = t.displayLarge.sized(TextSize.HUGE, TextSize.HUGE_LINE),
@@ -56,14 +56,14 @@ internal val typography =
                 t.headlineSmall.sized(TextSize.TITLE, TextSize.TITLE_LINE)
                     .copy(letterSpacing = (-0.5).sp, fontWeight = FontWeight.Bold),
             titleLarge = t.titleLarge.sized(TextSize.TITLE, TextSize.TITLE_LINE),
-            titleMedium = t.titleMedium.sized(),
-            titleSmall = t.titleSmall.sized(),
+            titleMedium = t.titleMedium.sized(TextSize.NORMAL),
+            titleSmall = t.titleSmall.sized(TextSize.SMALL),
             // Everything without a style of its own starts from this one. Closer letters keep long lines whole.
-            bodyLarge = t.bodyLarge.sized().copy(letterSpacing = 0.25.sp),
-            bodyMedium = t.bodyMedium.sized(),
-            bodySmall = t.bodySmall.sized(),
-            labelLarge = t.labelLarge.sized(),
-            labelMedium = t.labelMedium.sized(),
+            bodyLarge = t.bodyLarge.sized(TextSize.NORMAL).copy(letterSpacing = 0.25.sp),
+            bodyMedium = t.bodyMedium.sized(TextSize.SMALL),
+            bodySmall = t.bodySmall.sized(TextSize.TINY),
+            labelLarge = t.labelLarge.sized(TextSize.SMALL),
+            labelMedium = t.labelMedium.sized(TextSize.TINY),
             labelSmall = t.labelSmall.sized(TextSize.TINY, TextSize.TINY_LINE),
         )
     }

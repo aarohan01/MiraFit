@@ -2,7 +2,7 @@
 
 ## Next version, in preview
 
-- Read the whole app in seven text sizes instead of fourteen. Names and amounts have one size on every page, and so have the lighter lines below them.
+- Read the whole app in seven text sizes instead of fourteen. Names and amounts have one size on every page, and so have the lighter lines below them. Hints, notes, and buttons share the size of those lighter lines, so some of them are a little smaller than before.
 - Show the titles of cards a little smaller, so they stand clearly below the name of the page.
 - Read the number a card is about first: calories burned, steps, sleep, the calories of a food or recipe, and the numbers above the charts are now larger than the title of their card.
 - Leave a gap between the words and the box for **Protein** in **Goals**.
