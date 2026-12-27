@@ -132,9 +132,12 @@ def killed():
     must("Kitchen", scroll=False)
     must("Add to Kitchen")
     must("New ingredient")
-    until("Ingredient name", 20)
-    time.sleep(1)
-    type_("Greek yogurt", 1)  # The cursor is there already.
+    until("Save ingredient", 20)
+    for _ in range(10):
+        if keyboard():
+            break
+        time.sleep(1)
+    type_("Greek yogurt", 1)  # The cursor is in the name already, but an empty field is not among the nodes.
     if not find("Greek yogurt"):
         raise LookupError("nothing was typed")
     was = sh(f"pidof {APP}").strip()
