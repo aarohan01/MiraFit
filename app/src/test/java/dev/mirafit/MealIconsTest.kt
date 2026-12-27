@@ -127,6 +127,10 @@ class MealIconsTest {
         }
     }
 
+    /** The screen follows a moment after the diary is saved. */
+    private fun waitForChoice(color: String) =
+        ui.waitUntil(20000) { ui.onAllNodes(hasText(color) and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+
     @Test
     fun anIconAndAColorAreChosenInSettings() {
         ui.waitUntil(20000) { shown("Breakfast") }
@@ -144,7 +148,7 @@ class MealIconsTest {
         choose("Knife and fork")
         ui.onNodeWithText("Teal").performScrollTo().performClick()
         ui.waitForSave { saved()?.mealLooks == mapOf(4 to MealLook("utensils", "teal")) }
-        ui.onNodeWithText("Teal").assertIsSelected()
+        waitForChoice("Teal")
         ui.onNodeWithText("Pink").assertIsNotSelected()
         ui.onNodeWithContentDescription("Knife and fork").assertIsSelected()
         assertTrue(shown("Icon for Dinner"))
@@ -152,7 +156,7 @@ class MealIconsTest {
 
         ui.onNodeWithText("Use the first icon and color").performScrollTo().performClick()
         ui.waitForSave { saved()?.let { it.mealLooks == null } == true }
-        ui.onNodeWithText("Pink").assertIsSelected()
+        waitForChoice("Pink")
     }
 
     @Test

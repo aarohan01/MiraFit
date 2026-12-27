@@ -1,0 +1,12 @@
+// Only for the checks on GitHub.
+
+// Maven Central refuses busy runners with 429, so everything is asked from Google's mirror first.
+gradle.beforeSettings { it.dependencyResolutionManagement.repositories {
+    maven { url = "https://maven-central.storage-download.googleapis.com/maven2" }
+} }
+
+// Half of the test classes each for two computers. The name of a class decides, so a new one is always in one half.
+def half = System.getenv('TEST_HALF')
+if (half) allprojects { tasks.withType(Test).configureEach {
+    exclude { !it.directory && Math.floorMod(it.name.tokenize('$.')[0].hashCode(), 2) != (half as int) }
+} }
