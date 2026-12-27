@@ -1,6 +1,8 @@
 # MiraFit changelog
 
-## Next version, in preview
+## 0.7.4
+
+A sign when something you typed is saved, seven text sizes instead of fourteen, and a new icon.
 
 - Read the whole app in seven text sizes instead of fourteen. Names and amounts have one size on every page, and so have the lighter lines below them. Hints, notes, and buttons share the size of those lighter lines, so some of them are a little smaller than before.
 - Show the titles of cards a little smaller, so they stand clearly below the name of the page.

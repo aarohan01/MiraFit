@@ -96,6 +96,14 @@ class FileKindTest {
         assertNull(old.mealLooks)
     }
 
+    @Test
+    fun filesFromTheReleased0703Open() {
+        val old = opensUnchanged("diary0703")
+        assertEquals(mapOf(0 to MealLook("coffee", "teal"), 4 to MealLook(color = "theme")), old.mealLooks)
+        assertEquals("coffee", old.mealIcon(0).name)
+        assertEquals("theme", old.mealColor(4).name)
+    }
+
     /** Nothing in the files with this [name] changes when they are opened, kept up to date, and saved again. */
     private fun opensUnchanged(name: String): Diary {
         val json = file("$name.json").decodeToString()

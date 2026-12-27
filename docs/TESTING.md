@@ -2,7 +2,7 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
-## Next version: signs that a change was saved
+## 0.7.4 Signs that a change was saved
 
 1. In **Settings → Goals**, change the calories and press Enter. The box should light up for about a second, **Saved** should show beside the name of the page and fade, and the phone should vibrate once. Nothing should move.
 2. Change a number and tap somewhere else, close the keyboard, go back, or leave MiraFit. Each time the new number should be there when you return.
@@ -16,7 +16,7 @@ The newest version comes first. Use MiraFit Debug with made-up data for anything
 
 `SavedAtOnceTest.kt`, `GoalsFlowTest.kt`, and `PlacesTest.kt` check when something is saved, Undo, and the questions.
 
-## Next version: seven text sizes and new icons
+## 0.7.4 Seven text sizes and new icons
 
 1. Go through Diary, Add food, Kitchen, Reports, and Settings. Names should have the same size everywhere, and so should the lighter lines below them.
 2. Open Kitchen, Foods. A long name should take two lines in the same size as the short ones, and the line with calories and protein should stay on one line on most phones.
