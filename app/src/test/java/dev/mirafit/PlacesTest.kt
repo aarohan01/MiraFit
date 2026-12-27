@@ -228,11 +228,20 @@ class PlacesTest {
         icon("Back")
         waitFor("Save entry")
         ui.onNodeWithText("Egg.").assertExists()
+        // Without a change there is nothing to ask about.
+        icon("Back")
+        waitFor("Breakfast")
+        tap("Egg.")
+        waitFor("Save entry")
         tap("Replace food")
         ui.onNodeWithText("Recipes").performClick()
         icon("Add Chicken gravy • example")
         waitFor("Save entry")
         ui.onNodeWithText("Recipe").assertExists()
+        // Going back would drop the other food.
+        icon("Back")
+        waitFor("The changes have not been saved.")
+        ui.onNodeWithText("Keep editing").performClick()
         tap("Save entry")
         ui.waitForSave { saved().log.single().portion.food == "gravy" }
         assertEquals(key, saved().log.single().key)

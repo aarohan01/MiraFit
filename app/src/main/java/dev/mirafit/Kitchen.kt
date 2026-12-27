@@ -29,12 +29,13 @@ fun EntryForm(
     entry: Entry,
     food: Food,
     portion: Portion?,
+    guard: LeaveGuard,
     replace: () -> Unit,
     save: (Food, Portion) -> Unit,
 ) {
     Hint(d.categories[entry.category] + " · " + LocalDate.parse(entry.date).named())
     Panel {
-        PortionEditor(food, portion, "Save entry", open = true) { save(food, it) }
+        PortionEditor(food, portion, "Save entry", open = true, guard, replaced = food.key != entry.portion.food) { save(food, it) }
         TextAction(replace) { Text("Replace food") }
     }
 }

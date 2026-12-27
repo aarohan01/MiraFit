@@ -34,11 +34,12 @@ internal fun GoalReports(
     end: LocalDate,
     health: HealthPages,
     place: ReportPlace,
+    tell: (String, (Diary) -> Diary) -> Unit,
     change: ((Diary) -> Diary) -> Unit,
 ) {
     val today = now.toLocalDate()
     val news = health.planNews(d, now)
-    if (news != null && end == today) PlanQuestion(d, news, today, change)
+    if (news != null && end == today) PlanQuestion(d, news, today, tell)
     if (d.activeWeightGoal(today) == null)
         Panel {
             Heading("Weight progress")
@@ -48,13 +49,13 @@ internal fun GoalReports(
             )
         }
     else WeightProgress(d, today, health)
-    if (end == today) WeightQuestion(d, now, health, change)
+    if (end == today) WeightQuestion(d, now, health, tell)
     DaysMet(d, now, end, place.kind, { place.kind = it }, health, change)
 }
 
 /** Asks for a correction when the weight and the burned calories disagree. Nothing changes without an answer. */
 @Composable
-internal fun WeightQuestion(d: Diary, now: ZonedDateTime, health: HealthPages, change: ((Diary) -> Diary) -> Unit) {
+internal fun WeightQuestion(d: Diary, now: ZonedDateTime, health: HealthPages, tell: (String, (Diary) -> Diary) -> Unit) {
     val today = now.toLocalDate()
     val plan = d.planFor(today)
     if (plan.goal != null) return
@@ -65,7 +66,7 @@ internal fun WeightQuestion(d: Diary, now: ZonedDateTime, health: HealthPages, c
     val check = remember(d, timeline, today) { GoalDays(d, timeline, now).weightCheck() }
     if (check != null && check.matters && timeline.pending.isEmpty() && d.asksAboutWeight(today)) {
         val by = whole(abs(check.change))
-        fun answer(correct: Boolean) = change {
+        fun answer(correct: Boolean) = tell(if (correct) "Calorie goal corrected by $by" else "MiraFit asks again in two weeks") {
             val next = if (correct) it.withPlan(today) { copy(correction = check.correction) } else it
             next.copy(weightAnswer = today.toString())
         }
@@ -85,7 +86,7 @@ internal fun WeightQuestion(d: Diary, now: ZonedDateTime, health: HealthPages, c
                 "Your weight showed that you burn " + (if (plan.correction > 0) "less" else "more") +
                     " than the watch says, so your calorie goal is " + (if (plan.correction > 0) "lower." else "higher.")
             )
-            TextAction({ change { it.withPlan(today) { copy(correction = 0.0) }.copy(weightAnswer = today.toString()) } }) {
+            TextAction({ tell("Correction removed") { it.withPlan(today) { copy(correction = 0.0) }.copy(weightAnswer = today.toString()) } }) {
                 Text("Remove the correction")
             }
         }

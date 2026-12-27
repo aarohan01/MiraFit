@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
@@ -17,7 +18,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.*
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -36,10 +38,14 @@ internal const val MIRA = "Mira requests"
 internal const val PRIVACY = "Privacy"
 internal const val VERSION = "Version"
 
+/** How long typing pauses before a value that can't be saved is marked, and how long the mark stays after leaving it. */
+private const val PAUSE = 700L
+private const val MARKED = 1500L
+
 /**
- * A field that saves what is typed by itself: once typing pauses, when the cursor leaves, and when the page or the app
- * is left. [tidy] gives the text the way it is saved, or null for something that can't be saved. That stays only while
- * the cursor is in the field, then the [saved] text comes back.
+ * A field that saves what is typed by itself, once that is done: on Enter, with a tap elsewhere, when the keyboard is
+ * closed, and when the page or the app is left. [tidy] gives the text the way it is saved, or null for something that
+ * can't be saved. That stays only while the cursor is in the field, then the [saved] text comes back.
  */
 @Composable
 internal fun SavedInput(
@@ -55,29 +61,75 @@ internal fun SavedInput(
     typing: (String) -> Unit = {},
     save: (String) -> Unit,
 ) {
+    val sign = LocalSaveSign.current
     var text by remember { mutableStateOf(saved) }
     // Typed since the last time it was handed over to be saved.
     var fresh by remember { mutableStateOf(false) }
-    val settle by rememberUpdatedState {
-        if (fresh) {
+    // Handed over, and not in the diary yet.
+    var handed by remember { mutableStateOf<String?>(null) }
+    var glows by remember { mutableIntStateOf(0) }
+    var wrong by remember { mutableStateOf(false) }
+    var refusals by remember { mutableIntStateOf(0) }
+    // Without a sign when MiraFit goes to the background, where nobody would see it.
+    val settle by rememberUpdatedState { quiet: Boolean ->
+        val next = tidy(text)
+        if (fresh && (next != null || !quiet)) {
             fresh = false
-            tidy(text)?.takeIf { it != saved }?.let(save)
+            if (next == null) {
+                wrong = true
+                refusals++
+                sign.refuse(left = true)
+            } else if (next == saved) {
+                if (!quiet) {
+                    glows++
+                    sign.arrived(true)
+                }
+            } else {
+                if (!quiet) {
+                    handed = next
+                    sign.expect()
+                }
+                save(next)
+            }
         }
     }
-    // A value from elsewhere, such as a restored backup, replaces the text. The field's own value leaves it as typed.
-    LaunchedEffect(saved) { if (!fresh && tidy(text) != saved) text = saved }
-    LaunchedEffect(text) {
-        delay(700)
-        settle()
+    val me = remember { Typing { settle(false) } }
+    LaunchedEffect(saved) {
+        if (handed == saved) glows++
+        handed = null
+        // A value from elsewhere, such as a restored backup, replaces the text. The field's own value leaves it as typed.
+        if (!fresh && tidy(text) != saved) text = saved
     }
-    LifecycleResumeEffect(Unit) { onPauseOrDispose { settle() } }
+    LaunchedEffect(text) {
+        delay(PAUSE)
+        if (fresh && tidy(text) == null) {
+            wrong = true
+            sign.refuse(left = false)
+        }
+    }
+    LaunchedEffect(refusals) {
+        if (refusals == 0) return@LaunchedEffect
+        delay(MARKED)
+        wrong = false
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { settle(true) }
+    DisposableEffect(Unit) {
+        onDispose {
+            settle(false)
+            if (sign.typing === me) sign.typing = null
+        }
+    }
     Input(
         label,
         text,
         num,
-        m.onFocusChanged {
-            if (it.hasFocus) return@onFocusChanged
-            settle()
+        m.onGloballyPositioned { me.place = it }.onFocusChanged {
+            if (it.hasFocus) {
+                sign.typing = me
+                return@onFocusChanged
+            }
+            if (sign.typing === me) sign.typing = null
+            settle(false)
             text = tidy(text) ?: saved
             typing(text)
         },
@@ -85,9 +137,13 @@ internal fun SavedInput(
         enter = enter,
         look = look,
         unit = unit,
+        wrong = wrong,
+        glow = rememberGlow(glows),
     ) {
         text = it
         fresh = true
+        wrong = false
+        sign.forgetRefusal()
         typing(it)
     }
 }

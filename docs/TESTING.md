@@ -2,6 +2,20 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## Next version: signs that a change was saved
+
+1. In **Settings → Goals**, change the calories and press Enter. The box should light up for about a second, **Saved** should show beside the name of the page and fade, and the phone should vibrate once. Nothing should move.
+2. Change a number and tap somewhere else, close the keyboard, go back, or leave MiraFit. Each time the new number should be there when you return.
+3. Type 0 for the steps and wait. The box should get an orange outline, with **Not saved** beside the name of the page. Leave the field: the earlier number should come back.
+4. In **Weight goal**, without a weight from the last days, type a weight slowly, such as 72.5. The field should stay until you are done.
+5. With a target weight, choose **Keep**. A bar should say **Target weight removed**, and **Undo** should bring the target and its date back.
+6. In **Reports → Goals**, answer a question about the weight plan. A bar should say what changed, with **Undo**.
+7. Rename a meal in **Settings → Meals**. The same sign should show as for a goal.
+8. Open the settings of a widget. **Done** should close them.
+9. Type a weight in **Manual entries**, or change the amount of a logged food, and go back. MiraFit should ask first. Without a change it should not ask.
+
+`SavedAtOnceTest.kt`, `GoalsFlowTest.kt`, and `PlacesTest.kt` check when something is saved, Undo, and the questions.
+
 ## Next version: seven text sizes and new icons
 
 1. Go through Diary, Add food, Kitchen, Reports, and Settings. Names should have the same size everywhere, and so should the lighter lines below them.

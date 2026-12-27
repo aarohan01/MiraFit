@@ -154,6 +154,58 @@ class GoalsFlowTest {
     }
 
     @Test
+    fun anotherDirectionCanBeTakenBackWithItsTarget() {
+        val plan = saved().withDirection(today, 85.0, Direction.LOSE).withTarget(today, 85.0, 78.0)
+        runBlocking(Dispatchers.IO) { db().save(Snapshot(json = encode(plan))) }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        tap("Settings")
+        tap("Goals")
+        ui.reveal(ui.onNodeWithTag("Plan")).performClick()
+        waitFor("Reach it by")
+        // What was typed just before stays, also after Undo.
+        field("Deficit a day").performClick().performTextReplacement("600")
+        val before = saved()
+        tap("Keep")
+        waitFor("Target weight removed")
+        waitSaved { it.weightGoal == null && it.planFor(today).direction == Direction.KEEP }
+        tap("Undo")
+        waitSaved { it.weightGoal != null }
+        assertEquals(600.0, saved().planFor(today).deficit, 0.0)
+        assertNotEquals(before.weightGoal, saved().weightGoal)
+        // Without a target there is nothing to lose.
+        field("Target weight").performTextReplacement("")
+        field("Target weight").performImeAction()
+        waitSaved { it.weightGoal == null }
+        ui.waitUntil(20000) { !shown("Undo") }
+        tap("Gain")
+        waitSaved { it.planFor(today).direction == Direction.GAIN }
+        assertFalse(shown("Target weight removed"))
+    }
+
+    @Test
+    fun theWeightIsNotSavedBeforeItIsTypedWhole() {
+        val plan = saved().withDirection(today, 85.0, Direction.LOSE).copy(health = emptyMap())
+        runBlocking(Dispatchers.IO) { db().save(Snapshot(json = encode(plan))) }
+        ui.activityRule.scenario.recreate()
+        waitFor("Breakfast")
+        tap("Settings")
+        tap("Goals")
+        ui.reveal(ui.onNodeWithTag("Plan")).performClick()
+        waitFor("Weight now")
+        field("Weight now").performClick().performTextReplacement("72")
+        ui.mainClock.advanceTimeBy(3000)
+        ui.waitForIdle()
+        assertTrue(saved().health.isEmpty())
+        field("Weight now").performTextReplacement("72.5")
+        field("Weight now").performImeAction()
+        // The field gives way to the weight, and the page still says so.
+        waitFor("Saved")
+        waitFor("72.5 kg")
+        waitSaved { it.health[today.toString()]?.kg == 72.5 }
+    }
+
+    @Test
     fun aDeficitThatIsTooMuchForTheDateIsRefused() {
         val plan = saved().withDirection(today, 85.0, Direction.LOSE).withTarget(today, 85.0, 75.0).withUntil(today, 85.0, today.plusDays(400))
         runBlocking(Dispatchers.IO) { db().save(Snapshot(json = encode(plan))) }
@@ -291,6 +343,10 @@ class GoalsFlowTest {
         tap("Look")
         waitFor("With a deficit of 637 kcal a day instead of 500, you still reach 84 kg by " + until.ahead(today))
         waitFor("If you stay at 500 kcal, you get there around " + today.plusDays(74).ahead(today))
+        tap("Move to " + today.plusDays(74).ahead(today))
+        waitFor("Target date moved to " + today.plusDays(74).ahead(today))
+        tap("Undo")
+        waitSaved { it.weightGoal!!.until == until.toString() && it.planAnswer == null }
         tap("Move to " + today.plusDays(74).ahead(today))
         waitSaved { it.weightGoal!!.until == today.plusDays(74).toString() }
         assertEquals(500.0, saved().planFor(today).deficit, 0.0)

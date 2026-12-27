@@ -462,6 +462,7 @@ internal fun PlanPage(
     now: ZonedDateTime,
     health: HealthPages,
     open: (String) -> Unit,
+    tell: (String, (Diary) -> Diary) -> Unit,
     change: ((Diary) -> Diary) -> Unit,
 ) {
     val today = now.toLocalDate()
@@ -477,9 +478,12 @@ internal fun PlanPage(
     var wrongSide by remember(direction) { mutableStateOf(false) }
     var tooMuch by remember(direction) { mutableStateOf(false) }
     var calendar by remember { mutableStateOf(false) }
+    val sign = LocalSaveSign.current
     Panel {
         Chips(Direction.entries.map { it.label }, direction.ordinal) { i ->
-            change { it.withDirection(today, kg, Direction.entries[i]) }
+            val turn = { it: Diary -> it.withDirection(today, kg, Direction.entries[i]) }
+            // The target belongs to the old direction. Nothing else here would say that it is gone.
+            if (d.weightGoal != null && turn(d).weightGoal == null) tell("Target weight removed", turn) else change(turn)
         }
         Hint(
             when (direction) {
@@ -552,6 +556,7 @@ internal fun PlanPage(
                     }
                     if (calendar && until != null)
                         DayCalendar(maxOf(until, today.plusDays(1)), close = { calendar = false }, first = today.plusDays(1)) { day ->
+                            sign.expect()
                             change { it.withUntil(today, kg, day) }
                         }
                 }

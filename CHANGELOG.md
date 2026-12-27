@@ -11,6 +11,12 @@
 - Show themes in two columns with very large text, so their names stay whole.
 - Use the same sizes on the widgets.
 - Give MiraFit and MiraFit Debug new icons: a ring in three pieces on a dark background. MiraFit is white, green, and blue. MiraFit Debug is white, orange, and coral, with DEV in the ring. Both follow Android's themed icons.
+- See when a goal, a weight goal, or the name of a meal is saved: its box lights up for a second, and **Saved** shows beside the name of the page. Your phone vibrates once, unless **Vibration** is off.
+- Save what you type once, when you are done: with Enter, a tap somewhere else, closing the keyboard, going back, or leaving MiraFit. Before, a short pause was enough, so half a number could be saved.
+- See an orange outline and **Not saved** when a number can't be used. The earlier one comes back when you leave the field.
+- Read what an answer about your weight plan or the correction of the calorie goal has changed, and take it back with **Undo**. The same goes for **Lose**, **Keep**, and **Gain** when the target weight goes with the old direction.
+- Close the settings of a widget with **Done** instead of an X, because everything there is saved already.
+- Be asked before you leave **Manual entries** or a logged food with changes that are not saved.
 
 ## 0.7.3
 

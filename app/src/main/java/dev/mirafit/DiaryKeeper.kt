@@ -12,6 +12,9 @@ private val undoPages = setOf("", HEALTH, TRASH, LATER, BACKUP, MIRA)
 /** The last change, while it can be undone. That is only offered where it was made. */
 internal data class DiaryUndo(val before: Diary, val spot: Spot, val message: String)
 
+/** A change that waits for the one before it. With a [message], the bar with Undo tells about it. */
+internal class Waiting(val message: String?, val change: (Diary) -> Diary)
+
 /** What changed in Kitchen, for the bar with Undo. */
 internal fun kitchenMessage(before: Diary, after: Diary): String {
     fun count(d: Diary, recipe: Boolean) =
@@ -119,7 +122,7 @@ internal class DiaryKeeper(
     var undo by mutableStateOf<DiaryUndo?>(null)
 
     /** Settings, hearts and swipes follow each other quickly, so a change waits for the one before it instead of being refused. */
-    var changes by mutableStateOf(emptyList<(Diary) -> Diary>())
+    var changes by mutableStateOf(emptyList<Waiting>())
         private set
 
     fun say(t: String) {
@@ -198,16 +201,26 @@ internal class DiaryKeeper(
     }
 
     fun change(change: (Diary) -> Diary) {
-        changes = changes + change
+        changes = changes + Waiting(null, change)
     }
 
-    /** Saves the waiting changes together, once nothing else is being saved. */
+    /** The same for a change that would go unseen: the bar says [message], and can take it back. */
+    fun tell(message: String, change: (Diary) -> Diary) {
+        changes = changes + Waiting(message, change)
+    }
+
+    /**
+     * Saves the waiting changes together, once nothing else is being saved. One with a message is saved alone, so that
+     * Undo takes back nothing else.
+     */
     fun saveChanges() {
         val diary = open ?: return
         if (busy || changes.isEmpty()) return
-        val next = changes.fold(diary.d) { d, change -> change(d) }
-        changes = emptyList()
-        if (next != diary.d) diary.commit(next)
+        val now = changes.takeWhile { it.message == null }.ifEmpty { changes.take(1) }
+        val message = now.first().message
+        changes = changes.drop(now.size)
+        val next = now.fold(diary.d) { d, waiting -> waiting.change(d) }
+        if (next != diary.d) diary.save(next.catalogUpdate(), undoMessage = message, felt = message != null)
     }
 
     fun save(
@@ -242,8 +255,10 @@ internal class DiaryKeeper(
                 after()
                 if (felt) feel()
                 val message = if (undoing) null else undoMessage ?: changeMessage(from.d, next)
+                // On the page of the weight goal, only what is told about can be undone.
+                val offered = place.page in undoPages || undoMessage != null && place.page == PLAN
                 undo =
-                    if (message != null && latest && stillThere && place.page in undoPages && place.over == null)
+                    if (message != null && latest && stillThere && offered && place.over == null)
                         DiaryUndo(from.d, place.spot, message)
                     else null
             } catch (e: CancellationException) {

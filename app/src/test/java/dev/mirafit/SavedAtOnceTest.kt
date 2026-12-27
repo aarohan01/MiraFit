@@ -88,17 +88,23 @@ class SavedAtOnceTest {
     fun targetsSaveWithoutAButton() {
         openSettings("Goals")
         waitFor("Protein, carbs and fat add up to 1,800 kcal.")
-        // While the cursor is still there.
-        field("Calories").performScrollTo().performTextReplacement("2200")
-        waitSaved { it.goal == 2200.0 }
-        waitFor("Protein, carbs and fat add up to 1,800 kcal, 400 under your calorie goal.")
-        field("Calories").performClick().assertIsFocused()
-        field("Calories").performTextReplacement("2200.")
+        // Not while it is still being typed, however long that takes.
+        field("Calories").performScrollTo().performClick().performTextReplacement("22")
         ui.mainClock.advanceTimeBy(2000)
+        ui.waitForIdle()
+        assertEquals(1800.0, saved()?.goal ?: 1800.0, 0.0)
+        assertFalse(shown("Saved"))
+        ui.activity.forgetFelt()
+        field("Calories").performTextReplacement("2200.")
         assertEquals("2,200.", typed("Calories"))
-        // On Enter, before the pause.
+        // On Enter, which also says so.
         field("Calories").performImeAction()
         assertEquals("2,200", typed("Calories"))
+        waitFor("Saved")
+        ui.runOnIdle { assertTrue(ui.activity.lastFelt(Feel.DONE)) }
+        waitSaved { it.goal == 2200.0 }
+        waitFor("Protein, carbs and fat add up to 1,800 kcal, 400 under your calorie goal.")
+        ui.waitUntil(20000) { !shown("Saved") }
         field("Protein (g)").performTextReplacement("150")
         field("Protein (g)").performImeAction()
         waitSaved { it.protein == 150.0 }
@@ -106,18 +112,81 @@ class SavedAtOnceTest {
         field("Carbs (g)").performTextReplacement("0")
         ui.mainClock.advanceTimeBy(2000)
         assertEquals("0", typed("Carbs (g)"))
+        waitFor("Not saved")
         val carbs = checkNotNull(saved()).carbTarget
         field("Carbs (g)").performImeAction()
         assertEquals(carbs.f(), typed("Carbs (g)"))
+        assertTrue(shown("Not saved"))
+        ui.waitUntil(20000) { !shown("Not saved") }
         // Leaving the page in the middle of typing.
         field("Fat (g)").performTextReplacement("64")
         goBack()
         waitSaved { it.fatTarget == 64.0 }
+        // The page before says so then.
+        waitFor("Saved")
+        ui.onNodeWithText("Appearance").assertExists()
         waitFor("2,200 kcal, 150 g protein")
         ui.onNodeWithText("Diary").performClick()
         assertEquals(listOf(2200.0, 150.0, carbs), checkNotNull(saved()).let { listOf(it.goal, it.protein, it.carbTarget) })
         waitFor("2,200")
         ui.onNodeWithText("Undo").assertDoesNotExist()
+    }
+
+    @Test
+    fun aTapElsewhereSavesBeforeItDoesSomething() {
+        openSettings("Goals")
+        waitFor("Calorie goal")
+        field("Calories").performScrollTo().performClick().performTextReplacement("2300")
+        // On an empty part of the page.
+        ui.onNodeWithText("The same number every day.").performTouchInput { click() }
+        waitSaved { it.goal == 2300.0 }
+        waitFor("Saved")
+        ui.waitUntil(20000) { runCatching { field("Calories").assertIsNotFocused() }.isSuccess }
+        // Another field takes the cursor, and keeps it.
+        field("Calories").performClick().performTextReplacement("2400")
+        field("Protein (g)").performScrollTo().performClick()
+        waitSaved { it.goal == 2400.0 }
+        ui.mainClock.advanceTimeBy(1000)
+        field("Protein (g)").assertIsFocused()
+        // The choice comes after the number, so it counts.
+        field("Calories").performScrollTo().performClick().performTextReplacement("2500")
+        ui.onNodeWithText("By weight").performScrollTo().performClick()
+        waitFor("Until you choose, your goal stays at 2,500 kcal.")
+        assertEquals(2500.0, saved()!!.goal, 0.0)
+    }
+
+    @Test
+    fun leavingMiraFitSavesWhatIsTyped() {
+        openSettings("Goals")
+        waitFor("Calorie goal")
+        field("Calories").performScrollTo().performClick().performTextReplacement("2600")
+        ui.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        ui.waitUntil(20000) { saved()?.goal == 2600.0 }
+        ui.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        waitFor("Calorie goal")
+        assertEquals("2,600", typed("Calories"))
+    }
+
+    @Test
+    fun readingsThatWereTypedAreNotDroppedWithoutAQuestion() {
+        val today = LocalDate.now()
+        waitFor("Breakfast")
+        ui.reveal(ui.onNodeWithContentDescription("Open Health Connect")).performClick()
+        field("Steps").performScrollTo().performTextReplacement("9000")
+        ui.onNodeWithContentDescription("Previous day").performScrollTo().performClick()
+        waitFor("The readings have not been saved.")
+        ui.onNodeWithText("Keep editing").performClick()
+        ui.onNodeWithText(today.named()).assertExists()
+        goBack()
+        waitFor("The readings have not been saved.")
+        ui.onNodeWithText("Keep editing").performClick()
+        assertEquals("9000", typed("Steps"))
+        tap("Save readings")
+        waitSaved { it.health[today.toString()]?.steps == 9000.0 }
+        ui.waitForIdle()
+        goBack()
+        waitFor("Breakfast")
+        assertFalse(shown("Leave without saving?"))
     }
 
     @Test

@@ -198,6 +198,7 @@ fun Reports(
     now: ZonedDateTime,
     save: (Diary) -> Unit,
     change: ((Diary) -> Diary) -> Unit,
+    tell: (String, (Diary) -> Diary) -> Unit,
     openHealth: () -> Unit,
     openGoals: () -> Unit,
     openDay: (LocalDate) -> Unit,
@@ -375,7 +376,7 @@ fun Reports(
                         NutritionReports(report, period, style, health, switches, macro, { macro = it }, place.sources, change, openDay)
                     }
                     else -> {
-                        GoalReports(d, now, until, health, place, change)
+                        GoalReports(d, now, until, health, place, tell, change)
                         TextAction(openGoals) { Text("Open Goals") }
                     }
                 }

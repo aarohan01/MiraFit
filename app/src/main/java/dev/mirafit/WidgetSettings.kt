@@ -16,10 +16,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.time.ZonedDateTime
@@ -85,7 +84,7 @@ internal fun WidgetPage(id: Int, kind: WidgetKind, close: () -> Unit) {
                 .padding(start = 16.dp, end = 16.dp, top = 9.dp, bottom = 8.dp)
         ) {
             PageHeader(c.getString(kind.title)) {
-                EdgeIcon(close, Edge.END, 5.dp) { Icon(Icons.Default.Close, "Close") }
+                TextAction(close, edge = Edge.END) { Text("Done", fontWeight = FontWeight.Bold) }
             }
         }
         WidgetPreview(id, kind, look)
