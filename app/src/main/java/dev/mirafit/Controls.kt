@@ -189,8 +189,8 @@ fun PageHeader(
         Column(Modifier.weight(1f)) {
             Text(
                 title,
-                fontSize = 24.sp,
-                lineHeight = 27.sp,
+                fontSize = TextSize.PAGE,
+                lineHeight = TextSize.PAGE_LINE,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-.7).sp,
             )
@@ -222,7 +222,7 @@ fun Modifier.besideField(): Modifier =
 
 /** The name of one group of choices inside a card. */
 @Composable
-fun Subheading(t: String) = Text(t, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp)
+fun Subheading(t: String) = Text(t, fontWeight = FontWeight.Bold, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
 
 /** The one main button of a card or screen. */
 @Composable
@@ -557,7 +557,7 @@ private fun PlainInput(
                         inner()
                     }
                     if (unit.isNotEmpty())
-                        Text(unit, Modifier.clearAndSetSemantics {}, fontSize = 14.sp, color = c.onSurfaceVariant, maxLines = 1)
+                        Text(unit, Modifier.clearAndSetSemantics {}, fontSize = TextSize.SMALL, color = c.onSurfaceVariant, maxLines = 1)
                 }
         },
     )

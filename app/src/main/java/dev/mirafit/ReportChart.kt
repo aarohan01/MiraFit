@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -239,7 +238,7 @@ private fun figureText(value: String): AnnotatedString {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     return buildAnnotatedString {
         append(number)
-        withStyle(SpanStyle(muted, 13.sp, FontWeight.Normal)) { append(unit) }
+        withStyle(SpanStyle(muted, TextSize.SMALL, FontWeight.Normal)) { append(unit) }
     }
 }
 
@@ -282,8 +281,8 @@ private fun PeriodSummary(average: String?, change: String?) {
             change?.let { append(if (average == null) it.replaceFirstChar(Char::uppercase) else it) }
         },
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
+        fontSize = TextSize.SMALL,
+        lineHeight = TextSize.SMALL_LINE,
     )
 }
 

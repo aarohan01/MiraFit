@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /** What was chosen for a meal, by the names in [mealIcons] and [mealColors]. Without a choice it keeps its first one. */
 data class MealLook(val icon: String? = null, val color: String? = null)
@@ -158,8 +157,8 @@ internal fun MealLookSheet(d: Diary, meal: Int, close: () -> Unit, change: ((Dia
                 Text(
                     choice.label,
                     color = if (on) c.onSurface else c.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
+                    fontSize = TextSize.TINY,
+                    lineHeight = TextSize.TINY_LINE,
                     fontWeight = if (on) FontWeight.Bold else null,
                     maxLines = 1,
                 )

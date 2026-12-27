@@ -234,7 +234,7 @@ fun PortionChip(p: Portion, f: Food, muted: Boolean = false, click: () -> Unit) 
         ) {
             Text(
                 p.shortLabel(),
-                fontSize = 13.sp,
+                fontSize = TextSize.SMALL,
                 fontWeight = if (muted) FontWeight.Medium else FontWeight.Bold,
                 color = ink,
             )
@@ -480,7 +480,7 @@ fun PortionEditor(
         editAmount = false
     }
     Liner {
-        Box(Modifier.weight(1f)) { FoodName(f, size = 20) }
+        Box(Modifier.weight(1f)) { FoodName(f, title = true) }
         RecipeMark(f)
     }
     Row(

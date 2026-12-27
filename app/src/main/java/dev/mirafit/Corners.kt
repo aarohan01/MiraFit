@@ -100,8 +100,8 @@ private fun CornerSlider(name: String, chosen: Int, change: (Int) -> Unit) {
             Modifier.fillMaxWidth().clearAndSetSemantics {},
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(name, fontSize = 16.sp, lineHeight = 21.sp)
-            Text(chosen.toString(), fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+            Text(name, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
+            Text(chosen.toString(), fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE, fontWeight = FontWeight.Bold)
         }
         Slider(
             value = chosen.toFloat(),

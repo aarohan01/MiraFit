@@ -17,7 +17,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -164,8 +163,8 @@ internal fun DaysMet(
                 Text(
                     told.count { it.met }.toString(),
                     Modifier.alignByBaseline(),
-                    fontSize = 22.sp,
-                    lineHeight = 28.sp,
+                    fontSize = TextSize.TITLE,
+                    lineHeight = TextSize.TITLE_LINE,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
@@ -201,8 +200,8 @@ internal fun DaysMet(
                     else -> "nothing to compare"
                 },
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
+                fontSize = TextSize.NORMAL,
+                lineHeight = TextSize.NORMAL_LINE,
             )
             if (kind == GoalKind.CALORIES)
                 remember(d, timeline, day, now.toEpochSecond() / 60) { d.goalsOn(day, now, timeline).why(day == today) }?.let { Hint(it) }
@@ -229,8 +228,8 @@ private fun Month(
                 it.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
                 Modifier.weight(1f),
                 textAlign = TextAlign.Center,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
+                fontSize = TextSize.TINY,
+                lineHeight = TextSize.TINY_LINE,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -277,8 +276,8 @@ private fun Day(day: LocalDate, today: LocalDate, result: DayResult?, picked: Bo
         Text(
             day.dayOfMonth.toString(),
             Modifier.clearAndSetSemantics {},
-            fontSize = 14.sp,
-            lineHeight = 18.sp,
+            fontSize = TextSize.SMALL,
+            lineHeight = TextSize.SMALL_LINE,
             fontWeight = if (picked || day == today) FontWeight.Bold else null,
             color = when {
                 picked -> c.onPrimaryContainer

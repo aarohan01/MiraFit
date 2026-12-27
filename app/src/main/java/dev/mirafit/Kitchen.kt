@@ -365,8 +365,8 @@ fun FoodEditor(
                     problem,
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     color = intakeColor(Intake.APPROACHING),
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
+                    fontSize = TextSize.SMALL,
+                    lineHeight = TextSize.SMALL_LINE,
                 )
             else if (form == null && forms.kept.isEmpty()) Hint(NO_UNIT)
             else if (form == null)
@@ -445,7 +445,7 @@ private fun NameAndExtras(fields: IngredientFields, nameField: FocusRequester) {
                 "Ingredient name",
                 fields.name,
                 m = Modifier.fillMaxWidth().focusRequester(nameField),
-                textStyle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp),
+                textStyle = TextStyle(fontSize = TextSize.TITLE, fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp),
                 enter = if (fields.more) Enter.NEXT else last,
                 look = FieldLook.LINE,
                 wrong = fields.asked?.missing?.field == TITLE && noName(fields.name),

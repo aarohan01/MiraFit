@@ -567,7 +567,7 @@ private fun TotalLine(parts: List<Portion>, total: Nutrition, mass: Double?, nut
             Hint("Recipe total")
             Text(
                 kcalText(total.kcal),
-                fontSize = 23.sp,
+                fontSize = TextSize.TITLE,
                 fontWeight = FontWeight.Bold,
             )
             if (mass != null && parts.isNotEmpty())

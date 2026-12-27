@@ -259,7 +259,7 @@ internal fun DiaryHealth(
 private fun String.withGoal(goal: String): AnnotatedString = buildAnnotatedString {
     append(this@withGoal)
     val quiet =
-        SpanStyle(MaterialTheme.colorScheme.onSurfaceVariant, 14.sp, FontWeight.Normal, letterSpacing = 0.sp)
+        SpanStyle(MaterialTheme.colorScheme.onSurfaceVariant, TextSize.SMALL, FontWeight.Normal, letterSpacing = 0.sp)
     withStyle(quiet) { append(" " + goal.replace(' ', '\u00A0')) }
 }
 

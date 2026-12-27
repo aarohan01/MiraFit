@@ -197,34 +197,6 @@ val dm = FontFamily(Font(R.font.dm_regular), Font(R.font.dm_bold, FontWeight.Bol
 
 /** One step heavier than body text, for a few words that should stand out a little. */
 val dmMedium = FontFamily(Font(R.font.dm_medium))
-private val type =
-    Typography().let { t ->
-        t.copy(
-            displayLarge = t.displayLarge.copy(fontFamily = dm),
-            displayMedium = t.displayMedium.copy(fontFamily = dm),
-            displaySmall = t.displaySmall.copy(fontFamily = dm),
-            headlineLarge = t.headlineLarge.copy(fontFamily = dm),
-            headlineMedium = t.headlineMedium.copy(fontFamily = dm),
-            // The titles of dialogs look like the titles of cards and sheets.
-            headlineSmall =
-                t.headlineSmall.copy(
-                    fontFamily = dm,
-                    fontSize = 22.sp,
-                    lineHeight = 27.sp,
-                    letterSpacing = (-0.6).sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-            bodyLarge = t.bodyLarge.copy(fontFamily = dm),
-            bodyMedium = t.bodyMedium.copy(fontFamily = dm),
-            bodySmall = t.bodySmall.copy(fontFamily = dm),
-            titleMedium = t.titleMedium.copy(fontFamily = dm),
-            titleSmall = t.titleSmall.copy(fontFamily = dm),
-            titleLarge = t.titleLarge.copy(fontFamily = dm),
-            labelLarge = t.labelLarge.copy(fontFamily = dm),
-            labelMedium = t.labelMedium.copy(fontFamily = dm),
-            labelSmall = t.labelSmall.copy(fontFamily = dm),
-        )
-    }
 
 /** The look of the app for a page. The [background] is that of the theme when it is null. */
 @Composable
@@ -291,7 +263,7 @@ fun MiraTheme(background: Color? = null, content: @Composable () -> Unit) {
     ) {
         MaterialTheme(
             colorScheme = colors,
-            typography = type,
+            typography = typography,
             shapes =
                 Shapes(
                     extraSmall = ControlShape,

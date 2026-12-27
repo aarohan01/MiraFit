@@ -20,15 +20,15 @@ import androidx.compose.ui.unit.*
 
 @Composable
 fun Heading(t: String) =
-    Text(t, fontWeight = FontWeight.Bold, fontSize = 22.sp, letterSpacing = (-0.6).sp)
+    Text(t, fontWeight = FontWeight.Bold, fontSize = TextSize.TITLE, letterSpacing = (-0.5).sp)
 
 @Composable
 fun Hint(t: String) =
     Text(
         t,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
+        fontSize = TextSize.SMALL,
+        lineHeight = TextSize.SMALL_LINE,
     )
 
 @Composable
@@ -123,7 +123,7 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
         val availableWidth = maxWidth
         val density = LocalDensity.current
         val measure = rememberTextMeasurer()
-        val style = LocalTextStyle.current.copy(fontSize = 13.sp)
+        val style = LocalTextStyle.current.copy(fontSize = TextSize.SMALL)
         val widths =
             labels.map {
                 with(density) { measure.measure(it, style, maxLines = 1).size.width.toDp() } + 22.dp
@@ -180,9 +180,9 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
                             Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                             fontWeight =
                                 if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            fontSize = 13.sp,
+                            fontSize = TextSize.SMALL,
                             textAlign = TextAlign.Center,
-                            lineHeight = 17.sp,
+                            lineHeight = TextSize.SMALL_LINE,
                         )
                     }
                 }

@@ -336,7 +336,7 @@ internal class WeekBars(private val ink: WidgetInk, private val days: List<Widge
     Piece(ink.px(7 * 17f), ink.px(height)) {
     private val letters = days.map {
         Words.of(
-            ink, it.letter, 13f, 16f, ink.colors.onSurfaceVariant, ink.fonts.regular, align = Paint.Align.CENTER,
+            ink, it.letter, TextSize.TINY.value, 15f, ink.colors.onSurfaceVariant, ink.fonts.regular, align = Paint.Align.CENTER,
         )
     }
 

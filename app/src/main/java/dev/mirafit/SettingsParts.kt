@@ -79,12 +79,12 @@ internal fun ListCard(
 @Composable
 private fun RowScope.Words(title: String, note: String?, warning: Boolean = false) {
     Column(Modifier.weight(1f)) {
-        Text(title, fontSize = 16.sp, lineHeight = 21.sp)
+        Text(title, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
         if (note != null)
             Text(
                 note,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
+                fontSize = TextSize.SMALL,
+                lineHeight = TextSize.SMALL_LINE,
                 color =
                     if (warning) intakeColor(Intake.APPROACHING) else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -220,8 +220,8 @@ internal fun PictureChoice(
             name,
             Modifier.padding(top = 4.dp),
             textAlign = TextAlign.Center,
-            fontSize = 13.sp,
-            lineHeight = 17.sp,
+            fontSize = TextSize.SMALL,
+            lineHeight = TextSize.SMALL_LINE,
             fontWeight = FontWeight.Bold,
             color = if (on) MaterialTheme.colorScheme.primary else LocalContentColor.current,
         )
@@ -349,7 +349,7 @@ internal fun PassphraseForm(
 /** Something that went wrong and needs attention. */
 @Composable
 internal fun Problem(t: String) =
-    Text(t, fontSize = 14.sp, lineHeight = 18.sp, color = intakeColor(Intake.APPROACHING))
+    Text(t, fontSize = TextSize.SMALL, lineHeight = TextSize.SMALL_LINE, color = intakeColor(Intake.APPROACHING))
 
 /** What the line with this [title] says after it was tapped, instead of its usual note. */
 internal data class Told(val title: String, val text: String, val problem: Boolean = false)

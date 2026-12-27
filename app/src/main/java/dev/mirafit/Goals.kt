@@ -152,8 +152,8 @@ internal fun AmountField(
         look = FieldLook.CELL,
         textStyle =
             TextStyle(
-                fontSize = if (large) 26.sp else 16.sp,
-                lineHeight = if (large) 32.sp else 21.sp,
+                fontSize = if (large) TextSize.PAGE else TextSize.NORMAL,
+                lineHeight = if (large) TextSize.PAGE_LINE else TextSize.NORMAL_LINE,
                 fontWeight = FontWeight.Bold,
             ),
         unit = unit,
@@ -251,7 +251,7 @@ internal fun GoalsPage(
                     Spacer(Modifier.width(11.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(name, fontSize = 16.sp, lineHeight = 21.sp)
+                    Text(name, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
                     if (note != null) Hint(note)
                 }
                 field()
@@ -439,12 +439,12 @@ internal fun LedgerLines(l: Ledger, today: Boolean) {
             Text(
                 name,
                 Modifier.weight(1f).padding(end = 8.dp),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
+                fontSize = TextSize.SMALL,
+                lineHeight = TextSize.SMALL_LINE,
                 fontWeight = if (sum) FontWeight.Bold else null,
                 color = if (sum) c.onSurface else c.onSurfaceVariant,
             )
-            Text(amount, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+            Text(amount, fontSize = TextSize.SMALL, lineHeight = TextSize.SMALL_LINE, fontWeight = FontWeight.Bold)
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -654,7 +654,7 @@ private fun Samples(vararg samples: Triple<String, Float, Intake>?) {
                             .background(intakeColor(state, bar = true))
                     )
                 }
-                Text(text, fontSize = 13.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text, fontSize = TextSize.SMALL, lineHeight = TextSize.SMALL_LINE, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

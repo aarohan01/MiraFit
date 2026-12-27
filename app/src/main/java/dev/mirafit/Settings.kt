@@ -228,7 +228,7 @@ private fun MealRow(d: Diary, i: Int, name: String, openIcons: () -> Unit, chang
                 look = FieldLook.IN_PLACE,
                 textStyle =
                     TextStyle(
-                        fontSize = 16.sp,
+                        fontSize = TextSize.NORMAL,
                         color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 enter = Enter.CLOSE,
@@ -272,7 +272,7 @@ private fun NewMeal(d: Diary, add: (String) -> Unit) {
             "Add a meal",
             name,
             m = Modifier.weight(1f),
-            textStyle = TextStyle(fontSize = 16.sp),
+            textStyle = TextStyle(fontSize = TextSize.NORMAL),
             enter = Enter.CLOSE,
             entered = ::done,
             look = FieldLook.IN_PLACE,

@@ -49,17 +49,17 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
     private fun px(dp: Number) = ink.px(dp.toFloat())
 
     private fun small(text: String, color: Color = quiet, cut: Boolean = false, align: Paint.Align = Paint.Align.LEFT) =
-        Words.of(ink, text, 13f, 16f, color, ink.fonts.regular, cut = cut, align = align)
+        Words.of(ink, text, TextSize.SMALL.value, 17f, color, ink.fonts.regular, cut = cut, align = align)
 
-    private fun unit(text: String) = Words.of(ink, text, 15f, 19f, quiet, ink.fonts.regular)
+    private fun unit(text: String) = Words.of(ink, text, TextSize.NORMAL.value, 20f, quiet, ink.fonts.regular)
 
     private fun name(text: String, cut: Boolean = false) =
-        Words.of(ink, text, 14f, 17f, c.onSurface, ink.fonts.medium, cut = cut)
+        Words.of(ink, text, TextSize.SMALL.value, 17f, c.onSurface, ink.fonts.medium, cut = cut)
 
     private fun number(text: String, size: Float) =
         Words.of(ink, text, size, size * 1.06f, c.onSurface, ink.fonts.bold, spacing = -size / 32)
 
-    private fun value(text: String) = Words.of(ink, text, 22f, 26f, c.onSurface, ink.fonts.bold, spacing = -.6f)
+    private fun value(text: String) = Words.of(ink, text, TextSize.TITLE.value, 25f, c.onSurface, ink.fonts.bold, spacing = -.5f)
 
     private fun pad(piece: Piece, side: Number, top: Number, bottom: Number = top) =
         Inset(piece, px(side), px(top), px(side), px(bottom))
@@ -309,7 +309,7 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
                     ink,
                     Below(
                         listOf(Tall(Start(Glyphic(ink, R.drawable.ic_plus, 28f, c.onPrimary)))) + lines.map {
-                            Words.of(ink, it, 16f, 20f, c.onPrimary, ink.fonts.bold, cut = true, least = least)
+                            Words.of(ink, it, TextSize.NORMAL.value, 20f, c.onPrimary, ink.fonts.bold, cut = true, least = least)
                         },
                         0f,
                     ),
@@ -358,7 +358,7 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
                 )
             else
                 Press(
-                    Tile(ink, Words.of(ink, "Undo", 14f, 18f, c.primary, ink.fonts.medium), Color.Transparent, px(48), px(40)),
+                    Tile(ink, Words.of(ink, "Undo", TextSize.SMALL.value, 18f, c.primary, ink.fonts.medium), Color.Transparent, px(48), px(40)),
                     "Undo " + f.name,
                     WidgetTap.Undo(item.entry),
                     px(48),
@@ -366,7 +366,7 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
         val detail = if (item.entry != null) "Added" else if (narrow) kcalText(item.kcal) else item.detail
         val words = stack(
             0,
-            Words.of(ink, f.name, 15f, 18f, c.onSurface, ink.fonts.medium, cut = true, least = if (narrow) 44f else 100f),
+            Words.of(ink, f.name, TextSize.NORMAL.value, 19f, c.onSurface, ink.fonts.medium, cut = true, least = if (narrow) 44f else 100f),
             small(detail, cut = true),
         )
         // Where it is narrow, the name needs the space of the picture.

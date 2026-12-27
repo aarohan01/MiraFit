@@ -220,8 +220,8 @@ private fun MealLine(d: Diary, i: Int, name: String, items: List<Entry>, expande
                 Text(
                     kcalText(n.sumOf { it.kcal }) + " · " + n.known(Nutrient.PROTEIN).proteinText(),
                     color = c.onSurfaceVariant,
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
+                    fontSize = TextSize.SMALL,
+                    lineHeight = TextSize.SMALL_LINE,
                 )
             }
         }
@@ -330,8 +330,8 @@ private fun BottomTab(id: Int, label: String, outline: Int, active: Boolean, mod
             if (active) SelectedTabIcon(id, ink) else Glyph(outline, tint = ink)
             Text(
                 label,
-                fontSize = 12.sp,
-                lineHeight = 19.sp,
+                fontSize = TextSize.TINY,
+                lineHeight = TextSize.TINY_LINE,
                 fontWeight = FontWeight.Medium,
                 color = ink,
             )
