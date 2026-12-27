@@ -1,6 +1,6 @@
 # MiraFit changelog
 
-## Next version
+## 0.7.5
 
 Everything a nutrition label says, other names for a food, and changes to an ingredient from inside a recipe.
 

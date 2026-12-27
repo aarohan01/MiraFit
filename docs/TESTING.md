@@ -2,6 +2,15 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.5 Labels, other names, and Edit inside a recipe
+
+1. Scan a label such as "1/4 cup (23g)" with a real camera. The list should show the weight, the cup, and 1 serving, and **Additional nutrients** should match the package.
+2. Add that food to a recipe. The unit wheel should have g, oz, cup, and serving, and the nutrients should be open.
+3. Give a food another name and search for it. The list should show the main name, with the brand first.
+4. Press an ingredient in the search of a recipe, change it, and save. The recipe should be as you left it.
+5. Type a name in New ingredient. The scan bar should appear above **Save ingredient**, also with the keyboard open, and **Discard** should ask first.
+6. Choose a photo from **Gallery** and from **Files**. Files should start at the images. Turn on **Always use this** and change it again in **Settings → Appearance**.
+
 ## 0.7.4 Signs that a change was saved
 
 1. In **Settings → Goals**, change the calories and press Enter. The box should light up for about a second, **Saved** should show beside the name of the page and fade, and the phone should vibrate once. Nothing should move.

@@ -62,7 +62,7 @@ Android Studio sets the SDK directory when it opens the project. From a terminal
 
 ## Current version
 
-`main` holds MiraFit 0.7.4, which shows when something you typed is saved, reads in seven text sizes, and has a ring as its icon. 0.7.3 brought a color for every meal, vibration that means the same everywhere, and the page before in view while you swipe back. In 0.7.2, everything that moves began to follow the same rules. 0.7.1 made every theme clearer and added six new ones, two of them in the colors of the wallpaper. 0.7.0 fixed what a full review of 0.6.18 found. The [changelog](CHANGELOG.md) has the details. Signed APKs are built from `main` with the owner's key and aren't published in this repository.
+`main` holds MiraFit 0.7.5, which keeps everything a nutrition label says, finds a food by other names, and lets you change an ingredient from inside a recipe. 0.7.4 showed when something you typed is saved, brought seven text sizes, and a ring as its icon. 0.7.3 brought a color for every meal, vibration that means the same everywhere, and the page before in view while you swipe back. In 0.7.2, everything that moves began to follow the same rules. 0.7.1 made every theme clearer and added six new ones, two of them in the colors of the wallpaper. 0.7.0 fixed what a full review of 0.6.18 found. The [changelog](CHANGELOG.md) has the details. Signed APKs are built from `main` with the owner's key and aren't published in this repository.
 
 ## License
 
