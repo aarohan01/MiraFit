@@ -4,7 +4,8 @@ The newest version comes first. Use MiraFit Debug with made-up data for anything
 
 ## Next version
 
-1. Look at MiraFit and MiraFit Debug on the home screen, also with themed icons. The leaves should be a little narrower than the bowl, with nothing cut off.
+1. Look at MiraFit and MiraFit Debug on the home screen, also with themed icons. Both should show the ring with nothing cut off, and only MiraFit Debug should say DEV.
+2. Close MiraFit and open it in a dark and in a light theme. The ring should be easy to see while it starts.
 
 ## 0.7.3 Swiping back
 

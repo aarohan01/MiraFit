@@ -2,7 +2,7 @@
 
 ## Next version
 
-- Draw the leaves of the app icons smaller, so that they stay inside the circle that the bowl is the lower part of, and the whole drawing larger. DEV on MiraFit Debug is easier to read.
+- Give MiraFit and MiraFit Debug new icons: a ring in three pieces on a dark background. MiraFit is white, green, and blue. MiraFit Debug is white, orange, and coral, with DEV in the ring. Both follow Android's themed icons.
 
 ## 0.7.3
 
