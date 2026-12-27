@@ -122,7 +122,7 @@ What you delete in the Diary or in Kitchen stays in Trash for 30 days. Open it w
 
 ### Icons and photos
 
-Tap the picture of a recipe or an ingredient to change it, in Kitchen or while you create it. Choose a built-in icon, take a photo, or pick one from your phone. While you create something new, **Photo (optional)** below its name has **Take** and **Choose**. In New ingredient, **Add brand, other names or a photo** shows it. After a scan with a photo of the front of the package, you can use that one too. On the page of a saved recipe or ingredient, **Change picture** does the same.
+Tap the picture of a recipe or an ingredient to change it, in Kitchen or while you create it. Choose a built-in icon, take a photo, or pick one from your phone. While you create something new, **Add picture** below its name leads there too. In New ingredient, **Add brand, other names or a picture** shows it. **Choose photo** asks for **Gallery** or **Files**. Turn on **Always use this** to open one of them right away, and change it later in **Settings → Appearance**. The label scan follows the same choice. After a scan with a photo of the front of the package, you can use that one too. On the page of a saved recipe or ingredient, **Change picture** does the same.
 
 ## Scan a package
 
@@ -132,6 +132,8 @@ Tap the scan icon in a search, or the plus in Kitchen and **Scan package**. Poin
 - **A nutrition label** opens the label scanner once it has been in view for about a second and a half. When both are in view, the barcode counts.
 - If a product isn't listed, scan its label or type the numbers once. MiraFit ties them to the barcode.
 - **Scan label** and **Type barcode** are there for a package that isn't recognized, and when MiraFit may not use the camera.
+
+In **New ingredient** and while you edit one, **Scan label** at the top opens the same scan. Once you type something, it is a bar above **Save ingredient**, and **Discard** stands at the top. Discard asks first.
 
 For a nutrition label:
 

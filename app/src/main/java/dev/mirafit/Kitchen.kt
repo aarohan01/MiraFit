@@ -21,6 +21,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /** Changes a food in the Diary. [food] and [portion] are what it was logged with, or what replaces it. */
 @Composable
@@ -305,7 +306,11 @@ fun FoodEditor(
         rememberSaveable(saver = IngredientFields.saver(base, replace, scanned)) { IngredientFields(base, replace, scanned) }
     val forms = fields.forms
     var showScan by rememberSaveable { mutableStateOf(scan) }
-    guard?.Watch(fields.titleChanged || forms.changed || forms.unfinished)
+    // Until something is typed, the scan stands at the top. Then it moves down to the button, as in a recipe.
+    val started = fields.titleChanged || forms.changed || forms.unfinished
+    guard?.Watch(started)
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     fields.conflict?.let { (form, draft) -> RescanConflict(fields, form, draft) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
@@ -322,6 +327,11 @@ fun FoodEditor(
     fun stopTyping() {
         keyboard?.hide()
         focus.clearFocus()
+    }
+    fun openScan() {
+        stopTyping()
+        showScan = true
+        scope.launch { scroll.animateScrollTo(0) }
     }
     fun saveUnit() {
         if (fields.keepUnit()) stopTyping()
@@ -340,17 +350,19 @@ fun FoodEditor(
             val narrow = maxWidth < 300.dp
             PageHeader(if (replace) "Edit ingredient" else "New ingredient", back, backLabel, enabled = !busy) {
                 Busy(busy)
-                TextAction({ showScan = !showScan }, edge = Edge.END) {
-                    if (!narrow && LocalDensity.current.fontScale <= 1.2f) {
-                        Glyph(R.drawable.ic_scan, null, 19)
-                        Spacer(Modifier.width(6.dp))
+                if (started) TextAction(back, enabled = !busy, edge = Edge.END) { Text("Discard", color = MaterialTheme.colorScheme.error) }
+                else if (!showScan)
+                    TextAction(::openScan, edge = Edge.END) {
+                        if (!narrow && LocalDensity.current.fontScale <= 1.2f) {
+                            Glyph(R.drawable.ic_scan, null, 19)
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(if (narrow) "Scan" else "Scan label")
                     }
-                    Text((if (showScan) "Close" else "Scan") + if (narrow) "" else if (showScan) " scan" else " label")
-                }
             }
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+            Modifier.weight(1f).verticalScroll(scroll).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (scanned?.food != null)
@@ -358,6 +370,7 @@ fun FoodEditor(
             Column {
                 Fold(showScan) {
                     LabelScanner(
+                        close = { showScan = false },
                         autoOpen = scan,
                         packagePhoto = {
                             fields.packagePhoto = it
@@ -381,6 +394,7 @@ fun FoodEditor(
         val problem = fields.problem
         Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             removed.Host()
+            if (started && !showScan) ScanBar(::openScan)
             if (problem != null)
                 Text(
                     problem,
@@ -450,6 +464,16 @@ private fun DuplicateIngredient(fields: IngredientFields, saved: Food, close: ()
         },
     )
 
+/** Opens the label scan. It stands where a recipe has the bar that adds an ingredient. */
+@Composable
+private fun ScanBar(scan: () -> Unit) =
+    Surface(scan, Modifier.fillMaxWidth(), shape = ControlShape, color = MaterialTheme.colorScheme.surface) {
+        Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Scan nutrition label", Modifier.weight(1f))
+            Glyph(R.drawable.ic_scan, null, 22)
+        }
+    }
+
 /** The picture and the name, and below them what else can be said about the ingredient. */
 @Composable
 private fun NameAndExtras(fields: IngredientFields, nameField: FocusRequester) {
@@ -478,7 +502,7 @@ private fun NameAndExtras(fields: IngredientFields, nameField: FocusRequester) {
                     fields.more = true
                     opened = true
                 }) {
-                    Text("Add brand, other names or a photo")
+                    Text("Add brand, other names or a picture")
                 }
         }
     }
@@ -489,7 +513,7 @@ private fun NameAndExtras(fields: IngredientFields, nameField: FocusRequester) {
             Extra("Details, e.g. raw, skinless", "e.g. raw, skinless", fields.details) { fields.details = it }
             Extra("Other names, e.g. milk powder", "e.g. milk powder", fields.others) { fields.others = it }
             Extra("Source", "optional", fields.label, enter = last) { fields.label = it }
-            PhotoLine(fields.icon, fields.packagePhoto) { fields.icon = it }
+            PictureLine(fields.icon, fields.packagePhoto, choosePicture) { fields.icon = it }
         }
     }
 }
