@@ -177,7 +177,8 @@ fun Chips(labels: List<String>, sel: Int, flat: Boolean = false, action: (Int) -
                     Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
                         Text(
                             label,
-                            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            // Tabs have no frame, so on a narrow screen their words may come closer.
+                            Modifier.padding(horizontal = if (flat) 4.dp else 8.dp, vertical = 6.dp),
                             fontWeight =
                                 if (active) FontWeight.SemiBold else FontWeight.Normal,
                             fontSize = TextSize.SMALL,

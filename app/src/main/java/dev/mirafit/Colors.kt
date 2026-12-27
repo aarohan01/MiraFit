@@ -348,7 +348,9 @@ fun ThemeGrid() {
 @Composable
 internal fun Themes(choices: List<Int>, selected: Int?, pick: (Int) -> Unit) {
     val c = LocalContext.current
-    choices.chunked(3).forEach { row ->
+    // Names in large text need the width of two.
+    val columns = if (LocalDensity.current.fontScale > 1.3f) 2 else 3
+    choices.chunked(columns).forEach { row ->
         // Previews stay in line when a long name takes two lines.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { i ->
@@ -364,6 +366,7 @@ internal fun Themes(choices: List<Int>, selected: Int?, pick: (Int) -> Unit) {
                         Box(Modifier.align(Alignment.TopEnd).size(9.dp).background(cs.primary, CircleShape))
                 }
             }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }

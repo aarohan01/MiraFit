@@ -58,7 +58,8 @@ internal val typography =
             titleLarge = t.titleLarge.sized(TextSize.TITLE, TextSize.TITLE_LINE),
             titleMedium = t.titleMedium.sized(),
             titleSmall = t.titleSmall.sized(),
-            bodyLarge = t.bodyLarge.sized(),
+            // Everything without a style of its own starts from this one. Closer letters keep long lines whole.
+            bodyLarge = t.bodyLarge.sized().copy(letterSpacing = 0.25.sp),
             bodyMedium = t.bodyMedium.sized(),
             bodySmall = t.bodySmall.sized(),
             labelLarge = t.labelLarge.sized(),
