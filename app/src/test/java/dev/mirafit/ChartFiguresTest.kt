@@ -3,7 +3,9 @@ package dev.mirafit
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -35,26 +37,32 @@ class ChartFiguresTest {
 
     private fun days(values: List<Double>) = values.mapIndexed { i, v -> ChartValue(end.minusDays(3L - i), v) }
 
+    @Composable
+    private fun Chart(line: List<Double>) =
+        ReportChart(
+            "Calories burned",
+            end.minusDays(3),
+            end,
+            listOf(
+                ChartTrack("Total", days(totals), Color.Blue, bars = true, average = ChartAverage(2333.0, days(line))),
+                ChartTrack("Active", days(actives), Color.Red, bars = true),
+            ),
+            ::kcalText,
+            "",
+            overlayBars = true,
+            switches = ChartSwitches(),
+        )
+
+    /** Shows the chart in a card of [width] dp. */
     private fun show(width: Int, scale: Float, moving: Boolean) {
         val line = if (moving) listOf(2251.0, 2255.0, 2688.0, 2111.0) else emptyList()
         ui.activity.runOnUiThread {
             ui.activity.setContent {
-                MiraTheme {
-                    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
-                        Box(Modifier.width(width.dp)) {
-                            ReportChart(
-                                "Calories burned",
-                                end.minusDays(3),
-                                end,
-                                listOf(
-                                    ChartTrack("Total", days(totals), Color.Blue, bars = true, average = ChartAverage(2333.0, days(line))),
-                                    ChartTrack("Active", days(actives), Color.Red, bars = true),
-                                ),
-                                ::kcalText,
-                                "",
-                                overlayBars = true,
-                                switches = ChartSwitches(),
-                            )
+                key(width, scale, moving) {
+                    MiraTheme {
+                        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                            // The outer box fills the screen, so the inner one can be narrower.
+                            Box { Box(Modifier.width(width.dp)) { Chart(line) } }
                         }
                     }
                 }
@@ -71,7 +79,8 @@ class ChartFiguresTest {
 
     @Test
     fun threeNumbersShareOneLineOnEveryDay() {
-        for (moving in listOf(true, false)) for ((width, scale) in listOf(411 - 32 to 1.06f, 352 to 1f, 328 to 1f, 328 to 1.3f, 379 to 1.3f)) {
+        val phones = listOf(379 to 1.06f, 352 to 1f, 328 to 1f, 328 to 1.3f, 379 to 1.3f)
+        for (moving in listOf(true, false)) for ((width, scale) in phones) {
             show(width, scale, moving)
             val places = mutableSetOf<Float>()
             for (i in totals.indices.reversed()) {
