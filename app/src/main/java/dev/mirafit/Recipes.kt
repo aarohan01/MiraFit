@@ -221,11 +221,11 @@ private fun KitchenRow(
                 val p = f.standard()
                 val n = p.of(f)
                 Column(Modifier.weight(1f)) {
-                    FoodName(f, look = trial)
+                    FoodName(f)
                     Text(
                         p.label() + " · " + kcalText(n.kcal) + " · " + grams(n.protein) + " protein",
-                        fontSize = trial.rest,
-                        lineHeight = trial.restLine,
+                        fontSize = TextSize.SMALL,
+                        lineHeight = TextSize.SMALL_LINE,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

@@ -75,17 +75,14 @@ fun usdaTitle(raw: String): FoodTitle {
 }
 
 @Composable
-fun FoodName(f: Food, modifier: Modifier = Modifier, title: Boolean = false, look: Trial? = null) {
-    val size = look?.name ?: if (title) TextSize.TITLE else TextSize.NORMAL
-    val line = look?.nameLine ?: if (title) TextSize.TITLE_LINE else TextSize.NORMAL_LINE
-    val family = if (look?.medium == true) dmMedium else dm
-    val weight = if (look?.medium == true) FontWeight.Normal else FontWeight.Bold
+fun FoodName(f: Food, modifier: Modifier = Modifier, title: Boolean = false) {
+    val size = if (title) TextSize.TITLE else TextSize.NORMAL
+    val line = if (title) TextSize.TITLE_LINE else TextSize.NORMAL_LINE
     if (f.recipe || f.note == "Quick add") {
         Text(
             f.name,
             modifier,
-            fontFamily = family,
-            fontWeight = weight,
+            fontWeight = FontWeight.Bold,
             fontSize = size,
             letterSpacing = (-0.25).sp,
             lineHeight = line,
@@ -96,8 +93,7 @@ fun FoodName(f: Food, modifier: Modifier = Modifier, title: Boolean = false, loo
     Column(modifier) {
         Text(
             t.first,
-            fontFamily = family,
-            fontWeight = weight,
+            fontWeight = FontWeight.Bold,
             fontSize = size,
             letterSpacing = (-0.25).sp,
             lineHeight = line,
@@ -106,8 +102,8 @@ fun FoodName(f: Food, modifier: Modifier = Modifier, title: Boolean = false, loo
             Text(
                 t.second,
                 fontWeight = FontWeight.Normal,
-                fontSize = look?.rest ?: TextSize.SMALL,
-                lineHeight = look?.restLine ?: TextSize.SMALL_LINE,
+                fontSize = TextSize.SMALL,
+                lineHeight = TextSize.SMALL_LINE,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
     }
