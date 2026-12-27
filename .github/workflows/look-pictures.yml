@@ -1,0 +1,30 @@
+# TESTING ONLY. Never merge. Puts pictures that are already drawn into the log.
+name: Look pictures
+"on":
+  push:
+    branches: ["claude/project-thread-8zob13"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  print:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52087656594
+          github-token: ${{ github.token }}
+          path: all
+      - run: |
+          pip install -q pillow
+          python3 - <<'END'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob("all/main-after/phone-*.png") + glob.glob("all/main-after/usual-*.png") + glob.glob("all/tight-after/*-0[1239]-*.png") + glob.glob("all/tight-after/*-1[0346]-*.png") + glob.glob("all/tight-after/*-2[0-3]-*.png")):
+              b = io.BytesIO(); Image.open(f).convert("RGB").save(b, "WEBP", quality=90, method=4)
+              s = base64.b64encode(b.getvalue()).decode()
+              print("PICTURE", f.split("/")[-1][:-4] + ".webp")
+              for i in range(0, len(s), 4000): print(s[i:i + 4000])
+          print("PICTURE end")
+          END
