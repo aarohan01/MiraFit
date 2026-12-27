@@ -94,7 +94,7 @@ internal fun healthImportSummary(
 ): String = listOfNotNull(
     when {
         read.samples.isEmpty() && read.unread.isEmpty() ->
-            "No earlier readings were found in Health Connect. Sync Zepp and check that it can share to Health Connect."
+            "No earlier readings were found in Health Connect. Sync your watch app and check that it can share to Health Connect."
         read.samples.isEmpty() -> null
         added.isEmpty() ->
             "Your saved readings already include everything in Health Connect up to yesterday. " +

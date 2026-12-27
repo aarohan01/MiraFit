@@ -206,10 +206,10 @@ class FoodPicturesTest {
         newRecipe()
         ui.onNodeWithText("Name").performTextInput("Test soup")
         ui.onNodeWithContentDescription("Change icon").performClick()
-        waitFor("Choose an icon")
+        waitFor("Icon or photo")
         assertTrue(shown("Take photo") && shown("Choose photo"))
         ui.onNodeWithContentDescription("Coffee").performClick()
-        ui.waitUntil(20000) { !shown("Choose an icon") }
+        ui.waitUntil(20000) { !shown("Icon or photo") }
         ui.onNodeWithText("Add ingredient").performClick()
         ui.onNodeWithContentDescription("Add Egg. • Boiled.").performScrollTo().performClick()
         ui.onNodeWithText("Done").performClick()
@@ -224,7 +224,7 @@ class FoodPicturesTest {
         ui.onNodeWithText("Foods").performClick()
         tap("Whole Wheat Atta.")
         ui.onNodeWithContentDescription("Change icon").performClick()
-        waitFor("Choose an icon")
+        waitFor("Icon or photo")
         ui.onNodeWithContentDescription("Leaf").performClick()
         ui.waitForSave { saved().food("atta").icon == "leaf" }
         ui.onNodeWithContentDescription("Change icon").performClick()
@@ -253,9 +253,15 @@ class FoodPicturesTest {
     fun aPhotoIsAnOptionInTheFormAndSavingAsksNothing() {
         waitFor("Breakfast")
         newRecipe()
-        ui.onNodeWithText("Photo (optional)").assertExists()
-        ui.onNodeWithText("Take").assertHasClickAction()
-        ui.onNodeWithText("Choose").assertHasClickAction()
+        ui.onNodeWithText("Food picture (optional)").assertExists()
+        ui.onNodeWithText("Add picture").performClick()
+        waitFor("Icon or photo")
+        assertTrue(shown("Take photo") && shown("Choose photo"))
+        ui.onNodeWithContentDescription("Coffee").performClick()
+        ui.waitUntil(20000) { !shown("Icon or photo") }
+        ui.onNodeWithText("Add picture").performClick()
+        ui.onNodeWithText("Use the automatic icon").performClick()
+        ui.waitUntil(20000) { !shown("Icon or photo") }
         ui.onNodeWithText("Name").performTextInput("Quiet recipe")
         ui.onNodeWithText("Add ingredient").performClick()
         ui.onNodeWithContentDescription("Add Egg. • Boiled.").performScrollTo().performClick()

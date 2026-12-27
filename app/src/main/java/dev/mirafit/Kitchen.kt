@@ -21,6 +21,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /** Changes a food in the Diary. [food] and [portion] are what it was logged with, or what replaces it. */
 @Composable
@@ -77,6 +78,7 @@ private fun Extra(
 private class IngredientFields(private val base: Food?, private val replace: Boolean, private val scanned: Scanned?) {
     private val title = if (scanned != null) scanned.title else base?.let { parseTitle(it.name) }
     private val firstName = title?.main?.let { if (replace || scanned != null) it else "$it copy" }.orEmpty()
+    private val firstOthers = base?.otherNames.orEmpty().joinToString(", ")
     private val firstLabel = base?.note ?: "Package label"
     private val barcode = if (replace) base?.barcode else scanned?.code
 
@@ -84,13 +86,16 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
     var brand by mutableStateOf(title?.brand.orEmpty())
     var details by mutableStateOf(title?.traits.orEmpty())
 
+    /** What it is also called, with commas between the names. */
+    var others by mutableStateOf(firstOthers)
+
     /** Where the numbers come from. */
     var label by mutableStateOf(firstLabel)
     var icon by mutableStateOf(base?.icon)
     var packagePhoto by mutableStateOf<String?>(null)
 
     /** Brand, details, source, and photo are extras. They are in sight as soon as one of them says something. */
-    var more by mutableStateOf(brand.isNotBlank() || details.isNotBlank())
+    var more by mutableStateOf(brand.isNotBlank() || details.isNotBlank() || firstOthers.isNotBlank())
     var forms = ServingForms(base)
         private set
 
@@ -112,6 +117,7 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
             name != firstName ||
                 brand != title?.brand.orEmpty() ||
                 details != title?.traits.orEmpty() ||
+                others != firstOthers ||
                 icon != base?.icon ||
                 label != firstLabel
 
@@ -130,8 +136,15 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
 
     private fun amountOf(draft: LabelDraft): UnitAmount? {
         val unit = draft.unit.trim()
-        val amount = draft.amount.toDoubleOrNull()?.takeIf { it.positive() } ?: return null
+        val read = draft.amount.toDoubleOrNull()?.takeIf { it.positive() } ?: return null
+        val amount = measures.firstOrNull { kotlin.math.abs(it - read) < 1e-6 } ?: read
         return if (unit.isEmpty()) null else UnitAmount(UnitKind.named(unit), amount)
+    }
+
+    /** Additional nutrients can be smaller than the two decimals of a field. */
+    private fun sameNumber(a: String, b: String, room: Double): Boolean {
+        val (x, y) = listOf(a, b).map { it.toDoubleOrNull() }
+        return x == y || x != null && y != null && kotlin.math.abs(x - y) <= room
     }
 
     private fun ServingForm.isFor(amount: UnitAmount?) = amount == null || amount == UnitAmount(unit, this.amount)
@@ -140,11 +153,15 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
     fun merge(form: ServingForm, draft: LabelDraft, all: Boolean) {
         val amount = amountOf(draft)
         if (form.isFor(amount))
-            draft.nutrients.forEachIndexed { i, v -> if (v.isNotBlank() && (all || form.fields[i].isBlank())) form.fields[i] = v }
+            draft.fields.forEachIndexed { i, v ->
+                // A percentage never takes the place of an amount.
+                val twin = if (i < MAIN_FIELDS) "" else form.fields[More.twin(i)]
+                if (v.isNotBlank() && (all && (twin.isBlank() || !More.isPercent(i)) || form.fields[i].isBlank() && twin.isBlank())) form.write(i, v)
+            }
         else if (all) {
             if (!form.own) form.choose(amount!!.unit)
             form.set(amount!!.amount)
-            draft.nutrients.forEachIndexed { i, v -> form.fields[i] = v }
+            form.fields.indices.forEach { i -> form.fields[i] = draft.fields.getOrElse(i) { "" } }
         }
     }
 
@@ -154,10 +171,10 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
         val form = forms.openFor(amount)
         val filled = form.fields.any { it.isNotBlank() }
         val differs =
-            draft.nutrients.indices.any { i ->
-                draft.nutrients[i].isNotBlank() &&
+            draft.fields.indices.any { i ->
+                draft.fields[i].isNotBlank() &&
                     form.fields[i].isNotBlank() &&
-                    draft.nutrients[i].toDoubleOrNull() != form.fields[i].toDoubleOrNull()
+                    !sameNumber(draft.fields[i], form.fields[i], if (i < MAIN_FIELDS) 0.0 else .006)
             }
         if (filled && (differs || !form.isFor(amount))) conflict = form to draft else merge(form, draft, true)
         // Without an amount, 100 g is not taken for granted.
@@ -165,6 +182,7 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
             form.amountText = ""
             asked = Ask(Missing(Missing.AMOUNT, "The label’s amount could not be read. Fill it in."))
         }
+        forms.alongside(draft.along)
         read = form
         label = "Package label · reviewed scan"
     }
@@ -183,15 +201,16 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
     fun made(): Food? =
         runCatching {
                 val stored = formatLabel(name, brand, details).stored()
+                val names = if (others == firstOthers) base?.otherNames else otherNames(others, name)
                 // Values that nobody touched stay exactly as they are.
                 if ((replace || scanned != null) && base != null && !forms.changed)
-                    base.copy(key = id(), name = stored, note = label, icon = icon)
+                    base.copy(key = id(), name = stored, note = label, icon = icon, otherNames = names)
                 else {
                     // Numbers typed over those of a catalog are no longer the catalog's.
                     val edited =
                         (replace || scanned != null) && forms.numbersChanged && label == firstLabel &&
                             base?.fromCatalog == true && !label.endsWith(EDITED)
-                    forms.food(stored, if (edited) label + EDITED else label, icon).copy(barcode = barcode)
+                    forms.food(stored, if (edited) label + EDITED else label, icon).copy(barcode = barcode, otherNames = names)
                 }
             }
             .getOrNull()
@@ -211,6 +230,7 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
             val name: String,
             val brand: String,
             val details: String,
+            val others: String?,
             val label: String,
             val icon: String?,
             val packagePhoto: String?,
@@ -225,7 +245,7 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
                 Kept::class.java,
                 {
                     Kept(
-                        it.name, it.brand, it.details, it.label, it.icon, it.packagePhoto, it.more, ServingForms.keep(it.forms),
+                        it.name, it.brand, it.details, it.others, it.label, it.icon, it.packagePhoto, it.more, ServingForms.keep(it.forms),
                         it.read != null && it.read === it.forms.open,
                     )
                 },
@@ -234,6 +254,7 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
                     name = kept.name
                     brand = kept.brand
                     details = kept.details
+                    others = kept.others.orEmpty()
                     label = kept.label
                     icon = kept.icon
                     packagePhoto = kept.packagePhoto
@@ -285,7 +306,11 @@ fun FoodEditor(
         rememberSaveable(saver = IngredientFields.saver(base, replace, scanned)) { IngredientFields(base, replace, scanned) }
     val forms = fields.forms
     var showScan by rememberSaveable { mutableStateOf(scan) }
-    guard?.Watch(fields.titleChanged || forms.changed || forms.unfinished)
+    // Until something is typed, the scan stands at the top. Then it moves down to the button, as in a recipe.
+    val started = fields.titleChanged || forms.changed || forms.unfinished
+    guard?.Watch(started)
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     fields.conflict?.let { (form, draft) -> RescanConflict(fields, form, draft) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
@@ -302,6 +327,11 @@ fun FoodEditor(
     fun stopTyping() {
         keyboard?.hide()
         focus.clearFocus()
+    }
+    fun openScan() {
+        stopTyping()
+        showScan = true
+        scope.launch { scroll.animateScrollTo(0) }
     }
     fun saveUnit() {
         if (fields.keepUnit()) stopTyping()
@@ -320,17 +350,19 @@ fun FoodEditor(
             val narrow = maxWidth < 300.dp
             PageHeader(if (replace) "Edit ingredient" else "New ingredient", back, backLabel, enabled = !busy) {
                 Busy(busy)
-                TextAction({ showScan = !showScan }, edge = Edge.END) {
-                    if (!narrow && LocalDensity.current.fontScale <= 1.2f) {
-                        Glyph(R.drawable.ic_scan, null, 19)
-                        Spacer(Modifier.width(6.dp))
+                if (started) TextAction(back, enabled = !busy, edge = Edge.END) { Text("Discard", color = MaterialTheme.colorScheme.error) }
+                else if (!showScan)
+                    TextAction(::openScan, edge = Edge.END) {
+                        if (!narrow && LocalDensity.current.fontScale <= 1.2f) {
+                            Glyph(R.drawable.ic_scan, null, 19)
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(if (narrow) "Scan" else "Scan label")
                     }
-                    Text((if (showScan) "Close" else "Scan") + if (narrow) "" else if (showScan) " scan" else " label")
-                }
             }
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+            Modifier.weight(1f).verticalScroll(scroll).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (scanned?.food != null)
@@ -338,6 +370,7 @@ fun FoodEditor(
             Column {
                 Fold(showScan) {
                     LabelScanner(
+                        close = { showScan = false },
                         autoOpen = scan,
                         packagePhoto = {
                             fields.packagePhoto = it
@@ -361,6 +394,7 @@ fun FoodEditor(
         val problem = fields.problem
         Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             removed.Host()
+            if (started && !showScan) ScanBar(::openScan)
             if (problem != null)
                 Text(
                     problem,
@@ -377,7 +411,7 @@ fun FoodEditor(
                 }
             // A copy or a product that was found can be saved as it is. Everything else waits for a change.
             val copy = base != null && !replace
-            if (form != null) Action("Save", form.changed && !busy, ::saveUnit)
+            if (form != null) Action("Save", form.toSave && !busy, ::saveUnit)
             else Action("Save ingredient", !busy && (copy || fields.titleChanged || forms.changed), ::saveIngredient)
         }
     }
@@ -430,6 +464,16 @@ private fun DuplicateIngredient(fields: IngredientFields, saved: Food, close: ()
         },
     )
 
+/** Opens the label scan. It stands where a recipe has the bar that adds an ingredient. */
+@Composable
+private fun ScanBar(scan: () -> Unit) =
+    Surface(scan, Modifier.fillMaxWidth(), shape = ControlShape, color = MaterialTheme.colorScheme.surface) {
+        Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Scan nutrition label", Modifier.weight(1f))
+            Glyph(R.drawable.ic_scan, null, 22)
+        }
+    }
+
 /** The picture and the name, and below them what else can be said about the ingredient. */
 @Composable
 private fun NameAndExtras(fields: IngredientFields, nameField: FocusRequester) {
@@ -458,7 +502,7 @@ private fun NameAndExtras(fields: IngredientFields, nameField: FocusRequester) {
                     fields.more = true
                     opened = true
                 }) {
-                    Text("Add brand, details or a photo")
+                    Text("Add brand, other names or a picture")
                 }
         }
     }
@@ -467,8 +511,9 @@ private fun NameAndExtras(fields: IngredientFields, nameField: FocusRequester) {
             Extra("Brand (optional)", "optional", fields.brand, Modifier.focusRequester(brandField)) { fields.brand = it }
             StartTyping(brandField, opened)
             Extra("Details, e.g. raw, skinless", "e.g. raw, skinless", fields.details) { fields.details = it }
+            Extra("Other names, e.g. milk powder", "e.g. milk powder", fields.others) { fields.others = it }
             Extra("Source", "optional", fields.label, enter = last) { fields.label = it }
-            PhotoLine(fields.icon, fields.packagePhoto) { fields.icon = it }
+            PictureLine(fields.icon, fields.packagePhoto, choosePicture) { fields.icon = it }
         }
     }
 }

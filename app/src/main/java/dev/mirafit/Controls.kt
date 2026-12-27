@@ -327,6 +327,8 @@ fun Input(
     look: FieldLook = FieldLook.LABELED,
     hint: String = "",
     unit: String = "",
+    /** Whether a tap on the unit changes it, so it has the color of a button. */
+    turns: Boolean = false,
     wrong: Boolean = false,
     glow: () -> Float = { 0f },
     update: (String) -> Unit,
@@ -370,7 +372,7 @@ fun Input(
     if (look != FieldLook.LABELED) {
         val interaction = remember { MutableInteractionSource() }
         if (look == FieldLook.IN_PLACE) InPlaceInput(label, shown, change, field, textStyle, keyboard, keys, wrong, glow, interaction)
-        else PlainInput(label, shown, change, field, textStyle, keyboard, keys, look, hint, unit, wrong, glow, focused, interaction)
+        else PlainInput(label, shown, change, field, textStyle, keyboard, keys, look, hint, unit, turns, wrong, glow, focused, interaction)
         return
     }
     var readable by remember { mutableStateOf(!secret) }
@@ -495,6 +497,7 @@ private fun PlainInput(
     look: FieldLook,
     hint: String,
     unit: String,
+    turns: Boolean,
     wrong: Boolean,
     glow: () -> Float,
     focused: Boolean,
@@ -568,7 +571,7 @@ private fun PlainInput(
                         inner()
                     }
                     if (unit.isNotEmpty())
-                        Text(unit, Modifier.clearAndSetSemantics {}, fontSize = TextSize.SMALL, color = c.onSurfaceVariant, maxLines = 1)
+                        Text(unit, Modifier.clearAndSetSemantics {}, fontSize = TextSize.SMALL, color = if (turns) c.primary else c.onSurfaceVariant, maxLines = 1)
                 }
         },
     )

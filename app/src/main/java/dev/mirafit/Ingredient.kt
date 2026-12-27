@@ -12,16 +12,18 @@ import java.util.Locale
 import kotlinx.coroutines.*
 
 data class FoodTitle(val main: String, val brand: String = "", val traits: String = "") {
+    private val parts
+        get() = listOf(main, brand).map { it.trim().trimEnd('.') }.filter { it.isNotBlank() }
+
+    /** The first line, with the brand before the name. A name that begins with its brand says it only once. */
     val first
-        get() =
-            listOf(main.trim().trimEnd('.'), brand.trim().trimEnd('.'))
-                .filter { it.isNotBlank() }
-                .joinToString(". ", postfix = ".")
+        get() = (if (parts.size == 2 && (parts[0] + " ").startsWith(parts[1] + " ", ignoreCase = true)) parts[0] else parts.asReversed().joinToString(" ")) + "."
 
     val second
         get() = traits.trim().trimEnd('.').let { if (it.isBlank()) "" else "$it." }
 
-    fun stored() = first + (if (second.isBlank()) "" else " • " + second)
+    /** How a food keeps it, with the brand after the name, so that the parts can be told apart again. */
+    fun stored() = parts.joinToString(". ", postfix = ".") + (if (second.isBlank()) "" else " • " + second)
 }
 
 fun titleWords(s: String) =
@@ -72,6 +74,23 @@ fun usdaTitle(raw: String): FoodTitle {
             else -> root
         }
     return formatLabel(main, brand ?: "", seg.joinToString(", "))
+}
+
+/** Other names, as they are typed with commas between them. */
+internal fun otherNames(typed: String, main: String): List<String>? =
+    typed.split(",").map { titleWords(it.trim().trimEnd('.')) }
+        .filter { it.isNotBlank() && !it.equals(main.trim(), ignoreCase = true) }
+        .distinctBy { it.lowercase() }
+        .ifEmpty { null }
+
+/** The food's name as one line of text, with the brand first. */
+internal val Food.titleLine: String
+    get() = if (recipe || note == "Quick add") name else parseTitle(name).first.trimEnd('.')
+
+/** Says what the food is also called. The lists show only its own name. */
+@Composable
+internal fun OtherNames(f: Food) {
+    if (!f.otherNames.isNullOrEmpty()) Hint("Also called " + listed(f.otherNames))
 }
 
 @Composable
@@ -218,7 +237,7 @@ private val aliases =
     )
 
 // They don't end in "y" when there is one of them.
-private val otherIes =
+internal val otherIes =
     setOf(
         "cookies", "brownies", "smoothies", "veggies", "calories", "movies", "hoagies", "sweeties", "smokies",
         "species", "series",
@@ -333,6 +352,13 @@ private fun literalMatch(word: String, candidate: String): Boolean =
     word == candidate || (word !in completeIngredients && candidate.startsWith(word))
 
 data class SearchRow(val f: Food) {
+    /** The same food under each of its other names. */
+    private val others: List<SearchRow> =
+        f.otherNames.orEmpty().map { other ->
+            val title = parseTitle(f.name)
+            SearchRow(f.copy(name = (if (f.recipe) FoodTitle(other) else title.copy(main = other)).stored(), otherNames = null))
+        }
+
     private val main = tokens(f.name.substringBefore(". ").substringBefore('•'))
     val title = tokens(f.name)
     private val tags =
@@ -368,11 +394,15 @@ data class SearchRow(val f: Food) {
     // A dish is also called by its other names, such as aloo gobi.
     private val names = title + tokens(dishWords[f.key].orEmpty())
 
-    fun related(q: List<String>) =
+    fun related(q: List<String>): Boolean = relatedHere(q) && others.all { it.related(q) }
+
+    private fun relatedHere(q: List<String>) =
         q.any { w -> names.none { literalMatch(w, it) } && w != f.key.removePrefix("fdc_") }
 
     // Egg-containing dishes are secondary to actual eggs.
-    fun primary(q: List<String>): Boolean {
+    fun primary(q: List<String>): Boolean = primaryHere(q) || others.any { it.primary(q) }
+
+    private fun primaryHere(q: List<String>): Boolean {
         if (q.size == 1 && q[0].all { it.isDigit() }) return true
         if (q == listOf("egg"))
             return (main == listOf("egg") || main == listOf("chicken", "egg")) &&
@@ -389,10 +419,16 @@ data class SearchRow(val f: Food) {
                             "mixture",
                         )
                 }
-        return !related(q) && q.any { w -> main.any { literalMatch(w, it) } }
+        return !relatedHere(q) && q.any { w -> main.any { literalMatch(w, it) } }
     }
 
+    /** The lower, the better. Below 0 it doesn't match. Every name counts alike. */
     fun score(q: List<String>): Int {
+        val own = scoreHere(q)
+        return if (others.isEmpty()) own else (others.map { it.score(q) } + own).filter { it >= 0 }.minOrNull() ?: -1
+    }
+
+    private fun scoreHere(q: List<String>): Int {
         if (q.isEmpty()) return 0
         if (q.size == 1 && q[0].all { it.isDigit() })
             return if (q[0] == f.key.removePrefix("fdc_")) 0 else -1

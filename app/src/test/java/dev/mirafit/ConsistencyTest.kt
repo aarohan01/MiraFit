@@ -116,9 +116,9 @@ class ConsistencyTest {
         waitFor("Includes 100 g")
         nothingFocused()
         // The extras open with the cursor in the first one.
-        tap("Add brand, details or a photo")
+        tap("Add brand, other names or a picture")
         field("Brand (optional)").assertIsFocused()
-        for (label in listOf("Brand (optional)", "Details, e.g. raw, skinless")) field(label).assertIsFocused().performImeAction()
+        for (label in listOf("Brand (optional)", "Details, e.g. raw, skinless", "Other names, e.g. milk powder")) field(label).assertIsFocused().performImeAction()
         field("Source").assertIsFocused()
         // A unit of one's own starts with its name, which comes before its nutrition.
         ui.onNode(hasText("Your own") and hasClickAction()).performScrollTo().performClick()
@@ -220,7 +220,7 @@ class ConsistencyTest {
         assertEquals(screen - dp(32), words("Cancel").right, 2f)
         // The extras stand under the name of the ingredient, with their own names at the edge of the page.
         val name = field("Ingredient name").fetchSemanticsNode().boundsInRoot.left
-        tap("Add brand, details or a photo")
+        tap("Add brand, other names or a picture")
         for (label in listOf("Brand (optional)", "Source")) assertEquals(label, name, field(label).fetchSemanticsNode().boundsInRoot.left, 2f)
     }
 }

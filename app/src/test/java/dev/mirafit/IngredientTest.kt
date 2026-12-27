@@ -42,7 +42,7 @@ class IngredientTest {
         assertEquals("Chicken Thighs.", parseTitle(diary.food("thigh").name).first)
         assertEquals("Raw, Skinless, Boneless.", parseTitle(diary.food("thigh").name).second)
         assertEquals(
-            "Chocolate Milk. Kroger CARBmaster.",
+            "Kroger CARBmaster Chocolate Milk.",
             parseTitle(diary.food("carb_choc").name).first,
         )
     }

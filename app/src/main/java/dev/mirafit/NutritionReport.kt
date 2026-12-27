@@ -88,7 +88,7 @@ internal data class Source(
 internal fun Report.sources(nutrient: Nutrient?, foods: Boolean): List<Source> {
     val counted = countedDays.toSet()
     fun source(name: String, food: Food?, entries: List<Entry>): Source {
-        val n = entries.map { it.n * (1.0 / counted.size) }
+        val n = entries.map { d.detailed(it) * (1.0 / counted.size) }
         return Source(name, food, n, if (nutrient == null) n.sumOf { it.kcal } else n.known(nutrient).value)
     }
     val eaten = entries.filter { it.date in counted }
@@ -99,7 +99,7 @@ internal fun Report.sources(nutrient: Nutrient?, foods: Boolean): List<Source> {
                 .groupBy { e -> d.food(e.portion.food).let { if (it.note == "Quick add") it.name to true else (d.latest(it.key) ?: it).key to false } }
                 .map { (key, entries) ->
                     val food = if (key.second) d.food(entries.last().portion.food) else d.food(key.first)
-                    source(food.name, food, entries)
+                    source(food.titleLine, food, entries)
                 }
         else eaten.groupBy { it.category }.map { (category, entries) -> source(d.categories[category], null, entries) }
     val total = sources.sumOf { it.amount ?: 0.0 }
@@ -390,7 +390,7 @@ private fun DaysCard(
                     val goal = goals.on(day)
                     val today = day == report.today
                     val counts = day.toString() in report.includedDays
-                    val foods = remember(report, day) { report.entries.filter { it.date == day.toString() }.map { it.n } }
+                    val foods = remember(report, day) { report.entries.filter { it.date == day.toString() }.map(report.d::detailed) }
                     val name = if (today) "Today" else day.named(report.today)
                     OpeningRow(
                         name = { Text(name, Modifier.weight(1f), fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE) },

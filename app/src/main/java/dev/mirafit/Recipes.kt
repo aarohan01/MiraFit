@@ -364,6 +364,7 @@ fun Detail(
             // A recipe is edited at its ingredients. Foods that are not in Kitchen can only be copied.
             if (!f.recipe && remove != null) TextAction({ edit(false) }, edge = Edge.END) { Text("Edit") }
         }
+        OtherNames(f)
         NutrientList(n.text(), calories = false)
     }
     PageAction("Log portion", click = log)

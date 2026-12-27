@@ -352,21 +352,21 @@ internal class WidgetLayouts(private val ink: WidgetInk, private val facts: Widg
             if (item.entry == null)
                 Press(
                     Tile(ink, Glyphic(ink, R.drawable.ic_plus, 20f, c.onPrimaryContainer), c.primaryContainer, px(48), px(40)),
-                    "Add " + f.name + ", " + item.detail,
+                    "Add " + f.titleLine + ", " + item.detail,
                     WidgetTap.Log(f.key, facts.meal),
                     px(48),
                 )
             else
                 Press(
                     Tile(ink, Words.of(ink, "Undo", TextSize.SMALL.value, 18f, c.primary, ink.fonts.medium), Color.Transparent, px(48), px(40)),
-                    "Undo " + f.name,
+                    "Undo " + f.titleLine,
                     WidgetTap.Undo(item.entry),
                     px(48),
                 )
         val detail = if (item.entry != null) "Added" else if (narrow) kcalText(item.kcal) else item.detail
         val words = stack(
             0,
-            Words.of(ink, f.name, TextSize.NORMAL.value, 18f, c.onSurface, ink.fonts.medium, cut = true, least = if (narrow) 44f else 100f),
+            Words.of(ink, f.titleLine, TextSize.NORMAL.value, 18f, c.onSurface, ink.fonts.medium, cut = true, least = if (narrow) 44f else 100f),
             small(detail, cut = true),
         )
         // Where it is narrow, the name needs the space of the picture.

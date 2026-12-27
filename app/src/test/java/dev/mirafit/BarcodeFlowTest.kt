@@ -95,7 +95,7 @@ class BarcodeFlowTest {
     fun aProductIsLoggedAndFoundInKitchenTheNextTime() {
         icon("Add to Breakfast")
         icon("Scan package")
-        waitFor("Masala Oats. Acme.")
+        waitFor("Acme Masala Oats.")
         assertTrue(ui.runOnIdle { ui.activity.lastFelt(Feel.DONE) })
         assertTrue(shown("A serving is 40 g."))
         assertTrue(shown("156 kcal"))
@@ -145,7 +145,7 @@ class BarcodeFlowTest {
         waitFor("isn’t answering")
         answers { listed }
         tap("Try again")
-        waitFor("Masala Oats. Acme.")
+        waitFor("Acme Masala Oats.")
         assertEquals(3, questions.size)
     }
 
@@ -162,7 +162,7 @@ class BarcodeFlowTest {
         assertTrue(questions.isEmpty())
         field.performTextReplacement(code)
         tap("Look up")
-        waitFor("Masala Oats. Acme.")
+        waitFor("Acme Masala Oats.")
     }
 
     @Test
@@ -193,7 +193,7 @@ class BarcodeFlowTest {
         view = List(3) { Seen.Code(code) }
         icon("Add to Breakfast")
         icon("Scan package")
-        waitFor("Masala Oats. Acme.")
+        waitFor("Acme Masala Oats.")
         assertEquals(listOf(code), questions)
         // The camera opens anew.
         view = emptyList()
@@ -210,7 +210,7 @@ class BarcodeFlowTest {
         assertTrue(shown("Scan label"))
         view = listOf(Seen.Code(code))
         tap("Try again")
-        waitFor("Masala Oats. Acme.")
+        waitFor("Acme Masala Oats.")
     }
 
     @Test
@@ -247,7 +247,7 @@ class BarcodeFlowTest {
         icon("Add to Kitchen")
         tap("New recipe")
         icon("Scan package")
-        waitFor("Masala Oats. Acme.")
+        waitFor("Acme Masala Oats.")
         tap("Add ingredient")
         waitFor("1 serving")
         assertTrue(shown("156 kcal"))

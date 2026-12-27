@@ -134,6 +134,16 @@ internal fun readProduct(code: String, answer: String): Product? {
         } == true
     val unit = if (liquid) "ml" else "g"
     val serving = p.number("serving_quantity")?.takeIf { it in 1.0..2000.0 }
+    // "1/4 cup (23 g)" also says how much a cup is.
+    val named =
+        if (serving == null) emptyList()
+        else householdSizes(p.text("serving_size").lowercase()).filter { !sameKind(it.unit, unit) && (liquid || it.fits(serving)) }
+    // Open Food Facts gives all of these in grams.
+    val more =
+        More.entries.mapNotNull { x ->
+            val grams = per100(x.listed)?.takeIf { it <= 100 } ?: return@mapNotNull null
+            x.key to grams * when (x.unit) { "mg" -> 1e3; "mcg" -> 1e6; else -> 1.0 }
+        }.toMap()
     val food =
         Food(
                 name = (if (title.main.isBlank()) title.copy(main = "Product $code") else title).stored(),
@@ -145,8 +155,13 @@ internal fun readProduct(code: String, answer: String): Product? {
                         nutrients[2] ?: 0.0,
                         fiber,
                         nutrients.withIndex().sumOf { (i, v) -> if (v == null) 1 shl i else 0 },
+                        more.ifEmpty { null },
                     ),
-                units = linkedMapOf(unit to 100.0).apply { if (serving != null) put(SERVING, 100.0 / serving) },
+                units =
+                    linkedMapOf(unit to 100.0).apply {
+                        if (serving != null) put(SERVING, 100.0 / serving)
+                        named.forEach { put(it.unit, it.amount * 100.0 / serving!!) }
+                    },
                 note = "$PRODUCT_SOURCE · $code",
                 barcode = code,
             )

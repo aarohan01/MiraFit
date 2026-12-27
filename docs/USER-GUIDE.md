@@ -67,10 +67,11 @@ Activity shows steps, sleep, active calories, and total calories burned for the 
 Diary, Kitchen, and recipes search the same foods: your own first, under **Your kitchen**, then 221 **Indian dishes** and 7,793 **USDA foods**, which work offline. A plain ingredient such as chicken comes before the dishes made with it. Less direct matches and doubles are under **Other USDA matches**. They can still be chosen. **Show more** goes on through a list.
 
 - Results start with the first letter. Try **eg**, **eggp**, **chicken thighs skinless raw**, **non fat Greek yoghurt**, or **tur daal**. Partial words, common other names, and frequent typing mistakes work, so **Karbmaster** finds CARBmaster. The search compares words. It doesn't know every brand.
-- The first line of a result is the food and its brand in bold. The second line has the preparation, such as raw or skinless. Check it against your package.
+- The first line of a result is the brand and the food in bold, such as **Swiss Miss Dry Milk Powder**. The second line has the preparation, such as raw or skinless. Check it against your package.
 - Before you type, **Frequent**, **Recent**, **Recipes**, and **Favorites** list foods you know.
 - Choose the meal, and tap the date for another day. Tap the plus on foods, or open the quantity before you select one. **Review selected foods** shows what you have picked during a search. Check the total beside **Log**.
 - MiraFit remembers the amount you used last in the same meal.
+- A food can have other names, such as **milk powder**. The search finds it by each of them. Lists show only its main name, and the others stand below it once you tap the food.
 - Hindi names find a dish too, such as **aloo gobi**, **rajma**, or **baingan**. Dishes of the USDA start with a cup or a piece, such as one medium roti. Those of the British table are weighed, because it lists no portions. Home cooking differs, so a recipe of your own is more exact for what you eat often.
 - A USDA food or a dish can be logged or used in a recipe directly. Choose **Save to kitchen** only when you want it listed under Foods.
 
@@ -83,11 +84,14 @@ An ingredient can have several kinds of units, each with nutrition of its own:
 - **Weight:** fill in one, such as 100 g, and MiraFit works out the others (g and oz).
 - **Volume:** fill in one, such as 1 cup, and MiraFit works out the others (mL, fl oz, tsp, tbsp, and cup).
 - **Count:** one piece, such as an egg.
+- **Serving:** one serving as the package counts it, whatever its size.
 - **Your own:** any unit with a name you type, such as a slice.
 
 The wheel shows only the units an ingredient has. A volume is never turned into grams without a weight to go by. Counts and sizes of the included foods, such as a medium apple, are estimates. Weigh the food when it matters.
 
 **New ingredient** lists the kinds under **Units and nutrition**. Nothing is open at first. Tap **Add** beside the unit that you want to start with, such as **Weight**. A tap on the amount, such as **100 g**, lets you type another one and choose another unit of the same kind. Fill in the numbers and tap **Save**, or close the unit again with **Cancel**. A saved unit stands in the list with a tick. Tap **Add** beside another one for the next. Its calories are enough. MiraFit works out the rest from the first unit and shows it in gray, until you tap a number and type your own. When the units are saved, **Save ingredient** at the bottom saves the whole ingredient and names its units.
+
+Below the main nutrients, **Additional nutrients** opens the rest of a label: saturated and trans fat, cholesterol, sodium, sugars, vitamins, and minerals. All of them are optional. Type what the label says. Where it gives only a percentage of the daily value, tap the unit beside the box, such as **mg**, to type the percentage.
 
 A tap on a saved unit opens it again, to change or remove it. If you start another unit before saving, the first one stays in the list as **Not saved yet**.
 
@@ -100,6 +104,10 @@ Tap the plus in Kitchen and choose a new recipe. Type a name and press Enter to 
 A recipe is logged in grams or ounces, or as a part of it, such as ½. MiraFit adds up its weight from the ingredients, counting 1 mL as 1 g, and marks it with "about". Cooking changes the weight, so weigh the finished food and enter it under **Total weight** for exact calories. For an ingredient counted in cups that also has a weight, MiraFit compares the calories of both to tell what a cup weighs.
 
 A recipe can be an ingredient of another one, such as tikka in a gravy. When you change the tikka, the gravy follows from then on. What you already logged stays the same. MiraFit doesn't track batches or what is left of them.
+
+**Set quantity** shows all nutrients of an ingredient right away. **Additional nutrients** below them opens the rest, if any is known. A recipe adds up what its ingredients state. **+ some ingredients unknown** says that one of them doesn't state it.
+
+To change an ingredient on the way, press its row in the search of the recipe for a moment, or tap **Edit** on **Set quantity**. Saving or Back returns to the recipe as you left it.
 
 ### Change or delete
 
@@ -114,7 +122,7 @@ What you delete in the Diary or in Kitchen stays in Trash for 30 days. Open it w
 
 ### Icons and photos
 
-Tap the picture of a recipe or an ingredient to change it, in Kitchen or while you create it. Choose a built-in icon, take a photo, or pick one from your phone. While you create something new, **Photo (optional)** below its name has **Take** and **Choose**. In New ingredient, **Add brand, details or a photo** shows it. After a scan with a photo of the front of the package, you can use that one too. On the page of a saved recipe or ingredient, **Change picture** does the same.
+Tap the picture of a recipe or an ingredient to change it, in Kitchen or while you create it. Choose a built-in icon, take a photo, or pick one from your phone. While you create something new, **Add picture** below its name leads there too. In New ingredient, **Add brand, other names or a picture** shows it. **Choose photo** asks for **Gallery** or **Files**. Turn on **Always use this** to open one of them right away, and change it later in **Settings → Appearance**. The label scan follows the same choice. After a scan with a photo of the front of the package, you can use that one too. On the page of a saved recipe or ingredient, **Change picture** does the same.
 
 ## Scan a package
 
@@ -125,11 +133,13 @@ Tap the scan icon in a search, or the plus in Kitchen and **Scan package**. Poin
 - If a product isn't listed, scan its label or type the numbers once. MiraFit ties them to the barcode.
 - **Scan label** and **Type barcode** are there for a package that isn't recognized, and when MiraFit may not use the camera.
 
+In **New ingredient** and while you edit one, **Scan label** at the top opens the same scan. Once you type something, it is a bar above **Save ingredient**, and **Discard** stands at the top. Discard asks first.
+
 For a nutrition label:
 
 1. Google's scanner opens. It finds the label, and you can drag the corners to crop it. The first use needs internet to download the scanner. Use **Camera** or **Choose photo** to try again. If the scanner is unavailable or you close it, you can use the phone's camera app instead. Choose **Nutrition facts** for the back of the package, and hold the phone straight above the serving size and all numbers, in good light. If the label has several columns, choose the one you want.
-2. Check the numbers and the amount they are for. The scanner looks for English labels with grams or milliliters. If the label's amount can't be read, MiraFit asks for it. "Less than 1 g" is entered as 0.5 g. The message names the values it could not find and says when the calories do not fit the other values. **Review detected text** shows what was read.
-3. For a product name, choose **Product name** and photograph the front. The numbers stay. You can also type **Ingredient name**, **Brand**, and **Details**.
+2. Check the numbers and the amount they are for. The scanner looks for English labels with grams or milliliters. If the label's amount can't be read, MiraFit asks for it. "Less than 1 g" is entered as 0.5 g. For a label that says "1/4 cup (23 g)", MiraFit saves the weight, the cup, and one serving, so you can use any of them later. Vitamins, minerals, and the other lines of the label go under **Additional nutrients**. The message names the values it could not find and says when the calories do not fit the other values. **Review detected text** shows what was read.
+3. For a product name, choose **Product name** and photograph the front. The numbers stay. You can also type **Ingredient name**, **Brand**, **Details**, and **Other names**.
 4. Fill in what is missing, tap **Save** for the unit, and then **Save ingredient**. When you scan inside a recipe, the ingredient is saved at once and then added to the recipe. A second scan keeps the fields you know and asks where the two differ.
 5. If a photo fails, use **Paste label text** or type the numbers.
 

@@ -97,7 +97,7 @@ internal fun ManualReadings(d: Diary, shown: LocalDate, today: LocalDate, guard:
                 }
             }
             val next = saved.fromText(before, typed)
-            if (next == null) Hint("Check the numbers. Steps are whole, and minutes go up to 59.")
+            if (next == null) Hint("Check the numbers. Steps are whole and go up to 200,000, calories up to 25,000, and minutes up to 59.")
             Action("Save readings", next != null && typed != before) { save(d.withReadings(day, next!!)) }
             Hint("What you type replaces the synced reading of that day. Empty a field to go back to the synced one.")
         }
@@ -106,14 +106,18 @@ internal fun ManualReadings(d: Diary, shown: LocalDate, today: LocalDate, guard:
 
 /** What can be typed or read from a file at most. A diary that already has more still opens. */
 internal const val MOST_KG = 1000.0
-internal const val MOST_READING = 1e7
+internal const val MOST_STEPS = 200_000.0
+internal const val MOST_CALORIES = 25_000.0
+internal const val MOST_SLEEP = 1440.0
 
 /** Whether the readings of a file could be those of a day. */
 internal val Reading.possible: Boolean
     get() =
         (kg == null || kg > 0 && kg <= MOST_KG) &&
-            listOfNotNull(steps, active, burn, sleepMinutes, workoutCalories).all { it in 0.0..MOST_READING } &&
-            (steps ?: 0.0) % 1.0 == 0.0
+            (steps ?: 0.0) in 0.0..MOST_STEPS &&
+            (steps ?: 0.0) % 1.0 == 0.0 &&
+            listOfNotNull(active, burn, workoutCalories).all { it in 0.0..MOST_CALORIES } &&
+            (sleepMinutes ?: 0.0) in 0.0..MOST_SLEEP
 
 /** Reads the fields of [ManualReadings], or returns null when one of them cannot be right. */
 private fun Reading.fromText(before: List<String>, now: List<String>): Reading? {
@@ -123,7 +127,7 @@ private fun Reading.fromText(before: List<String>, now: List<String>): Reading? 
         when {
             now[i] == before[i] -> old[i]
             now[i].isBlank() -> null
-            number == null || !number.isFinite() || number !in 0.0..(if (i == 0) MOST_KG else MOST_READING) -> return null
+            number == null || !number.isFinite() || number !in 0.0..listOf(MOST_KG, MOST_STEPS, MOST_CALORIES, MOST_CALORIES)[i] -> return null
             i == 0 && number == 0.0 || i == 1 && number % 1.0 != 0.0 -> return null
             else -> number
         }

@@ -104,6 +104,21 @@ class FileKindTest {
         assertEquals("theme", old.mealColor(4).name)
     }
 
+    @Test
+    fun filesFromTheReleased0704Open() {
+        val old = opensUnchanged("diary0704")
+        assertEquals("coffee", old.mealIcon(0).name)
+        // A recipe with a scanned food still counts with its ingredients.
+        val recipe = old.food("oats-dal")
+        assertEquals(2, recipe.parts.size)
+        assertEquals(old.recipe(recipe.name, recipe.parts, 1.0, "serving", 200.0, key = "again").n, recipe.n)
+        val product = recipe.parts.first().food
+        assertEquals("Acme Masala Oats", old.food(product).titleLine)
+        val next = old.editIngredient(old.food(product), ServingForms(old.food(product)).apply { first.fields[0] = "300" }.food(old.food(product).name, "Label", null))
+        assertEquals(2, next.latest("oats-dal")!!.parts.size)
+        assertEquals(old.log, next.log)
+    }
+
     /** Nothing in the files with this [name] changes when they are opened, kept up to date, and saved again. */
     private fun opensUnchanged(name: String): Diary {
         val json = file("$name.json").decodeToString()

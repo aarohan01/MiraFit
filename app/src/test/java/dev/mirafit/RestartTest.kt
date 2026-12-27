@@ -142,7 +142,7 @@ class RestartTest {
         icon("Add to Kitchen")
         press("New ingredient")
         field("Ingredient name").performTextInput("Greek yogurt")
-        press("Add brand, details or a photo")
+        press("Add brand, other names or a picture")
         field("Brand (optional)").performTextInput("Acme")
         restart("Save ingredient")
         assertEquals("Greek yogurt", typed("Ingredient name"))

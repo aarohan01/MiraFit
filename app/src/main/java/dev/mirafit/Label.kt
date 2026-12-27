@@ -9,13 +9,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.google.android.gms.tasks.Tasks
@@ -83,6 +87,7 @@ private fun describe(draft: LabelDraft, text: String): String {
     return listOfNotNull(
             "Read ${5 - missing.size} of 5 values.",
             missing.takeIf { it.isNotEmpty() }?.let { "Not found: ${it.joinToString(", ")}." },
+            draft.more.count { it.isNotEmpty() }.takeIf { it > 0 }?.let { "Also read $it additional nutrient" + if (it == 1) "." else "s." },
             small
                 .takeIf { it.isNotEmpty() }
                 ?.let { "Less than 1 g is entered as 0.5 g for ${it.joinToString(" and ")}." },
@@ -104,6 +109,7 @@ private fun describe(column: LabelColumn) =
 @Composable
 internal fun LabelScanner(
     autoOpen: Boolean = false,
+    close: () -> Unit = {},
     packagePhoto: (String) -> Unit = {},
     apply: (LabelDraft, Boolean) -> Unit,
 ) {
@@ -160,10 +166,7 @@ internal fun LabelScanner(
         rememberLauncherForActivityResult(TakePicture()) { ok ->
             if (ok) scan(Uri.fromFile(capture(c)), true) else capture(c).delete()
         }
-    val choose =
-        rememberLauncherForActivityResult(OpenDocument()) { uri ->
-            if (uri != null) scan(uri, false)
-        }
+    val choose = rememberPhotoChoice({ message = it }) { scan(it, false) }
     val access = rememberCameraAccess { message = "MiraFit may not use the camera. Choose a photo instead." }
     fun camera() = access {
         runCatching {
@@ -211,18 +214,21 @@ internal fun LabelScanner(
         }
     }
     Panel {
-        Heading("Scan a package")
+        Liner {
+            Box(Modifier.weight(1f)) { Heading("Scan a package") }
+            EdgeIcon(close, Edge.END, 6.dp) { Icon(Icons.Default.Close, "Close scan", Modifier.size(21.dp)) }
+        }
         Chips(listOf("Nutrition facts", "Product name"), if (front) 1 else 0) {
             if (!busy) front = it == 1
         }
         Hint(
-            if (front) "Use the front of the package for the name and brand."
+            if (front) "Use the front of the package."
             else
-                "Fit the whole nutrition panel in the frame, from the serving size to the protein. Drag the corners to crop it. Partial rescans keep known values; conflicts need your review."
+                "Fit the whole nutrition table in the frame."
         )
         ButtonPair(
-            { Action("Camera", !busy && !opening) { photograph() } },
-            { SecondAction("Choose photo", !busy) { choose.launch(arrayOf("image/*")) } },
+            { SecondAction("Camera", !busy && !opening, ImageVector.vectorResource(R.drawable.ic_camera)) { photograph() } },
+            { SecondAction("Choose photo", !busy, ImageVector.vectorResource(R.drawable.ic_image)) { choose() } },
         )
         if (plain) TextAction({ camera() }, enabled = !busy) { Text("Use the phone's camera app") }
         if (busy) Text("Reading on this phone…") else if (message.isNotEmpty()) Text(message)

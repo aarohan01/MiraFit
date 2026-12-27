@@ -47,6 +47,10 @@ data class Nutrition(
     val fiber: Double? = null,
     // Absent on older exports. Bits 1, 2, 4 flag missing protein, carbs or fat.
     val missing: Int = 0,
+    // What a label says beside these, by the keys of [More]. Absent on older foods, and on what is logged.
+    val more: Map<String, Double>? = null,
+    // The keys in [more] that not every ingredient of a recipe states.
+    val partly: Set<String>? = null,
 ) {
     val knownProtein
         get() = protein.takeIf { missing and 1 == 0 }
@@ -58,9 +62,12 @@ data class Nutrition(
         get() = fat.takeIf { missing and 4 == 0 }
 
     operator fun times(x: Double) =
-        Nutrition(kcal * x, protein * x, carbs * x, fat * x, fiber?.times(x), missing)
+        Nutrition(kcal * x, protein * x, carbs * x, fat * x, fiber?.times(x), missing, more?.mapValues { it.value * x }, partly)
 
-    operator fun plus(y: Nutrition) =
+    operator fun plus(y: Nutrition) = main(y).withMoreOf(listOf(this, y))
+
+    /** The sum without [more]. */
+    internal fun main(y: Nutrition) =
         Nutrition(
             kcal + y.kcal,
             protein + y.protein,
@@ -70,6 +77,7 @@ data class Nutrition(
             missing or y.missing,
         )
 
+    /** Compares the main nutrients. The ones in [more] never keep a recipe or an entry from being opened. */
     internal fun matchesSaved(saved: Nutrition): Boolean {
         saved.check()
         fun close(a: Double, b: Double): Boolean {
@@ -90,7 +98,7 @@ data class Nutrition(
     fun check() =
         require(
             missing in 0..7 &&
-                listOfNotNull(kcal, protein, carbs, fat, fiber).all {
+                (listOfNotNull(kcal, protein, carbs, fat, fiber) + more?.values.orEmpty()).all {
                     it.isFinite() && it in 0.0..1e10
                 }
         ) {
@@ -98,7 +106,7 @@ data class Nutrition(
         }
 }
 
-fun Iterable<Nutrition>.total() = fold(Nutrition(fiber = 0.0)) { n, y -> n + y }
+fun Iterable<Nutrition>.total() = fold(Nutrition(fiber = 0.0)) { n, y -> n.main(y) }.withMoreOf(toList())
 
 enum class Nutrient(val title: String, val of: (Nutrition) -> Double?) {
     PROTEIN("Protein", { it.knownProtein }),
@@ -170,6 +178,8 @@ data class Food(
     val former: List<String>? = null,
     // The number on its package, so that a scan finds it. Absent on older foods.
     val barcode: String? = null,
+    // What it is also called, so that a search finds it. Absent on foods with one name.
+    val otherNames: List<String>? = null,
 ) {
     val recipe
         get() = parts.isNotEmpty()
@@ -300,6 +310,15 @@ data class Diary(
 
     fun calc(p: Portion) = p.of(food(p.food))
 
+    /** What an entry keeps. The food stays with it, so [Nutrition.more] is not written down for every meal. */
+    internal fun logged(p: Portion) = calc(p).copy(more = null, partly = null)
+
+    /** The nutrition of an entry with [Nutrition.more]. */
+    internal fun detailed(e: Entry): Nutrition =
+        foods.firstOrNull { it.key == e.portion.food }?.takeIf { it.n.more != null }
+            ?.let { f -> runCatching { e.portion.of(f) }.getOrNull() }
+            ?.let { e.n.copy(more = it.more, partly = it.partly) } ?: e.n
+
     fun deleteRecipe(key: String): Diary {
         val target = food(key)
         require(target.recipe && !target.deleted)
@@ -365,7 +384,7 @@ data class Diary(
     fun put(date: String, cat: Int, p: Portion, key: String = id()): Diary {
         LocalDate.parse(date)
         require(cat in categories.indices)
-        val entry = Entry(key, date, cat, p, calc(p))
+        val entry = Entry(key, date, cat, p, logged(p))
         val i = log.indexOfFirst { it.key == key }
         return copy(log = if (i == -1) log + entry else log.toMutableList().also { it[i] = entry })
     }

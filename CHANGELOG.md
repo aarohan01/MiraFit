@@ -1,5 +1,23 @@
 # MiraFit changelog
 
+## 0.7.5
+
+Everything a nutrition label says, other names for a food, and changes to an ingredient from inside a recipe.
+
+- Keep every size a label names. "1/4 cup (23 g)" is now saved in grams, in cups, and as one serving. Products found by barcode do the same. A food you scanned before needs one more scan, or a unit added by hand.
+- Use **Serving** as a unit of its own beside g, oz, and cup.
+- Give a food other names under **Add brand, other names or a photo**. The search finds it by all of them. Lists show the main one, and the others stand below it once you tap the food.
+- See all nutrients on **Set quantity** in a recipe right away. **Hide nutrients** closes them.
+- Read the brand before the name in lists, such as **Swiss Miss Dry Milk Powder**.
+- Press a food in the search of a recipe for a moment to change it, or tap **Edit** on **Set quantity**. Afterwards the recipe is as you left it.
+- Keep saturated and trans fat, cholesterol, sodium, sugars, vitamins, and minerals of a label. They are under **Additional nutrients** below the main ones, closed at first. A scan fills them in, and you can type each one. Recipes add them up, and what isn't known stays empty.
+- Scan a label while you fill in an ingredient: once you type, a bar for it stands above **Save ingredient**, and **Discard** stands at the top, as in a recipe.
+- Add a picture of an ingredient or a recipe with one button, **Add picture**. **Take** and **Choose** no longer look like the label scan.
+- Choose a photo from **Gallery** or **Files**, and make one of them the default. Files no longer opens at the folder of your backups.
+- Read "your watch app" instead of the name of one app in the help for Health Connect.
+- Leave out readings that can't be right: more than 24 hours of sleep, 200,000 steps, or 25,000 kcal on one day.
+- Clear passwords and keys from memory also when a backup fails, and keep names in the CSV export from starting a formula after a tab.
+
 ## 0.7.4
 
 A sign when something you typed is saved, seven text sizes instead of fourteen, and a new icon.

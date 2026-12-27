@@ -346,6 +346,7 @@ internal fun AppearancePage() {
     Panel { CornerSettings() }
     Panel { MotionSettings() }
     VibrationSettings()
+    PhotoSettings()
 }
 
 /** The page behind Diary and Reports: what both of them show. */

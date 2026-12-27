@@ -8,8 +8,6 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.util.LruCache
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,8 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -211,23 +211,19 @@ internal fun PictureAndName(
         )
         name(Modifier.weight(1f))
     }
-    PhotoLine(icon, null, change)
+    PictureLine(icon, null, open, change)
 }
 
-/** A photo is an extra, so its choices stay on one quiet line. [packagePhoto] is the front of the package from a scan. */
+/**
+ * A picture is an extra, so it stays on one quiet line. It never speaks of a photo to take, because next to a label
+ * that sounds like the scan. [open] shows the icons and the photos, and [packagePhoto] is the front of the package.
+ */
 @Composable
-internal fun PhotoLine(icon: String?, packagePhoto: String?, change: (String?) -> Unit) {
-    var problem by remember { mutableStateOf("") }
-    val photo =
-        rememberPhotoSource({ problem = it }) {
-            problem = ""
-            change(it)
-        }
+internal fun PictureLine(icon: String?, packagePhoto: String?, open: () -> Unit, change: (String?) -> Unit) {
     val chosen = photoId(icon) != null
     Liner {
-        Box(Modifier.weight(1f)) { Hint(if (chosen) "Photo added" else "Photo (optional)") }
-        TextAction(photo.take, edge = null) { Text("Take") }
-        TextAction(photo.choose, edge = if (chosen) null else Edge.END) { Text("Choose") }
+        Box(Modifier.weight(1f)) { Hint(if (chosen) "Food picture added" else "Food picture (optional)") }
+        TextAction(open, edge = if (chosen) null else Edge.END) { Text(if (chosen) "Change" else "Add picture") }
         if (chosen)
             EdgeIcon({ change(null) }, Edge.END, 6.dp) {
                 Icon(Icons.Default.Close, "Remove photo", Modifier.size(19.dp))
@@ -235,7 +231,6 @@ internal fun PhotoLine(icon: String?, packagePhoto: String?, change: (String?) -
     }
     if (packagePhoto != null && icon != packagePhoto)
         TextAction({ change(packagePhoto) }) { Text("Use the photo of the package") }
-    if (problem.isNotEmpty()) Text(problem, color = MaterialTheme.colorScheme.error)
 }
 
 private fun shot(c: Context): File =
@@ -243,7 +238,7 @@ private fun shot(c: Context): File =
 
 internal class PhotoSource(val take: () -> Unit, val choose: () -> Unit)
 
-/** The camera and the photo picker. [done] receives the icon that shows the new photo. */
+/** The camera and the photos of the phone. [done] receives the icon that shows the new photo. */
 @Composable
 internal fun rememberPhotoSource(problem: (String) -> Unit, done: (String) -> Unit): PhotoSource {
     val c = LocalContext.current
@@ -259,7 +254,7 @@ internal fun rememberPhotoSource(problem: (String) -> Unit, done: (String) -> Un
         rememberLauncherForActivityResult(TakePicture()) { ok ->
             if (ok) keep(Uri.fromFile(shot(c)), shot(c)) else shot(c).delete()
         }
-    val gallery = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> if (uri != null) keep(uri) }
+    val choose = rememberPhotoChoice(problem) { keep(it) }
     val access = rememberCameraAccess { problem("MiraFit may not use the camera. Choose a photo instead.") }
     return PhotoSource(
         take = {
@@ -268,10 +263,7 @@ internal fun rememberPhotoSource(problem: (String) -> Unit, done: (String) -> Un
                     .onFailure { problem("The camera could not be opened. Choose a photo instead.") }
             }
         },
-        choose = {
-            runCatching { gallery.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
-                .onFailure { problem("The photo picker could not be opened.") }
-        },
+        choose = choose,
     )
 }
 
@@ -292,7 +284,7 @@ private fun IconSheet(current: String?, automatic: Int, close: () -> Unit, chang
                 .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Heading("Choose an icon")
+            Heading("Icon or photo")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -313,8 +305,8 @@ private fun IconSheet(current: String?, automatic: Int, close: () -> Unit, chang
                 }
             }
             ButtonPair(
-                { SecondAction("Take photo", click = photo.take) },
-                { SecondAction("Choose photo", click = photo.choose) },
+                { SecondAction("Take photo", icon = ImageVector.vectorResource(R.drawable.ic_camera), click = photo.take) },
+                { SecondAction("Choose photo", icon = ImageVector.vectorResource(R.drawable.ic_image), click = photo.choose) },
             )
             if (problem.isNotEmpty()) Text(problem, color = c.error)
             if (current != null) TextAction({ pick(null) }) { Text("Use the automatic icon") }

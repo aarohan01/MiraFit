@@ -59,6 +59,12 @@ private class RecipeFields(first: RecipeDraft) {
 
     fun remove(p: Portion) = remove(parts.indexOf(p))
 
+    /** Goes on with the ingredients as they are now in [d], after one of them was changed. */
+    fun refresh(d: Diary) {
+        parts = parts.map(d::latest)
+        staged = staged.filter { f -> d.foods.none { it.key == f.key } }
+    }
+
     /** What it all adds up to, with the foods of [d]. [base] is the recipe that this one started from. */
     fun sum(d: Diary, base: Food?): RecipeSum {
         val estimated = runCatching { d.estimatedWeight(parts) }.getOrNull()
@@ -132,7 +138,8 @@ private class IngredientSearch {
 
 /**
  * Builds a recipe, changes the saved [base] with [replace], or starts from a copy of it. Everything that is filled in is
- * kept as a draft until it is saved. [persist] saves a new ingredient, and [submit] the recipe with the foods it needs.
+ * kept as a draft until it is saved. [persist] saves a new ingredient, [edit] the changes to one, and [submit] the recipe
+ * with the foods it needs.
  */
 @Composable
 fun RecipeEditor(
@@ -141,6 +148,7 @@ fun RecipeEditor(
     replace: Boolean,
     close: () -> Unit,
     persist: (Food, () -> Unit) -> Unit,
+    edit: (Food, Food, (Diary) -> Unit) -> Unit = { _, _, _ -> },
     guard: LeaveGuard = remember { LeaveGuard() },
     submit: (Collection<Food>, Food, () -> Unit) -> Unit,
 ) {
@@ -175,6 +183,11 @@ fun RecipeEditor(
         search.cover()
         quantity = Quantity(index, f, f.offered(p))
     }
+    fun editIngredient(f: Food) {
+        stopTyping()
+        search.cover()
+        ingredient.edit(f)
+    }
     fun scan() {
         search.cover()
         ingredient.scan()
@@ -194,7 +207,10 @@ fun RecipeEditor(
         if (unsaved) writeDraft(c, k, draft) else clearDraft(c, k)
         formerKeys.forEach { clearDraft(c, it) }
     }
-    guard.Question("The new ingredient has not been saved.")
+    guard.Question(
+        if (ingredient.step == NewIngredient.Step.EDIT) "The changes have not been saved."
+        else "The new ingredient has not been saved."
+    )
     if (discard)
         DiscardDraft({ discard = false }) {
             clearDraft(c, k)
@@ -213,23 +229,48 @@ fun RecipeEditor(
         { RecipePage(search.open, quantity, ingredient.step) },
         {
             when {
-                quantity != null || ingredient.step != null -> RecipePage(search.open).takeIf { !guard.filled }
+                // A changed ingredient leads back to its amount, when it was opened from there.
+                ingredient.step != null -> RecipePage(search.open, quantity).takeIf { !guard.filled }
+                quantity != null -> RecipePage(search.open)
                 search.open -> RecipePage(false)
                 else -> null
             }
         },
         on = quantity != null || ingredient.step != null || search.open,
         back = {
-            if (quantity != null) quantity = null
-            else if (ingredient.step != null) guard.leave(ingredient::close)
+            if (ingredient.step != null) guard.leave(ingredient::close)
+            else if (quantity != null) quantity = null
             else endSearch()
         },
     ) { page ->
         val searching = page.searching
         // The recipe itself comes with its page. What lies over it comes and goes like a page of its own.
-        val inner = if (page.quantity != null) "quantity" else page.step ?: "search".takeIf { searching }
-        val way = rememberWay(inner, if (inner == null) 0 else if (inner == "search") 1 else 2, null)
-        if (page.quantity != null) QuantityPage(page.quantity, recipe, way, ::add) { quantity = null }
+        val inner = page.step ?: if (page.quantity != null) "quantity" else "search".takeIf { searching }
+        val way =
+            rememberWay(inner, if (inner == null) 0 else if (inner == "search") 1 else if (inner == NewIngredient.Step.EDIT) 3 else 2, null)
+        if (page.step == NewIngredient.Step.EDIT)
+            Column(Modifier.fillMaxSize().enterMotion("edit", way)) {
+                val editing = ingredient.editing ?: return@Column
+                FoodEditor(editing, { guard.leave(ingredient::close) }, existing = original.foods, guard = guard, replace = true) { f ->
+                    edit(editing, f) { now ->
+                        recipe.refresh(now)
+                        quantity = quantity?.let { q ->
+                            val food = now.latest(q.food.key) ?: q.food
+                            val p = q.portion.copy(food = food.key)
+                            Quantity(q.index, food, if (p.unit in food.units) p else food.start())
+                        }
+                        ingredient.close()
+                        stopTyping()
+                    }
+                }
+            }
+        else if (page.quantity != null)
+            QuantityPage(page.quantity, recipe, way, ::add, { p ->
+                quantity = Quantity(page.quantity.index, page.quantity.food, p)
+                editIngredient(page.quantity.food)
+            }) {
+                quantity = null
+            }
         else if (page.step == NewIngredient.Step.SCAN)
             Column(Modifier.fillMaxSize().enterMotion("scan", way)) {
                 ScanPage(
@@ -299,6 +340,7 @@ fun RecipeEditor(
                                 { search.kind = it },
                                 ::openQuantity,
                                 ::add,
+                                ::editIngredient,
                                 { recipe.remove(it) },
                                 ::newIngredient,
                                 ::scan,
@@ -362,7 +404,7 @@ private fun DiscardDraft(close: () -> Unit, discard: () -> Unit) =
 
 /** The page for the amount of one ingredient. */
 @Composable
-private fun QuantityPage(quantity: Quantity, recipe: RecipeFields, way: From?, add: (Food, Portion) -> Unit, close: () -> Unit) {
+private fun QuantityPage(quantity: Quantity, recipe: RecipeFields, way: From?, add: (Food, Portion) -> Unit, edit: (Portion) -> Unit, close: () -> Unit) {
     val index = quantity.index
     Column(
         Modifier.fillMaxSize().enterMotion("quantity", way),
@@ -376,7 +418,10 @@ private fun QuantityPage(quantity: Quantity, recipe: RecipeFields, way: From?, a
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Panel {
-                    PortionEditor(quantity.food, quantity.portion, if (index < 0) "Add ingredient" else "Apply amount") { q ->
+                    PortionEditor(
+                        quantity.food, quantity.portion, if (index < 0) "Add ingredient" else "Apply amount", open = true,
+                        edit = edit.takeIf { !quantity.food.recipe },
+                    ) { q ->
                         if (index < 0) add(quantity.food, q) else recipe.change(index, q)
                         close()
                     }
@@ -592,6 +637,9 @@ private fun StillNeeded(recipe: RecipeFields) {
     )
 }
 
+/** What a long press on a row does. A recipe in the list is changed on its own page. */
+private fun Food.editor(edit: (Food) -> Unit): (() -> Unit)? = if (recipe) null else ({ edit(this) })
+
 /** Finds ingredients the way Add food finds foods. Added ones stay in the list with a tick. */
 @Composable
 private fun IngredientPicker(
@@ -604,6 +652,7 @@ private fun IngredientPicker(
     selectKind: (Int) -> Unit,
     openQuantity: (Int, Food, Portion) -> Unit,
     add: (Food, Portion) -> Unit,
+    edit: (Food) -> Unit,
     remove: (Portion) -> Unit,
     newIngredient: () -> Unit,
     scan: () -> Unit,
@@ -626,6 +675,7 @@ private fun IngredientPicker(
                 { if (i >= 0) remove(parts[i]) else add(f, p) },
                 i >= 0,
                 SearchRow(f).related(tokens(query)),
+                edit = f.editor(edit),
             )
         }
         if (!nothing) TextAction(newIngredient) { Text("New ingredient") }
@@ -635,14 +685,14 @@ private fun IngredientPicker(
         RowCard(parts, { it.food }, "Ingredients") { p ->
             val f = d.food(p.food)
             SwipeRow({ remove(p) }, "Remove", arrives = arrives()) {
-                FoodSearchRow(f, f.offered(p), { openQuantity(parts.indexOf(p), f, p) }, { remove(p) }, true)
+                FoodSearchRow(f, f.offered(p), { openQuantity(parts.indexOf(p), f, p) }, { remove(p) }, true, edit = f.editor(edit))
             }
         }
     Chips(foodLists, kind, flat = true, action = selectKind)
     val foods = remember(d, kind, excluded) { d.suggestions(null, "", kind).filter { it.key !in excluded } }
     SuggestedFoods(foods.filter { f -> parts.none { it.food == f.key } }, kind) { f ->
         val p = f.start()
-        FoodSearchRow(f, p, { openQuantity(-1, f, p) }, { add(f, p) })
+        FoodSearchRow(f, p, { openQuantity(-1, f, p) }, { add(f, p) }, edit = f.editor(edit))
     }
     TextAction(newIngredient) { Text("New ingredient") }
 }

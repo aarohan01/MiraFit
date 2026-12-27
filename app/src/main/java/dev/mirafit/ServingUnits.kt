@@ -58,7 +58,7 @@ private fun Food.timesReference(s: Serving): Double {
 }
 
 /**
- * The nutrition typed for another unit: calories, protein, carbs, fat, and fiber. What was left
+ * The nutrition typed for another unit, in the order of [ServingForm.fields]. What was left
  * empty is worked out from [base] by calories.
  */
 internal fun nutritionFrom(typed: List<Double?>, base: Nutrition): Nutrition? {
@@ -69,6 +69,18 @@ internal fun nutritionFrom(typed: List<Double?>, base: Nutrition): Nutrition? {
     val protein = value(1, base.knownProtein)
     val carbs = value(2, base.knownCarbs)
     val fat = value(3, base.knownFat)
+    val more = linkedMapOf<String, Double>()
+    More.entries.forEach { x ->
+        val amount = typed.getOrNull(x.field(false))
+        val percent = typed.getOrNull(x.field(true))
+        val known = base.moreOf(x)
+        when {
+            amount != null -> more[x.key] = amount
+            percent != null -> more[x.percentKey] = percent
+            known != null ->
+                (if (known.value == 0.0) 0.0 else share?.times(known.value))?.let { more[if (known.percent) x.percentKey else x.key] = it }
+        }
+    }
     return Nutrition(
         kcal,
         protein ?: 0.0,
@@ -76,6 +88,7 @@ internal fun nutritionFrom(typed: List<Double?>, base: Nutrition): Nutrition? {
         fat ?: 0.0,
         value(4, base.fiber),
         listOf(protein, carbs, fat).withIndex().sumOf { (i, v) -> if (v == null) 1 shl i else 0 },
+        more.ifEmpty { null },
     )
 }
 
@@ -83,7 +96,8 @@ internal fun nutritionFrom(typed: List<Double?>, base: Nutrition): Nutrition? {
 enum class UnitKind(val title: String, val examples: String, val units: List<String>) {
     WEIGHT("Weight", "g, oz", listOf("g", "oz")),
     VOLUME("Volume", "cup, tbsp, tsp, fl oz, mL", listOf("cup", "tbsp", "tsp", "fl oz", "ml")),
-    COUNT("Count", "pieces, like eggs", listOf("unit"));
+    COUNT("Count", "pieces, like eggs", listOf("unit")),
+    SERVING_SIZE("Serving", "as the package counts it", listOf(SERVING));
 
     companion object {
         /** The kind of a unit that MiraFit knows. Older ingredients can have a "piece" that a person named. */
@@ -93,6 +107,7 @@ enum class UnitKind(val title: String, val examples: String, val units: List<Str
         internal fun named(text: String): String {
             val typed = text.trim()
             return if (typed.lowercase() in listOf("piece", "pieces", "count")) "unit"
+            else if (typed.lowercase() in listOf(SERVING, "servings")) SERVING
             else standardUnits.firstOrNull { it.equals(typed, ignoreCase = true) } ?: typed
         }
     }
@@ -135,8 +150,14 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
     /** The numbers behind the fields, which show two decimals. */
     private var exact: List<Double?> = emptyList()
 
-    /** Calories, protein, carbs, fat, and fiber. What is empty is worked out where that is possible. */
+    /**
+     * Calories, protein, carbs, fat, and fiber, and then two for each nutrient of [More]: its amount and its percentage.
+     * What is empty is worked out where that is possible.
+     */
     val fields = mutableStateListOf<String>()
+
+    /** What the label calls the same amount, such as ¼ cup and 1 serving. It is saved together with this unit. */
+    internal var along by mutableStateOf(emptyList<UnitAmount>())
 
     /** Nutrients that the saved food says nothing about, so they aren't asked for. */
     private var unknown: Set<Int> = emptySet()
@@ -164,6 +185,10 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
 
     val changed: Boolean
         get() = content != opened
+
+    /** Whether there is something to save, if only the other units of a label. */
+    val toSave: Boolean
+        get() = changed || along.isNotEmpty()
 
     /** Exactly what the saved food says, as long as nothing here is different. */
     internal val untouched: Nutrition?
@@ -197,6 +222,12 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
         opened = content
     }
 
+    /** Fills in a field. A nutrient is either an amount or a percentage, so the other one gets empty. */
+    fun write(field: Int, text: String) {
+        fields[field] = text
+        if (field >= MAIN_FIELDS && text.isNotBlank()) fields[More.twin(field)] = ""
+    }
+
     internal fun copy(): ServingForm =
         ServingForm(unit).also {
             it.name = name
@@ -228,13 +259,14 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
             val savedContent: List<String>,
             val opened: List<String>,
             val place: Int,
+            val along: List<UnitAmount>?,
         )
 
         internal fun keep(form: ServingForm) =
             with(form) {
                 Kept(
                     own, unit, name, exactAmount.first, exactAmount.second, amountText, exact, fields.toList(), unknown, saved,
-                    savedContent, opened, place,
+                    savedContent, opened, place, along,
                 )
             }
 
@@ -252,6 +284,7 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
                 savedContent = kept.savedContent
                 opened = kept.opened
                 place = kept.place
+                along = kept.along.orEmpty()
             }
     }
 
@@ -290,7 +323,8 @@ class ServingForm(unit: String, amount: Double = startAmount(unit), n: Nutrition
 
 /** In the order of [ServingForm.fields]. */
 internal fun values(n: Nutrition?): List<Double?> =
-    listOf(n?.kcal, n?.knownProtein, n?.knownCarbs, n?.knownFat, n?.fiber)
+    listOf(n?.kcal, n?.knownProtein, n?.knownCarbs, n?.knownFat, n?.fiber) +
+        More.entries.flatMap { x -> n?.moreOf(x).let { listOf(it?.takeIf { !it.percent }?.value, it?.takeIf { it.percent }?.value) } }
 
 private fun Double.isAbout(other: Double) = abs(this - other) <= 1e-9 * maxOf(1.0, abs(this), abs(other))
 
@@ -372,7 +406,7 @@ class ServingForms(base: Food? = null) {
 
     /** Whether something was typed that isn't saved yet. */
     val unfinished: Boolean
-        get() = aside.isNotEmpty() || open?.changed == true
+        get() = aside.isNotEmpty() || open?.toSave == true
 
     /** Whether the saved units are others than before. */
     val changed: Boolean
@@ -453,7 +487,7 @@ class ServingForms(base: Food? = null) {
 
     /** Puts the open unit aside when something was typed for it. */
     private fun close() {
-        open?.takeIf { it.changed }?.let { aside += Aside(it, changing) }
+        open?.takeIf { it.toSave }?.let { aside += Aside(it, changing) }
         open = null
         changing = null
         latest = null
@@ -500,7 +534,7 @@ class ServingForms(base: Food? = null) {
                     "This ingredient already has " + displayUnit(if (form.own && UnitKind.of(form.unit) == null) same.unit else form.unit) + ".",
                 )
             !form.amount.positive() -> Missing(Missing.AMOUNT, "Fill in the amount.")
-            form.wrong != null -> form.wrong!!.let { Missing(it, "Check " + nutrientNames[it] + " for $label.") }
+            form.wrong != null -> form.wrong!!.let { Missing(it, "Check " + fieldName(it) + " for $label.") }
             share(form) != null -> null
             else -> {
                 val field = form.empty.firstOrNull { it == 0 || leads(form) }
@@ -533,7 +567,30 @@ class ServingForms(base: Food? = null) {
         open = null
         changing = null
         latest = form
+        val more = missingFrom(form.along)
+        form.along = emptyList()
+        more.forEach { add(form, it) }
         return null
+    }
+
+    /** Those of [amounts] that this ingredient has no unit for yet. */
+    private fun missingFrom(amounts: List<UnitAmount>): List<UnitAmount> =
+        amounts.filter { a -> (kept + aside.map { it.form } + listOfNotNull(open)).none { sameUnit(it.unit, a.unit) } }
+
+    /** Remembers what else a label calls the amount of the open unit. */
+    fun alongside(amounts: List<UnitAmount>) {
+        open?.along = missingFrom(amounts)
+    }
+
+    /** Saves another unit for the same amount of food as [form]. Beside the first unit it goes on following that one. */
+    private fun add(form: ServingForm, same: UnitAmount) {
+        kept +=
+            if (form === first) {
+                val reference = following[form.unit] ?: form.amount
+                following = following + (form.unit to reference) + (same.unit to same.amount * reference / form.amount)
+                ServingForm(same.unit, same.amount)
+            } else ServingForm(same.unit, same.amount, nutrition(form))
+        kept.last().place = places++
     }
 
     /** Takes the saved unit away that is open. What was worked out from it keeps its numbers. The result undoes it. */
@@ -569,7 +626,7 @@ class ServingForms(base: Food? = null) {
             } else if (kept.none { sameUnit(it.unit, gone.unit) })
                 if (kept.firstOrNull() === lead) kept.add(place.coerceAtMost(kept.size), gone) else kept += spare
             // One that was only opened gives way to what comes back.
-            if (open?.changed == false && changing == null) open = null
+            if (open?.toSave == false && changing == null) open = null
         }
     }
 
@@ -639,6 +696,9 @@ class ServingForms(base: Food? = null) {
 
 /** How a sentence names the values in [ServingForm.fields]. */
 private val nutrientNames = listOf("the calories", "protein", "carbs", "fat", "fiber")
+
+private fun fieldName(field: Int) =
+    nutrientNames.getOrNull(field) ?: More.at(field).title.removePrefix("of which ").replaceFirstChar { it.lowercase() }
 
 /** "mL, fl oz and cup" */
 internal fun listed(names: List<String>): String =

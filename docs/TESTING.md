@@ -2,6 +2,15 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.5 Labels, other names, and Edit inside a recipe
+
+1. Scan a label such as "1/4 cup (23g)" with a real camera. The list should show the weight, the cup, and 1 serving, and **Additional nutrients** should match the package.
+2. Add that food to a recipe. The unit wheel should have g, oz, cup, and serving, and the nutrients should be open.
+3. Give a food another name and search for it. The list should show the main name, with the brand first.
+4. Press an ingredient in the search of a recipe, change it, and save. The recipe should be as you left it.
+5. Type a name in New ingredient. The scan bar should appear above **Save ingredient**, also with the keyboard open, and **Discard** should ask first.
+6. Choose a photo from **Gallery** and from **Files**. Files should start at the images. Turn on **Always use this** and change it again in **Settings → Appearance**.
+
 ## 0.7.4 Signs that a change was saved
 
 1. In **Settings → Goals**, change the calories and press Enter. The box should light up for about a second, **Saved** should show beside the name of the page and fade, and the phone should vibrate once. Nothing should move.
@@ -123,7 +132,7 @@ Touch vibration has to be on in the settings of the phone. The volume makes no d
 2. Point at a nutrition label without the barcode in view. **Nutrition label found. Hold still.** appears, and then Google's label scanner opens. Turn the package slowly from the label to the barcode: the barcode should win.
 3. Scan a product that isn't listed. Scan its label once and save it. The next scan of the barcode should find it.
 4. Scan in airplane mode, from Kitchen, from a recipe, and from the **Add food** widget. Try a small, a curved, and a shiny package, and a dark room.
-5. Refuse the camera. **Scan label** and **Type barcode** should still work, and **Allow the camera** should lead to Android's question or settings. **Take** under Photo should ask for the camera too.
+5. Refuse the camera. **Scan label** and **Type barcode** should still work, and **Allow the camera** should lead to Android's question or settings. **Take photo** under **Add picture** should ask for the camera too.
 6. Search for **dal**, **roti**, **aloo gobi**, **rajma**, and **chicken**. Indian dishes should come first, except for chicken, where they follow the USDA foods. Log a roti and a cup of dal, and save one to Kitchen.
 7. Repeat steps 1 and 6 with large text and in a light theme.
 
@@ -252,7 +261,7 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 13. Move a food and copy a food from its three-dot menu. A sheet with the date and the meals should open over the Diary, and a tap on a meal should finish it. The meal the food is in now can only be picked for a copy or on another day.
 14. Leave a new recipe with only a name. Swipe it away under **Not saved yet** in Kitchen and bring it back with Undo.
 15. Swipe an ingredient away in Kitchen → Foods and bring it back. Delete a saved USDA food from its page, then find it under USDA search and save it again.
-16. In New recipe, the picture should be as tall as the name field and line up with it, also with large text. There and in New ingredient, add a photo with **Take** and with **Choose**, and remove it. Saving should not ask about a photo.
+16. In New recipe, the picture should be as tall as the name field and line up with it, also with large text. There and in New ingredient, use **Add picture** with **Take photo** and **Choose photo**, and remove the picture. Saving should not ask about a photo.
 17. In New ingredient, tap **Weight** and fill in 100 g. Its line should say "Also in oz". Tap **Volume**, give 1 cup only its calories, and save it. The rest of the cup should be worked out. No line should start with "=".
 18. Open a saved ingredient, tap **Add or change units**, and add 1 cup to it. Its calories for 100 g should not change. Add it to a recipe. It should start at 100 g, and the unit wheel should show only g, oz, cup, mL, fl oz, tsp, and tbsp. Cup should start at 1, with ¼, ⅓, ½, ⅔, and ¾ above it. Tap the amount and type 0.22.
 19. Swipe a food slowly in the Diary. A bin should appear beside the row, gray at first and red once the phone vibrates. Let go before that, and the row should slide back. Let go after it, and the rows below should move up. Repeat with App motion set to Off.
@@ -348,7 +357,7 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 3. Scan a label with two columns. Two buttons should appear, and the chosen one should fill the fields.
 4. Scan a label with "less than 1g". The field should show 0.5 and the message should say so.
 5. Close the scanner without a photo. **Use the phone's camera app** should appear and work.
-6. Use **Choose photo** with a label picture from the gallery.
+6. Use **Choose photo** with a label picture from **Gallery** and from **Files**. Files should not open the folder of the backups. With **Always use this**, it should open right away the next time, until you change it in **Settings → Appearance**.
 7. Edit a value, scan again, and check that **Keep edits** keeps it.
 
 ## 0.6.12 Reports

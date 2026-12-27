@@ -27,7 +27,7 @@ internal fun Diary.mealAt(hour: Int): Int {
 fun Diary.addMeal(day: LocalDate, category: Int, parts: List<Portion>): Diary {
     require(parts.isNotEmpty() && category in categories.indices)
     val items =
-        parts.map { Entry(date = day.toString(), category = category, portion = it, n = calc(it)) }
+        parts.map { Entry(date = day.toString(), category = category, portion = it, n = logged(it)) }
     return copy(log = log + items)
 }
 
@@ -41,7 +41,7 @@ fun Diary.repeat(day: LocalDate, category: Int? = null): Diary {
                 copied.map { e ->
                     // A new meal uses a food as it is now, also when it was edited since yesterday.
                     val p = latest(e.portion)
-                    e.copy(key = id(), date = day.toString(), portion = p, n = if (p == e.portion) e.n else calc(p))
+                    e.copy(key = id(), date = day.toString(), portion = p, n = if (p == e.portion) e.n else logged(p))
                 }
     )
 }
@@ -165,7 +165,9 @@ fun Diary.editIngredient(original: Food, version: Food): Diary {
     require(!original.recipe && !version.recipe && !food(original.key).deleted)
     // MiraFit names its own starters and the foods of its lists, so those become ingredients of one's own with a new name.
     val named = original.listed || original.note == version.note && original.note == STARTER_NOTE
-    val sameTitle = version.name == original.name && version.note == original.note && version.icon == original.icon
+    val sameTitle =
+        version.name == original.name && version.note == original.note && version.icon == original.icon &&
+            version.otherNames == original.otherNames
     if (!original.agreesWith(version) || named && !sameTitle) return reviseForFuture(original, version)
     val changed =
         original.copy(
@@ -175,6 +177,7 @@ fun Diary.editIngredient(original: Food, version: Food): Diary {
             units = original.units + version.units.filterKeys { it !in original.units },
             servings = version.servings,
             barcode = version.barcode,
+            otherNames = version.otherNames,
         )
     return copy(foods = foods.map { if (it.key == original.key) changed else it }).validate()
 }
