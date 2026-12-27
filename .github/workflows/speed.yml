@@ -1,0 +1,32 @@
+# TESTING ONLY. Measures how long the steps of a check take. Never on main.
+name: Speed trial
+"on":
+  push:
+    branches: ["claude/project-thread-h3ojdw"]
+    paths: [".github/speed/**", ".github/workflows/speed.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: speed
+  cancel-in-progress: true
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [tests-1, tests-2, tests-3, tests-4, lint, pc-settings, more-memory, cache, loop]
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-android-14
+      - run: bash .github/speed/run.sh ${{ matrix.name }}

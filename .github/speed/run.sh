@@ -1,0 +1,35 @@
+#!/bin/bash
+# TESTING ONLY.
+cat > "$RUNNER_TEMP/i.gradle" <<'END'
+gradle.beforeSettings { it.dependencyResolutionManagement.repositories {
+  maven { url = "https://maven-central.storage-download.googleapis.com/maven2" } } }
+def forks = (System.getenv('FORKS') ?: '1') as int
+allprojects { tasks.withType(Test).configureEach { maxParallelForks = forks; if (System.getenv('FORK_HEAP')) maxHeapSize = System.getenv('FORK_HEAP') } }
+def started = [:]
+gradle.taskGraph.beforeTask { started[it.path] = System.nanoTime() }
+gradle.taskGraph.afterTask { def s = (System.nanoTime() - started[it.path]) / 1e9; if (s > 1.5) println "TASK ${String.format('%.1f', s as double)} ${it.path}" }
+END
+G="./gradlew -I $RUNNER_TEMP/i.gradle -Dorg.gradle.internal.repository.max.tentatives=8 -Dorg.gradle.internal.repository.initial.backoff=2000 --console=plain"
+t() { local n=$1 s=$(date +%s); shift; "$@" > "$RUNNER_TEMP/out" 2>&1; local c=$?; echo "STEP $n exit $c $(( $(date +%s) - s )) s"; grep -E '^TASK|FROM-CACHE|FAILED|went wrong|^BUILD|OutOfMemory' -A1 "$RUNNER_TEMP/out" | grep -vE '^--|^$' | head -90; }
+nproc; free -g | sed -n 2p
+case $1 in
+tests-*) t compile $G --no-daemon compileDebugUnitTestKotlin packageDebugUnitTestForUnitTest
+  FORKS=${1#tests-} t tests $G --no-daemon --continue testDebugUnitTest; python3 .github/speed/times.py ;;
+lint) t lint $G --no-daemon lintDebug; t apk $G --no-daemon -Pphone assembleDebug ;;
+pc-settings) t resources $G --no-daemon mergeReleaseResources
+  t release-like-pc $G --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs=-Xmx1536m assembleRelease ;;
+more-memory) t resources $G --no-daemon mergeReleaseResources
+  t release-3g $G --no-daemon --max-workers=4 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs=-Xmx4g assembleRelease ;;
+cache) t first $G --no-daemon --build-cache testDebugUnitTest lintDebug assembleDebug
+  rm -rf app/build build .gradle; du -sh ~/.gradle/caches/build-cache-1
+  t same-code-again $G --no-daemon --build-cache testDebugUnitTest lintDebug assembleDebug ;;
+loop) t first $G testDebugUnitTest --tests '*UnitsTest'
+  f=app/src/main/java/dev/mirafit/Reports.kt; printf '\nprivate fun speedTrial(a: Int) = a + 1\n' >> $f
+  t change-one-file-one-test $G testDebugUnitTest --tests '*UnitsTest'
+  printf '\nprivate fun speedTrial2(a: Int) = a + 2\n' >> app/src/main/java/dev/mirafit/Controls.kt
+  t change-shared-file-one-test $G testDebugUnitTest --tests '*UnitsTest'
+  printf '\nprivate fun speedTrial3(a: Int) = a + 3\n' >> app/src/test/java/dev/mirafit/UnitsTest.kt
+  t change-test-only $G testDebugUnitTest --tests '*UnitsTest'
+  printf '\nprivate fun speedTrial4(a: Int) = a + 2\n' >> $f; t apk-after-change $G assembleDebug ;;
+esac
+exit 0
