@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -307,7 +308,7 @@ private fun NutrientField(
     cell: FocusRequester,
     part: Boolean = label == fieldNames[4],
     unit: String = if (label == fieldNames[0]) "kcal" else "g",
-    /** Changes the unit, which stands behind the cell then. */
+    /** What a tap on the unit does: it changes between an amount and a percentage of the daily value. */
     turn: (() -> Unit)? = null,
     update: (String) -> Unit,
 ) {
@@ -330,34 +331,37 @@ private fun NutrientField(
             )
             if (optional) Hint("optional")
         }
-        Input(
-            label,
-            value,
-            num = true,
-            m =
-                Modifier.width((if (calories) 148.dp else 108.dp) * scale)
-                    .heightIn(min = if (calories) 54.dp else 44.dp)
-                    .focusRequester(cell),
-            textStyle =
-                if (calories) TextStyle(fontSize = TextSize.LARGE, lineHeight = TextSize.LARGE_LINE, letterSpacing = (-1).sp, fontWeight = FontWeight.Bold)
-                else TextStyle(fontSize = TextSize.NORMAL, fontWeight = FontWeight.Bold),
-            enter = if (last) Enter.CLOSE else Enter.NEXT,
-            look = look,
-            hint = hint,
-            unit = if (turn == null) unit else "",
-            wrong = wrong,
-            update = update,
-        )
-        if (turn != null) UnitTurn(label, unit, scale, turn)
+        Box(contentAlignment = Alignment.CenterEnd) {
+            Input(
+                label,
+                value,
+                num = true,
+                // With large text on a narrow screen the cell leaves room for the name.
+                m =
+                    Modifier.width(minOf((if (calories) 148.dp else 108.dp) * scale, (LocalConfiguration.current.screenWidthDp.dp - 64.dp) * (if (calories) .62f else .5f)))
+                        .heightIn(min = if (calories) 54.dp else 44.dp)
+                        .focusRequester(cell),
+                textStyle =
+                    if (calories) TextStyle(fontSize = TextSize.LARGE, lineHeight = TextSize.LARGE_LINE, letterSpacing = (-1).sp, fontWeight = FontWeight.Bold)
+                    else TextStyle(fontSize = TextSize.NORMAL, fontWeight = FontWeight.Bold),
+                enter = if (last) Enter.CLOSE else Enter.NEXT,
+                look = look,
+                hint = hint,
+                unit = unit,
+                turns = turn != null,
+                wrong = wrong,
+                update = update,
+            )
+            if (turn != null)
+                Box(
+                    Modifier.size(48.dp, 44.dp)
+                        .clip(ControlShape)
+                        .clickable(role = Role.Button, onClick = turn)
+                        .semantics { contentDescription = "$label in $unit. Change the unit" }
+                )
+        }
     }
 }
-
-/** The unit of an additional nutrient. A tap changes between an amount and a percentage of the daily value. */
-@Composable
-private fun UnitTurn(label: String, unit: String, scale: Float, turn: () -> Unit) =
-    TextAction(turn, Modifier.width(52.dp * scale).semantics { contentDescription = "$label in $unit. Change the unit" }, edge = null, padding = PaddingValues(0.dp)) {
-        Text(unit, fontSize = TextSize.SMALL, maxLines = 1)
-    }
 
 /** The nutrients of a label beside the main ones, below a line that opens them. */
 @Composable

@@ -208,6 +208,66 @@ class EditIngredientTest {
         waitFor("Search your kitchen")
     }
 
+    /** Presses long on [food] in the search of a recipe, or on its row among the ingredients there. */
+    private fun hold(food: String) =
+        ui.reveal(ui.onAllNodes(hasText(food, substring = true) and hasClickAction() and !hasSetTextAction()).onFirst())
+            .performTouchInput { longClick() }
+
+    private fun writeCalories(kcal: String) {
+        waitFor("Edit ingredient")
+        ui.onNode(hasText("100 g") and hasClickAction()).performScrollTo().performClick()
+        field("Calories (kcal)").performScrollTo().performTextReplacement(kcal)
+        ui.onNodeWithText("Save").performClick()
+        waitFor(kcal + " kcal")
+        ui.onNodeWithText("Save ingredient").performClick()
+    }
+
+    @Test
+    fun aLongPressInARecipeEditsTheIngredientAndComesBack() {
+        val roti = seed().catalogUpdate().let { d ->
+            d.copy(foods = d.foods + d.recipe("Roti", listOf(Portion("atta", 200.0, "g")), 1.0, "serving", 260.0, key = "roti"))
+        }
+        load(roti)
+        val oil = saved().food("oil")
+        ui.onNodeWithText("Kitchen").performClick()
+        ui.onNodeWithText("Recipes").performClick()
+        tap("Roti")
+        tap("Edit")
+        waitFor("Save recipe")
+        tap("Add ingredient")
+        ui.onNode(hasSetTextAction() and hasText("Add ingredient")).performTextInput("atta")
+        waitFor("Whole Wheat Atta.")
+        hold("Whole Wheat Atta.")
+        writeCalories("400")
+        // The search is as it was, and the ingredient is still picked.
+        ui.waitUntil(20000) {
+            ui.onAllNodesWithContentDescription("Deselect Whole Wheat Atta.").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertFalse(shown("Undo"))
+        assertEquals(roti.food("atta").key, "atta")
+        val edited = saved()
+        val atta = edited.foods.single { "atta" in it.former.orEmpty() }
+        assertEquals(800.0, edited.foods.single { it.name == "Roti" && !it.deleted }.n.kcal, 1e-9)
+        // The page for its amount shows all nutrients right away and leads to the same place.
+        ui.reveal(ui.onAllNodes(hasText("Whole Wheat Atta.", substring = true) and hasClickAction() and !hasSetTextAction()).onFirst())
+            .performClick()
+        waitFor("Set quantity")
+        ui.onNodeWithText("Hide nutrients").assertExists()
+        ui.onNodeWithText("Edit").performClick()
+        writeCalories("450")
+        waitFor("Set quantity")
+        waitFor("900 kcal")
+        ui.onNodeWithText("Apply amount").performClick()
+        ui.onNodeWithText("Done").performClick()
+        waitFor("Save recipe")
+        ui.onNodeWithText("Save recipe").performClick()
+        ui.waitForSave { saved().foods.single { it.name == "Roti" && !it.deleted }.n.kcal == 900.0 }
+        val end = saved()
+        val now = end.foods.single { atta.key in it.former.orEmpty() && !it.recipe && !it.deleted }
+        assertEquals(listOf(Portion(now.key, 200.0, "g")), end.foods.single { it.name == "Roti" && !it.deleted }.parts)
+        assertEquals(oil, end.food("oil"))
+    }
+
     @Test
     fun anUnsavedRecipeFollowsAnEditedIngredient() {
         val c = RuntimeEnvironment.getApplication()

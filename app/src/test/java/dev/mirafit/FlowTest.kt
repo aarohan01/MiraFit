@@ -993,7 +993,7 @@ class FlowTest {
         text("Protein (g)").assertTextContains("11")
         text("Save").performClick()
         waitFor("80 kcal · 11 g protein")
-        text("Includes 240 mL").assertExists()
+        text("Includes 240 mL and 1 serving").assertExists()
         text("Save ingredient").performClick()
         waitFor("Undo")
         text("Foods").performClick()
@@ -1184,7 +1184,7 @@ class FlowTest {
         tap("Fill fields")
         text("Ingredient name").performScrollTo().performTextReplacement("My Greek yogurt")
         text("Save").performClick()
-        waitFor("Includes 170 g")
+        waitFor("Includes 170 g and 1 serving")
         text("Save ingredient").performClick()
         waitFor("My Greek Yogurt.")
         val c = ui.activity.applicationContext

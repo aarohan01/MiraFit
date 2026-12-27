@@ -214,7 +214,7 @@ class ReviewScreensTest {
         waitFor("Units and nutrition")
         // Nothing is open, and there is nothing to save yet.
         ui.onNodeWithTag("unit editor").assertDoesNotExist()
-        ui.onAllNodesWithText("Add").assertCountEquals(4)
+        ui.onAllNodesWithText("Add").assertCountEquals(5)
         ui.onNodeWithText("Save").assertDoesNotExist()
         ui.onNodeWithText("Save ingredient").assertIsNotEnabled()
         type("Ingredient name", "Test yogurt")

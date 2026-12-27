@@ -118,7 +118,7 @@ class ConsistencyTest {
         // The extras open with the cursor in the first one.
         tap("Add brand, other names or a photo")
         field("Brand (optional)").assertIsFocused()
-        for (label in listOf("Brand (optional)", "Details, e.g. raw, skinless")) field(label).assertIsFocused().performImeAction()
+        for (label in listOf("Brand (optional)", "Details, e.g. raw, skinless", "Other names, e.g. milk powder")) field(label).assertIsFocused().performImeAction()
         field("Source").assertIsFocused()
         // A unit of one's own starts with its name, which comes before its nutrition.
         ui.onNode(hasText("Your own") and hasClickAction()).performScrollTo().performClick()
