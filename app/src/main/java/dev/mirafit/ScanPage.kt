@@ -29,12 +29,27 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.io.IOException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
-/** What a new ingredient starts with after a scan. [food] has the listed numbers, and with [label] its photo comes next. */
-data class Scanned(val code: String?, val title: FoodTitle, val food: Food? = null, val doubt: Doubt? = null, val label: Boolean = false)
+/**
+ * What a new ingredient starts with after a scan. [food] has the listed numbers. With [label] its label comes next, from
+ * the [photo] that was taken of it, or else from the camera.
+ */
+data class Scanned(
+    val code: String?,
+    val title: FoodTitle,
+    val food: Food? = null,
+    val doubt: Doubt? = null,
+    val label: Boolean = false,
+    val photo: String? = null,
+)
 
 /** What there is to know about numbers from Open Food Facts before they are used, with a link to the product there. */
 @Composable
@@ -101,7 +116,7 @@ private val stepSaver =
 /**
  * Points the camera at a package and sees by itself whether that is a barcode or a nutrition label. A product in
  * Kitchen is used as it is saved there. Others are looked up at Open Food Facts, which receives nothing but the number.
- * A label goes on to [fill]. [use] gets the food and how much of it. Without it, as in Kitchen, a found product goes on
+ * A label is photographed with the same camera and goes on to [fill]. [use] gets the food and how much of it. Without it, as in Kitchen, a found product goes on
  * to [fill] too, and one that is there already to [view].
  */
 @Composable
@@ -145,7 +160,7 @@ fun ScanPage(
             }
         }
     }
-    val label = { code: String?, title: FoodTitle -> fill(Scanned(code, title, label = true)) }
+    val label = { code: String, title: FoodTitle -> fill(Scanned(code, title, label = true)) }
 
     Column(Modifier.fillMaxSize()) {
         PageHeader("Scan package", back, backLabel) {
@@ -156,9 +171,11 @@ fun ScanPage(
             Viewfinder(
                 Modifier.weight(1f),
                 code = ::look,
-                label = { label(null, FoodTitle("")) },
-                type = { step = Step.Typing },
-            )
+                label = { fill(Scanned(null, FoodTitle(""), label = true, photo = it)) },
+                photograph = "Scan label",
+            ) {
+                SecondAction("Type barcode") { step = Step.Typing }
+            }
         else {
             val foot = remember { PageFoot() }
             CompositionLocalProvider(LocalPageFoot provides foot) {
@@ -235,9 +252,19 @@ fun ScanPage(
 
 private enum class CameraState { ASKING, REFUSED, READY, FAILED }
 
-/** The picture of the camera with its corners, and both ways to go on without it. Tells once what it found. */
+/**
+ * The picture of the camera with its corners, and [other], the way to go on without it. Tells once what it found. A
+ * nutrition label is photographed right here, by itself or with the button [photograph], and [label] gets the path of the
+ * photo, or null without a camera. Without [code] only labels count.
+ */
 @Composable
-private fun Viewfinder(m: Modifier, code: (String) -> Unit, label: () -> Unit, type: () -> Unit) {
+private fun Viewfinder(
+    m: Modifier,
+    code: ((String) -> Unit)?,
+    label: (String?) -> Unit,
+    photograph: String,
+    other: @Composable () -> Unit,
+) {
     val c = LocalContext.current
     val activity = LocalActivity.current
     val haptics = LocalHaptics.current
@@ -245,12 +272,34 @@ private fun Viewfinder(m: Modifier, code: (String) -> Unit, label: () -> Unit, t
     var camera by remember { mutableStateOf(if (c.mayUseCamera()) CameraState.READY else CameraState.ASKING) }
     var near by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val shutter = remember { Shutter() }
+    val scope = rememberCoroutineScope()
     val access = rememberCameraAccess { camera = CameraState.REFUSED }
     LaunchedEffect(Unit) { if (camera == CameraState.ASKING) access { camera = CameraState.READY } }
     // The access can also be given in Android's settings.
     LifecycleResumeEffect(Unit) {
         if (camera == CameraState.REFUSED && c.mayUseCamera()) camera = CameraState.READY
         onPauseOrDispose {}
+    }
+    fun photo() {
+        if (found) return
+        found = true
+        failed = false
+        scope.launch {
+            val file = labelPhoto(c)
+            try {
+                withTimeout(PHOTO_TIME) { checkNotNull(shutter.shoot)(file) }
+                haptics.play(Feel.DONE)
+                label(file.path)
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                file.delete()
+                haptics.play(Feel.FAILED)
+                failed = true
+                found = false
+            }
+        }
     }
     Column(m.padding(top = 10.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.weight(1f).fillMaxWidth().clip(CardShape).background(frame)) {
@@ -259,17 +308,20 @@ private fun Viewfinder(m: Modifier, code: (String) -> Unit, label: () -> Unit, t
                 CameraState.READY -> {
                     packageCamera(
                         Modifier.fillMaxSize(),
+                        shutter,
                         {
-                            near = it == Seen.LabelNear
-                            if (!found && (it is Seen.Code || it == Seen.Label)) {
+                            near = it == Seen.LabelNear || it == Seen.Label
+                            if (it is Seen.Code && code != null && !found) {
                                 found = true
                                 haptics.play(Feel.DONE)
-                                if (it is Seen.Code) code(it.code) else label()
+                                code(it.code)
                             }
+                            // After a photo that failed, the next one waits for the button.
+                            if (it == Seen.Label && !failed) photo()
                         },
                         { camera = CameraState.FAILED },
                     )
-                    FrameCorners(near)
+                    FrameCorners(near || found)
                 }
                 CameraState.REFUSED, CameraState.FAILED ->
                     Column(
@@ -292,13 +344,36 @@ private fun Viewfinder(m: Modifier, code: (String) -> Unit, label: () -> Unit, t
         }
         if (camera == CameraState.READY)
             Text(
-                if (near) "Nutrition label found. Hold still." else "Point at the barcode or the nutrition label.",
+                when {
+                    found -> "Hold still…"
+                    failed -> "The photo didn’t work. Hold still and tap $photograph."
+                    near -> "Nutrition label found. Hold still."
+                    code != null -> "Point at the barcode or the nutrition label."
+                    else -> "Fit the nutrition table in the frame."
+                },
                 Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                 textAlign = TextAlign.Center,
             )
-        ButtonPair({ SecondAction("Scan label") { label() } }, { SecondAction("Type barcode") { type() } })
+        ButtonPair({ SecondAction(photograph, !found) { if (camera == CameraState.READY) photo() else label(null) } }, other)
     }
 }
+
+/** How long the camera may take for a photo, in milliseconds. */
+private const val PHOTO_TIME = 10_000L
+
+/** The camera over the form of an ingredient, for a photo of its label. [google] opens Google's scanner instead. */
+@Composable
+internal fun LabelCamera(close: () -> Unit, google: () -> Unit, taken: (String) -> Unit) =
+    Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
+                PageHeader("Scan label", close, "Close camera")
+                Viewfinder(Modifier.weight(1f), code = null, label = { if (it == null) google() else taken(it) }, photograph = "Take photo") {
+                    SecondAction("Google’s scanner", click = google)
+                }
+            }
+        }
+    }
 
 /** Four corners over the picture. They take the app's color while a label is in view. */
 @Composable

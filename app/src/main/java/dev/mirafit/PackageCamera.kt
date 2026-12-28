@@ -14,10 +14,12 @@ import androidx.annotation.OptIn
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.core.takePicture
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.view.PreviewView
@@ -33,6 +35,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.File
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
@@ -112,13 +115,19 @@ internal fun rememberCameraAccess(refused: () -> Unit): (() -> Unit) -> Unit {
     }
 }
 
+/** Takes a photo with the camera that is open. It throws when that doesn't work. */
+@Stable
+internal class Shutter {
+    var shoot: (suspend (File) -> Unit)? = null
+}
+
 /** Shows the camera and tells what it sees, or that it could not be opened. Tests put something else here. */
-internal var packageCamera: @Composable (Modifier, (Seen) -> Unit, () -> Unit) -> Unit = { m, seen, failed ->
-    LiveCamera(m, seen, failed)
+internal var packageCamera: @Composable (Modifier, Shutter, (Seen) -> Unit, () -> Unit) -> Unit = { m, shutter, seen, failed ->
+    LiveCamera(m, shutter, seen, failed)
 }
 
 @Composable
-private fun LiveCamera(m: Modifier, seen: (Seen) -> Unit, failed: () -> Unit) {
+private fun LiveCamera(m: Modifier, shutter: Shutter, seen: (Seen) -> Unit, failed: () -> Unit) {
     val c = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val tell by rememberUpdatedState(seen)
@@ -139,19 +148,27 @@ private fun LiveCamera(m: Modifier, seen: (Seen) -> Unit, failed: () -> Unit) {
                         .build()
                 )
                 .build()
+        // The photo has the full size of the camera, so that a label can also be a small part of it. It waits until the
+        // camera is in focus.
+        val photo = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
         var provider: ProcessCameraProvider? = null
         try {
             provider = ProcessCameraProvider.awaitInstance(c)
             pictures.setAnalyzer(worker, reader)
-            provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, pictures)
+            provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, pictures, photo)
+            shutter.shoot = { file ->
+                view.display?.let { photo.targetRotation = it.rotation }
+                photo.takePicture(ImageCapture.OutputFileOptions.Builder(file).build())
+            }
             awaitCancellation()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             fail()
         } finally {
+            shutter.shoot = null
             pictures.clearAnalyzer()
-            provider?.unbind(preview, pictures)
+            provider?.unbind(preview, pictures, photo)
             // After the picture that is being read.
             worker.execute(reader::close)
             worker.shutdown()

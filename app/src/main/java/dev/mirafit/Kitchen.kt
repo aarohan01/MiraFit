@@ -372,6 +372,7 @@ fun FoodEditor(
                     LabelScanner(
                         close = { showScan = false },
                         autoOpen = scan,
+                        photo = scanned?.photo,
                         packagePhoto = {
                             fields.packagePhoto = it
                             fields.more = true

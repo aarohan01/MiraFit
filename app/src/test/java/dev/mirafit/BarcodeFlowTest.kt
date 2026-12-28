@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -35,13 +36,27 @@ class BarcodeFlowTest {
     /** What the camera sees, one after the other. Null when it can't be opened. */
     private var view by mutableStateOf<List<Seen>?>(listOf(Seen.Code(code)))
     private val asked = askForProduct
+    private val reader = labelReader
+    /** The photos that were taken of a label. */
+    private val photos = mutableListOf<File>()
+    /** True when taking a photo doesn't work. */
+    private var jammed = false
     private val questions = mutableListOf<String>()
 
     @Before
     fun start() {
-        packageCamera = { _, seen, failed ->
+        packageCamera = { _, shutter, seen, failed ->
             val now = view
+            shutter.shoot = {
+                if (jammed) throw IOException()
+                it.writeBytes(byteArrayOf(1))
+                photos += it
+            }
             LaunchedEffect(now) { now?.forEach(seen) ?: failed() }
+        }
+        labelReader = { _, uri ->
+            assertTrue(File(uri.path!!).exists())
+            "Nutrition Facts\nServing size 1 cup (240mL)\nCalories 80\nTotal Fat 0g\nTotal Carbohydrate 7g\nDietary Fiber 1g\nProtein 11g"
         }
         shadowOf(ui.activity.application as Application).grantPermissions(CAMERA)
         answers { listed }
@@ -52,6 +67,7 @@ class BarcodeFlowTest {
     fun reset() {
         packageCamera = camera
         askForProduct = asked
+        labelReader = reader
         val app = ui.activity.applicationContext
         draftPrefs(app).edit().clear().commit()
         runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().clearRows() }
@@ -165,27 +181,97 @@ class BarcodeFlowTest {
         waitFor("Acme Masala Oats.")
     }
 
+    /** The form has the numbers of the photo, which was deleted afterwards. */
+    private fun labelIsRead() {
+        waitFor("New ingredient")
+        waitFor("Read 5 of 5 values.")
+        assertTrue(shown("240 mL"))
+        assertEquals(1, photos.size)
+        assertFalse(photos.single().exists())
+        assertNull("No other camera opens", shadowOf(ui.activity).nextStartedActivityForResult)
+    }
+
     @Test
-    fun aLabelInViewOpensTheLabelScan() {
+    fun aLabelInViewIsPhotographedOnceAndRead() {
         view = listOf(Seen.LabelNear)
         icon("Add to Breakfast")
         icon("Scan package")
         waitFor("Nutrition label found. Hold still.")
+        assertTrue(photos.isEmpty())
         view = listOf(Seen.LabelNear, Seen.Label, Seen.Label)
-        waitFor("New ingredient")
-        waitFor("Nutrition facts")
+        labelIsRead()
         assertTrue(ui.runOnIdle { ui.activity.lastFelt(Feel.DONE) })
         assertTrue(questions.isEmpty())
     }
 
     @Test
-    fun aLabelInViewOpensTheLabelScanInKitchen() {
+    fun aLabelInViewIsReadInKitchenToo() {
         view = listOf(Seen.Label)
         kitchen()
         icon("Add to Kitchen")
         tap("Scan package")
-        waitFor("New ingredient")
-        waitFor("Nutrition facts")
+        labelIsRead()
+    }
+
+    @Test
+    fun scanLabelTakesThePhotoRightAway() {
+        view = emptyList()
+        icon("Add to Breakfast")
+        icon("Scan package")
+        waitFor("Point at the barcode or the nutrition label.")
+        tap("Scan label")
+        labelIsRead()
+    }
+
+    @Test
+    fun aPhotoThatFailsCanBeTakenAgain() {
+        jammed = true
+        view = listOf(Seen.Label)
+        icon("Add to Breakfast")
+        icon("Scan package")
+        waitFor("The photo didn’t work.")
+        jammed = false
+        // It doesn't go on trying by itself.
+        view = listOf(Seen.LabelNear, Seen.Label)
+        ui.waitForIdle()
+        assertTrue(photos.isEmpty())
+        tap("Scan label")
+        labelIsRead()
+    }
+
+    @Test
+    fun theLabelOfAnUnknownProductIsReadWithTheSameCamera() {
+        answers { null }
+        icon("Add to Breakfast")
+        icon("Scan package")
+        waitFor("Not listed yet")
+        // The barcode is still in view, but now only the label counts.
+        view = listOf(Seen.Code(code))
+        tap("Scan nutrition label")
+        waitFor("Fit the nutrition table in the frame.")
+        assertTrue(photos.isEmpty())
+        tap("Take photo")
+        labelIsRead()
+        assertEquals(listOf(code), questions)
+    }
+
+    @Test
+    fun anotherPhotoCanBeTakenFromTheForm() {
+        view = emptyList()
+        kitchen()
+        icon("Add to Kitchen")
+        tap("New ingredient")
+        tap("Scan label")
+        tap("Camera")
+        waitFor("Fit the nutrition table in the frame.")
+        assertTrue(shown("Google’s scanner"))
+        icon("Close camera")
+        ui.waitUntil(20000) { !shown("Fit the nutrition table in the frame.") }
+        assertTrue(photos.isEmpty())
+        tap("Camera")
+        waitFor("Fit the nutrition table in the frame.")
+        view = listOf(Seen.Label)
+        labelIsRead()
     }
 
     @Test
