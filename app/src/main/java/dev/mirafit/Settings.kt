@@ -195,9 +195,26 @@ internal fun healthText(access: HealthAccess, synced: LocalDateTime?, today: Loc
     return access.label + ", synced " + time
 }
 
-/** The Settings tab: one line for each page, with how it stands now. */
+/** The Settings tab: the search, and one line for each page, with how it stands now. */
 @Composable
 internal fun Settings(
+    d: Diary,
+    today: LocalDate,
+    backup: BackupState,
+    health: HealthAccess,
+    synced: LocalDateTime?,
+    place: AppPlace,
+) {
+    InlineSearch(place.settingsSearch, { place.settingsSearch = it }, label = "Search settings")
+    if (place.settingsSearch.isBlank()) SettingsList(d, today, backup, health, synced) { place.open(it) }
+    else
+        SettingResults(remember(d, today, backup.automatic) { settingPlaces(d, today, backup.automatic) }, place.settingsSearch) {
+            place.open(it.page, sought = it.line)
+        }
+}
+
+@Composable
+private fun SettingsList(
     d: Diary,
     today: LocalDate,
     backup: BackupState,
@@ -272,7 +289,7 @@ private val mealRow = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp
 private fun MealRow(d: Diary, i: Int, name: String, openIcons: () -> Unit, change: ((Diary) -> Diary) -> Unit) {
     var taken by remember { mutableStateOf(false) }
     val on = i !in d.hidden
-    Row(mealRow, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.findable(name).then(mealRow), verticalAlignment = Alignment.CenterVertically) {
         MealBadge(d, i, Modifier.changesMealLook(name, openIcons))
         // The words stand 12 dp from the picture. The box around them shows while they are typed.
         Spacer(Modifier.width(2.dp))

@@ -23,8 +23,10 @@ import kotlinx.coroutines.*
 
 const val title = "MiraFit - Meal sync"
 private const val INBOX = "https://mirafit-meals-inbox.chatnobodys.chatgpt.site"
-private const val OPEN_INBOX = "Open the Mira inbox"
-private const val OPEN_REQUEST = "Open a request file"
+internal const val OPEN_INBOX = "Open the Mira inbox"
+internal const val OPEN_REQUEST = "Open a request file"
+internal const val PASTE_REQUEST = "Paste a request"
+internal const val SYNC_SHEETS = "Sync with Google Sheets"
 private const val root = "https://sheets.googleapis.com/v4/spreadsheets"
 
 private fun sheets(token: String, path: String, body: Any? = null): JsonObject {
@@ -260,7 +262,7 @@ internal fun MiraPage(d: Diary, save: (Diary) -> Unit) {
             TaskRow(OPEN_REQUEST, "A request you downloaded", R.drawable.ic_folder, told) { pick.launch(arrayOf("*/*")) }
         }
         add {
-            TaskRow("Paste a request", "Check it before it is added", R.drawable.ic_message, told) {
+            TaskRow(PASTE_REQUEST, "Check it before it is added", R.drawable.ic_message, told) {
                 told = null
                 pasting = true
             }
@@ -302,7 +304,7 @@ internal fun MiraPage(d: Diary, save: (Diary) -> Unit) {
     ListCard(inset = BesideIcon) {
         add {
             SettingRow(
-                "Sync with Google Sheets",
+                SYNC_SHEETS,
                 info ?: "Your meals in a private sheet",
                 R.drawable.ic_spreadsheet,
                 enabled = !busy,

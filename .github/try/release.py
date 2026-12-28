@@ -6,15 +6,22 @@ OLD, NEW, PART = sys.argv[1:]
 MEALS = ("Breakfast", "Morning snack", "Lunch", "Evening snack", "Dinner", "Late snack")
 
 
+asked = False
+
+
 def fresh():
+    """Starts the app. The first time it offers Health Connect, sometimes only seconds after the Diary is there."""
+    global asked
     sh(f"am force-stop {APP}")
     start()
-    for _ in range(3):
+    for _ in range(3 if asked else 15):
         if find("Not now"):
+            asked = True
             return tap("Not now")
-        if find("Diary"):
+        if asked and find("Diary"):
             return
         time.sleep(1)
+    asked = True
 
 
 def log(meal):

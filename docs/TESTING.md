@@ -2,6 +2,14 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.8 Search in Settings
+
+1. Open Settings. The keyboard should stay closed until you tap **Search settings**.
+2. Type "vib" and tap **Vibration**. Appearance should open and scroll down to it, and the line should light up for about a second. Back should return to the results.
+3. Try "night mode", "Excel", and "new phone". Try "noise", "insomnia", and "selfie", which should stand under **Similar**.
+4. With a fixed calorie goal, search for "target weight". It should lead to **Calorie goal**, where **By weight** is. With **By weight**, it should open **Weight goal** at that line.
+5. Search for the name of one of your meals and of a theme.
+
 ## 0.7.7 The same amounts for every ingredient
 
 1. Open an ingredient that was scanned from a label such as "1/4 cup (23g)". It should say **Nutrition for 100 g**, with 1 cup and **1 serving (23 g)** under Units. Kitchen and its search should show 100 g too.

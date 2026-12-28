@@ -242,7 +242,7 @@ internal fun GoalsPage(
         @Composable
         fun Amount(name: String, shade: Int?, note: String?, field: @Composable RowScope.() -> Unit) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 16.dp, vertical = 7.dp),
+                Modifier.findable(name).fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 16.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // The marks belong to the bar above, which only a fixed goal has.
@@ -350,6 +350,9 @@ private fun CalorieGoal(
         }
     }
 }
+
+/** The name of the two answers below a weight goal. */
+internal const val OFF_THE_PLAN = "When you’re off the plan"
 
 /** The weight goal in short. A tap opens it. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -599,7 +602,7 @@ internal fun PlanPage(
         )
         paceWarning(plan.deficit, eat, goal?.target)?.let { Box(Modifier.padding(horizontal = 16.dp)) { Problem(it) } }
         if (d.weightGoal != null) {
-            GroupTitle("When you’re off the plan")
+            GroupTitle(OFF_THE_PLAN)
             ListCard {
                 add {
                     ChoiceRow("Ask me", "Once a week, with a new deficit or a later date to choose from", d.planSelf != true) {

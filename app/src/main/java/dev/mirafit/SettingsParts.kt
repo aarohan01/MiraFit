@@ -114,7 +114,7 @@ internal fun SettingRow(
     picture: @Composable () -> Unit = {},
     open: () -> Unit,
 ) {
-    Line(Modifier.clickable(enabled, role = Role.Button, onClick = open), enabled) {
+    Line(Modifier.findable(title).clickable(enabled, role = Role.Button, onClick = open), enabled) {
         if (icon != null) {
             Glyph(icon, size = 22, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(14.dp))
@@ -141,7 +141,7 @@ internal fun SwitchRow(
     enabled: Boolean = true,
     change: (Boolean) -> Unit,
 ) {
-    Line(modifier.toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = felt(change))) {
+    Line(modifier.findable(title).toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = felt(change))) {
         Words(title, note)
         Spacer(Modifier.width(12.dp))
         Switch(on, null, enabled = enabled)
@@ -151,7 +151,7 @@ internal fun SwitchRow(
 /** A name with its value or a field for it at the right. */
 @Composable
 internal fun ValueRow(title: String, note: String? = null, value: @Composable RowScope.() -> Unit) {
-    Line(Modifier) {
+    Line(Modifier.findable(title)) {
         Words(title, note)
         Spacer(Modifier.width(12.dp))
         value()
@@ -165,7 +165,7 @@ internal fun WideValueRow(title: String, note: String?, beside: Dp, value: @Comp
         if (maxWidth >= beside * LocalDensity.current.fontScale.coerceAtLeast(1f)) ValueRow(title, note, value)
         else
             Column {
-                Line(Modifier) { Words(title, note) }
+                Line(Modifier.findable(title)) { Words(title, note) }
                 Line(Modifier) {
                     Spacer(Modifier.weight(1f))
                     value()
@@ -198,7 +198,7 @@ internal fun PictureChoice(
     val interaction = remember { MutableInteractionSource() }
     Column(
         // The picture shows the touch, in its own shape.
-        modifier.pressMotion(interaction).selectable(on, interaction, null, onClick = choose).padding(bottom = 4.dp),
+        modifier.findable(name).pressMotion(interaction).selectable(on, interaction, null, onClick = choose).padding(bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(

@@ -78,6 +78,13 @@ internal class AppPlace(today: LocalDate) {
     var food by mutableStateOf<Food?>(null)
         private set
 
+    /** The line that the search in Settings opened this page for. */
+    var sought by mutableStateOf<String?>(null)
+        private set
+
+    /** What is typed into the search of Settings. */
+    var settingsSearch by mutableStateOf("")
+
     private var behind by mutableStateOf(emptyList<PageBelow>())
     var over by mutableStateOf<Over?>(null)
     var date by mutableStateOf(today)
@@ -135,11 +142,12 @@ internal class AppPlace(today: LocalDate) {
     /** The food that is about to go from Kitchen, once that is confirmed. */
     var deleting by mutableStateOf<Food?>(null)
 
-    fun open(next: String, food: Food? = null) {
+    fun open(next: String, food: Food? = null, sought: String? = null) {
         behind = behind + PageBelow(page, this.food)
         came = From.DEEPER
         page = next
         this.food = food
+        this.sought = sought
         scrolls.remove(next)
     }
 
@@ -147,6 +155,7 @@ internal class AppPlace(today: LocalDate) {
     fun back() {
         val last = behind.lastOrNull()
         behind = behind.dropLast(1)
+        sought = null
         came = From.BACK
         page = last?.page.orEmpty()
         food = last?.food
@@ -155,6 +164,7 @@ internal class AppPlace(today: LocalDate) {
     /** All the way back to the tab. */
     fun close() {
         behind = emptyList()
+        sought = null
         if (page != "") came = From.BACK
         page = ""
         food = null
