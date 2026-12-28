@@ -247,6 +247,8 @@ internal class DiaryKeeper(
                 if (keepCopy) withContext(Dispatchers.IO) { keepReplaced(c, encode(from.d)) }
                 DiaryStore.save(c, next, version)
                 runCatching { scheduleBackup(c) }
+                // The widgets remember the place of a meal for a minute, and it can be another one now.
+                if (next.categories.size != from.d.categories.size) Widgets.forgetAdded(c)
                 Widgets.changed(c)
                 val stillThere = place.spot == spot && place.over == over
                 // A widget can have changed it again since, and then that is what was read.
@@ -255,8 +257,8 @@ internal class DiaryKeeper(
                 after()
                 if (felt) feel()
                 val message = if (undoing) null else undoMessage ?: changeMessage(from.d, next)
-                // On the page of the weight goal, only what is told about can be undone.
-                val offered = place.page in undoPages || undoMessage != null && place.page == PLAN
+                // On these two pages, only what is told about can be undone.
+                val offered = place.page in undoPages || undoMessage != null && place.page in setOf(PLAN, MEALS)
                 undo =
                     if (message != null && latest && stillThere && offered && place.over == null)
                         DiaryUndo(from.d, place.spot, message)

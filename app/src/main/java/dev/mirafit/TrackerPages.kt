@@ -269,7 +269,7 @@ internal fun OpenedPage(
         }
         GOALS -> GoalsPage(d, now, health, { place.open(it) }, change)
         PLAN -> PlanPage(d, now, health, { place.open(it) }, diary.keeper::tell, change)
-        MEALS -> MealsPage(d, change)
+        MEALS -> MealsPage(d, diary.keeper::tell, change)
         APPEARANCE -> AppearancePage()
         DISPLAY -> DisplayPage(d, change)
         BACKUP ->

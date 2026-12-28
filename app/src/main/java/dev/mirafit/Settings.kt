@@ -270,23 +270,71 @@ private fun SettingsList(
     }
 }
 
-/** The page behind Meals: their icons and names, and which ones the Diary shows. */
+/** The page behind Meals: their icons and names, and which ones the Diary shows. [tell] offers Undo for a change. */
 @Composable
-internal fun MealsPage(d: Diary, change: ((Diary) -> Diary) -> Unit) {
-    var icon by rememberSaveable { mutableStateOf<Int?>(null) }
+internal fun MealsPage(d: Diary, tell: (String, (Diary) -> Diary) -> Unit, change: ((Diary) -> Diary) -> Unit) {
+    // The meals whose sheets are open. Once a meal is deleted, a place can belong to another one.
+    var icon by rememberSaveable(d.categories.size) { mutableStateOf<Int?>(null) }
+    var leaving by rememberSaveable(d.categories.size) { mutableStateOf<Int?>(null) }
+    /** Deletes a meal of the diary as it is [seen] now. One with food first asks where that goes. */
+    fun delete(seen: Diary, meal: Int, to: Int? = null) {
+        if (to == null && seen.log.any { it.category == meal }) {
+            leaving = meal
+            return
+        }
+        val name = seen.categories[meal]
+        tell(if (to == null) "$name deleted" else "$name deleted, food moved to " + seen.categories[to]) { now ->
+            val place = now.placeOf(meal, seen) ?: return@tell now
+            // A widget can log food at the same moment. It goes the same way as food in Trash.
+            if (to == null) now.deleteMeal(place) else now.placeOf(to, seen)?.let { now.deleteMeal(place, it) } ?: now
+        }
+    }
     // Beside the picture of the meal, 38 dp wide.
     ListCard(inset = 66.dp) {
-        d.categories.forEachIndexed { i, name -> add { key(i) { MealRow(d, i, name, { icon = i }, change) } } }
+        d.categories.forEachIndexed { i, name ->
+            add {
+                // Each row holds what is typed and swiped in it. When a meal goes, the ones behind it have new places.
+                key(if (i < BUILT_IN_MEALS) i else i to d.categories.size) {
+                    val row = @Composable {
+                        MealRow(d, i, name, { icon = i }) { edit -> change { now -> now.placeOf(i, d)?.let { edit(now, it) } ?: now } }
+                    }
+                    if (d.canDeleteMeal(i))
+                        CompositionLocalProvider(LocalRowRoom provides PaddingValues(horizontal = 16.dp)) {
+                            SwipeRow({ delete(d, i) }, asks = d.log.any { it.category == i }) { row() }
+                        }
+                    else row()
+                }
+            }
+        }
         add { NewMeal(d) { name -> change { if (it.canNameMeal(name)) it.copy(categories = it.categories + name) else it } } }
     }
-    CardNote("Tap an icon or a name to change it. A meal that is switched off leaves the Diary, and its foods stay saved.")
-    Passing(icon) { MealLookSheet(d, it, { icon = null }, change) }
+    CardNote(
+        "Tap an icon or a name to change it. A meal that is switched off leaves the Diary, and its foods stay saved." +
+            if (d.categories.size > BUILT_IN_MEALS) " Swipe a meal you added to the left to delete it." else ""
+    )
+    // While a sheet slides away, it still shows the meal that was just deleted.
+    val last = remember { arrayOf(d) }
+    if (icon != null || leaving != null) last[0] = d
+    val shown = last[0]
+    Passing(icon) { meal ->
+        fun deleted() {
+            icon = null
+            delete(shown, meal)
+        }
+        MealLookSheet(shown, meal, { icon = null }, ::deleted, change)
+    }
+    Passing(leaving) { meal ->
+        MoveMealSheet(shown, meal, { leaving = null }) { to ->
+            leaving = null
+            delete(shown, meal, to)
+        }
+    }
 }
 
 private val mealRow = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 5.dp, bottom = 5.dp)
 
 @Composable
-private fun MealRow(d: Diary, i: Int, name: String, openIcons: () -> Unit, change: ((Diary) -> Diary) -> Unit) {
+private fun MealRow(d: Diary, i: Int, name: String, openIcons: () -> Unit, change: (Diary.(place: Int) -> Diary) -> Unit) {
     var taken by remember { mutableStateOf(false) }
     val on = i !in d.hidden
     Row(Modifier.findable(name).then(mealRow), verticalAlignment = Alignment.CenterVertically) {
@@ -307,7 +355,7 @@ private fun MealRow(d: Diary, i: Int, name: String, openIcons: () -> Unit, chang
                 enter = Enter.CLOSE,
                 typing = { typed -> taken = typed.trim().let { it != name && it in d.categories } },
             ) { typed ->
-                change { it.withMealName(i, typed) }
+                change { withMealName(it, typed) }
             }
             if (taken)
                 Box(Modifier.padding(horizontal = FieldPadding)) { Problem("Another meal already has this name.") }
@@ -315,7 +363,7 @@ private fun MealRow(d: Diary, i: Int, name: String, openIcons: () -> Unit, chang
         Spacer(Modifier.width(12.dp))
         Switch(
             on,
-            felt { change { it.withMealToggled(i) } },
+            felt { change { withMealToggled(it) } },
             Modifier.semantics { contentDescription = "Show $name in the Diary" },
             // The last meal in sight stays.
             enabled = d.withMealToggled(i) !== d,
