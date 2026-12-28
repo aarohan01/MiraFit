@@ -1,5 +1,9 @@
 # MiraFit changelog
 
+## 0.7.9
+
+- Delete a meal you added in **Settings → Meals**: swipe it to the left, or tap its icon and then **Delete meal**. If food is logged in it, MiraFit asks which meal it moves to, so your calories and history stay the same. **Undo** puts everything back. The six meals MiraFit brings along can still only be switched off, because their order says which meal goes with the time of day.
+
 ## 0.7.8
 
 - Search Settings from the field at its top. It finds every setting by its name, also those on the pages behind the lines, and by other words for it, such as "night mode" or "Excel". Words that are only close in meaning, such as "noise" for Vibration, are listed under **Similar**. A result opens the page at that setting, which lights up for a moment. The search works offline, and what you type stays on the phone.

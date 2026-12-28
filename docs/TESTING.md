@@ -2,6 +2,14 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.9 Delete a meal
+
+1. In **Settings → Meals**, add two meals and give both another icon and color. Swipe the first to the left. It should go at once, and the second should keep its name, icon, and color. **Undo** should bring the first back.
+2. Log food in one of them and swipe it. MiraFit should ask which meal the food moves to. Swipe the question down: nothing should change. Swipe again and choose a meal. The food should be there in the Diary, also on earlier days, with the same calories. **Undo** should put it back.
+3. Tap the icon of a meal you added. **Delete meal** should stand at the end in red. It should not be there for Breakfast, and Breakfast should not move when you swipe it.
+4. Delete a food of an added meal, then the meal, then restore the food from Trash.
+5. Look at the **Meals** widget afterwards. A tap on a meal should open Add food for that meal.
+
 ## 0.7.8 Search in Settings
 
 1. Open Settings. The keyboard should stay closed until you tap **Search settings**.

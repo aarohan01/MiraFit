@@ -284,7 +284,7 @@ internal fun MiraPage(d: Diary, save: (Diary) -> Unit) {
             val desc = value?.let { runCatching { d.describe(it) }.getOrNull() }
             if (raw.isNotBlank()) {
                 if (desc != null) Text(desc)
-                else Problem("This request can’t be used. Its food, date or units don’t fit your diary.")
+                else Problem("This request can’t be used. Its food, meal, date or units don’t fit your diary.")
             }
             if (value != null && desc != null && value.id !in d.applied)
                 Action("Add to my diary", !busy) {

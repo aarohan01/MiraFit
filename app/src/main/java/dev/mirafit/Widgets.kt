@@ -81,6 +81,10 @@ internal object Widgets {
             if (added == null || added.entries.isEmpty()) remove("added-$id") else putString("added-$id", Gson().toJson(added))
         }.apply()
 
+    /** Takes back every offer of Undo. */
+    fun forgetAdded(c: Context) =
+        prefs(c).run { edit().apply { all.keys.filter { it.startsWith("added-") }.forEach(::remove) }.apply() }
+
     /** Every widget of this app that is on a home screen now. */
     fun placed(c: Context): Map<Int, WidgetKind> {
         val manager = AppWidgetManager.getInstance(c) ?: return emptyMap()

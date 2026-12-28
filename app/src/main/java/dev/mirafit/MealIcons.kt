@@ -115,6 +115,23 @@ internal fun Diary.withMealLook(
     return copy(mealLooks = (if (look == MealLook()) others else others + (meal to look)).ifEmpty { null })
 }
 
+/**
+ * What was chosen for the meals when the one at [gone] is deleted. The ones behind it move up, where another icon and
+ * color come first, so theirs are written down to stay as they are.
+ */
+internal fun Diary.looksWithout(gone: Int): Map<Int, MealLook>? =
+    categories.indices.filter { it != gone }.mapNotNull { old ->
+        val chosen = mealLooks?.get(old)
+        if (old < gone) return@mapNotNull chosen?.let { old to it }
+        val new = old - 1
+        val look =
+            MealLook(
+                (chosen?.icon ?: firstIcon(old)).takeIf { it != firstIcon(new) },
+                (chosen?.color ?: firstColor(old)).takeIf { it != firstColor(new) },
+            )
+        if (look == MealLook()) null else new to look
+    }.toMap().ifEmpty { null }
+
 /** The meal with its first icon and color. */
 internal fun Diary.withFirstMealLook(meal: Int): Diary = withMealLook(meal, firstIcon(meal), firstColor(meal))
 
@@ -132,9 +149,12 @@ internal fun MealBadge(d: Diary, meal: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** The icons and colors for a meal. Each tap counts at once, and the sheet stays open for the other choice. */
+/**
+ * The icons and colors for a meal. Each tap counts at once, and the sheet stays open for the other choice. A meal that
+ * was added can be deleted here too.
+ */
 @Composable
-internal fun MealLookSheet(d: Diary, meal: Int, close: () -> Unit, change: ((Diary) -> Diary) -> Unit) {
+internal fun MealLookSheet(d: Diary, meal: Int, close: () -> Unit, delete: () -> Unit, change: ((Diary) -> Diary) -> Unit) {
     val c = MaterialTheme.colorScheme
     val icon = d.mealIcon(meal)
     val color = d.mealColor(meal)
@@ -182,6 +202,12 @@ internal fun MealLookSheet(d: Diary, meal: Int, close: () -> Unit, change: ((Dia
         // Always there, so that the first choice doesn't move the others away from the finger.
         TextAction({ change { it.withFirstMealLook(meal) } }, enabled = d.mealLooks?.get(meal) != null) {
             Text("Use the first icon and color")
+        }
+        if (meal >= BUILT_IN_MEALS) {
+            val can = d.canDeleteMeal(meal)
+            HorizontalDivider(color = c.outlineVariant)
+            TextAction(delete, enabled = can) { Text("Delete meal", color = if (can) c.error else Color.Unspecified) }
+            if (!can) Hint("One meal always stays in the Diary. Switch on another one first.")
         }
     }
 }
