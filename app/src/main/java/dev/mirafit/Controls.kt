@@ -222,7 +222,8 @@ fun Modifier.besideField(): Modifier =
 
 /** The name of one group of choices inside a card. */
 @Composable
-fun Subheading(t: String) = Text(t, fontWeight = FontWeight.Bold, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
+fun Subheading(t: String) =
+    Text(t, Modifier.findable(t), fontWeight = FontWeight.Bold, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
 
 /** The one main button of a card or screen. */
 @Composable

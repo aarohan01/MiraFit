@@ -27,8 +27,8 @@ fun readHealthFile(bytes: ByteArray, pass: String): Map<String, Reading> {
         }
 }
 
-private const val SAVE_READINGS = "Save readings to a file"
-private const val LOAD_READINGS = "Load readings from a file"
+internal const val SAVE_READINGS = "Save readings to a file"
+internal const val LOAD_READINGS = "Load readings from a file"
 
 /** Moves only the readings to another phone, in a file of their own. A backup of the diary has them too. */
 @Composable

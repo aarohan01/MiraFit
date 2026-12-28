@@ -1,5 +1,9 @@
 # MiraFit changelog
 
+## 0.7.8
+
+- Search Settings from the field at its top. It finds every setting by its name, also those on the pages behind the lines, and by other words for it, such as "night mode" or "Excel". Words that are only close in meaning, such as "noise" for Vibration, are listed under **Similar**. A result opens the page at that setting, which lights up for a moment. The search works offline, and what you type stays on the phone.
+
 ## 0.7.7
 
 - Compare ingredients in Kitchen by the same amounts. A label for 23 g is now shown for 100 g, 1 cup, and **1 serving (23 g)**, also for ingredients you saved before. The numbers of the label stay as they are when you check a scan or edit an ingredient, and the diary still starts with the label's amount.

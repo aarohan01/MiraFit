@@ -274,7 +274,7 @@ private fun singular(word: String): String =
 private val accents = Regex("[\\u0300-\\u036f]+")
 
 /** Jalapeño as jalapeno. The signs of Hindi and other scripts stay, because they are part of the word there. */
-private fun withoutAccents(text: String): String =
+internal fun withoutAccents(text: String): String =
     if (text.all { it.code < 128 }) text
     else Normalizer.normalize(Normalizer.normalize(text, Normalizer.Form.NFD).replace(accents, ""), Normalizer.Form.NFC)
 private val extras =

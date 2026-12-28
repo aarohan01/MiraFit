@@ -213,19 +213,24 @@ private fun OpenScreen(
                     FOOD_FORM -> IngredientForm(diary, place, guards, leavePage)
                     else -> {
                         val kitchen = screen.page == "" && screen.tab == Tabs.KITCHEN
-                        // While someone types in Kitchen, the title makes room for the results.
-                        Fold(!(kitchen && keyboard)) {
+                        val settings = screen.page == "" && screen.tab == Tabs.SETTINGS
+                        // While someone types a search in Kitchen or Settings, the title makes room for the results.
+                        Fold(!((kitchen || settings) && keyboard)) {
                             TrackerHeader(place, screen, today, keeper.busy, if (screen.page == "") null else leavePage)
                         }
                         if (kitchen) KitchenTab(diary, place, keyboard)
                         else
                             ScrollingPage(place, screen) { scroll ->
                                 when {
-                                    screen.page != "" -> OpenedPage(diary, place, screen, now, health, setup, guards, add)
+                                    screen.page != "" ->
+                                        // The page below, seen in a swipe back, is not the one that was opened.
+                                        CompositionLocalProvider(LocalSought provides place.sought.takeIf { !LocalBehind.current }) {
+                                            OpenedPage(diary, place, screen, now, health, setup, guards, add)
+                                        }
                                     screen.tab == Tabs.DIARY -> DiaryTab(diary, place, now, health, setup, news, add)
                                     screen.tab == Tabs.REPORTS -> ReportsTab(diary, place, now, scroll)
                                     else ->
-                                        Settings(d, today, keeper.backup, setup.access, health.syncedAt(today), { place.open(it) })
+                                        Settings(d, today, keeper.backup, setup.access, health.syncedAt(today), place)
                                 }
                             }
                     }

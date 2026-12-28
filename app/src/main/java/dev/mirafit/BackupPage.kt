@@ -134,12 +134,12 @@ private enum class BackupSheet {
     COPIES,
 }
 
-private const val SAVE_FILE = "Save a backup file"
-private const val RESTORE = "Restore from a backup"
+internal const val SAVE_FILE = "Save a backup file"
+internal const val RESTORE = "Restore from a backup"
 private const val UNDO_RESTORE = "Undo the last restore"
 private const val SAVE_PREVIOUS = "Save the replaced diary"
-private const val SPREADSHEET = "Export for a spreadsheet"
-private const val ALL_DATA = "Export all data"
+internal const val SPREADSHEET = "Export for a spreadsheet"
+internal const val ALL_DATA = "Export all data"
 
 /** The page behind Backup in Settings. The passphrase is asked only by what needs one. */
 @Composable
@@ -168,7 +168,8 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
         }
     }
 
-    Panel {
+    // Until they are on, the button here is what the search leads to.
+    Panel(if (on == null) Modifier.findable(AUTOMATIC) else Modifier) {
         val state =
             remember(d, on, saves) {
                 backupState(c).let { backupStatus(on, it.last, today, d.backupTrouble(it, today)) }
@@ -193,11 +194,11 @@ internal fun BackupPage(d: Diary, replaceDiary: (Diary) -> Unit) {
     if (on != null)
         ListCard {
             add {
-                SwitchRow("Automatic backups", "After changes, and twice a day", true, enabled = !auto.working) {
+                SwitchRow(AUTOMATIC, "After changes, and twice a day", true, enabled = !auto.working) {
                     auto.turnOff()
                 }
             }
-            add { SettingRow("Where", on.place, enabled = !auto.working) { sheet = BackupSheet.PLACE } }
+            add { SettingRow(WHERE, on.place, enabled = !auto.working) { sheet = BackupSheet.PLACE } }
         }
     ListCard(inset = BesideIcon) {
         add {

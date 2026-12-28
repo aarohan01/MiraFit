@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.*
 
 @Composable
 fun Heading(t: String) =
-    Text(t, fontWeight = FontWeight.Bold, fontSize = TextSize.TITLE, letterSpacing = (-0.5).sp)
+    Text(t, Modifier.findable(t), fontWeight = FontWeight.Bold, fontSize = TextSize.TITLE, letterSpacing = (-0.5).sp)
 
 /** The number a card is about, larger than the title of the card. */
 internal val figure =

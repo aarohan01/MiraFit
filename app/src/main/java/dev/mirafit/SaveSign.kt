@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -39,6 +40,9 @@ import kotlinx.coroutines.launch
 /** How long a sign takes to appear, stays, and takes to go, in milliseconds. */
 private const val APPEARS = 160
 private const val GLOWS = 440L
+
+/** The line that a search opened stays lit for longer, because the page still moves. */
+internal const val FOUND_STAYS = 1200L
 private const val GLOW_GOES = 700
 private const val STAYS = 1200L
 private const val REFUSAL_STAYS = 2200L
@@ -195,13 +199,13 @@ internal fun Modifier.endsTyping(sign: SaveSign): Modifier {
 
 /** The light behind a field, which comes and goes with every new number of [times]. */
 @Composable
-internal fun rememberGlow(times: Int): () -> Float {
+internal fun rememberGlow(times: Int, stays: Long = GLOWS): () -> Float {
     val glow = remember { Animatable(0f) }
     val still = LocalMotion.current.now == Motion.OFF
     LaunchedEffect(times) {
         if (times == 0) return@LaunchedEffect
         if (still) glow.snapTo(1f) else glow.animateTo(1f, tween(APPEARS))
-        delay(GLOWS)
+        delay(stays)
         if (still) {
             delay(GLOW_GOES.toLong())
             glow.snapTo(0f)
@@ -211,6 +215,9 @@ internal fun rememberGlow(times: Int): () -> Float {
 }
 
 internal fun Modifier.glowing(glow: () -> Float, color: Color): Modifier = drawBehind {
-    val now = glow()
+    drawGlow(glow(), color)
+}
+
+internal fun DrawScope.drawGlow(now: Float, color: Color) {
     if (now > 0f) drawOutline(ControlShape.createOutline(size, layoutDirection, this), color, alpha = GLOW * now)
 }

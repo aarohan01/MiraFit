@@ -338,7 +338,7 @@ private fun mixed(a: ColorScheme, b: ColorScheme, part: Float): ColorScheme {
 @Composable
 fun ThemeGrid() {
     val look = LocalLook.current
-    Chips(preferences, look.mode, action = look.change)
+    Box(Modifier.findable(LIGHT_OR_DARK)) { Chips(preferences, look.mode, action = look.change) }
     Subheading("Dark themes")
     Themes(darkThemes, look.dark.takeIf { look.mode != 0 }, look.pick)
     Subheading("Light themes")
