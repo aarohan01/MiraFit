@@ -35,37 +35,6 @@ import kotlinx.coroutines.*
 private fun capture(c: Context): File =
     File(File(c.cacheDir, "label-capture").apply { mkdirs() }, "package.jpg")
 
-private fun readLabel(c: Context, uri: Uri): String {
-    val bitmap =
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.contentResolver, uri)) {
-            decoder,
-            info,
-            _ ->
-            val scale = 3200.0 / maxOf(info.size.width, info.size.height)
-            if (scale < 1)
-                decoder.setTargetSize(
-                    (info.size.width * scale).toInt().coerceAtLeast(1),
-                    (info.size.height * scale).toInt().coerceAtLeast(1),
-                )
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        }
-    val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    try {
-        val result = Tasks.await(client.process(InputImage.fromBitmap(bitmap, 0)))
-        val pieces =
-            result.textBlocks
-                .flatMap { it.lines }
-                .mapNotNull { line ->
-                    val corners = line.cornerPoints?.map { it.x to it.y }
-                    if (corners?.size == 4) labelPiece(line.text, corners) else null
-                }
-        return labelRows(pieces).ifBlank { result.text }.take(6000)
-    } finally {
-        client.close()
-        bitmap.recycle()
-    }
-}
-
 /** Google's scanner finds the label, crops it and straightens it before the text is read. */
 private val labelScanner by lazy {
     GmsDocumentScanning.getClient(
