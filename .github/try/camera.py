@@ -22,12 +22,24 @@ def wait(what, seconds=25):
     failed.append(what)
 
 
-adb("install", "-r", "-g", sys.argv[1])
-sh(f"pm grant {APP} android.permission.CAMERA")
-start()
-time.sleep(12)
-if find("Not now"):
-    tap("Not now")
+OLD, NEW, PART = sys.argv[1:]
+
+
+def install(apk):
+    adb("install", "-r", "-g", apk)
+    sh(f"pm grant {APP} android.permission.CAMERA")
+    start()
+    time.sleep(12)
+    if find("Not now"):
+        tap("Not now")
+
+
+def camlog(name):
+    shot(name)
+    im = Image.open(io.BytesIO(shots[-1][1])).convert("L").crop((80, 260, 460, 860))
+    say("VIEW", name, "darkest and lightest", im.getextrema())
+    print(sh("logcat -d | grep -iE 'camera|capture|v4l' | grep -v 'nativeloader\\|PackageManager' | tail -70"))
+    sh("logcat -c")
 
 
 def kitchen(what):
@@ -39,6 +51,23 @@ def kitchen(what):
     tap(what, scroll=False, wait=3)
 
 
+install(OLD)
+show("label")
+kitchen("Scan package")
+time.sleep(6)
+camlog("old-app")
+install(NEW)
+kitchen("Scan package")
+time.sleep(6)
+camlog("new-app")
+if PART == "2":
+    # The scene has no label, so this only checks that a photo is taken and read.
+    tap("Scan label", scroll=False, wait=0)
+    wait("No readable text", 40)
+    camlog("after-photo")
+    say("FILES", sh(f"run-as {APP} ls -l cache/label-capture"))
+    finish()
+    sys.exit(1 if failed else 0)
 for what in ("label", "part"):
     show("wall")
     kitchen("Scan package")

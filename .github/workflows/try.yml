@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON((inputs.script || 'release') == 'release' && '[1, 2]' || '[1]') }}
+        part: ${{ fromJSON((inputs.script || 'release') != 'bench' && '[1, 2]' || '[1]') }}
     env:
       API: ${{ inputs.api || '34' }}
       SCRIPT: ${{ inputs.script || 'release' }}
@@ -68,7 +68,7 @@ jobs:
           printf 'hw.keyboard=no\nhw.ramSize=4096\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow==11.0.0
           back=virtualscene
-          if [ "$SCRIPT" = camera ]; then # TESTING ONLY, never on main: a webcam that shows a picture
+          if [ "$SCRIPT" = camera ] && [ "${{ matrix.part }}" = 1 ]; then # TESTING ONLY, never on main: a webcam that shows a picture
             "$RUNNER_TEMP/py/bin/python" .github/try/cam.py wall "$RUNNER_TEMP/frame.png"
             sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg v4l-utils "linux-modules-extra-$(uname -r)" v4l2loopback-dkms > /dev/null 2>&1 || true
             sudo modprobe v4l2loopback video_nr=0 card_label=package; sudo chmod 666 /dev/video0 || true
@@ -105,7 +105,7 @@ jobs:
             git worktree remove --force "$RUNNER_TEMP/code"
           }
           app HEAD "$RUNNER_TEMP/new.apk" ${{ github.event_name == 'pull_request' && 50 || 1 }}
-          [ "$SCRIPT" != release ] || app origin/main "$RUNNER_TEMP/old.apk" 1
+          app origin/main "$RUNNER_TEMP/old.apk" 1
       - name: Try
         if: steps.new.outputs.yes
         run: |
@@ -113,5 +113,5 @@ jobs:
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' ||
             { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
           apps=("$RUNNER_TEMP/new.apk")
-          [ "$SCRIPT" != release ] || apps=("$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/new.apk" ${{ matrix.part }})
+          apps=("$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/new.apk" ${{ matrix.part }})
           "$RUNNER_TEMP/py/bin/python" ".github/try/$SCRIPT.py" "${apps[@]}"
