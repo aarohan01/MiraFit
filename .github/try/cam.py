@@ -18,15 +18,15 @@ def table(size):
 
 
 def draw(what):
-    im = Image.new("RGB", (1280, 960), (120, 95, 72))
+    im = Image.new("RGB", (640, 480), (120, 95, 72))
     g = ImageDraw.Draw(im)
     if what == "label":
-        im.paste(table(34), (100, 200))
+        im.paste(table(17), (50, 90))
     elif what == "part":
-        g.rectangle((90, 60, 640, 900), fill=(200, 60, 40))
-        g.text((130, 90), "MILK POWDER", fill="white", font=ImageFont.load_default(60))
-        t = table(22).convert("RGBA").rotate(8, Image.BICUBIC, expand=True)
-        im.paste(t, (180, 420), t)
+        g.rectangle((45, 30, 320, 450), fill=(200, 60, 40))
+        g.text((60, 45), "MILK POWDER", fill="white", font=ImageFont.load_default(28))
+        t = table(14).convert("RGBA").rotate(8, Image.BICUBIC, expand=True)
+        im.paste(t, (70, 170), t)
     return im
 
 

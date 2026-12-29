@@ -10,7 +10,7 @@ def show(what):
     os.replace(FRAME + ".new", FRAME)
 
 
-def wait(what, seconds=60):
+def wait(what, seconds=25):
     t = time.time()
     while time.time() - t < seconds:
         if find(what, exact=False):
@@ -18,6 +18,7 @@ def wait(what, seconds=60):
             return True
     say("NEVER SEEN", what, [n["text"] for n in nodes() if n["text"]])
     shot("never")
+    print(sh("logcat -d -t 400 | grep -i camera | tail -60"))
     failed.append(what)
 
 
