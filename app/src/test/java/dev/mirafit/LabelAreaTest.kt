@@ -85,4 +85,15 @@ class LabelAreaTest {
         // Between equals, the closer look counts.
         assertEquals("$full\nclose", betterLabel(full, "$full\nclose"))
     }
+
+    @Test
+    fun oneReadingFillsTheGapsOfTheOther() {
+        val full = table.joinToString("\n")
+        val noProtein = full.replace("Protein 3g", "Prot")
+        val noFat = full.replace("Total Fat 8g", "Tot")
+        assertEquals(listOf("230", "3", "37", "8", "4"), parseNutrition(betterLabel(noProtein, noFat)).nutrients)
+        // A value that doesn't fit the calories stays out, and what was read twice stays as it was.
+        val wrongFat = full.replace("Total Fat 8g", "Total Fat 80g").replace("Protein 3g", "")
+        assertEquals(listOf("230", "3", "37", "", "4"), parseNutrition(betterLabel(wrongFat, noFat)).nutrients)
+    }
 }

@@ -86,10 +86,18 @@ private fun worth(text: String): Int {
     val readings = draft.columns.map { it.nutrients to it.more }.ifEmpty { listOf(draft.nutrients to draft.more) }
     return readings.maxOf { (main, more) ->
         val known = main.count { it.isNotEmpty() }
-        val fits = main.take(4).all { it.isNotEmpty() } && caloriesAgree(main)
-        known * 10 + (if (fits) 15 else 0) + minOf(more.count { it.isNotEmpty() }, 9)
+        // Four values that don't fit are worth less than three, because one of them is wrong.
+        val sure = if (main.take(4).any { it.isEmpty() }) 0 else if (caloriesAgree(main)) 15 else -15
+        known * 10 + sure + minOf(more.count { it.isNotEmpty() }, 9)
     } + if (draft.amount.isNotEmpty()) 8 else 0
 }
 
-/** Two readings of the same photo: [whole] is all of it, and [close] only the table. */
-internal fun betterLabel(whole: String, close: String): String = if (worth(close) >= worth(whole)) close else whole
+/**
+ * Two readings of the same photo: [whole] is all of it, and [close] only the table. The better one counts. The other
+ * follows below it when that adds a value that fits, since the first value of each name is used.
+ */
+internal fun betterLabel(whole: String, close: String): String {
+    val (best, other) = if (worth(close) >= worth(whole)) close to whole else whole to close
+    val both = best + "\n\n" + other
+    return if (worth(both) > worth(best)) both else best
+}
