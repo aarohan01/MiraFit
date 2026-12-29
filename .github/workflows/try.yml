@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON((inputs.script || 'release') != 'bench' && '[1, 2]' || '[1]') }}
+        part: ${{ fromJSON((inputs.script || 'release') == 'release' && '[1, 2]' || '[1]') }}
     env:
       API: ${{ inputs.api || '34' }}
       SCRIPT: ${{ inputs.script || 'release' }}
@@ -66,18 +66,9 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$sdk/avdmanager" create avd -n phone -k "$image" -d pixel_7
           printf 'hw.keyboard=no\nhw.ramSize=4096\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
-          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow==11.0.0
-          back=virtualscene
-          if [ "$SCRIPT" = camera ] && [ "${{ matrix.part }}" = 1 ]; then # TESTING ONLY, never on main: a webcam that shows a picture
-            "$RUNNER_TEMP/py/bin/python" .github/try/cam.py wall "$RUNNER_TEMP/frame.png"
-            sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg v4l-utils "linux-modules-extra-$(uname -r)" v4l2loopback-dkms > /dev/null 2>&1 || true
-            sudo modprobe v4l2loopback video_nr=0 card_label=package; sudo chmod 666 /dev/video0 || true
-            nohup ffmpeg -nostdin -loglevel warning -re -f image2 -loop 1 -framerate 10 -i "$RUNNER_TEMP/frame.png" -vf format=yuyv422 -f v4l2 /dev/video0 > "$RUNNER_TEMP/ffmpeg.log" 2>&1 &
-            sleep 3; cat "$RUNNER_TEMP/ffmpeg.log"; "$ANDROID_HOME/emulator/emulator" -webcam-list | tee "$RUNNER_TEMP/webcams" || true
-            grep -q webcam0 "$RUNNER_TEMP/webcams" && back=webcam0; echo "CAMERA $back"
-          fi
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-            -camera-back $back -gpu swiftshader_indirect -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+            -camera-back virtualscene -gpu swiftshader_indirect -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow==11.0.0
       # The checks have already built the apps, of this version and of the one on main. They are found by the exact files
       # that they were built from. An app is only built here when there is none.
       - name: Get the finished apps
@@ -105,7 +96,7 @@ jobs:
             git worktree remove --force "$RUNNER_TEMP/code"
           }
           app HEAD "$RUNNER_TEMP/new.apk" ${{ github.event_name == 'pull_request' && 50 || 1 }}
-          app origin/main "$RUNNER_TEMP/old.apk" 1
+          [ "$SCRIPT" != release ] || app origin/main "$RUNNER_TEMP/old.apk" 1
       - name: Try
         if: steps.new.outputs.yes
         run: |
@@ -113,5 +104,5 @@ jobs:
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' ||
             { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
           apps=("$RUNNER_TEMP/new.apk")
-          apps=("$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/new.apk" ${{ matrix.part }})
+          [ "$SCRIPT" != release ] || apps=("$RUNNER_TEMP/old.apk" "$RUNNER_TEMP/new.apk" ${{ matrix.part }})
           "$RUNNER_TEMP/py/bin/python" ".github/try/$SCRIPT.py" "${apps[@]}"
