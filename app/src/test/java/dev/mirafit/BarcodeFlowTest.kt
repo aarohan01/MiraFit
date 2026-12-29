@@ -267,6 +267,12 @@ class BarcodeFlowTest {
         assertTrue(shown("Google’s scanner"))
         icon("Close camera")
         ui.waitUntil(20000) { !shown("Fit the nutrition table in the frame.") }
+        // Back closes the camera too, and the form stays.
+        tap("Camera")
+        waitFor("Fit the nutrition table in the frame.")
+        assertFalse("The form behind it is out of reach", shown("Ingredient name"))
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Ingredient name")
         assertTrue(photos.isEmpty())
         tap("Camera")
         waitFor("Fit the nutrition table in the frame.")

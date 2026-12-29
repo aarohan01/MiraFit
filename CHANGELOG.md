@@ -1,5 +1,10 @@
 # MiraFit changelog
 
+## Next version
+
+- Scan a nutrition label with one camera. **Scan package** now takes the photo itself and goes straight to the numbers, instead of opening Google's scanner as a second camera. It vibrates once the photo is taken. Google's scanner is still there beside **Take photo**, when you scan again from the form.
+- The table no longer has to fill the picture. MiraFit finds it on the photo, straightens it, and reads it a second time up close.
+
 ## 0.7.9
 
 - Delete a meal you added in **Settings → Meals**: swipe it to the left, or tap its icon and then **Delete meal**. If food is logged in it, MiraFit asks which meal it moves to, so your calories and history stay the same. **Undo** puts everything back. The six meals MiraFit brings along can still only be switched off, because their order says which meal goes with the time of day.

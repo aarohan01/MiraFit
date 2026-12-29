@@ -81,6 +81,7 @@ private fun describe(column: LabelColumn) =
 /** With [autoOpen] it reads [photo] right away, or opens the camera when there is none. */
 @Composable
 internal fun LabelScanner(
+    camera: LabelCamera,
     autoOpen: Boolean = false,
     photo: String? = null,
     close: () -> Unit = {},
@@ -142,7 +143,7 @@ internal fun LabelScanner(
         }
     val choose = rememberPhotoChoice({ message = it }) { scan(it, false) }
     val access = rememberCameraAccess { message = "MiraFit may not use the camera. Choose a photo instead." }
-    fun camera() = access {
+    fun cameraApp() = access {
         runCatching {
                 take.launch(FileProvider.getUriForFile(c, c.packageName + ".labels", labelPhoto(c)))
             }
@@ -161,12 +162,12 @@ internal fun LabelScanner(
         }
     /** Opens Google's scanner, or the phone's camera when the scanner is unavailable. */
     fun google() {
-        val host = activity ?: return camera()
+        val host = activity ?: return cameraApp()
         opening = true
         fun fallBack() {
             opening = false
             plain = true
-            camera()
+            cameraApp()
         }
         runCatching {
                 labelScanner
@@ -180,22 +181,11 @@ internal fun LabelScanner(
             }
             .onFailure { fallBack() }
     }
-    var shooting by rememberSaveable { mutableStateOf(false) }
     /** One camera is enough for a label: MiraFit's own. Google's scanner helps when MiraFit may not use it. */
     fun photograph() {
-        if (front || !c.mayUseCamera()) google() else shooting = true
+        if (front || !c.mayUseCamera()) google()
+        else camera.open(::google) { scan(Uri.fromFile(File(it)), true) }
     }
-    if (shooting)
-        LabelCamera(
-            { shooting = false },
-            {
-                shooting = false
-                google()
-            },
-        ) {
-            shooting = false
-            scan(Uri.fromFile(File(it)), true)
-        }
     var launched by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(autoOpen) {
         if (autoOpen && !launched) {
@@ -220,7 +210,7 @@ internal fun LabelScanner(
             { SecondAction("Camera", !busy && !opening, ImageVector.vectorResource(R.drawable.ic_camera)) { photograph() } },
             { SecondAction("Choose photo", !busy, ImageVector.vectorResource(R.drawable.ic_image)) { choose() } },
         )
-        if (plain) TextAction({ camera() }, enabled = !busy) { Text("Use the phone's camera app") }
+        if (plain) TextAction({ cameraApp() }, enabled = !busy) { Text("Use the phone's camera app") }
         if (busy) Text("Reading on this phone…") else if (message.isNotEmpty()) Text(message)
         choices?.let { draft ->
             draft.columns.forEach { column ->

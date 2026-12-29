@@ -1,9 +1,11 @@
 package dev.mirafit
 
 import android.Manifest.permission.CAMERA
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,8 +20,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
@@ -29,8 +33,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.io.IOException
 import kotlinx.coroutines.currentCoroutineContext
@@ -361,15 +363,52 @@ private fun Viewfinder(
 /** How long the camera may take for a photo, in milliseconds. */
 private const val PHOTO_TIME = 10_000L
 
-/** The camera over the form of an ingredient, for a photo of its label. [google] opens Google's scanner instead. */
+/** The camera over the form of an ingredient, which is open while someone waits for a photo of the label. */
+@Stable
+internal class LabelCamera {
+    var open by mutableStateOf(false)
+        private set
+    private var google: () -> Unit = {}
+    private var taken: (String) -> Unit = {}
+
+    /** [taken] gets the path of the photo. [google] opens Google's scanner instead. */
+    fun open(google: () -> Unit, taken: (String) -> Unit) {
+        this.google = google
+        this.taken = taken
+        open = true
+    }
+
+    fun close() {
+        open = false
+    }
+
+    fun toGoogle() {
+        close()
+        google()
+    }
+
+    fun take(photo: String) {
+        close()
+        taken(photo)
+    }
+}
+
+/** A form with the [camera] over it while that is open. The form stays as it is, but can't be reached. */
 @Composable
-internal fun LabelCamera(close: () -> Unit, google: () -> Unit, taken: (String) -> Unit) =
-    Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
-                PageHeader("Scan label", close, "Close camera")
-                Viewfinder(Modifier.weight(1f), code = null, label = { if (it == null) google() else taken(it) }, photograph = "Take photo") {
-                    SecondAction("Google’s scanner", click = google)
+internal fun FormWithCamera(camera: LabelCamera, form: @Composable ColumnScope.() -> Unit) =
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().then(if (camera.open) Modifier.clearAndSetSemantics {} else Modifier), content = form)
+        if (camera.open) {
+            BackHandler(onBack = camera::close)
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) { detectTapGestures {} }) {
+                PageHeader("Scan label", camera::close, "Close camera")
+                Viewfinder(
+                    Modifier.weight(1f),
+                    code = null,
+                    label = { if (it == null) camera.toGoogle() else camera.take(it) },
+                    photograph = "Take photo",
+                ) {
+                    SecondAction("Google’s scanner", click = camera::toGoogle)
                 }
             }
         }

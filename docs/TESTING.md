@@ -2,6 +2,18 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## Next version: labels with one camera
+
+1. Open **Scan package** and hold a nutrition label in view. The phone should vibrate once, and the form should open with the numbers. No second camera should open.
+2. Do it again from further away and a little tilted, so that the table is only part of the picture.
+3. Tap **Scan label** right away, before MiraFit finds the label by itself.
+4. Scan a curved label, such as a bottle, and a shiny bag.
+5. In the form, tap **Camera**. The same camera should open over the form. The arrow closes it, and **Google's scanner** opens Google's.
+6. Scan a barcode that isn't listed, then **Scan nutrition label**. The barcode should stay with the new ingredient.
+7. Refuse the camera in Android's settings and tap **Scan label**. Google's scanner should open.
+
+`LabelAreaTest.kt` and `BarcodeFlowTest.kt` check how the table is found and the way from the camera to the numbers.
+
 ## 0.7.9 Delete a meal
 
 1. In **Settings → Meals**, add two meals and give both another icon and color. Swipe the first to the left. It should go at once, and the second should keep its name, icon, and color. **Undo** should bring the first back.
