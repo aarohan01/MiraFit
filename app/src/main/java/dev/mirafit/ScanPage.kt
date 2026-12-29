@@ -118,8 +118,8 @@ private val stepSaver =
 /**
  * Points the camera at a package and sees by itself whether that is a barcode or a nutrition label. A product in
  * Kitchen is used as it is saved there. Others are looked up at Open Food Facts, which receives nothing but the number.
- * A label is photographed with the same camera and goes on to [fill]. [use] gets the food and how much of it. Without it, as in Kitchen, a found product goes on
- * to [fill] too, and one that is there already to [view].
+ * A label is photographed with the same camera and goes on to [fill]. [use] gets the food and how much of it. Without
+ * it, as in Kitchen, a found product goes on to [fill] too, and one that is there already to [view].
  */
 @Composable
 fun ScanPage(
@@ -275,7 +275,7 @@ private fun Viewfinder(
     var near by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val shutter = remember { Shutter() }
+    val shutter = remember { Shutter(labelsOnly = code == null) }
     val scope = rememberCoroutineScope()
     val access = rememberCameraAccess { camera = CameraState.REFUSED }
     LaunchedEffect(Unit) { if (camera == CameraState.ASKING) access { camera = CameraState.READY } }
@@ -295,8 +295,8 @@ private fun Viewfinder(
                 haptics.play(Feel.DONE)
                 label(file.path)
             } catch (e: Exception) {
-                currentCoroutineContext().ensureActive()
                 file.delete()
+                currentCoroutineContext().ensureActive()
                 haptics.play(Feel.FAILED)
                 failed = true
                 found = false

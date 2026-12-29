@@ -115,9 +115,10 @@ internal fun rememberCameraAccess(refused: () -> Unit): (() -> Unit) -> Unit {
     }
 }
 
-/** Takes a photo with the camera that is open. It throws when that doesn't work. */
+/** Takes a photo with the camera that is open. With [labelsOnly] a barcode beside the label isn't looked for. */
 @Stable
-internal class Shutter {
+internal class Shutter(val labelsOnly: Boolean = false) {
+    /** It throws when the photo doesn't work. */
     var shoot: (suspend (File) -> Unit)? = null
 }
 
@@ -135,7 +136,7 @@ private fun LiveCamera(m: Modifier, shutter: Shutter, seen: (Seen) -> Unit, fail
     val view = remember { PreviewView(c) }
     LaunchedEffect(owner) {
         val worker = Executors.newSingleThreadExecutor()
-        val reader = PackageReader { what -> view.post { tell(what) } }
+        val reader = PackageReader(shutter.labelsOnly) { what -> view.post { tell(what) } }
         val preview = Preview.Builder().build().apply { surfaceProvider = view.surfaceProvider }
         val pictures =
             ImageAnalysis.Builder()
@@ -178,7 +179,7 @@ private fun LiveCamera(m: Modifier, shutter: Shutter, seen: (Seen) -> Unit, fail
 }
 
 /** Reads the pictures one after the other, on this phone. */
-private class PackageReader(private val tell: (Seen) -> Unit) : ImageAnalysis.Analyzer {
+private class PackageReader(private val labelsOnly: Boolean, private val tell: (Seen) -> Unit) : ImageAnalysis.Analyzer {
     private val watch = PackageWatch()
     private val codes =
         BarcodeScanning.getClient(
@@ -195,7 +196,8 @@ private class PackageReader(private val tell: (Seen) -> Unit) : ImageAnalysis.An
             // A picture that can't be read is skipped. The next one follows at once.
             runCatching {
                 val code =
-                    Tasks.await(codes.process(image)).firstNotNullOfOrNull { found ->
+                    if (labelsOnly) null
+                    else Tasks.await(codes.process(image)).firstNotNullOfOrNull { found ->
                         productCode(found.rawValue.orEmpty(), found.format == Barcode.FORMAT_UPC_E)
                     }
                 val text = if (code == null) Tasks.await(words.process(image)).text else ""
