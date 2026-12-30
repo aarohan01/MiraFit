@@ -59,6 +59,10 @@ android {
         }
     }
 }
+// The sample data and preview screens belong to Debug only.
+android.sourceSets.release.java.srcDir 'src/withoutPreview/java'
+android.sourceSets.personal.java.srcDir 'src/withoutPreview/java'
+
 // Only MiraFit Debug carries it. The standard app always has the plain version.
 if (android.defaultConfig.versionName == previewOf) {
     android.buildTypes.debug.versionNameSuffix = "-preview.$previewNumber"

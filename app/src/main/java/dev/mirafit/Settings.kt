@@ -259,6 +259,7 @@ private fun SettingsList(
             SettingRow(BACKUP, state, R.drawable.ic_cloud, warning = warning) { open(BACKUP) }
         }
         add { SettingRow(TRASH, trashText(d.trashCount), R.drawable.ic_trash) { open(TRASH) } }
+        if (BuildConfig.DEBUG) add { AgentPreviewSetting(open) }
         add { SettingRow(MIRA, "Meals sent to you by Mira", R.drawable.ic_inbox) { open(MIRA) } }
     }
     GroupTitle("About")
