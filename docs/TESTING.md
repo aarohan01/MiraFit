@@ -502,7 +502,7 @@ The pictures in the list of widgets are fixed ones, in the look the app starts w
 
 ## Automated coverage
 
-`./gradlew testDebugUnitTest lintDebug assembleDebug` runs 417 Android tests and lint. GitHub runs the same for every pull request and for `main`. The tests use a simulated Android (Robolectric). They cover:
+`./gradlew testDebugUnitTest lintDebug assembleDebug` runs all Android tests, 607 in 0.7.10, and lint. GitHub runs the same for every pull request and for `main`. The tests use a simulated Android (Robolectric). They cover:
 
 - nutrition, portions, units, recipes inside recipes, and earlier versions of foods,
 - search and label reading,
