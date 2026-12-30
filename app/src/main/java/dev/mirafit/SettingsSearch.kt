@@ -198,7 +198,11 @@ internal fun SettingResults(places: List<SettingPlace>, query: String, open: (Se
     val words by produceState(SettingWords.read) { if (value == null) value = withContext(Dispatchers.IO) { SettingWords.of(c) } }
     val found = words ?: return
     val hits = remember(found, places, query) { found.search(places, query) }
-    if (hits.named.isEmpty() && hits.similar.isEmpty()) Hint("No matching settings")
+    // The temporary demo does not enter the release search index.
+    val preview = BuildConfig.DEBUG && listOf("connected agents", "agent activity", "mcp", "ai", "assistant", "permissions")
+        .any { it.contains(query.trim(), ignoreCase = true) }
+    if (preview) ListCard { add { AgentPreviewSetting { open(SettingPlace(it, it, R.drawable.ic_shield, "Your data", null)) } } }
+    if (!preview && hits.named.isEmpty() && hits.similar.isEmpty()) Hint("No matching settings")
     Results(hits.named, open)
     if (hits.similar.isNotEmpty()) {
         GroupTitle("Similar")

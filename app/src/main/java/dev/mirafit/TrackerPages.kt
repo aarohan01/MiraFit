@@ -209,6 +209,7 @@ private fun DiaryNotes(diary: OpenDiary, place: AppPlace, today: LocalDate, news
     val d = diary.d
     val keeper = diary.keeper
     val later = remember(d, today) { d.laterEntries(today).size }
+    AgentPreviewNote(place)
     if (later > 0) LaterLine(later) { place.open(LATER) }
     val risk = d.backupTrouble(keeper.backup, today)
     if (risk != null) d.backupReminder(keeper.backup, today)?.let { text ->
@@ -292,5 +293,6 @@ internal fun OpenedPage(
                 diary.save(d.deleteForGood(keys, draftFoods(c)), undo = true)
             }
         LATER -> LaterDays(d, today, { place.move(it, false) }, { diary.trashEntry(it, today) })
+        else -> AgentPreviewPage(place, screen.page)
     }
 }

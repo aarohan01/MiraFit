@@ -2,6 +2,14 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## Connected agents · Debug preview 1
+
+1. In **Settings → Connected agents**, review the waiting request. Accept it once and check that the sample diary increases by 340 kcal. Undo and redo it from the comparison.
+2. In **Agent activity**, select both automatic requests. Check the group preview, undo it, and verify the remaining meals. Open yesterday’s coffee and confirm that the newer edit is protected.
+3. Choose an agent and change presets, history, health access and one write setting. Try pause, removal and reset. Review the sample sign-in without giving any real details.
+4. In **Sync and privacy**, turn on the Today notices, dismiss the summary, then disable them. Verify that the existing diary entries and totals never change.
+5. Repeat with narrow screens, large text, both corner extremes and light and dark themes. There is no live account, remote access or durable audit log in this preview.
+
 ## 0.7.10 Labels with one camera
 
 1. Open **Scan package** and hold a nutrition label in view. The phone should vibrate once, and the form should open with the numbers. No second camera should open.

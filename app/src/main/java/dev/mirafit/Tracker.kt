@@ -38,7 +38,7 @@ internal fun Tracker(
     LaunchedEffect(keeper.open != null) { keeper.open?.let { keeper.tidyFiles(it.d) } }
     val diary = keeper.open
     val trouble = keeper.trouble
-    if (diary != null) OpenTracker(diary, place, asked, answered, clock)
+    if (diary != null) WithAgentPreview { OpenTracker(diary, place, asked, answered, clock) }
     else if (trouble != null) DiaryRecovery(trouble, keeper::tryAgain, keeper::recovered)
     else
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
