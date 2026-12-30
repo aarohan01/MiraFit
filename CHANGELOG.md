@@ -1,6 +1,6 @@
 # MiraFit changelog
 
-## Next version
+## 0.7.10
 
 - Scan a nutrition label with one camera. **Scan package** now takes the photo itself and goes straight to the numbers, instead of opening Google's scanner as a second camera. It vibrates once the photo is taken. Google's scanner is still there beside **Take photo**, when you scan again from the form.
 - The table no longer has to fill the picture. MiraFit finds it on the photo, straightens it, and reads it a second time up close.

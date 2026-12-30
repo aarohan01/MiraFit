@@ -2,7 +2,7 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
-## Next version: labels with one camera
+## 0.7.10 Labels with one camera
 
 1. Open **Scan package** and hold a nutrition label in view. The phone should vibrate once, and the form should open with the numbers. No second camera should open.
 2. Do it again from further away and a little tilted, so that the table is only part of the picture.
