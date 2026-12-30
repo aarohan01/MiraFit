@@ -129,7 +129,7 @@ Tap the picture of a recipe or an ingredient to change it, in Kitchen or while y
 Tap the scan icon in a search, or the plus in Kitchen and **Scan package**. Point the camera at the package. MiraFit asks once whether it may use the camera.
 
 - **A barcode** is recognized by itself. A product you have already comes up as you saved it. Others are looked up at [Open Food Facts](https://world.openfoodfacts.org), where anyone can add and change products, so compare the numbers with the package. **Correct the numbers** opens them for changes. Choose the amount and log it. It is then in Kitchen, and the next scan needs no internet.
-- **A nutrition label** opens the label scanner once it has been in view for about a second and a half. When both are in view, the barcode counts.
+- **A nutrition label** is photographed by the same camera once it has been in view for about a second and a half. Hold still until the phone vibrates. When both are in view, the barcode counts.
 - If a product isn't listed, scan its label or type the numbers once. MiraFit ties them to the barcode.
 - **Scan label** and **Type barcode** are there for a package that isn't recognized, and when MiraFit may not use the camera.
 
@@ -137,9 +137,9 @@ In **New ingredient** and while you edit one, **Scan label** at the top opens th
 
 For a nutrition label:
 
-1. Google's scanner opens. It finds the label, and you can drag the corners to crop it. The first use needs internet to download the scanner. Use **Camera** or **Choose photo** to try again. If the scanner is unavailable or you close it, you can use the phone's camera app instead. Choose **Nutrition facts** for the back of the package, and hold the phone straight above the serving size and all numbers, in good light. If the label has several columns, choose the one you want.
+1. The table doesn't have to fill the picture. MiraFit finds it on the photo, straightens it, and reads it up close. It should be sharp, in good light, and whole. **Scan label** or **Take photo** takes the photo right away. For another try, use **Camera** or **Choose photo**. If the label has several columns, choose the one you want. **Google's scanner**, beside **Take photo**, is another way. It has a camera of its own, finds the edges of a page, and lets you drag the corners. It also opens when MiraFit may not use the camera. Its first use needs internet to download it. If it is unavailable or you close it, you can use the phone's camera app instead.
 2. Check the numbers and the amount they are for. The scanner looks for English labels with grams or milliliters. If the label's amount can't be read, MiraFit asks for it. "Less than 1 g" is entered as 0.5 g. For a label that says "1/4 cup (23 g)", MiraFit opens the weight and lists the cup and one serving below it, marked **From the label, not saved yet**. Vitamins, minerals, and the other lines of the label go under **Additional nutrients**. The message names the values it could not find and says when the calories do not fit the other values. **Review detected text** shows what was read.
-3. For a product name, choose **Product name** and photograph the front. The numbers stay. You can also type **Ingredient name**, **Brand**, **Details**, and **Other names**.
+3. For a product name, choose **Product name**, tap **Camera**, and photograph the front with Google's scanner. The numbers stay. You can also type **Ingredient name**, **Brand**, **Details**, and **Other names**.
 4. Fill in what is missing and tap **Save** for the unit. The next unit of the label opens with its numbers. Save it too, or tap **Leave out**. Then tap **Save ingredient**. When you scan inside a recipe, the ingredient is saved at once and then added to the recipe. A second scan keeps the fields you know and asks where the two differ.
 5. If a photo fails, use **Paste label text** or type the numbers.
 

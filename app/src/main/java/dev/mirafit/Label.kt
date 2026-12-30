@@ -22,51 +22,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 import kotlinx.coroutines.*
 
-private fun capture(c: Context): File =
+/** Where a photo of a label is kept until it was read. */
+internal fun labelPhoto(c: Context): File =
     File(File(c.cacheDir, "label-capture").apply { mkdirs() }, "package.jpg")
 
-private fun readLabel(c: Context, uri: Uri): String {
-    val bitmap =
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.contentResolver, uri)) {
-            decoder,
-            info,
-            _ ->
-            val scale = 3200.0 / maxOf(info.size.width, info.size.height)
-            if (scale < 1)
-                decoder.setTargetSize(
-                    (info.size.width * scale).toInt().coerceAtLeast(1),
-                    (info.size.height * scale).toInt().coerceAtLeast(1),
-                )
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        }
-    val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    try {
-        val result = Tasks.await(client.process(InputImage.fromBitmap(bitmap, 0)))
-        val pieces =
-            result.textBlocks
-                .flatMap { it.lines }
-                .mapNotNull { line ->
-                    val corners = line.cornerPoints?.map { it.x to it.y }
-                    if (corners?.size == 4) labelPiece(line.text, corners) else null
-                }
-        return labelRows(pieces).ifBlank { result.text }.take(6000)
-    } finally {
-        client.close()
-        bitmap.recycle()
-    }
-}
+/** Reads the text of a photo. Tests put something else here. */
+internal var labelReader: (Context, Uri) -> String = ::readLabel
 
-/** Google's scanner finds the label, crops it and straightens it before the text is read. */
+/**
+ * Google's scanner, with a camera of its own. It looks for the edges of a page, so it suits a flat front or a label that
+ * fills the picture. It is the other way for a label, and needs no access to the camera.
+ */
 private val labelScanner by lazy {
     GmsDocumentScanning.getClient(
         GmsDocumentScannerOptions.Builder()
@@ -106,9 +78,12 @@ private fun describe(column: LabelColumn) =
         )
         .joinToString(" · ")
 
+/** With [autoOpen] it reads [photo] right away, or opens the camera when there is none. */
 @Composable
 internal fun LabelScanner(
+    camera: LabelCamera,
     autoOpen: Boolean = false,
+    photo: String? = null,
     close: () -> Unit = {},
     packagePhoto: (String) -> Unit = {},
     apply: (LabelDraft, Boolean) -> Unit,
@@ -151,7 +126,7 @@ internal fun LabelScanner(
             try {
                 // The front of the package can also become the ingredient's icon.
                 if (front) withContext(Dispatchers.IO) { FoodPhotos.keep(c, uri) }?.let(packagePhoto)
-                use(withContext(Dispatchers.IO) { readLabel(c, uri) })
+                use(withContext(Dispatchers.IO) { labelReader(c, uri) })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -164,13 +139,13 @@ internal fun LabelScanner(
     }
     val take =
         rememberLauncherForActivityResult(TakePicture()) { ok ->
-            if (ok) scan(Uri.fromFile(capture(c)), true) else capture(c).delete()
+            if (ok) scan(Uri.fromFile(labelPhoto(c)), true) else labelPhoto(c).delete()
         }
     val choose = rememberPhotoChoice({ message = it }) { scan(it, false) }
     val access = rememberCameraAccess { message = "MiraFit may not use the camera. Choose a photo instead." }
-    fun camera() = access {
+    fun cameraApp() = access {
         runCatching {
-                take.launch(FileProvider.getUriForFile(c, c.packageName + ".labels", capture(c)))
+                take.launch(FileProvider.getUriForFile(c, c.packageName + ".labels", labelPhoto(c)))
             }
             .onFailure { message = "Open a photo instead." }
     }
@@ -186,13 +161,13 @@ internal fun LabelScanner(
             else plain = true
         }
     /** Opens Google's scanner, or the phone's camera when the scanner is unavailable. */
-    fun photograph() {
-        val host = activity ?: return camera()
+    fun google() {
+        val host = activity ?: return cameraApp()
         opening = true
         fun fallBack() {
             opening = false
             plain = true
-            camera()
+            cameraApp()
         }
         runCatching {
                 labelScanner
@@ -206,11 +181,16 @@ internal fun LabelScanner(
             }
             .onFailure { fallBack() }
     }
+    /** One camera is enough for a label: MiraFit's own. Google's scanner helps when MiraFit may not use it. */
+    fun photograph() {
+        if (front || !c.mayUseCamera()) google()
+        else camera.open(::google) { scan(Uri.fromFile(File(it)), true) }
+    }
     var launched by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(autoOpen) {
         if (autoOpen && !launched) {
             launched = true
-            photograph()
+            if (photo != null) scan(Uri.fromFile(File(photo)), true) else photograph()
         }
     }
     Panel {
@@ -230,7 +210,7 @@ internal fun LabelScanner(
             { SecondAction("Camera", !busy && !opening, ImageVector.vectorResource(R.drawable.ic_camera)) { photograph() } },
             { SecondAction("Choose photo", !busy, ImageVector.vectorResource(R.drawable.ic_image)) { choose() } },
         )
-        if (plain) TextAction({ camera() }, enabled = !busy) { Text("Use the phone's camera app") }
+        if (plain) TextAction({ cameraApp() }, enabled = !busy) { Text("Use the phone's camera app") }
         if (busy) Text("Reading on this phone…") else if (message.isNotEmpty()) Text(message)
         choices?.let { draft ->
             draft.columns.forEach { column ->

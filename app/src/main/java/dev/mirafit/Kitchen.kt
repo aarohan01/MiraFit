@@ -344,7 +344,8 @@ fun FoodEditor(
         stopTyping()
         if (old != null) duplicate = old else submit(f)
     }
-    Column(Modifier.fillMaxSize()) {
+    val camera = remember { LabelCamera() }
+    FormWithCamera(camera) {
         BoxWithConstraints {
             // The title keeps its words whole, so the button is shorter on a narrow screen.
             val narrow = maxWidth < 300.dp
@@ -370,8 +371,10 @@ fun FoodEditor(
             Column {
                 Fold(showScan) {
                     LabelScanner(
+                        camera,
                         close = { showScan = false },
                         autoOpen = scan,
+                        photo = scanned?.photo,
                         packagePhoto = {
                             fields.packagePhoto = it
                             fields.more = true
