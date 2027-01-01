@@ -363,7 +363,7 @@ class ReviewScreensTest {
 
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         ui.onNodeWithText("New recipe").performClick()
-        ui.onNodeWithText("Name").performTextInput("Roti")
+        ui.onNodeWithText("Recipe name").performTextInput("Roti")
         ui.onNodeWithText("Add ingredient").performClick()
         ui.onNode(hasSetTextAction() and hasText("Add ingredient")).performTextInput("atta")
         ui.waitUntil(20000) {
@@ -418,12 +418,12 @@ class ReviewScreensTest {
         assertFalse(shown("Not saved yet"))
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         ui.onNodeWithText("New recipe").performClick()
-        ui.onNodeWithText("Name").performTextInput("Lemon rice")
+        ui.onNodeWithText("Recipe name").performTextInput("Lemon rice")
         waitFor("Draft, not saved yet")
         ui.onNodeWithContentDescription("Back").performClick()
         waitFor("Not saved yet")
         ui.onNodeWithText("Continue").performClick()
-        ui.onNodeWithText("Name").assertTextContains("Lemon rice")
+        ui.onNodeWithText("Recipe name").assertTextContains("Lemon rice")
     }
 
     @Test

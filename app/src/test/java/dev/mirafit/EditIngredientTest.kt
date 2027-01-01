@@ -199,7 +199,7 @@ class EditIngredientTest {
     fun aRecipeIsEditedFromItsPageAndTheWayBackLeadsThere() {
         waitFor("Breakfast")
         ui.onNodeWithText("Kitchen").performClick()
-        tap("Chicken gravy • example")
+        tap("Chicken gravy")
         tap("Edit")
         waitFor("Save recipe")
         icon("Back")

@@ -84,6 +84,19 @@ fun usdaTitle(raw: String): FoodTitle {
     return formatLabel(main, brand ?: "", seg.joinToString(", "))
 }
 
+/** A recipe has no brand, so its name is kept as it is, with the details after it like those of an ingredient. */
+internal fun recipeTitle(name: String) =
+    FoodTitle(name.substringBefore(RECIPE_DETAILS).trim(), traits = descriptors(name.substringAfter(RECIPE_DETAILS, "")))
+
+internal fun recipeName(name: String, details: String): String =
+    name.trim() + FoodTitle("", traits = descriptors(details)).second.let { if (it.isEmpty()) "" else RECIPE_DETAILS + it }
+
+private const val RECIPE_DETAILS = " • "
+
+/** The parts of the food's name. */
+internal val Food.parsedTitle: FoodTitle
+    get() = if (recipe) recipeTitle(name) else if (note == "Quick add") FoodTitle(name) else parseTitle(name)
+
 /** Other names, as they are typed with commas between them. */
 internal fun otherNames(typed: String, main: String): List<String>? =
     typed.split(",").map { titleWords(it.trim().trimEnd('.')) }
@@ -93,7 +106,7 @@ internal fun otherNames(typed: String, main: String): List<String>? =
 
 /** The food's name as one line of text, with the brand first. */
 internal val Food.titleLine: String
-    get() = if (recipe || note == "Quick add") name else parseTitle(name).first.trimEnd('.')
+    get() = parsedTitle.let { if (recipe || note == "Quick add") it.main else it.first.trimEnd('.') }
 
 /** Says what the food is also called. The lists show only its own name, and a search also the one it was found by. */
 @Composable
@@ -125,10 +138,10 @@ fun FoodName(f: Food, modifier: Modifier = Modifier, title: Boolean = false) {
     val other = remember(f, searched) { if (title || searched.isEmpty() || f.otherNames.isNullOrEmpty()) null else SearchRow(f).foundAs(searched) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val plain = f.recipe || f.note == "Quick add"
-    val t = remember(f.name, plain) { if (plain) FoodTitle(f.name) else parseTitle(f.name) }
+    val t = remember(f.name, plain) { f.parsedTitle }
     Column(modifier) {
         Text(
-            if (plain) AnnotatedString(f.name)
+            if (plain) AnnotatedString(t.main)
             else
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = quiet)) { append(t.first.take(t.brandLength)) }
@@ -372,8 +385,8 @@ data class SearchRow(val f: Food) {
     /** The same food under each of its other names. */
     private val others: List<SearchRow> =
         f.otherNames.orEmpty().map { other ->
-            val title = parseTitle(f.name)
-            SearchRow(f.copy(name = (if (f.recipe) FoodTitle(other) else title.copy(main = other)).stored(), otherNames = null))
+            val title = f.parsedTitle
+            SearchRow(f.copy(name = if (f.recipe) recipeName(other, title.traits) else title.copy(main = other).stored(), otherNames = null))
         }
 
     private val main = tokens(f.name.substringBefore(". ").substringBefore('•'))

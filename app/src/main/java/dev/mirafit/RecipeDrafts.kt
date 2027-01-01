@@ -11,6 +11,9 @@ data class RecipeDraft(
     val parts: List<Portion>,
     val foods: List<Food>,
     val icon: String? = null,
+    // Typed with commas between them. Absent on drafts of earlier versions, which have the details in the name.
+    val details: String? = null,
+    val others: String? = null,
 )
 
 fun draftKey(base: Food?, replace: Boolean) =
@@ -33,7 +36,8 @@ fun readDraft(c: Context, key: String, d: Diary): RecipeDraft? =
             val included = d.include(draft.foods, draft.parts)
             draft.parts.forEach { included.calc(it) }
             // An ingredient that was edited since then counts as it is now.
-            draft.copy(parts = draft.parts.map { d.latest(it) })
+            val now = draft.copy(parts = draft.parts.map { d.latest(it) })
+            if (now.details != null) now else recipeTitle(now.name).let { now.copy(name = it.main, details = it.traits) }
         }
         .getOrNull()
 
@@ -49,18 +53,23 @@ fun clearDraft(c: Context, key: String) {
  * What the builder starts from: the saved recipe, a copy of it, or an empty one. An estimated weight
  * stays blank, so it follows the ingredients.
  */
-internal fun startingDraft(base: Food?, replace: Boolean) =
-    RecipeDraft(
-        base?.let { if (replace) it.name else it.name + " copy" }.orEmpty(),
+internal fun startingDraft(base: Food?, replace: Boolean): RecipeDraft {
+    val title = base?.parsedTitle
+    return RecipeDraft(
+        title?.let { if (replace) it.main else it.main + " copy" }.orEmpty(),
         base?.units?.values?.first()?.f() ?: "1",
         base?.takeIf { !it.weightIsEstimated }?.units?.get("g")?.f().orEmpty(),
         base?.parts.orEmpty(),
         emptyList(),
         base?.icon,
+        title?.traits.orEmpty(),
+        base?.otherNames.orEmpty().joinToString(", "),
     )
+}
 
 internal fun RecipeDraft.differsFrom(start: RecipeDraft) =
-    name != start.name || weight != start.weight || parts != start.parts || icon != start.icon
+    name != start.name || weight != start.weight || parts != start.parts || icon != start.icon ||
+        details.orEmpty() != start.details.orEmpty() || others.orEmpty() != start.others.orEmpty()
 
 /** Recipe changes that were left without saving. [base] is null for a new recipe. */
 data class UnsavedRecipe(

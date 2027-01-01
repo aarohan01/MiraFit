@@ -47,27 +47,6 @@ private const val UNITS = -5
 
 private const val NO_UNIT = "Add at least one unit with its nutrition."
 
-/** Something about an ingredient that can stay empty. It stands under the picture, and its value under the name. */
-@Composable
-private fun Extra(
-    label: String,
-    hint: String,
-    value: String,
-    m: Modifier = Modifier,
-    enter: Enter = Enter.NEXT,
-    update: (String) -> Unit,
-) {
-    val scale = (LocalDensity.current.fontScale / 1.4f).coerceAtLeast(1f)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            label.substringBefore(" (").substringBefore(","),
-            Modifier.width(86.dp * scale).clearAndSetSemantics {},
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Input(label, value, m = Modifier.weight(1f).then(m), enter = enter, look = FieldLook.LINE, hint = hint, update = update)
-    }
-}
-
 /**
  * An ingredient as it is filled in: its name and what else it says, its units in [forms], and what still has to be
  * done before it can be saved. [replace] and [scanned] are those of [FoodEditor].
@@ -381,7 +360,7 @@ fun FoodEditor(
                     )
                     Spacer(Modifier.height(14.dp))
                 }
-                NameAndExtras(fields, nameField)
+                IngredientName(fields, nameField)
             }
             UnitsCard(forms, fields.asked, fields.read) {
                 val name = checkNotNull(forms.changing).label
@@ -471,45 +450,28 @@ private fun ScanBar(scan: () -> Unit) =
 
 /** The picture and the name, and below them what else can be said about the ingredient. */
 @Composable
-private fun NameAndExtras(fields: IngredientFields, nameField: FocusRequester) {
-    val automatic = remember(fields.name) { foodIcon(fields.name, false) }
-    val choosePicture = rememberIconSheet(fields.icon, automatic) { fields.icon = it }
-    val brandField = remember { FocusRequester() }
-    var opened by remember { mutableStateOf(false) }
+private fun IngredientName(fields: IngredientFields, nameField: FocusRequester) {
     // Without an open unit there is no field after these.
     val last = if (fields.forms.open != null) Enter.NEXT else Enter.CLOSE
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Picture(fields.icon, automatic, 72, Modifier.size(72.dp).changesPicture(choosePicture))
-        Column(Modifier.weight(1f)) {
-            Input(
-                "Ingredient name",
-                fields.name,
-                m = Modifier.fillMaxWidth().focusRequester(nameField),
-                textStyle = TextStyle(fontSize = TextSize.TITLE, fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp),
-                enter = if (fields.more) Enter.NEXT else last,
-                look = FieldLook.LINE,
-                wrong = fields.asked?.missing?.field == TITLE && noName(fields.name),
-            ) {
-                fields.name = it
-            }
-            if (!fields.more)
-                TextAction({
-                    fields.more = true
-                    opened = true
-                }) {
-                    Text("Add brand, other names or a picture")
-                }
-        }
-    }
-    Fold(fields.more) {
-        Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Extra("Brand (optional)", "optional", fields.brand, Modifier.focusRequester(brandField)) { fields.brand = it }
-            StartTyping(brandField, opened)
-            Extra("Details, e.g. raw, skinless", "e.g. raw, skinless", fields.details) { fields.details = it }
-            Extra("Other names, e.g. milk powder", "e.g. milk powder", fields.others) { fields.others = it }
-            Extra("Source", "optional", fields.label, enter = last) { fields.label = it }
-            PictureLine(fields.icon, fields.packagePhoto, choosePicture) { fields.icon = it }
-        }
+    NameAndExtras(
+        "Ingredient name",
+        fields.name,
+        { fields.name = it },
+        nameField,
+        fields.icon,
+        remember(fields.name) { foodIcon(fields.name, false) },
+        { fields.icon = it },
+        "Add brand, other names or a picture",
+        fields.more,
+        { fields.more = true },
+        enter = last,
+        wrong = fields.asked?.missing?.field == TITLE && noName(fields.name),
+        packagePhoto = fields.packagePhoto,
+    ) { first ->
+        ExtraLine("Brand (optional)", "optional", fields.brand, first) { fields.brand = it }
+        ExtraLine("Details, e.g. raw, skinless", "e.g. raw, skinless", fields.details) { fields.details = it }
+        ExtraLine("Other names, e.g. milk powder", "e.g. milk powder", fields.others) { fields.others = it }
+        ExtraLine("Source", "optional", fields.label, enter = last) { fields.label = it }
     }
 }
 
@@ -524,7 +486,7 @@ private fun EditedRecipes(food: Food, existing: List<Food>, forms: ServingForms)
             if (recipes.isEmpty()) "" else " Recipes with this ingredient use the new ones from now on."
     )
     if (left.isNotEmpty())
-        Hint("These count it in a unit that is gone now, so they keep the old ones: " + left.joinToString { it.name } + ".")
+        Hint("These count it in a unit that is gone now, so they keep the old ones: " + left.joinToString { it.shortName } + ".")
 }
 
 private fun noName(name: String) = name.trim().trim('.').isBlank()

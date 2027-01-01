@@ -19,17 +19,24 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import java.io.File
 import kotlin.math.roundToInt
@@ -184,30 +191,86 @@ internal fun Modifier.changesPicture(open: () -> Unit): Modifier =
     clip(ControlShape).clickable(role = Role.Button, onClick = open).semantics { contentDescription = "Change icon" }
 
 /**
- * The picture of a new food beside the field for its [name], as tall as the box of the field, and below them the
- * choices for a photo.
+ * The top of the page that fills in an ingredient or a recipe: its picture, its [name] called [label], and the lines
+ * with what else can be said about it. These stay behind the words of [offer] until [more] is true, which a tap makes
+ * so with [open]. [lines] are [ExtraLine]s, and the first one takes the modifier, for the cursor. [enter] and [entered]
+ * are for the name while the lines are closed.
  */
 @Composable
-internal fun PictureAndName(
+internal fun NameAndExtras(
+    label: String,
+    name: String,
+    rename: (String) -> Unit,
+    nameField: FocusRequester,
     icon: String?,
     automatic: Int,
-    change: (String?) -> Unit,
-    name: @Composable (Modifier) -> Unit,
+    changeIcon: (String?) -> Unit,
+    offer: String,
+    more: Boolean,
+    open: () -> Unit,
+    enter: Enter = Enter.NEXT,
+    entered: (() -> Unit)? = null,
+    wrong: Boolean = false,
+    packagePhoto: String? = null,
+    lines: @Composable (Modifier) -> Unit,
 ) {
-    val open = rememberIconSheet(icon, automatic, change)
-    Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Picture(
-            icon,
-            automatic,
-            56,
-            Modifier.besideField().fillMaxHeight().aspectRatio(1f, true).changesPicture(open),
-        )
-        name(Modifier.weight(1f))
+    val choosePicture = rememberIconSheet(icon, automatic, changeIcon)
+    val firstLine = remember { FocusRequester() }
+    var opened by remember { mutableStateOf(false) }
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Picture(icon, automatic, 72, Modifier.size(72.dp).changesPicture(choosePicture))
+            Column(Modifier.weight(1f)) {
+                Input(
+                    label,
+                    name,
+                    m = Modifier.fillMaxWidth().focusRequester(nameField),
+                    textStyle = TextStyle(fontSize = TextSize.TITLE, fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp),
+                    enter = if (more) Enter.NEXT else enter,
+                    entered = entered.takeIf { !more },
+                    look = FieldLook.LINE,
+                    wrong = wrong,
+                    update = rename,
+                )
+                if (!more)
+                    TextAction({
+                        open()
+                        opened = true
+                    }) {
+                        Text(offer)
+                    }
+            }
+        }
+        Fold(more) {
+            Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                lines(Modifier.focusRequester(firstLine))
+                StartTyping(firstLine, opened)
+                PictureLine(icon, packagePhoto, choosePicture, changeIcon)
+            }
+        }
     }
-    PictureLine(icon, null, open, change)
+}
+
+/** Something about a food that can stay empty. It stands under the picture, and its value under the name. */
+@Composable
+internal fun ExtraLine(
+    label: String,
+    hint: String,
+    value: String,
+    m: Modifier = Modifier,
+    enter: Enter = Enter.NEXT,
+    entered: (() -> Unit)? = null,
+    update: (String) -> Unit,
+) {
+    val scale = (LocalDensity.current.fontScale / 1.4f).coerceAtLeast(1f)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label.substringBefore(" (").substringBefore(","),
+            Modifier.width(86.dp * scale).clearAndSetSemantics {},
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Input(label, value, m = Modifier.weight(1f).then(m), enter = enter, entered = entered, look = FieldLook.LINE, hint = hint, update = update)
+    }
 }
 
 /**

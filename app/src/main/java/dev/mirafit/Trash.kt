@@ -89,14 +89,14 @@ internal fun Entry.day(today: LocalDate): String {
     return if (day == today) "Today" else day.named(today)
 }
 
-/** The name in short, without the brand and details of an ingredient. */
-private val Food.shortName
-    get() = if (recipe || note == "Quick add") name else parseTitle(name).main
+/** The name in short, without the brand and details. */
+internal val Food.shortName
+    get() = parsedTitle.main
 
 /** Asks before [f] leaves Kitchen, and says which recipes use it. */
 @Composable
 internal fun DeleteFoodDialog(d: Diary, f: Food, close: () -> Unit, delete: () -> Unit) {
-    val recipes = remember(d, f.key) { d.recipesWith(f.key).map { it.name } }
+    val recipes = remember(d, f.key) { d.recipesWith(f.key).map { it.shortName } }
     AlertDialog(
         onDismissRequest = close,
         title = { Text("Delete " + f.shortName + "?") },

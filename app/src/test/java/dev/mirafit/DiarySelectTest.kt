@@ -237,7 +237,7 @@ class DiarySelectTest {
         tap("Egg.")
         bar("Make recipe")
         ui.onNodeWithText("3 ingredients").assertIsDisplayed()
-        ui.onNode(hasSetTextAction() and hasText("Name")).performTextInput("Rice bowl")
+        ui.onNode(hasSetTextAction() and hasText("Recipe name")).performTextInput("Rice bowl")
         ui.onNodeWithText("Save recipe").performClick()
         waitFor("Replace in diary")
         ui.onNodeWithText("Today").assertIsDisplayed()
@@ -264,7 +264,7 @@ class DiarySelectTest {
         waitFor("Not saved yet")
         ui.onNodeWithText("Continue").performClick()
         waitFor("3 ingredients")
-        ui.onNode(hasSetTextAction() and hasText("Name")).performTextInput("Later")
+        ui.onNode(hasSetTextAction() and hasText("Recipe name")).performTextInput("Later")
         ui.onNodeWithText("Save recipe").performClick()
         // It was not made from the Diary this time, so nothing is offered there.
         waitFor("Recipe saved")

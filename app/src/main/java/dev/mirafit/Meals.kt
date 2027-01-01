@@ -190,7 +190,7 @@ internal fun Diary.remade(recipe: Food, parts: List<Portion>): Food =
         recipe.units.values.first(),
         recipe.units.keys.first(),
         if (recipe.weightIsEstimated) estimatedWeight(parts) else recipe.units["g"],
-    ).copy(note = recipe.note, icon = recipe.icon)
+    ).copy(note = recipe.note, icon = recipe.icon, otherNames = recipe.otherNames)
 
 /** The recipes in Kitchen that have [key] as an ingredient. */
 internal fun Diary.recipesWith(key: String): List<Food> =
