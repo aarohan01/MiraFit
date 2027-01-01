@@ -216,7 +216,7 @@ fun RecipeEditor(
         else "The new ingredient has not been saved."
     )
     if (discard)
-        DiscardDraft({ discard = false }) {
+        DiscardDraft("Your saved ingredients are kept. Only unsaved recipe changes are discarded.", { discard = false }) {
             clearDraft(c, k)
             close()
         }
@@ -395,13 +395,11 @@ private fun RecipeName(recipe: RecipeFields, nameField: FocusRequester, addIngre
     }
 
 @Composable
-private fun DiscardDraft(close: () -> Unit, discard: () -> Unit) =
+internal fun DiscardDraft(text: String, close: () -> Unit, discard: () -> Unit) =
     AlertDialog(
         onDismissRequest = close,
         title = { Text("Discard draft?") },
-        text = {
-            Text("Your saved ingredients are kept. Only unsaved recipe changes are discarded.")
-        },
+        text = { Text(text) },
         confirmButton = {
             DialogAction({
                 close()

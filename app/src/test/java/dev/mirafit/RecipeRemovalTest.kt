@@ -81,7 +81,7 @@ class RecipeRemovalTest {
 
     @Test
     fun aDeletedUsdaFoodCanBeSavedAgain() {
-        val usda = fromUSDA("172195\tMilk, dry, nonfat, regular, with added vitamin A and vitamin D\t362\t36.16\t51.98\t0.77\t0")
+        val usda = fromUSDA("172195\tMilk, dry, nonfat, regular, with added vitamin A and vitamin D\t362\t36.16\t51.98\t0.77\t0\t")
         val kept = d.saveCatalogFood(usda)
         val next = kept.deleteFromKitchen(usda.key)
         val found = groupFoodSearch(next.foods, listOf(usda), "milk dry")

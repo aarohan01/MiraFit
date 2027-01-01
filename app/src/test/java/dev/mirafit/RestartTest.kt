@@ -94,6 +94,7 @@ class RestartTest {
     fun reset() {
         val c = RuntimeEnvironment.getApplication()
         draftPrefs(c).edit().clear().commit()
+        ingredientDrafts(c).edit().clear().commit()
         runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().clearRows() }
     }
 
@@ -147,9 +148,14 @@ class RestartTest {
         restart("Save ingredient")
         assertEquals("Greek yogurt", typed("Ingredient name"))
         assertEquals("Acme", typed("Brand (optional)"))
-        // It still asks before the text is lost.
+        // Leaving keeps it in Kitchen, also when Android ends the app.
         icon("Back")
-        waitFor("The new ingredient has not been saved.")
+        waitFor("Kept in Kitchen, not saved yet")
+        restart("Search your kitchen")
+        press("Foods")
+        press("Continue")
+        assertEquals("Greek yogurt", typed("Ingredient name"))
+        assertEquals("Acme", typed("Brand (optional)"))
     }
 
     @Test

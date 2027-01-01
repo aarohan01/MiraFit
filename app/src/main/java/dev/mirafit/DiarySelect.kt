@@ -1,6 +1,8 @@
 package dev.mirafit
 
 import android.content.Context
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -12,14 +14,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
-// Selecting several foods of a day in the Diary, to copy, move or delete them together, or to make a recipe of them.
+// Selecting several foods: those of a day in the Diary, to copy, move or delete them together or to make a recipe of
+// them, and the saved ones in Kitchen.
 
-/** The logged foods that are selected, by their [keys], and the way to select others. */
+/** The foods of a list that are selected, by their [keys], and the way to select others. */
 internal class Picks(val keys: Set<String> = emptySet(), val choose: (Set<String>) -> Unit = {}) {
     val on
         get() = keys.isNotEmpty()
 
-    fun toggle(e: Entry) = choose(keys.toggle(e.key))
+    fun toggle(key: String) = choose(keys.toggle(key))
 
     /** Selects all of a meal, or none of it when all of it is selected already. */
     fun toggle(meal: List<Entry>) {
@@ -33,31 +36,79 @@ internal class Picks(val keys: Set<String> = emptySet(), val choose: (Set<String
 /** "1 food" or "3 foods", and how many of them were [done] something with, such as "3 foods copied". */
 internal fun foods(n: Int, done: String) = (if (n == 1) "Food" else "$n foods") + " " + done
 
-/** What can be done with the selected foods. It takes the place of the tabs, so that nobody leaves by accident. */
+/**
+ * The touch of a row that can be selected by its [key]. A long press selects it, and from then on a tap does too. Until
+ * then, a tap opens it.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun SelectBar(
+internal fun Modifier.pickable(picks: Picks, key: String, open: () -> Unit): Modifier {
+    val haptics = LocalHaptics.current
+    val chosen = key in picks.keys
+    return combinedClickable(
+        onClickLabel = if (!picks.on) null else if (chosen) "Deselect" else "Select",
+        onLongClickLabel = if (chosen) "Deselect" else "Select",
+        onLongClick = {
+            haptics.play(Feel.HELD)
+            picks.toggle(key)
+        },
+        hapticFeedbackEnabled = false,
+    ) {
+        if (!picks.on) open()
+        else {
+            haptics.play(if (chosen) Feel.OFF else Feel.ON)
+            picks.toggle(key)
+        }
+    }
+        .semantics { if (picks.on) selected = chosen }
+}
+
+/** What can be done with [picked] foods of the Diary. */
+@Composable
+internal fun DiaryBar(
     picked: List<Entry>,
     close: () -> Unit,
     transfer: (copy: Boolean) -> Unit,
     delete: () -> Unit,
     makeRecipe: () -> Unit,
 ) {
+    val n = picked.map { it.n }
+    SelectBar(picked.size, kcalText(n.sumOf { it.kcal }) + " · " + n.known(Nutrient.PROTEIN).proteinText(), close) {
+        BarAction(R.drawable.ic_copy, "Copy") { transfer(true) }
+        BarAction(R.drawable.ic_moveto, "Move") { transfer(false) }
+        BarAction(R.drawable.ic_trash, "Delete", removes = true, delete)
+        BarAction(R.drawable.ic_cookingpot, "Make recipe", click = makeRecipe)
+    }
+}
+
+/** What can be done with [picked] foods of Kitchen. [like] marks all as favorites, or none when all of them are. */
+@Composable
+internal fun KitchenBar(d: Diary, picked: List<Food>, close: () -> Unit, like: (Boolean) -> Unit, delete: () -> Unit) {
+    val liked = picked.all { it.key in d.favorites }
+    SelectBar(picked.size, "", close) {
+        BarAction(if (liked) R.drawable.ic_heartfilled else R.drawable.ic_heart, if (liked) "Unfavorite" else "Favorite") { like(!liked) }
+        BarAction(R.drawable.ic_trash, "Delete", removes = true, delete)
+    }
+}
+
+/**
+ * What can be done with [count] selected foods, about which it [says] more. The [actions] are each a [BarAction]. It
+ * takes the place of the tabs, so that nobody leaves by accident.
+ */
+@Composable
+internal fun SelectBar(count: Int, says: String, close: () -> Unit, actions: @Composable RowScope.() -> Unit) {
     BackHandler(onBack = close)
     Surface(Modifier.semantics { testTag = "selected foods" }, color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${picked.size} selected", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, fontWeight = FontWeight.Bold)
+                Text("$count selected", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, fontWeight = FontWeight.Bold)
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    val n = picked.map { it.n }
-                    Hint(kcalText(n.sumOf { it.kcal }) + " · " + n.known(Nutrient.PROTEIN).proteinText())
+                    Hint(says)
                 }
                 EdgeIcon(close, Edge.END, 6.dp, height = 6.dp) { Cross("Stop selecting") }
             }
             Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp)) {
-                BarAction(R.drawable.ic_copy, "Copy") { transfer(true) }
-                BarAction(R.drawable.ic_moveto, "Move") { transfer(false) }
-                BarAction(R.drawable.ic_trash, "Delete", removes = true, delete)
-                BarAction(R.drawable.ic_cookingpot, "Make recipe", click = makeRecipe)
+                actions()
             }
         }
     }

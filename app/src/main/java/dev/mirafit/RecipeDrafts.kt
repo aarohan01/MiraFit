@@ -2,6 +2,7 @@ package dev.mirafit
 
 import android.content.Context
 import com.google.gson.Gson
+import java.util.Locale
 
 /** What is filled in for a recipe. It waits under [draftKey] until the recipe is saved or the draft is discarded. */
 data class RecipeDraft(
@@ -19,8 +20,8 @@ data class RecipeDraft(
 fun draftKey(base: Food?, replace: Boolean) =
     (base?.key ?: "new") + if (base != null && !replace) "-copy" else ""
 
-/** Where a new recipe waits that is made from logged foods, beside one that was begun in Kitchen. */
-internal fun newDraftKey() = "new-" + id()
+/** Where a new recipe or ingredient waits, each in a place of its own. Later ones sort after earlier ones. */
+internal fun newDraftKey() = "new-%013d-".format(Locale.ROOT, System.currentTimeMillis()) + id()
 
 /** Where changes to [base] may wait from before it became this version, newest first. */
 internal fun formerDraftKeys(base: Food?, replace: Boolean) =
@@ -81,7 +82,7 @@ data class UnsavedRecipe(
 )
 
 fun unsavedRecipes(c: Context, d: Diary): List<UnsavedRecipe> =
-    draftPrefs(c).all.keys.sorted().mapNotNull { key ->
+    draftPrefs(c).all.keys.sortedDescending().mapNotNull { key ->
         val replace = !key.endsWith("-copy")
         val base =
             if (key == "new" || key.startsWith("new-") && key != "new-copy") null

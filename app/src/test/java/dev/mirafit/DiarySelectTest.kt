@@ -94,7 +94,7 @@ class SelectedFoodsTest {
         var keys = setOf("eggs")
         fun picks() = Picks(keys) { keys = it }
         val lunch = logged.log.filter { it.category == 2 }
-        picks().toggle(lunch.first())
+        picks().toggle(lunch.first().key)
         assertEquals(1, picks().count(lunch))
         picks().toggle(lunch)
         assertEquals(3, picks().count(lunch))
@@ -141,6 +141,7 @@ class DiarySelectTest {
     @After
     fun reset() {
         draftPrefs(context).edit().clear().commit()
+        ingredientDrafts(context).edit().clear().commit()
         runBlocking(Dispatchers.IO) { LocalDb.open(context).snapshots().clearRows() }
     }
 
@@ -261,7 +262,7 @@ class DiarySelectTest {
         ui.onNodeWithText("3 ingredients").assertIsDisplayed()
         back()
         ui.onNodeWithText("Kitchen").performClick()
-        waitFor("Not saved yet")
+        waitFor("Not saved yet · 3 ingredients")
         ui.onNodeWithText("Continue").performClick()
         waitFor("3 ingredients")
         ui.onNode(hasSetTextAction() and hasText("Recipe name")).performTextInput("Later")

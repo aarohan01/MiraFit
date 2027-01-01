@@ -7,16 +7,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -46,6 +43,25 @@ private const val TITLE = -4
 private const val UNITS = -5
 
 private const val NO_UNIT = "Add at least one unit with its nutrition."
+
+/** The fields of an ingredient as Android or a draft keeps them. */
+internal class KeptIngredient(
+    val name: String,
+    val brand: String,
+    val details: String,
+    val others: String?,
+    val label: String,
+    val icon: String?,
+    val packagePhoto: String?,
+    val more: Boolean,
+    val forms: ServingForms.Companion.Kept,
+    /** Whether the open unit has its numbers from a label. */
+    val read: Boolean,
+) {
+    /** How many units are saved. */
+    val units
+        get() = forms.kept.size
+}
 
 /**
  * An ingredient as it is filled in: its name and what else it says, its units in [forms], and what still has to be
@@ -97,6 +113,10 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
                 others != firstOthers ||
                 icon != base?.icon ||
                 label != firstLabel
+
+    /** Whether anything is filled in that would be lost. */
+    val started
+        get() = titleChanged || forms.changed || forms.unfinished
 
     /** What the page says about the first thing that is missing, until it is there. */
     val problem: String?
@@ -203,43 +223,31 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
     }
 
     companion object {
-        private class Kept(
-            val name: String,
-            val brand: String,
-            val details: String,
-            val others: String?,
-            val label: String,
-            val icon: String?,
-            val packagePhoto: String?,
-            val more: Boolean,
-            val forms: ServingForms.Companion.Kept,
-            /** Whether the open unit has its numbers from a label. */
-            val read: Boolean,
+        fun saver(base: Food?, replace: Boolean, scanned: Scanned?) =
+            keptAs<IngredientFields, KeptIngredient>(KeptIngredient::class.java, { it.kept() }) { kept ->
+                IngredientFields(base, replace, scanned).apply { fill(kept) }
+            }
+    }
+
+    /** All that is filled in. */
+    fun kept() =
+        KeptIngredient(
+            name, brand, details, others, label, icon, packagePhoto, more, ServingForms.keep(forms),
+            read != null && read === forms.open,
         )
 
-        fun saver(base: Food?, replace: Boolean, scanned: Scanned?) =
-            keptAs<IngredientFields, Kept>(
-                Kept::class.java,
-                {
-                    Kept(
-                        it.name, it.brand, it.details, it.others, it.label, it.icon, it.packagePhoto, it.more, ServingForms.keep(it.forms),
-                        it.read != null && it.read === it.forms.open,
-                    )
-                },
-            ) { kept ->
-                IngredientFields(base, replace, scanned).apply {
-                    name = kept.name
-                    brand = kept.brand
-                    details = kept.details
-                    others = kept.others.orEmpty()
-                    label = kept.label
-                    icon = kept.icon
-                    packagePhoto = kept.packagePhoto
-                    more = kept.more
-                    forms = ServingForms.open(base, kept.forms)
-                    if (kept.read) read = forms.open
-                }
-            }
+    /** Goes on where [kept] was left. */
+    fun fill(kept: KeptIngredient) {
+        name = kept.name
+        brand = kept.brand
+        details = kept.details
+        others = kept.others.orEmpty()
+        label = kept.label
+        icon = kept.icon
+        packagePhoto = kept.packagePhoto
+        more = kept.more
+        forms = ServingForms.open(base, kept.forms)
+        if (kept.read) read = forms.open
     }
 
     /** The finished ingredient. When something is missing, the page asks for that instead. */
@@ -264,7 +272,8 @@ private class IngredientFields(private val base: Food?, private val replace: Boo
 /**
  * The page of a new ingredient, of a copy of [base], or with [replace] of the saved ingredient itself. Every unit is
  * saved on its own, and then the ingredient with all of them. [submit] receives it under a new key. After the scan of a
- * package, [scanned] says what is known, and [base] is the product when its numbers are listed.
+ * package, [scanned] says what is known, and [base] is the product when its numbers are listed. What is filled in waits
+ * at [draftAt] until it is saved. Without that, the [guard] asks before it is lost.
  */
 @Composable
 fun FoodEditor(
@@ -277,15 +286,40 @@ fun FoodEditor(
     backLabel: String = "Back",
     busy: Boolean = false,
     scanned: Scanned? = null,
+    draftAt: String? = null,
     submit: (Food) -> Unit,
 ) {
+    val c = LocalContext.current
+    val formerKeys = remember(draftAt) { formerDraftKeys(base, replace) }
     val fields =
-        rememberSaveable(saver = IngredientFields.saver(base, replace, scanned)) { IngredientFields(base, replace, scanned) }
+        rememberSaveable(saver = IngredientFields.saver(base, replace, scanned)) {
+            IngredientFields(base, replace, scanned).apply {
+                if (draftAt != null) (listOf(draftAt) + formerKeys).firstNotNullOfOrNull { readIngredient(c, it) }?.let { fill(it.fields) }
+            }
+        }
     val forms = fields.forms
     var showScan by rememberSaveable { mutableStateOf(scan) }
     // Until something is typed, the scan stands at the top. Then it moves down to the button, as in a recipe.
-    val started = fields.titleChanged || forms.changed || forms.unfinished
-    guard?.Watch(started)
+    val started = fields.started
+    if (draftAt == null) guard?.Watch(started)
+    else
+        LaunchedEffect(fields) {
+            snapshotFlow { if (fields.started) fields.kept() else null }.collect { kept ->
+                if (kept == null) clearIngredient(c, draftAt)
+                // The photo of a label is only there for its scan.
+                else writeIngredient(c, draftAt, IngredientDraft(base, replace, scanned?.copy(label = false, photo = null), kept))
+                formerKeys.forEach { clearIngredient(c, it) }
+            }
+        }
+    var discard by remember { mutableStateOf(false) }
+    if (discard)
+        DiscardDraft(
+            if (replace) "The saved ingredient stays as it was." else "What you filled in for this ingredient is not kept.",
+            { discard = false },
+        ) {
+            draftAt?.let { clearIngredient(c, it) }
+            back()
+        }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     fields.conflict?.let { (form, draft) -> RescanConflict(fields, form, draft) }
@@ -326,9 +360,12 @@ fun FoodEditor(
         BoxWithConstraints {
             // The title keeps its words whole, so the button is shorter on a narrow screen.
             val narrow = maxWidth < 300.dp
-            PageHeader(if (replace) "Edit ingredient" else "New ingredient", back, backLabel, enabled = !busy) {
+            PageHeader(
+                if (replace) "Edit ingredient" else "New ingredient", back, backLabel, enabled = !busy,
+                note = if (started && draftAt != null) "Draft, not saved yet" else null,
+            ) {
                 Busy(busy)
-                if (started) TextAction(back, enabled = !busy, edge = Edge.END) { Removes("Discard") }
+                if (started) TextAction({ if (draftAt == null) back() else discard = true }, enabled = !busy, edge = Edge.END) { Removes("Discard") }
                 else if (!showScan)
                     TextAction(::openScan, edge = Edge.END) {
                         if (!narrow && LocalDensity.current.fontScale <= 1.2f) {
@@ -489,4 +526,4 @@ private fun EditedRecipes(food: Food, existing: List<Food>, forms: ServingForms)
         Hint("These count it in a unit that is gone now, so they keep the old ones: " + left.joinToString { it.shortName } + ".")
 }
 
-private fun noName(name: String) = name.trim().trim('.').isBlank()
+internal fun noName(name: String) = name.trim().trim('.').isBlank()

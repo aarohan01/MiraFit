@@ -233,6 +233,7 @@ class BackThroughTheAppTest {
     fun reset() {
         val c = ui.activity.applicationContext
         draftPrefs(c).edit().clear().commit()
+        ingredientDrafts(c).edit().clear().commit()
         runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().clearRows() }
         c.getSharedPreferences("appearance", 0).edit().clear().commit()
     }

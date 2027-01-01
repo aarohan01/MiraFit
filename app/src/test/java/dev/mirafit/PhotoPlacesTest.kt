@@ -129,11 +129,11 @@ class PhotoPlacesTest {
         waitFor("Scan nutrition label")
         // Discard asks first.
         ui.onNodeWithText("Discard").performClick()
-        waitFor("Leave without saving?")
-        ui.onNodeWithText("Keep editing").performClick()
+        waitFor("Discard draft?")
+        ui.onNodeWithText("Cancel").performClick()
         ui.onNode(hasSetTextAction() and hasText("Milk powder")).assertExists()
         ui.onNodeWithText("Discard").performClick()
-        waitFor("Leave without saving?")
+        waitFor("Discard draft?")
         ui.onAllNodesWithText("Discard").onLast().performClick()
         waitFor("Search your kitchen")
     }

@@ -37,6 +37,7 @@ class FlowTest {
     fun clearSimulatedDiary() {
         val c = ui.activity.applicationContext
         draftPrefs(c).edit().clear().commit()
+        ingredientDrafts(c).edit().clear().commit()
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
             LocalDb.open(c).snapshots().clearRows()
         }
@@ -230,8 +231,13 @@ class FlowTest {
         text("Egg.").assertExists()
         ui.onNodeWithTag("recipe add ingredient bar").assertIsDisplayed()
         ui.onNodeWithContentDescription("Back").performClick()
+        // A new recipe starts empty, and the one that was left waits in Kitchen.
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         text("New recipe").performClick()
+        text("Test draft").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Back").performClick()
+        waitFor("Not saved yet · 1 ingredient")
+        text("Continue").performClick()
         text("Test draft").assertExists()
         text("Egg.").assertExists()
         tap("Save recipe")

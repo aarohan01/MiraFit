@@ -58,7 +58,7 @@ In Controls.kt. `ListButton`, `ChoiceButton`, `FoodMenu`, and `MenuTick` are in 
 | `FoodMenu` | The three dots of a food and their menu. Delete is always last. |
 | `MenuTick` | Takes the place of the three dots while foods are selected, with the tick in the very same spot. |
 | `BarAction` | One of a few actions side by side in a bar at the bottom of the screen: an icon with a word below. `removes` makes it red. In Controls.kt. |
-| `SelectBar` | What can be done with all that is selected. It takes the place of the tabs, and says how much is selected. In DiarySelect.kt. |
+| `SelectBar` | What can be done with all that is selected. It takes the place of the tabs, and says how much is selected. In DiarySelect.kt, with the two that use it: `DiaryBar` for logged foods, and `KitchenBar` for saved ones. |
 
 ## Rows of foods
 
@@ -69,8 +69,10 @@ In Controls.kt. `ListButton`, `ChoiceButton`, `FoodMenu`, and `MenuTick` are in 
 | `CatalogSearchRow` | A food in the results of a search. In Search.kt. |
 | `PortionChip` | How much of a food, as a button. In Portions.kt. |
 | `SwipeRow` | Around a row that can be swiped away, always with Undo or a question. In SwipeToDelete.kt. |
+| `pickable` | The touch of a row that opens with a tap and is selected with a long press. A modifier, in DiarySelect.kt. |
+| `NotSavedYet` | What was left before it was saved, on top of a list: one as a row with Continue, several folded behind one line. In Unfinished.kt. |
 
-A long press selects a row, and then a tap selects others. A selected row shows its tick and nothing else: no color behind it, and no circles on the rest. Swipes rest as long as something is selected.
+In the Diary and in Kitchen, a long press selects a row, and then a tap selects others. It does nothing like that elsewhere. A selected row shows its tick and nothing else: no color behind it, and no circles on the rest. Swipes rest as long as something is selected.
 
 ## Cards
 
@@ -135,6 +137,7 @@ In SettingsParts.kt. Each one fills the line, and all of the line can be tapped.
 
 ## Decided, and not to be changed by the way
 
+- A page that keeps what is filled in closes without a question, and the message below says so with Discard. `DiscardDraft` asks only for the Discard on the page itself, which has no Undo.
 - Bars keep the heights they have on each page.
 - The scan bar of an ingredient has its icon at the right, and "Add ingredient" in a recipe has the search at the left and the scan at the right.
 - "Reset to default" keeps its outline, and "Reset" beside a name stays plain words.

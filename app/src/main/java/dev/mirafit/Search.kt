@@ -188,11 +188,12 @@ private fun SearchSection(
 }
 
 @Composable
-fun CatalogSearchRow(f: Food, choose: (() -> Unit)?, action: @Composable () -> Unit) {
+internal fun CatalogSearchRow(f: Food, choose: (() -> Unit)?, picks: Picks? = null, action: @Composable () -> Unit) {
     val p = f.shownPortion()
     val n = p.of(f)
     // The whole row opens the food, except what [action] puts on top of it.
-    val touch = if (choose != null) Modifier.clickable(onClick = choose) else Modifier
+    val touch =
+        if (choose == null) Modifier else if (picks == null) Modifier.clickable(onClick = choose) else Modifier.pickable(picks, f.key, choose)
     BoxWithConstraints(Modifier.fillMaxWidth().then(touch).padding(LocalRowRoom.current)) {
         val compact = maxWidth < 270.dp || LocalDensity.current.fontScale > 1.25f
         val note = p.shortLabel() + " · " + kcalText(n.kcal)

@@ -207,9 +207,6 @@ internal class RemovalNotice {
     private val host = SnackbarHostState()
     private var removed by mutableStateOf<Removed?>(null)
 
-    val showing
-        get() = removed != null
-
     fun show(message: String, restore: () -> Unit) {
         removed = Removed(message, restore)
     }

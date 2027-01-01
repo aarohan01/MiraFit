@@ -9,8 +9,11 @@ import kotlinx.coroutines.*
 /** The pages where a change can be undone from the bar at the bottom. The tabs themselves have no name. */
 private val undoPages = setOf("", HEALTH, TRASH, LATER, BACKUP, MIRA)
 
-/** The last change, while it can be undone. That is only offered where it was made. */
-internal data class DiaryUndo(val before: Diary, val spot: Spot, val message: String, val offer: Offer? = null)
+/**
+ * The last change, while it can be undone. That is only offered where it was made. An [aside] is about no change to the
+ * diary, and has a button of its own.
+ */
+internal data class DiaryUndo(val before: Diary, val spot: Spot, val message: String, val offer: Offer? = null, val aside: Aside? = null)
 
 /**
  * What can be done next with what was just saved, in place of Undo: the [label] of the button, what it changes, and what
@@ -147,7 +150,7 @@ internal class DiaryKeeper(
             withContext(Dispatchers.Main.immediate) {
                 // Read before the Diary opens, so the line about it doesn't push the day down later.
                 readBackup()
-                show(withContext(Dispatchers.IO) { (DiaryStore.open(c) ?: seed()).catalogUpdate().tidyTrash(today(), draftFoods(c)) })
+                show(withContext(Dispatchers.IO) { (DiaryStore.open(c) ?: seed()).catalogUpdate(c).tidyTrash(today(), draftFoods(c)) })
                 // An Undo from before would take back what a widget logged.
                 if (seen != version) undo = null
                 seen = version
@@ -180,7 +183,7 @@ internal class DiaryKeeper(
                 tidyCopies(c)
                 // A damaged diary file can name photos that nothing else does.
                 if (damagedFiles(c).listFiles().isNullOrEmpty()) {
-                    val drafts = draftPrefs(c).all.values.map { it.toString() }
+                    val drafts = (draftPrefs(c).all.values + ingredientDrafts(c).all.values).map { it.toString() }
                     FoodPhotos.clean(c, drafts + encode(d) + diaryCopies(c).map { it.json() })
                 }
             }
@@ -214,6 +217,18 @@ internal class DiaryKeeper(
     /** The same for a change that would go unseen: the bar says [message], and can take it back. */
     fun tell(message: String, change: (Diary) -> Diary) {
         changes = changes + Waiting(message, change)
+    }
+
+    /** Goes back one page, and says that what was filled in there is kept. */
+    fun leave() {
+        val kept = place.leavesBehind(c)
+        place.back()
+        kept?.let(::say)
+    }
+
+    /** Says something about what isn't saved, in the place of what the bar said before. */
+    fun say(aside: Aside) {
+        open?.let { undo = DiaryUndo(it.d, place.spot, aside.says, aside = aside) }
     }
 
     /**

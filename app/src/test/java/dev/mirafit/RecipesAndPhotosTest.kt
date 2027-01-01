@@ -108,6 +108,7 @@ class FoodPicturesTest {
     @After
     fun reset() {
         draftPrefs(app).edit().clear().commit()
+        ingredientDrafts(app).edit().clear().commit()
         folder.deleteRecursively()
         runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().clearRows() }
     }

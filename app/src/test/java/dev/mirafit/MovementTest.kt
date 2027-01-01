@@ -39,6 +39,7 @@ class MovementTest {
     fun reset() {
         val context = ui.activity.applicationContext
         draftPrefs(context).edit().clear().commit()
+        ingredientDrafts(context).edit().clear().commit()
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { LocalDb.open(context).snapshots().clearRows() }
         context.getSharedPreferences("appearance", 0).edit().clear().commit()
     }

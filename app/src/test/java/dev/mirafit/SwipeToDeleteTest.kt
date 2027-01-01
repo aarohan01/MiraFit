@@ -45,6 +45,7 @@ class SwipeToDeleteTest {
     fun reset() {
         val context = ui.activity.applicationContext
         draftPrefs(context).edit().clear().commit()
+        ingredientDrafts(context).edit().clear().commit()
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
             LocalDb.open(context).snapshots().clearRows()
         }

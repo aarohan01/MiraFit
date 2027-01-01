@@ -51,7 +51,7 @@ class IngredientTest {
     fun usdaRecipe() {
         val f =
             fromUSDA(
-                "173627\tChicken, broilers or fryers, dark meat, thigh, meat only, raw\t121\t19.66\t0\t4.12\t0"
+                "173627\tChicken, broilers or fryers, dark meat, thigh, meat only, raw\t121\t19.66\t0\t4.12\t0\t"
             )
         val p = Portion(f.key, 200.0, "g")
         assertEquals(f, listOf(f).matched("skinless chicken thighs").single())

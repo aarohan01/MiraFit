@@ -110,6 +110,7 @@ class PlacesTest {
     fun reset() {
         val c = RuntimeEnvironment.getApplication()
         draftPrefs(c).edit().clear().commit()
+        ingredientDrafts(c).edit().clear().commit()
         c.getSharedPreferences("BackupReminder", 0).edit().clear().commit()
         runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().clearRows() }
     }

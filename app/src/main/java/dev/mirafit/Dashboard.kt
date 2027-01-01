@@ -274,36 +274,16 @@ private fun MealLine(
  * A logged food. All of it opens the entry, except the dots on top of it. [transfer] copies the food, or moves it. A long
  * press selects it, and then so does a tap.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EntryRow(e: Entry, f: Food, picks: Picks, open: () -> Unit, delete: () -> Unit, transfer: (copy: Boolean) -> Unit) {
-    val haptics = LocalHaptics.current
-    val chosen = e.key in picks.keys
+private fun EntryRow(e: Entry, f: Food, picks: Picks, open: () -> Unit, delete: () -> Unit, transfer: (copy: Boolean) -> Unit) =
     FoodRow(
         f,
         e.portion.label() + " · " + kcalText(e.n.kcal),
-        Modifier.combinedClickable(
-            onClickLabel = if (!picks.on) null else if (chosen) "Deselect" else "Select",
-            onLongClickLabel = if (chosen) "Deselect" else "Select",
-            onLongClick = {
-                haptics.play(Feel.HELD)
-                picks.toggle(e)
-            },
-            hapticFeedbackEnabled = false,
-        ) {
-            if (!picks.on) open()
-            else {
-                haptics.play(if (chosen) Feel.OFF else Feel.ON)
-                picks.toggle(e)
-            }
-        }
-            .semantics { if (picks.on) selected = chosen }
-            .padding(LocalRowRoom.current),
+        Modifier.pickable(picks, e.key, open).padding(LocalRowRoom.current),
     ) {
-        if (picks.on) MenuTick(chosen)
+        if (picks.on) MenuTick(e.key in picks.keys)
         else FoodMenu(f.name, "Edit" to open, "Copy to" to { transfer(true) }, "Move to" to { transfer(false) }, delete = delete)
     }
-}
 
 @Composable
 fun BottomTabs(tab: Int, go: (Int) -> Unit, add: () -> Unit) {

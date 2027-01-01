@@ -83,7 +83,7 @@ internal fun RecipeForm(diary: OpenDiary, place: AppPlace, guards: Guards) {
             after(next)
         }
     }
-    RecipeEditor(d, base, replace, place::back, diary::keepIngredient, ::edit, guards.ingredient, place.form.draft) { items, f, after ->
+    RecipeEditor(d, base, replace, diary.keeper::leave, diary::keepIngredient, ::edit, guards.ingredient, place.form.draft) { items, f, after ->
         val from = place.form.from
         val offer = from?.let { keys ->
             Offer("Replace in diary", foods(d.log.count { it.key in keys }, "replaced")) { now ->
@@ -127,16 +127,22 @@ internal fun IngredientForm(diary: OpenDiary, place: AppPlace, guards: Guards, l
     val keeper = diary.keeper
     val base = place.food
     val editing = place.editsIngredient
+    val c = LocalContext.current
+    val draft = place.form.draft ?: draftKey(base, editing)
     FoodEditor(
         base, leave, place.form.scan && base == null, d.foods, guards.page, replace = editing, busy = keeper.busy,
-        scanned = place.form.scanned,
+        scanned = place.form.scanned, draftAt = draft,
     ) { f ->
         if (editing) {
             val next = d.editIngredient(base!!, f)
-            diary.save(next, undoMessage = editMessage(d, next), felt = true, after = place::close)
+            diary.save(next, undoMessage = editMessage(d, next), felt = true) {
+                clearIngredient(c, draft)
+                place.close()
+            }
         } else {
             if (d.foods.any { it.key == f.key }) keeper.say("Already in your Kitchen")
             diary.keepIngredient(f) {
+                clearIngredient(c, draft)
                 place.tab = Tabs.KITCHEN
                 place.kitchen.open(1)
                 place.close()
@@ -155,9 +161,11 @@ internal fun KitchenTab(diary: OpenDiary, place: AppPlace, keyboardVisible: Bool
         { f -> place.open(if (f.recipe) RECIPE_PAGE else FOOD_PAGE, f) },
         { scan -> if (scan) place.open(SCAN_PAGE) else place.newIngredient() },
         place::editFood,
-        { f -> place.deleting = f },
+        { f -> place.deleting = listOf(f) },
         kitchen,
         keyboardVisible,
+        diary.keeper::say,
+        place::continueDraft,
         place::continueDraft,
     )
 }
@@ -270,7 +278,7 @@ internal fun OpenedPage(
                 f,
                 { guards.page.leave { add(null, AddStart.FOODS, f) } },
                 { copy -> guards.page.leave { place.editFood(f, copy) } },
-                if (saved == null || saved.catalogOnly || saved.deleted) null else ({ place.deleting = f }),
+                if (saved == null || saved.catalogOnly || saved.deleted) null else ({ place.deleting = listOf(f) }),
                 if (saved == null) null else ({ icon -> change { it.withIcon(f.key, icon) } }),
             )
         }
@@ -291,7 +299,7 @@ internal fun OpenedPage(
         BACKUP ->
             BackupPage(d) {
                 diary.save(
-                    it.catalogUpdate().tidyTrash(today, draftFoods(c)),
+                    it.catalogUpdate(c).tidyTrash(today, draftFoods(c)),
                     undoMessage = "Backup restored",
                     keepCopy = true,
                 )

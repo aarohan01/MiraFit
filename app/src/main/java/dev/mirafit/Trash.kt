@@ -93,22 +93,27 @@ internal fun Entry.day(today: LocalDate): String {
 internal val Food.shortName
     get() = parsedTitle.main
 
-/** Asks before [f] leaves Kitchen, and says which recipes use it. */
+/** Asks before these [foods] leave Kitchen, and says which other recipes use them. */
 @Composable
-internal fun DeleteFoodDialog(d: Diary, f: Food, close: () -> Unit, delete: () -> Unit) {
-    val recipes = remember(d, f.key) { d.recipesWith(f.key).map { it.shortName } }
+internal fun DeleteFoodDialog(d: Diary, foods: List<Food>, close: () -> Unit, delete: () -> Unit) {
+    val one = foods.size == 1
+    val recipes =
+        remember(d, foods) {
+            val going = foods.map { it.key }.toSet()
+            foods.flatMap { d.recipesWith(it.key) }.distinctBy { it.key }.filter { it.key !in going }.map { it.shortName }
+        }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("Delete " + f.shortName + "?") },
+        title = { Text("Delete " + (if (one) foods.single().shortName else "${foods.size} foods") + "?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (recipes.isNotEmpty())
                     Text(
-                        if (recipes.size == 1) recipes.single() + " uses it and keeps it."
-                        else "${recipes.size} recipes use it and keep it: " + recipes.joinToString() + "."
+                        if (recipes.size == 1) recipes.single() + (if (one) " uses it and keeps it." else " uses some of them and keeps them.")
+                        else "${recipes.size} recipes use ${if (one) "it and keep it" else "some of them and keep them"}: " + recipes.joinToString() + "."
                     )
                 Text("Meals you already logged stay as they are.")
-                Hint("You can put it back from Trash for $TRASH_DAYS days.")
+                Hint("You can put ${if (one) "it" else "them"} back from Trash for $TRASH_DAYS days.")
             }
         },
         confirmButton = {

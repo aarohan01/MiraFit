@@ -77,7 +77,7 @@ class ReviewFixesTest {
         assertTrue(d.suggestions(null, "", 0).none { it.key == "skim" })
         assertEquals(logged.food("cup").n, d.food("cup").n)
         assertEquals(logged.log, d.log)
-        val usda = fromUSDA("172195\tMilk, dry, nonfat, regular, with added vitamin A and vitamin D\t362\t36.16\t51.98\t0.77\t0")
+        val usda = fromUSDA("172195\tMilk, dry, nonfat, regular, with added vitamin A and vitamin D\t362\t36.16\t51.98\t0.77\t0\t")
         assertEquals(listOf(usda), listOf(usda).matched("skim milk powder"))
     }
 
@@ -128,6 +128,7 @@ class ReviewScreensTest {
     fun reset() {
         val c = RuntimeEnvironment.getApplication()
         draftPrefs(c).edit().clear().commit()
+        ingredientDrafts(c).edit().clear().commit()
         recoverySnapshotFile(c).delete()
         runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().clearRows() }
     }
@@ -248,13 +249,16 @@ class ReviewScreensTest {
         for (s in listOf("25 g, worked out", "10 g, worked out", "0 g, worked out"))
             ui.onAllNodes(hasStateDescription(s)).fetchSemanticsNodes().isNotEmpty().let { assertTrue(s, it) }
         type("Protein (g)", "24")
-        // Another unit can be opened meanwhile. What was typed waits, and leaving the page asks first.
+        // Another unit can be opened meanwhile. What was typed waits, also when the page is left.
         line("Count").performClick()
         waitFor("Not saved yet")
         ui.onNodeWithText("1 piece").assertExists()
         ui.onNodeWithContentDescription("Back").performClick()
-        waitFor("Leave without saving?")
-        ui.onNodeWithText("Keep editing").performClick()
+        waitFor("Kept in Kitchen, not saved yet")
+        ui.onNodeWithText("Foods").performClick()
+        ui.onNodeWithText("Continue").performClick()
+        waitFor("Draft, not saved yet")
+        ui.onNodeWithText("1 piece").assertExists()
         ui.onNodeWithText("Cancel").reveal().performClick()
         // The ingredient isn't saved without it either.
         ui.onNodeWithText("Save ingredient").performClick()
@@ -338,38 +342,39 @@ class ReviewScreensTest {
         load(seed().catalogUpdate())
         ui.onNodeWithText("Kitchen").performClick()
         ui.onNodeWithText("Foods").performClick()
-        tap("Whole Wheat Atta.")
-        val before = saved().food("atta")
+        tap("Ginger Garlic Paste.")
+        val before = saved().food("gg")
         ui.onNodeWithText("Also in oz").assertExists()
         tap("Add or change units")
         waitFor("Edit ingredient")
         ui.onNodeWithText("Save ingredient").assertIsNotEnabled()
         line("Volume").performClick()
         type("Calories (kcal)", "455")
-        // Leaving now would lose what was typed.
+        // Leaving keeps what was typed.
         ui.onNodeWithContentDescription("Back").performClick()
-        waitFor("The changes have not been saved.")
-        ui.onNodeWithText("Keep editing").performClick()
+        waitFor("Kept in Kitchen, not saved yet")
+        tap("Edit")
+        waitFor("Draft, not saved yet")
         ui.onNodeWithText("Save").performClick()
         waitFor("Includes 100 g and 1 cup")
         ui.onNodeWithText("Save ingredient").performClick()
         waitFor("Search your kitchen")
         // The unit is added to the ingredient itself, so meals that were logged before can use it too.
-        val atta = saved().food("atta")
-        assertFalse(atta.deleted)
-        assertEquals(before.n, atta.n)
-        assertEquals(before.units, atta.units.filterKeys { it in before.units })
-        assertEquals(455.0, Portion("atta", 1.0, "cup").of(atta).kcal, 1e-9)
+        val paste = saved().food("gg")
+        assertFalse(paste.deleted)
+        assertEquals(before.n, paste.n)
+        assertEquals(before.units, paste.units.filterKeys { it in before.units })
+        assertEquals(455.0, Portion("gg", 1.0, "cup").of(paste).kcal, 1e-9)
 
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         ui.onNodeWithText("New recipe").performClick()
         ui.onNodeWithText("Recipe name").performTextInput("Roti")
         ui.onNodeWithText("Add ingredient").performClick()
-        ui.onNode(hasSetTextAction() and hasText("Add ingredient")).performTextInput("atta")
+        ui.onNode(hasSetTextAction() and hasText("Add ingredient")).performTextInput("garlic paste")
         ui.waitUntil(20000) {
-            ui.onAllNodesWithContentDescription("Change Whole Wheat Atta.").fetchSemanticsNodes().isNotEmpty()
+            ui.onAllNodesWithContentDescription("Change Ginger Garlic Paste.").fetchSemanticsNodes().isNotEmpty()
         }
-        ui.onNodeWithContentDescription("Change Whole Wheat Atta.").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Change Ginger Garlic Paste.").performScrollTo().performClick()
         val amount = hasAnyAncestor(hasTestTag("Amount wheel")) and isSelected()
         ui.onNode(amount and hasText("100")).assertExists()
         ui.onNodeWithTag("Unit wheel").performScrollToNode(hasText("cup"))
@@ -387,11 +392,11 @@ class ReviewScreensTest {
         ui.onNodeWithText("Save recipe").performClick()
         waitFor("Recipe saved")
         val roti = saved().foods.last()
-        assertEquals(listOf(Portion("atta", 0.22, "cup")), roti.parts)
+        assertEquals(listOf(Portion("gg", 0.22, "cup")), roti.parts)
         assertEquals(100.1, roti.n.kcal, 1e-9)
         ui.waitUntil(20000) { !shown("Recipe saved") }
         ui.onNodeWithText("Foods").performClick()
-        tap("Whole Wheat Atta.")
+        tap("Ginger Garlic Paste.")
         // Its page shows what a cup holds, below the 100 g.
         line("1 cup").performClick()
         ui.waitUntil(20000) { ui.onAllNodesWithText("455 kcal").fetchSemanticsNodes().isNotEmpty() }

@@ -51,8 +51,8 @@ internal data class EntryTransfer(val entries: List<Entry>, val duplicate: Boole
 internal data class Adding(val meal: Int = 0, val start: AddStart = AddStart.FOODS, val food: Food? = null, val time: Int = 0)
 
 /**
- * How the page of an ingredient or a recipe opens. With [replace] it edits the saved one. A recipe can go on with the
- * draft that waits at [draft], and can be made [from] logged foods, by their keys.
+ * How the page of an ingredient or a recipe opens. With [replace] it edits the saved one. What is filled in waits at
+ * [draft], or else under the key of the food. A recipe can be made [from] logged foods, by their keys.
  */
 internal data class FoodForm(
     val replace: Boolean = false,
@@ -74,7 +74,7 @@ internal class AppPlace(today: LocalDate) {
         set(next) {
             if (next != shownTab) {
                 came = From.BELOW
-                picks = emptySet()
+                unpick()
             }
             shownTab = next
         }
@@ -154,11 +154,17 @@ internal class AppPlace(today: LocalDate) {
     val editsIngredient
         get() = page == FOOD_FORM && form.replace && food != null
 
-    /** The food that is about to go from Kitchen, once that is confirmed. */
-    var deleting by mutableStateOf<Food?>(null)
+    /** The foods that are about to go from Kitchen, once that is confirmed. */
+    var deleting by mutableStateOf(emptyList<Food>())
+
+    /** Ends selecting, in the Diary and in Kitchen. */
+    fun unpick() {
+        picks = emptySet()
+        kitchen.picks = emptySet()
+    }
 
     fun open(next: String, food: Food? = null, sought: String? = null) {
-        picks = emptySet()
+        unpick()
         behind = behind + PageBelow(page, this.food)
         came = From.DEEPER
         page = next
@@ -253,10 +259,11 @@ internal class AppPlace(today: LocalDate) {
         over = Over.DESTINATION
     }
 
-    fun newRecipe(draft: String? = null, from: Set<String>? = null) = openForm(RECIPE_FORM, null, FoodForm(draft = draft, from = from))
+    /** Opens an empty recipe, or the one that waits at [draft]. */
+    fun newRecipe(draft: String = newDraftKey(), from: Set<String>? = null) = openForm(RECIPE_FORM, null, FoodForm(draft = draft, from = from))
 
     fun newIngredient(scanned: Scanned? = null) =
-        openForm(FOOD_FORM, scanned?.food, FoodForm(scan = scanned?.label == true, scanned = scanned))
+        openForm(FOOD_FORM, scanned?.food, FoodForm(scan = scanned?.label == true, scanned = scanned, draft = newDraftKey()))
 
     /** Opens the saved [food] to edit it, or a copy of it. */
     fun editFood(food: Food, copy: Boolean) = openForm(if (food.recipe) RECIPE_FORM else FOOD_FORM, food, FoodForm(replace = !copy))
@@ -269,6 +276,10 @@ internal class AppPlace(today: LocalDate) {
     /** Goes on with a recipe that was left without saving. */
     fun continueDraft(draft: UnsavedRecipe) = openForm(RECIPE_FORM, draft.base, FoodForm(replace = draft.replace, draft = draft.key))
 
+    /** The same for an ingredient. */
+    fun continueDraft(left: UnsavedIngredient) =
+        openForm(FOOD_FORM, left.base, FoodForm(replace = left.draft.replace, scanned = left.draft.scanned, draft = left.key))
+
     private fun openForm(page: String, food: Food?, form: FoodForm) {
         over = null
         this.form = form
@@ -279,7 +290,7 @@ internal class AppPlace(today: LocalDate) {
     fun show(tap: WidgetTap.Open, d: Diary, now: ZonedDateTime) {
         dismiss()
         close()
-        picks = emptySet()
+        unpick()
         val today = now.toLocalDate()
         when (tap.place) {
             Shortcut.ACTIVITY -> openReports { openWeek(today, today) }

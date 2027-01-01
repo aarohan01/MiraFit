@@ -2,7 +2,19 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
-## Selecting several foods in the Diary
+## 0.7.12 Units of the USDA, unfinished foods, and selecting
+
+1. In **Kitchen → USDA search**, open **Onions, raw**. **Units** should list cups, sizes, and slices with their weights, such as **1 medium (110 g)**. Log one medium, and check the calories against 110 g.
+2. Open an ingredient that came with MiraFit, such as Red Onion, and a USDA food you saved before. Both should have the units too. Recipes that use them and meals you logged should keep their numbers.
+3. Open an ingredient that you typed or scanned. Its units should be as you left them.
+4. Tap **New recipe**, type a name, and press Back. Nothing should ask, and the message should have **Discard**. The recipe should wait on top of Recipes with **Continue**. Begin a second one: its page should be empty, and both should now be behind **Not saved yet**.
+5. Do the same with **New ingredient**. It should wait under Foods, also after you close MiraFit. Leave an empty page, and nothing should wait.
+6. Change the calories of a saved ingredient, leave, and tap **Edit** again. The change should still be there.
+7. Hold a food in Kitchen and tap others. Make them favorites, then delete them. One question and one **Undo** should cover all of them. Back should only end the selection.
+
+`UsdaUnitsTest.kt` checks the units of all foods, and `UnfinishedTest.kt` the rest on a simulated phone.
+
+## 0.7.12 Selecting several foods in the Diary
 
 1. Hold a food in the Diary. The phone should vibrate, the food should get a tick, and the bar with **Copy**, **Move**, **Delete**, and **Make recipe** should take the place of the tabs. Nothing in the row should move.
 2. Tap foods in other meals. The count, calories, and protein in the bar should follow. Take the last one out again, and the tabs should come back.

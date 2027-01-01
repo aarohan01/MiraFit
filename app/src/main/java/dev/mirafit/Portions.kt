@@ -520,18 +520,7 @@ fun PortionEditor(
             Hint("How much of the weight you eat. Only that part is counted.")
         }
     }
-    if (
-        p.unit in
-            listOf(
-                "small apple",
-                "medium apple",
-                "large apple",
-                "small banana",
-                "medium banana",
-                "large banana",
-                "nut",
-            )
-    )
+    if (p.unit == "nut" || f.measured && UnitKind.of(p.unit) != UnitKind.WEIGHT)
         Hint("Estimated edible weight · " + (cur.gramsOf(f)?.shown() ?: "—") + " g")
     val n = runCatching { cur.of(f) }.getOrNull()
     if (n != null) {

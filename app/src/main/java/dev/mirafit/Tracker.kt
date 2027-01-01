@@ -104,6 +104,11 @@ private fun OpenTracker(
     LaunchedEffect(resumes, today) { Widgets.refresh(c, open = true) }
     LaunchedEffect(resumes, place.tab, place.page) { keeper.readBackup() }
     LaunchedEffect(today, place.over, place.page, place.picks.isEmpty()) { place.newDay(today) }
+    LaunchedEffect(d.foods) {
+        val kitchen = place.kitchen
+        if (kitchen.picks.isNotEmpty())
+            kitchen.picks = d.foods.mapNotNull { f -> f.key.takeIf { it in kitchen.picks && !f.deleted && !f.catalogOnly } }.toSet()
+    }
     // A selected food can be taken out from elsewhere, such as with Undo on a widget.
     LaunchedEffect(d.log) {
         if (place.picks.isNotEmpty()) place.picks = d.log.mapNotNull { e -> e.key.takeIf { it in place.picks } }.toSet()
@@ -124,9 +129,8 @@ private fun OpenTracker(
     val guards = remember { Guards() }
     guards.page.Question(
         when {
-            place.editsIngredient || place.page == EDIT_ENTRY -> "The changes have not been saved."
             place.page == HEALTH -> "The readings have not been saved."
-            else -> "The new ingredient has not been saved."
+            else -> "The changes have not been saved."
         }
     )
     LaunchedEffect(asked) {
@@ -134,8 +138,16 @@ private fun OpenTracker(
         answered()
         guards.leaveAll { place.show(tap, d, clock()) }
     }
-    place.deleting?.let { f ->
-        DeleteFoodDialog(d, f, { place.deleting = null }) { diary.save(d.trashFood(f.key, today), after = place::close) }
+    place.deleting.takeIf { it.isNotEmpty() }?.let { going ->
+        DeleteFoodDialog(d, going, { place.deleting = emptyList() }) {
+            diary.save(
+                going.fold(d) { now, f -> now.trashFood(f.key, today) },
+                undoMessage = if (going.size == 1) null else foods(going.size, "deleted"),
+            ) {
+                place.unpick()
+                place.close()
+            }
+        }
     }
     Passing(place.over.takeIf { it == Over.NEW_IN_KITCHEN }) { NewInKitchen(place) }
     Passing(place.transfer.takeIf { place.over == Over.DESTINATION }) { Destination(diary, place, it, today) }
@@ -147,11 +159,12 @@ private fun OpenTracker(
         place::screen,
         // The question about unsaved text comes first, so nothing shows through before it.
         { place.below.takeIf { !guard.filled } },
-        on = place.below != null,
+        // The first way back from selected foods is to let go of them.
+        on = place.below != null && place.kitchen.picks.isEmpty(),
         back = {
             when {
                 place.over?.whole == true -> guard.leave(place::dismiss)
-                place.page != "" -> guard.leave(place::back)
+                place.page != "" -> guard.leave(keeper::leave)
                 else -> place.tab = Tabs.DIARY
             }
         },
@@ -187,7 +200,7 @@ private fun OpenScreen(
     val d = diary.d
     val keeper = diary.keeper
     val today = now.toLocalDate()
-    val leavePage = { guards.page.leave(place::back) }
+    val leavePage = { guards.page.leave(diary.keeper::leave) }
     val keyboard by keyboardShown()
     val moves = moves()
     Scaffold(
@@ -195,8 +208,9 @@ private fun OpenScreen(
         bottomBar = {
             val c = LocalContext.current
             val picked = if (screen.page == "" && screen.tab == Tabs.DIARY) d.log.filter { it.key in place.picks } else emptyList()
+            val stored = if (screen.page == "" && screen.tab == Tabs.KITCHEN) d.foods.filter { it.key in place.kitchen.picks } else emptyList()
             if (picked.isNotEmpty())
-                SelectBar(
+                DiaryBar(
                     picked,
                     { place.picks = emptySet() },
                     { copy -> place.move(picked, copy) },
@@ -207,6 +221,19 @@ private fun OpenScreen(
                     },
                 ) {
                     place.makeRecipe(c, d, picked)
+                }
+            else if (stored.isNotEmpty())
+                KitchenBar(
+                    d, stored, place::unpick,
+                    like = { on ->
+                        val keys = stored.map { it.key }.toSet()
+                        place.unpick()
+                        keeper.tell(foods(keys.size, if (on) "added to favorites" else "taken out of favorites")) {
+                            it.copy(favorites = if (on) it.favorites + keys else it.favorites - keys)
+                        }
+                    },
+                ) {
+                    place.deleting = stored
                 }
             else BottomBar(
                 place,
@@ -284,7 +311,7 @@ private fun OfferUndo(diary: OpenDiary, place: AppPlace, snackbars: SnackbarHost
         val offer = notice.offer
         val result = snackbars.showSnackbar(
             message = notice.message,
-            actionLabel = offer?.label ?: "Undo",
+            actionLabel = notice.aside?.button ?: offer?.label ?: "Undo",
             withDismissAction = true,
             // An offer can't be found anywhere else, so it waits for an answer.
             duration = if (offer == null) SnackbarDuration.Long else SnackbarDuration.Indefinite,
@@ -292,7 +319,8 @@ private fun OfferUndo(diary: OpenDiary, place: AppPlace, snackbars: SnackbarHost
         if (keeper.undo === notice) {
             keeper.undo = null
             if (result != SnackbarResult.ActionPerformed) return@LaunchedEffect
-            if (offer == null) latest.save(notice.before, undo = true)
+            if (notice.aside != null) notice.aside.act()
+            else if (offer == null) latest.save(notice.before, undo = true)
             else
                 offer.change(latest.d)?.let { latest.save(it, undoMessage = offer.says, felt = true) }
                     ?: keeper.say("These foods are no longer in the diary")

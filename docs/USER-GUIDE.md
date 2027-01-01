@@ -98,7 +98,9 @@ An ingredient can have several kinds of units, each with nutrition of its own:
 - **Serving:** one serving as the package counts it, whatever its size.
 - **Your own:** any unit with a name you type, such as a slice.
 
-The wheel shows only the units an ingredient has. A volume is never turned into grams without a weight to go by. Counts and sizes of the included foods, such as a medium apple, are estimates. Weigh the food when it matters.
+The wheel shows only the units an ingredient has. A volume is never turned into grams without a weight to go by. Weigh the food when it matters.
+
+USDA foods and the ingredients that came with MiraFit also have what the USDA weighed: cups and spoons, sizes such as **medium**, a **slice**, a **piece**, or a **serving**. Their page shows what each of them weighs, such as **1 medium (110 g)**. These are averages. A cup of something cut says how, such as **cup, chopped**. Foods that the USDA only weighed have grams and ounces. An ingredient you changed gets them while it has its old name and something in MiraFit still uses the earlier one. Your other ingredients keep the units you gave them.
 
 **New ingredient** lists the kinds under **Units and nutrition**. Nothing is open at first. Tap **Add** beside the unit that you want to start with, such as **Weight**. A tap on the amount, such as **100 g**, lets you type another one and choose another unit of the same kind. Fill in the numbers and tap **Save**, or close the unit again with **Cancel**. A saved unit stands in the list with a tick. Tap **Add** beside another one for the next. Its calories are enough. MiraFit works out the rest from the first unit and shows it in gray, until you tap a number and type your own. When the units are saved, **Save ingredient** at the bottom saves the whole ingredient and names its units.
 
@@ -110,7 +112,7 @@ A tap on a saved unit opens it again, to change or remove it. If you start anoth
 
 ### Make a recipe
 
-Tap the plus in Kitchen and choose a new recipe. Type a name and press Enter to go to the ingredients. **Add details, other names or a picture** below the name opens lines for more, such as **spicy, no sugar** or **masala chai**. Details stand in gray below the name in every list, and the search finds the recipe by all of them. The search starts above the total and moves to the top while you type. Tap the plus to add a food and the tick to take it out. An empty search shows your added ingredients first, then foods you use often. **Done** or Back returns to the recipe. An unfinished recipe is kept on this phone and listed under **Not saved yet** in Kitchen.
+Tap the plus in Kitchen and choose a new recipe. Type a name and press Enter to go to the ingredients. **Add details, other names or a picture** below the name opens lines for more, such as **spicy, no sugar** or **masala chai**. Details stand in gray below the name in every list, and the search finds the recipe by all of them. The search starts above the total and moves to the top while you type. Tap the plus to add a food and the tick to take it out. An empty search shows your added ingredients first, then foods you use often. **Done** or Back returns to the recipe. You can leave at any time, see [Finish later](#finish-later).
 
 A recipe is logged in grams or ounces, or as a part of it, such as ½. MiraFit adds up its weight from the ingredients, counting 1 mL as 1 g, and marks it with "about". Cooking changes the weight, so weigh the finished food and enter it under **Total weight** for exact calories. For an ingredient counted in cups that also has a weight, MiraFit compares the calories of both to tell what a cup weighs.
 
@@ -120,11 +122,18 @@ A recipe can be an ingredient of another one, such as tikka in a gravy. When you
 
 To change an ingredient on the way, press its row in the search of the recipe for a moment, or tap **Edit** on **Set quantity**. Saving or Back returns to the recipe as you left it.
 
+### Finish later
+
+**New recipe** and **New ingredient** in Kitchen always start empty. Leave one before you save it, and it waits on this phone, on top of **Recipes** or **Foods** in Kitchen. Nothing asks first. **Discard** in the message drops it instead, and an empty page leaves nothing. One has a row of its own with **Continue**. Several are behind the line **Not saved yet**, the newest first. Until they are saved, the search doesn't find them and they can't be logged.
+
+Changes to a saved recipe or ingredient wait the same way and are there again when you tap **Edit**. An ingredient that you begin in Add food or inside a recipe is part of what you do there, so MiraFit still asks before you leave it.
+
 ### Change or delete
 
 - **Edit** is on the page of a recipe or ingredient and in its three-dot menu. Meals you already logged keep their numbers, and recipes use the new ones from then on. An edited USDA food becomes one of your own.
 - **Add or change units** stands below the units of an ingredient. If you remove a unit that a recipe uses, that recipe keeps its old numbers.
-- To delete one, swipe it left in Kitchen, or choose **Delete** on its page or in its menu. MiraFit asks first and names the recipes that use it. They keep it, and so do earlier meals. A recipe under **Not saved yet** is deleted with the same swipe, without a question.
+- To delete one, swipe it left in Kitchen, or choose **Delete** on its page or in its menu. MiraFit asks first and names the recipes that use it. They keep it, and so do earlier meals. One that isn't saved yet is deleted with the same swipe, without a question.
+- To delete several or make them favorites, hold one in Kitchen until it gets a tick, then tap others. The bar at the bottom has **Favorite** and **Delete**. Its cross, Back, or another list ends it.
 - **Log portion** on a page in Kitchen opens Add food with that food selected.
 
 ### Trash
@@ -283,7 +292,7 @@ Mira is an assistant in ChatGPT that can prepare meals, foods, and recipes for M
 
 ## Where the nutrition comes from
 
-MiraFit includes a list of common foods with estimated values and the USDA SR Legacy database. Saved meals keep the values they were logged with.
+MiraFit includes a list of common foods with estimated values and the USDA SR Legacy database, with the weights of its cups, pieces, and servings. Saved meals keep the values they were logged with.
 
 The Indian dishes come from two public tables. One is the [USDA FNDDS 2021-2023](https://fdc.nal.usda.gov), the other [McCance and Widdowson's Composition of Foods 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid) of the United Kingdom, which has many home recipes of families from India, Pakistan, and Bangladesh. The line under a dish names its table. The British table counts carbs without fiber, so MiraFit adds the fiber it lists, to match all other foods. Where it lists no fiber, fiber is shown as unknown and the carbs are without it. Nothing is estimated. Products found by barcode come from Open Food Facts under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 

@@ -168,7 +168,7 @@ internal object DiaryStore {
     suspend fun open(c: Context): Diary? = withContext(Dispatchers.IO) { lock.withLock { opened(c) } }
 
     /** The diary for a widget, which never sees one that can't be read. */
-    suspend fun read(c: Context): Diary = (open(c) ?: seed()).catalogUpdate()
+    suspend fun read(c: Context): Diary = (open(c) ?: seed()).let { withContext(Dispatchers.IO) { it.catalogUpdate(c) } }
 
     /** Keeps a second copy of the saved diary beside it, for when its file is damaged. */
     suspend fun keepSecondCopy(c: Context) =
@@ -202,7 +202,7 @@ internal object DiaryStore {
     suspend fun change(c: Context, change: (Diary) -> Diary): Diary =
         withContext(Dispatchers.IO) {
             lock.withLock {
-                val before = (opened(c) ?: seed()).catalogUpdate()
+                val before = (opened(c) ?: seed()).catalogUpdate(c)
                 val next = change(before)
                 if (next != before) {
                     LocalDb.open(c).snapshots().save(Snapshot(json = encode(next.validate())))

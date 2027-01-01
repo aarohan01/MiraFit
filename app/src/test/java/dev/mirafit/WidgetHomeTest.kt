@@ -50,6 +50,7 @@ class WidgetHomeTest {
         scope.cancel()
         for (name in listOf("widgets", "appearance")) app.getSharedPreferences(name, 0).edit().clear().commit()
         draftPrefs(app).edit().clear().commit()
+        ingredientDrafts(app).edit().clear().commit()
         ReadingsOfToday(app).forget()
         runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().clearRows() }
     }
