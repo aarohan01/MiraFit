@@ -252,6 +252,7 @@ internal fun OpenedPage(
     val c = LocalContext.current
     val d = diary.d
     val change = diary.keeper::change
+    val setting = saidBy(change)
     val today = now.toLocalDate()
     when (screen.page) {
         EDIT_ENTRY -> {
@@ -259,8 +260,10 @@ internal fun OpenedPage(
             val f = screen.food!!
             val portion = entry.portion.takeIf { it.food == f.key } ?: d.suggestedPortion(f, entry.category)
             EntryForm(d, entry, f, portion, guards.page, { place.open(REPLACE_FOOD, f) }) { food, p ->
+                val next = d.include(listOf(food), listOf(p)).put(entry.date, entry.category, p, entry.key)
                 diary.save(
-                    d.include(listOf(food), listOf(p)).put(entry.date, entry.category, p, entry.key),
+                    next,
+                    undoMessage = if (next.log == d.log) null else "Food changed",
                     felt = true,
                     after = place::close,
                 )
@@ -288,16 +291,16 @@ internal fun OpenedPage(
             ManualReadings(d, place.date, today, guards.page, diary::record)
             HealthTransfer(d, diary::commit)
         }
-        GOALS -> GoalsPage(d, now, health, { place.open(it) }, diary.keeper::tell, change)
+        GOALS -> GoalsPage(d, now, health, { place.open(it) }, diary.keeper::tell, setting)
         ACTIVITY -> ActivityPage(d, now, health) { place.open(it) }
-        ABOUT_ME -> AboutPage(d, now, health, setup.access, { place.open(it) }, change)
-        RESTING -> RestingPage(d, now, health, { place.open(it) }, change)
+        ABOUT_ME -> AboutPage(d, now, health, setup.access, { place.open(it) }, setting)
+        RESTING -> RestingPage(d, now, health, { place.open(it) }, setting)
         BURNED -> BurnedPage(d, place.date, now, health, { place.open(it) }, diary.keeper::tell)
-        in sourcePages -> SourcePage(d, sourcePages.getValue(screen.page), now, health, change)
-        PLAN -> PlanPage(d, now, health, { place.open(it) }, diary.keeper::tell, change)
-        MEALS -> MealsPage(d, diary.keeper::tell, change)
+        in sourcePages -> SourcePage(d, sourcePages.getValue(screen.page), now, health, diary.keeper::tell, setting)
+        PLAN -> PlanPage(d, now, health, { place.open(it) }, diary.keeper::tell, setting)
+        MEALS -> MealsPage(d, diary.keeper::tell, change, setting)
         APPEARANCE -> AppearancePage()
-        DISPLAY -> DisplayPage(d, change)
+        DISPLAY -> DisplayPage(d, setting)
         BACKUP ->
             BackupPage(d) {
                 diary.save(

@@ -3,6 +3,8 @@
 ## Next version
 
 - The Diary no longer jerks when MiraFit opens. It starts with your last readings and the goal that goes with them, then the new ones come in together, and the numbers count to them. Nothing moves down any more.
+- Every change on a page of Settings now says "Saved" beside the title, also dates, choices, and switches. Themes and the icons of meals show their change by themselves.
+- Undo after you reset your own order of apps, and after you change a logged food.
 
 ## 0.7.12
 

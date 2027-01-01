@@ -2,6 +2,18 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## Next version: signs of saving
+
+1. In **Settings → Goals**, switch **Macros follow the calories** on and off. Each time **Saved** should show beside the title, and the phone should vibrate once, not twice.
+2. Change the sex, the formula, and the birth date for the resting calories. Each should say **Saved**. Tap the sex that is chosen already, and nothing should show.
+3. In **Diary and Reports**, change the layout, the week strip, and the dates. Each should say **Saved**.
+4. In **Meals**, switch a meal off, and add one. Both should say **Saved**. Change the icon and the color of a meal. Only the picture should change.
+5. Put the apps for steps in an order of your own, then tap **Reset to default**. The bar should say **Your own order removed**, and **Undo** should bring it back.
+6. Change the amount of a logged food. The bar should say **Food changed**, and **Undo** should bring the old amount back. Save it without a change, and no bar should show.
+7. Change a theme and the corners in **Appearance**. No word should show.
+
+`SavedEverywhereTest.kt` checks the first six on a simulated phone.
+
 ## Next version: a calm opening
 
 1. Open MiraFit, wait until Activity shows today's numbers, and swipe the app away from the recent apps. Walk a little and open it again. The Diary should open with the numbers of before, and they should count to the new ones once. The daily goal should never show your old fixed goal, and **Meals** should not move.

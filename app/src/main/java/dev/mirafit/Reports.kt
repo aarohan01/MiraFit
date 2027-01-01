@@ -507,8 +507,8 @@ internal fun reportHealthSeries(
 }
 
 /** Whether the burned calories went over to MiraFit's own count between two days. */
-private fun Diary.changesCount(from: LocalDate?, until: LocalDate): Boolean =
-    from != null && ownFrom?.let { it > from.toString() && it <= until.toString() } == true
+private fun Diary.changesCount(from: LocalDate, until: LocalDate): Boolean =
+    ownFrom?.let { it > from.toString() && it <= until.toString() } == true
 
 /** Marks today's amounts, which still grow. */
 private const val SO_FAR = "so far"
@@ -856,7 +856,7 @@ private fun HealthReports(
         return chartSummary(
             finished(metric).filter { it.day >= start },
             // The numbers of Health Connect and MiraFit's own can't be compared with each other.
-            if (until == null || before == null || metric in before.pending || metric in burnMetrics && d.changesCount(earlier?.first, stop)) null
+            if (until == null || before == null || metric in before.pending || metric in burnMetrics && d.changesCount(earlier.first, stop)) null
             else earlierSeries.getValue(metric).filter { it.day <= until },
             amount,
         )

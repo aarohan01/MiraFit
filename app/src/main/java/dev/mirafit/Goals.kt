@@ -487,7 +487,6 @@ internal fun PlanPage(
     var wrongSide by remember(direction) { mutableStateOf(false) }
     var tooMuch by remember(direction) { mutableStateOf(false) }
     var calendar by remember { mutableStateOf(false) }
-    val sign = LocalSaveSign.current
     Panel {
         Chips(Direction.entries.map { it.label }, direction.ordinal) { i ->
             val turn = { it: Diary -> it.withDirection(today, kg, Direction.entries[i]) }
@@ -565,7 +564,6 @@ internal fun PlanPage(
                     }
                     if (calendar && until != null)
                         DayCalendar(maxOf(until, today.plusDays(1)), close = { calendar = false }, first = today.plusDays(1)) { day ->
-                            sign.expect()
                             change { it.withUntil(today, kg, day) }
                         }
                 }

@@ -34,8 +34,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-// Goals, the weight goal and the names of meals are saved without a button. The box that was typed in glows once its
-// value is saved, and a word beside the title of the page says what that means.
+// The pages of Settings are saved without a button. A word beside the title says so after every change, and a box that was
+// typed in glows too. docs/DESIGN.md says which sign belongs to which change.
 
 /** How long a sign takes to appear, stays, and takes to go, in milliseconds. */
 private const val APPEARS = 160
@@ -75,8 +75,12 @@ internal class SaveSign {
     var times by mutableIntStateOf(0)
         private set
 
-    /** Whether something typed was handed over and is not saved yet. */
+    /** Whether a change was handed over and is not saved yet. */
     var expected by mutableStateOf(false)
+        private set
+
+    /** Whether the change could be felt already, as a switch can. */
+    var felt = false
         private set
 
     val level = Animatable(0f)
@@ -85,6 +89,17 @@ internal class SaveSign {
 
     fun expect() {
         expected = true
+        felt = false
+    }
+
+    /** The change that is on its way was felt when it was made, so its word comes without a vibration. */
+    fun wasFelt() {
+        if (expected) felt = true
+    }
+
+    /** Nobody is there to see the sign. */
+    fun forget() {
+        expected = false
     }
 
     /** Whether the diary was saved with it, or nothing came of it. */
@@ -93,7 +108,16 @@ internal class SaveSign {
         if (saved) say(Word.SAVED)
     }
 
-    fun refuse(left: Boolean) = say(Word.REFUSED, left)
+    /** What was typed is what the diary has already. */
+    fun unchanged() {
+        felt = false
+        say(Word.SAVED)
+    }
+
+    fun refuse(left: Boolean) {
+        felt = false
+        say(Word.REFUSED, left)
+    }
 
     /** The value that was refused is being changed. */
     fun forgetRefusal() {
@@ -113,7 +137,17 @@ internal class SaveSign {
 
 internal val LocalSaveSign = staticCompositionLocalOf { SaveSign() }
 
-/** Waits until what was typed is in the diary [d], which is [settled] when no change is on its way, and then says so. */
+/** The same [change], and the page says once it is saved. For every page that is saved without a button. */
+@Composable
+internal fun saidBy(change: ((Diary) -> Diary) -> Unit): ((Diary) -> Diary) -> Unit {
+    val sign = LocalSaveSign.current
+    return { edit ->
+        sign.expect()
+        change(edit)
+    }
+}
+
+/** Waits until what was changed is in the diary [d], which is [settled] when no change is on its way, and then says so. */
 @Composable
 internal fun ShowSaves(sign: SaveSign, d: Diary, settled: Boolean) {
     val haptics = LocalHaptics.current
@@ -126,7 +160,7 @@ internal fun ShowSaves(sign: SaveSign, d: Diary, settled: Boolean) {
     }
     LaunchedEffect(sign.times, sign.word) {
         val word = sign.word ?: return@LaunchedEffect sign.level.snapTo(0f)
-        if (sign.passes) haptics.play(if (word == SaveSign.Word.SAVED) Feel.DONE else Feel.FAILED)
+        if (sign.passes && !sign.felt) haptics.play(if (word == SaveSign.Word.SAVED) Feel.DONE else Feel.FAILED)
         if (still) sign.level.snapTo(1f) else sign.level.animateTo(1f, tween(APPEARS))
         if (!sign.passes) return@LaunchedEffect
         delay(if (word == SaveSign.Word.SAVED) STAYS else REFUSAL_STAYS)
