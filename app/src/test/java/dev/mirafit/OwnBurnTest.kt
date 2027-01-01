@@ -64,18 +64,10 @@ class OwnBurnTest {
 
     @Test
     fun everyMomentCountsOnce() {
-        val layers = listOf(
-            listOf(piece("a", at(10), 30, 90.0)),
-            // Half of it lies under the first one.
-            listOf(piece("b", at(10, 15), 30, 60.0), piece("b", at(12), 10, 20.0)),
-            listOf(piece("c", at(10), 120, 120.0)),
-        )
-        val sums = countOnce(layers, at(0), at(0, on = today))
-        assertEquals(90.0, sums["a"]!!, 1e-9)
-        assertEquals(30.0 + 20, sums["b"]!!, 1e-9)
-        assertEquals(75.0, sums["c"]!!, 1e-9)
-        // Two records of one app at the same time are one.
-        assertEquals(90.0, countOnce(listOf(layers[0] + layers[0]), at(0), at(0, on = today))["a"]!!, 1e-9)
+        // Two records of one app at the same time are one, and of one that lies half under another, half counts.
+        val twice = listOf(piece("a", at(10), 30, 90.0), piece("a", at(10), 30, 90.0), piece("a", at(10, 15), 30, 60.0))
+        assertEquals(90.0 + 30, count(MoveRecords(active = twice)).kcal, 1e-9)
+        assertEquals(90.0 + 30, samples(HealthMetric.STEPS, twice, AppOrder()).single().value, 1e-9)
     }
 
     @Test
@@ -210,7 +202,7 @@ class OwnBurnTest {
     @Test
     fun stepsSleepAndWeightFollowTheirOrder() {
         val steps = listOf(piece(ZEPP, at(9), 10, 900.0), piece(phone, at(9), 20, 2000.0), piece(phone, at(9, on = today), 10, 700.0))
-        assertEquals(listOf(1900.0, 700.0), samples(HealthMetric.STEPS, steps, AppOrder(listOf(ZEPP, phone))).map { it.value })
+        assertEquals(listOf(900.0, 700.0), samples(HealthMetric.STEPS, steps, AppOrder(listOf(ZEPP, phone))).map { it.value })
         assertEquals(listOf(2000.0, 700.0), samples(HealthMetric.STEPS, steps, AppOrder(listOf(phone, ZEPP))).map { it.value })
         // A night is never put together from two apps, and a nap of the same app belongs to it.
         val nights = listOf(
@@ -223,6 +215,24 @@ class OwnBurnTest {
         val weights = listOf(EnergyPiece(at(7), at(7), "scale", 70.0), EnergyPiece(at(8), at(8), "scale", 71.0), EnergyPiece(at(6), at(6), "other", 90.0))
         assertEquals(70.5, samples(HealthMetric.WEIGHT, weights, AppOrder(listOf("scale", "other"))).single().value, 1e-9)
         assertEquals(90.0, samples(HealthMetric.WEIGHT, weights, AppOrder(off = setOf("scale"))).single().value, 1e-9)
+    }
+
+    @Test
+    fun theSameWalkHasItsStepsOnce() {
+        fun steps(vararg phones: EnergyPiece, order: AppOrder = AppOrder(listOf(ZEPP, phone))) =
+            samples(HealthMetric.STEPS, listOf(piece(ZEPP, at(10), 10, 900.0), *phones), order)
+        // Both cut one walk into different minutes. The phone stays out from 9:45 to 10:25.
+        assertEquals(900.0, steps(piece(phone, at(9, 57), 8, 600.0), piece(phone, at(10, 5), 8, 400.0)).single().value, 1e-9)
+        // A walk without the watch counts, and a record that reaches into that time counts for the rest of it.
+        val apart = steps(piece(phone, at(10, 25), 10, 700.0), piece(phone, at(9, 15), 60, 600.0)).single()
+        assertEquals(900.0 + 700 + 300, apart.value, 1e-9)
+        assertEquals("$ZEPP, $phone".split(", ").sorted().joinToString(), apart.source)
+        // The app that goes first is the one that counts, and only it is named.
+        val phoneFirst = steps(piece(phone, at(9, 57), 16, 1000.0), order = AppOrder(listOf(phone, ZEPP))).single()
+        assertEquals(1000.0 to phone, phoneFirst.value to phoneFirst.source)
+        // A walk of the watch just before midnight holds for the minutes after it.
+        val late = samples(HealthMetric.STEPS, listOf(piece(ZEPP, at(23, 50), 9, 800.0), piece(phone, at(0, 2, on = today), 5, 300.0)), AppOrder(listOf(ZEPP, phone)))
+        assertEquals(listOf(day to 800.0), late.map { it.day to it.value })
     }
 
     @Test
