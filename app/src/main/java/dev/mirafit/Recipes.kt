@@ -3,8 +3,6 @@ package dev.mirafit
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -12,7 +10,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlin.math.*
 
@@ -61,22 +58,6 @@ class KitchenPlace {
     }
 }
 
-/** The three dots of a food in Kitchen, with the same choices for recipes and ingredients. */
-@Composable
-private fun FoodActions(recipe: Food, edit: (Food, Boolean) -> Unit, delete: () -> Unit) {
-    var expanded by remember(recipe.key) { mutableStateOf(false) }
-    Box {
-        IconButton({ expanded = true }, Modifier.size(36.dp, 44.dp)) {
-            Icon(Icons.Default.MoreVert, "Actions for " + recipe.name, Modifier.size(20.dp))
-        }
-        DropdownMenu(expanded, { expanded = false }) {
-            DropdownMenuItem({ Text("Edit") }, { expanded = false; edit(recipe, false) })
-            DropdownMenuItem({ Text("Copy") }, { expanded = false; edit(recipe, true) })
-            DropdownMenuItem({ Text("Delete", color = MaterialTheme.colorScheme.error) }, { expanded = false; delete() })
-        }
-    }
-}
-
 /** The heart and the menu. */
 @Composable
 private fun KitchenActions(
@@ -85,20 +66,20 @@ private fun KitchenActions(
     change: ((Diary) -> Diary) -> Unit,
     edit: (Food, Boolean) -> Unit,
     delete: (Food) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val favorite = f.key in d.favorites
     val c = MaterialTheme.colorScheme
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ change { it.copy(favorites = it.favorites.toggle(f.key)) } }, Modifier.size(40.dp)) {
-            Icon(
-                if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // Its touch area reaches over the gap before it, and stops where the one of the dots begins.
+        IconButton({ change { it.copy(favorites = it.favorites.toggle(f.key)) } }, Modifier.overhang(Edge.START, 8.dp, 5.dp).size(40.dp)) {
+            Glyph(
+                if (favorite) R.drawable.ic_heartfilled else R.drawable.ic_heart,
                 "Favorite " + f.name,
-                Modifier.size(19.dp),
+                ROW_ICON,
                 if (favorite) c.primary else c.onSurfaceVariant,
             )
         }
-        FoodActions(f, edit) { delete(f) }
+        FoodMenu(f.name, "Edit" to { edit(f, false) }, "Copy" to { edit(f, true) }) { delete(f) }
     }
 }
 
@@ -151,7 +132,7 @@ fun Kitchen(
                         if (saved) {
                             SwipeRow(remove = { delete(f) }, asks = true) {
                                 CatalogSearchRow(f, { view(f) }) {
-                                    KitchenActions(d, f, change, edit, delete, Modifier.overhang(Edge.END, 16.dp))
+                                    KitchenActions(d, f, change, edit, delete)
                                 }
                             }
                         } else {
@@ -207,31 +188,15 @@ private fun KitchenRow(
     delete: (Food) -> Unit,
 ) =
     SwipeRow(remove = { delete(f) }, asks = true) {
-        Row(
-            // The dots have empty space of their own at the end.
-            Modifier.fillMaxWidth().clip(CardShape).clickable { view(f) }.padding(start = 16.dp, top = 9.dp, bottom = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        val p = f.shownPortion()
+        val n = p.of(f)
+        FoodRow(
+            f,
+            p.label() + " · " + kcalText(n.kcal) + " · " + grams(n.protein) + " protein",
+            Modifier.clip(CardShape).clickable { view(f) }.padding(horizontal = 16.dp, vertical = 9.dp),
+            // The list of recipes says it already.
+            marked,
         ) {
-            Row(
-                Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Artwork(f)
-                val p = f.shownPortion()
-                val n = p.of(f)
-                Column(Modifier.weight(1f)) {
-                    FoodName(f)
-                    Text(
-                        p.label() + " · " + kcalText(n.kcal) + " · " + grams(n.protein) + " protein",
-                        fontSize = TextSize.SMALL,
-                        lineHeight = TextSize.SMALL_LINE,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                // The list of recipes says it already.
-                if (marked) RecipeMark(f)
-            }
             KitchenActions(d, f, change, edit, delete)
         }
     }
@@ -252,7 +217,7 @@ private fun UnsavedRecipes(d: Diary, notice: RemovalNotice, open: (UnsavedRecipe
     }
     if (drafts.isEmpty()) return
     Panel {
-        Text("Not saved yet", fontWeight = FontWeight.Bold)
+        Heading("Not saved yet")
         drafts.forEach { item ->
             key(item.key) {
                 val count = item.draft.parts.size
@@ -299,12 +264,7 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
                     }
                     Text(kcalText(e.kcal), fontSize = TextSize.SMALL)
                     if (child.recipe)
-                        Icon(
-                            if (expanded) Icons.Default.KeyboardArrowUp
-                            else Icons.Default.KeyboardArrowDown,
-                            if (expanded) "Collapse " + child.name else "Expand " + child.name,
-                            Modifier.size(18.dp),
-                        )
+                        Unfolds(expanded, (if (expanded) "Collapse " else "Expand ") + child.name)
                 }
                 Box(
                     Modifier.padding(top = 7.dp)
@@ -397,7 +357,7 @@ fun Detail(
             TextAction(choosePicture, edge = if (large) Edge.START else null) { Text("Change picture") }
         if (remove != null)
             TextAction(remove, edge = if (large) Edge.START else Edge.END) {
-                Text(if (f.recipe) "Delete recipe" else "Delete ingredient", color = MaterialTheme.colorScheme.error)
+                Removes(if (f.recipe) "Delete recipe" else "Delete ingredient")
             }
     }
 }

@@ -19,11 +19,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -58,28 +54,35 @@ internal fun GroupTitle(t: String) =
 @Composable
 internal fun CardNote(t: String) = Box(Modifier.padding(horizontal = 16.dp)) { Hint(t) }
 
-/** A card with one thing on each line. The thin lines between them start at [inset], where the words start. */
+/** A card with one thing on each line, and a small [title] above them if it has one. The thin lines between them start at [inset], where the words start. */
 @Composable
 internal fun ListCard(
     modifier: Modifier = Modifier,
     inset: Dp = 16.dp,
+    title: String? = null,
     lines: MutableList<@Composable () -> Unit>.() -> Unit,
 ) {
-    Surface(modifier.fillMaxWidth(), shape = CardShape, color = MaterialTheme.colorScheme.surface) {
+    CardShell(modifier) {
         Column {
+            if (title != null) Box(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) { Subheading(title) }
             buildList(lines).forEachIndexed { i, line ->
-                if (i > 0) HorizontalDivider(Modifier.padding(start = inset, end = 16.dp))
+                if (i > 0) CardLine(inset)
                 line()
             }
         }
     }
 }
 
-/** A name with a line below it that says how it stands. */
+/** A name with a line below it that says how it stands. It is [quiet] when it doesn't count now. */
 @Composable
-private fun RowScope.Words(title: String, note: String?, warning: Boolean = false) {
+internal fun RowScope.Words(title: String, note: String?, warning: Boolean = false, quiet: Boolean = false) {
     Column(Modifier.weight(1f)) {
-        Text(title, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
+        Text(
+            title,
+            fontSize = TextSize.NORMAL,
+            lineHeight = TextSize.NORMAL_LINE,
+            color = if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current,
+        )
         if (note != null)
             Text(
                 note,
@@ -91,12 +94,13 @@ private fun RowScope.Words(title: String, note: String?, warning: Boolean = fals
     }
 }
 
+/** One line of a [ListCard]. [room] is the space above and below, less of it beside something with a touch area of its own. */
 @Composable
-private fun Line(modifier: Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+internal fun CardRow(modifier: Modifier = Modifier, enabled: Boolean = true, room: Dp = 9.dp, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier.fillMaxWidth()
             .heightIn(min = 58.dp)
-            .padding(horizontal = 16.dp, vertical = 9.dp)
+            .padding(horizontal = 16.dp, vertical = room)
             .alpha(if (enabled) 1f else .5f),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
@@ -114,7 +118,7 @@ internal fun SettingRow(
     picture: @Composable () -> Unit = {},
     open: () -> Unit,
 ) {
-    Line(Modifier.findable(title).clickable(enabled, role = Role.Button, onClick = open), enabled) {
+    CardRow(Modifier.findable(title).clickable(enabled, role = Role.Button, onClick = open), enabled) {
         if (icon != null) {
             Glyph(icon, size = 22, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(14.dp))
@@ -122,12 +126,7 @@ internal fun SettingRow(
         Words(title, note, warning)
         Spacer(Modifier.width(12.dp))
         picture()
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            null,
-            Modifier.overhang(Edge.END, 6.dp).size(20.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        LeadsOn()
     }
 }
 
@@ -141,7 +140,7 @@ internal fun SwitchRow(
     enabled: Boolean = true,
     change: (Boolean) -> Unit,
 ) {
-    Line(modifier.findable(title).toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = felt(change))) {
+    CardRow(modifier.findable(title).toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = felt(change))) {
         Words(title, note)
         Spacer(Modifier.width(12.dp))
         Switch(on, null, enabled = enabled)
@@ -151,7 +150,7 @@ internal fun SwitchRow(
 /** A name with its value or a field for it at the right. */
 @Composable
 internal fun ValueRow(title: String, note: String? = null, value: @Composable RowScope.() -> Unit) {
-    Line(Modifier.findable(title)) {
+    CardRow(Modifier.findable(title)) {
         Words(title, note)
         Spacer(Modifier.width(12.dp))
         value()
@@ -165,8 +164,8 @@ internal fun WideValueRow(title: String, note: String?, beside: Dp, value: @Comp
         if (maxWidth >= beside * LocalDensity.current.fontScale.coerceAtLeast(1f)) ValueRow(title, note, value)
         else
             Column {
-                Line(Modifier.findable(title)) { Words(title, note) }
-                Line(Modifier) {
+                CardRow(Modifier.findable(title)) { Words(title, note) }
+                CardRow(Modifier) {
                     Spacer(Modifier.weight(1f))
                     value()
                 }
@@ -176,7 +175,7 @@ internal fun WideValueRow(title: String, note: String?, beside: Dp, value: @Comp
 /** One of a few answers below each other. [value] is what it comes to, or a field for it. */
 @Composable
 internal fun ChoiceRow(title: String, note: String, on: Boolean, value: @Composable RowScope.() -> Unit = {}, choose: () -> Unit) {
-    Line(Modifier.selectable(on, role = Role.RadioButton, onClick = choose)) {
+    CardRow(Modifier.selectable(on, role = Role.RadioButton, onClick = choose)) {
         RadioButton(on, null, Modifier.overhang(Edge.START, 2.dp))
         Spacer(Modifier.width(14.dp))
         Words(title, note)
@@ -193,7 +192,6 @@ internal fun PictureChoice(
     modifier: Modifier,
     background: Color = MaterialTheme.colorScheme.background,
     accent: Color = MaterialTheme.colorScheme.primary,
-    onAccent: Color = MaterialTheme.colorScheme.onPrimary,
     choose: () -> Unit,
     picture: @Composable BoxScope.() -> Unit,
 ) {
@@ -213,10 +211,7 @@ internal fun PictureChoice(
                 .padding(8.dp)
         ) {
             picture()
-            if (on)
-                Box(Modifier.align(Alignment.TopEnd).size(17.dp).background(accent, CircleShape)) {
-                    Icon(Icons.Default.Check, null, tint = onAccent)
-                }
+            if (on) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-5).dp)) { PickTick(tint = accent) }
         }
         Text(
             name,
@@ -283,10 +278,10 @@ internal fun BottomCard(close: () -> Unit, body: @Composable ColumnScope.() -> U
 
 /** A card from the bottom of the screen that asks for one thing. */
 @Composable
-internal fun AskSheet(title: String, close: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
+internal fun AskSheet(title: String, close: () -> Unit, modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
     BottomCard(close) {
         Column(
-            Modifier.fillMaxWidth()
+            modifier.fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -350,8 +345,8 @@ internal fun PassphraseForm(
 
 /** Something that went wrong and needs attention. */
 @Composable
-internal fun Problem(t: String) =
-    Text(t, fontSize = TextSize.SMALL, lineHeight = TextSize.SMALL_LINE, color = intakeColor(Intake.APPROACHING))
+internal fun Problem(t: String, modifier: Modifier = Modifier) =
+    Text(t, modifier, fontSize = TextSize.SMALL, lineHeight = TextSize.SMALL_LINE, color = intakeColor(Intake.APPROACHING))
 
 /** What the line with this [title] says after it was tapped, instead of its usual note. */
 internal data class Told(val title: String, val text: String, val problem: Boolean = false)

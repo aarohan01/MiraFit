@@ -358,7 +358,7 @@ internal fun Themes(choices: List<Int>, selected: Int?, pick: (Int) -> Unit) {
                 val cs = remember(c, p) { p.colors(c) }
                 val on = i == selected
                 PictureChoice(
-                    p.name, on, Modifier.weight(1f), cs.background, cs.primary, cs.onPrimary,
+                    p.name, on, Modifier.weight(1f), cs.background, cs.primary,
                     choose = { pick(i) },
                 ) {
                     ThemePicture(cs)

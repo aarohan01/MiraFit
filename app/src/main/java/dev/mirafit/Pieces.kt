@@ -42,13 +42,14 @@ fun Hint(t: String) =
         lineHeight = TextSize.SMALL_LINE,
     )
 
+/** The card itself, for rows that go from edge to edge. What is in it keeps its own room. Most cards are a [Panel]. */
+@Composable
+internal fun CardShell(modifier: Modifier = Modifier, body: @Composable () -> Unit) =
+    Surface(modifier.fillMaxWidth(), shape = CardShape, color = MaterialTheme.colorScheme.surface, content = body)
+
 @Composable
 fun Panel(modifier: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier.fillMaxWidth(),
-        shape = CardShape,
-        color = MaterialTheme.colorScheme.surface,
-    ) {
+    CardShell(modifier) {
         Column(
             Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
@@ -100,7 +101,7 @@ internal fun <T> RowCard(
         items.forEachIndexed { i, item ->
             val place = part * page + i
             key(id(item)) {
-                if (place > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                if (place > 0) CardLine()
                 val room =
                     PaddingValues(
                         start = 16.dp,
@@ -111,7 +112,7 @@ internal fun <T> RowCard(
                 CompositionLocalProvider(LocalRowRoom provides room) { row(item) }
             }
         }
-    Surface(Modifier.fillMaxWidth(), shape = CardShape, color = MaterialTheme.colorScheme.surface) {
+    CardShell {
         Column {
             if (title != null) Box(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp)) { Heading(title) }
             shown.chunked(page).forEachIndexed { part, items ->

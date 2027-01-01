@@ -3,8 +3,6 @@ package dev.mirafit
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -158,10 +156,7 @@ internal fun DiaryHealth(
             Liner {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Heading("Activity")
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Arrow(Way.RIGHT, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // The drawn heart, not its larger touch area, ends at the edge of the card's text.
                 IconButton(openHealth, Modifier.overhang(Edge.END, 16.dp, 10.dp).offset(y = (-1).dp)) {

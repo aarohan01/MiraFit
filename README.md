@@ -45,6 +45,7 @@ Android Studio sets the SDK directory when it opens the project. From a terminal
 | Backups, copies, and Trash | [Backup.kt](app/src/main/java/dev/mirafit/Backup.kt), [Auto.kt](app/src/main/java/dev/mirafit/Auto.kt), [BackupPage.kt](app/src/main/java/dev/mirafit/BackupPage.kt), [DiaryCopies.kt](app/src/main/java/dev/mirafit/DiaryCopies.kt), [Trash.kt](app/src/main/java/dev/mirafit/Trash.kt) |
 | Goals, days met, and the way to the target weight | [GoalPlan.kt](app/src/main/java/dev/mirafit/GoalPlan.kt), [Goals.kt](app/src/main/java/dev/mirafit/Goals.kt), [Progress.kt](app/src/main/java/dev/mirafit/Progress.kt), [WeightPath.kt](app/src/main/java/dev/mirafit/WeightPath.kt), [PlanCheck.kt](app/src/main/java/dev/mirafit/PlanCheck.kt) |
 | Home screen widgets | [WidgetFacts.kt](app/src/main/java/dev/mirafit/WidgetFacts.kt), [WidgetLayouts.kt](app/src/main/java/dev/mirafit/WidgetLayouts.kt), [Widgets.kt](app/src/main/java/dev/mirafit/Widgets.kt) |
+| Shared buttons, rows, cards, and signs | [Parts.kt](app/src/main/java/dev/mirafit/Parts.kt), [Controls.kt](app/src/main/java/dev/mirafit/Controls.kt), [Pieces.kt](app/src/main/java/dev/mirafit/Pieces.kt), [Design parts](docs/DESIGN.md) |
 | Themes, corners, and Settings | [Colors.kt](app/src/main/java/dev/mirafit/Colors.kt), [Corners.kt](app/src/main/java/dev/mirafit/Corners.kt), [Settings.kt](app/src/main/java/dev/mirafit/Settings.kt), [SettingsParts.kt](app/src/main/java/dev/mirafit/SettingsParts.kt), [SettingsSearch.kt](app/src/main/java/dev/mirafit/SettingsSearch.kt) |
 | Mira requests and the private Sheet | [Mira.kt](app/src/main/java/dev/mirafit/Mira.kt), [Requests.kt](app/src/main/java/dev/mirafit/Requests.kt) |
 | Tests | [Android tests](app/src/test/java/dev/mirafit), [Testing guide](docs/TESTING.md) |
@@ -53,6 +54,7 @@ Android Studio sets the SDK directory when it opens the project. From a terminal
 
 - [Plan](PLAN.md) records priorities, design choices, release status, and phone checks.
 - [Architecture](docs/ARCHITECTURE.md) describes how data and screens fit together.
+- [Design parts](docs/DESIGN.md) lists the shared parts of the look and when to use which. Read it before changing a screen.
 - [Build and release](docs/BUILD-AND-RELEASE.md) covers Git, APK variants, signing, and upgrades.
 - [User guide](docs/USER-GUIDE.md) explains every page of the app.
 - [Testing](docs/TESTING.md) lists the checks on a phone and what the automated tests cover.
