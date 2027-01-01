@@ -80,7 +80,7 @@ Diary, Kitchen, and recipes search the same foods: your own first, under **Your 
 - Before you type, **Frequent**, **Recent**, **Recipes**, and **Favorites** list foods you know.
 - Choose the meal, and tap the date for another day. Tap the plus on foods, or open the quantity before you select one. **Review selected foods** shows what you have picked during a search. Check the total beside **Log**.
 - MiraFit remembers the amount you used last in the same meal.
-- A food can have other names, such as **milk powder**. The search finds it by each of them. Lists show its main name. When another name was what you searched for, it stands below, such as **Also called Milk Powder**. All of them are shown once you tap the food.
+- A food or a recipe can have other names, such as **milk powder**. The search finds it by each of them. Lists show its main name. When another name was what you searched for, it stands below, such as **Also called Milk Powder**. All of them are shown once you tap the food.
 - Hindi names find a dish too, such as **aloo gobi**, **rajma**, or **baingan**. Dishes of the USDA start with a cup or a piece, such as one medium roti. Those of the British table are weighed, because it lists no portions. Home cooking differs, so a recipe of your own is more exact for what you eat often.
 - A USDA food or a dish can be logged or used in a recipe directly. Choose **Save to kitchen** only when you want it listed under Foods.
 
@@ -108,7 +108,7 @@ A tap on a saved unit opens it again, to change or remove it. If you start anoth
 
 ### Make a recipe
 
-Tap the plus in Kitchen and choose a new recipe. Type a name and press Enter to go to the ingredients. The search starts above the total and moves to the top while you type. Tap the plus to add a food and the tick to take it out. An empty search shows your added ingredients first, then foods you use often. **Done** or Back returns to the recipe. An unfinished recipe is kept on this phone and listed under **Not saved yet** in Kitchen.
+Tap the plus in Kitchen and choose a new recipe. Type a name and press Enter to go to the ingredients. **Add details, other names or a picture** below the name opens lines for more, such as **spicy, no sugar** or **masala chai**. Details stand in gray below the name in every list, and the search finds the recipe by all of them. The search starts above the total and moves to the top while you type. Tap the plus to add a food and the tick to take it out. An empty search shows your added ingredients first, then foods you use often. **Done** or Back returns to the recipe. An unfinished recipe is kept on this phone and listed under **Not saved yet** in Kitchen.
 
 A recipe is logged in grams or ounces, or as a part of it, such as ½. MiraFit adds up its weight from the ingredients, counting 1 mL as 1 g, and marks it with "about". Cooking changes the weight, so weigh the finished food and enter it under **Total weight** for exact calories. For an ingredient counted in cups that also has a weight, MiraFit compares the calories of both to tell what a cup weighs.
 
@@ -131,7 +131,7 @@ What you delete in the Diary or in Kitchen stays in Trash for 30 days. Open it w
 
 ### Icons and photos
 
-Tap the picture of a recipe or an ingredient to change it, in Kitchen or while you create it. Choose a built-in icon, take a photo, or pick one from your phone. While you create something new, **Add picture** below its name leads there too. In New ingredient, **Add brand, other names or a picture** shows it. **Choose photo** asks for **Gallery** or **Files**. Turn on **Always use this** to open one of them right away, and change it later in **Settings → Appearance**. The label scan follows the same choice. After a scan with a photo of the front of the package, you can use that one too. On the page of a saved recipe or ingredient, **Change picture** does the same.
+Tap the picture of a recipe or an ingredient to change it, in Kitchen or while you create it. Choose a built-in icon, take a photo, or pick one from your phone. While you create something new, **Add picture** below its name leads there too. **Add brand, other names or a picture** shows it, and in a recipe **Add details, other names or a picture**. **Choose photo** asks for **Gallery** or **Files**. Turn on **Always use this** to open one of them right away, and change it later in **Settings → Appearance**. The label scan follows the same choice. After a scan with a photo of the front of the package, you can use that one too. On the page of a saved recipe or ingredient, **Change picture** does the same.
 
 ## Scan a package
 
