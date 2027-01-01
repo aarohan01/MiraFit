@@ -286,6 +286,11 @@ data class Diary(
     val planChange: PlanChange? = null,
     // The icons and colors chosen for meals, by their place in [categories]. Absent while all have their first ones.
     val mealLooks: Map<Int, MealLook>? = null,
+    // For MiraFit's own count of the burned calories, see OwnBurn.kt. Both lists begin with the oldest.
+    val body: Body? = null,
+    val rests: List<RestPlan>? = null,
+    val sources: List<SourcePlan>? = null,
+    val workouts: List<AddedWorkout>? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget
@@ -430,6 +435,17 @@ data class Diary(
         fasts.orEmpty().forEach { LocalDate.parse(it) }
         planAnswer?.let { LocalDate.parse(it) }
         planChange?.check()
+        body?.check()
+        rests.orEmpty().forEach { it.check() }
+        sources.orEmpty().forEach { it.check() }
+        workouts.orEmpty().forEach { it.check() }
+        require(
+            rests.orEmpty().zipWithNext().all { (a, b) -> a.from < b.from } &&
+                sources.orEmpty().zipWithNext().all { (a, b) -> a.from < b.from } &&
+                workouts.orEmpty().distinctBy { it.key }.size == workouts.orEmpty().size
+        ) {
+            "Check the burned calories"
+        }
         return this
     }
 }

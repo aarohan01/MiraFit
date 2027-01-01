@@ -173,13 +173,15 @@ internal fun WideValueRow(title: String, note: String?, beside: Dp, value: @Comp
             }
     }
 
-/** One of a few answers below each other. */
+/** One of a few answers below each other. [value] is what it comes to, or a field for it. */
 @Composable
-internal fun ChoiceRow(title: String, note: String, on: Boolean, choose: () -> Unit) {
+internal fun ChoiceRow(title: String, note: String, on: Boolean, value: @Composable RowScope.() -> Unit = {}, choose: () -> Unit) {
     Line(Modifier.selectable(on, role = Role.RadioButton, onClick = choose)) {
         RadioButton(on, null, Modifier.overhang(Edge.START, 2.dp))
         Spacer(Modifier.width(14.dp))
         Words(title, note)
+        Spacer(Modifier.width(12.dp))
+        value()
     }
 }
 

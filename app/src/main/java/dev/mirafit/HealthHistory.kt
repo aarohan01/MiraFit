@@ -45,6 +45,7 @@ internal suspend fun readHealthHistory(
     context: Context,
     today: LocalDate,
     ready: suspend () -> Unit = {},
+    sources: List<SourcePlan>? = null,
     progress: (LocalDate, LocalDate) -> Unit,
 ): HealthHistoryPreview = coroutineScope {
     val manager = checkNotNull(context.getSystemService(HealthConnectManager::class.java))
@@ -95,12 +96,12 @@ internal suspend fun readHealthHistory(
         val start = maxOf(earliest, end.minusDays(29))
         progress(start, end)
         ready()
-        val timeline = loadHealthTimeline(context, start, end, metrics)
+        val timeline = loadHealthTimeline(context, start, end, metrics, sources = sources)
         val retry = if (timeline.failed.isNotEmpty()) {
             val retryStart = if (!historyGranted && start == earliest)
                 minOf(end, start.plusDays(2)) else start
             ready()
-            loadHealthTimeline(context, retryStart, end, timeline.failed)
+            loadHealthTimeline(context, retryStart, end, timeline.failed, sources = sources)
         } else null
         unread += retry?.failed.orEmpty()
         for ((metric, values) in timeline.samples + retry?.samples.orEmpty()) {

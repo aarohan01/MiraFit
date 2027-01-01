@@ -37,6 +37,11 @@ internal fun healthMonths(start: LocalDate, end: LocalDate): List<YearMonth> =
         .takeWhile { it >= YearMonth.from(start) }
         .toList()
 
+/** What can come from an order of apps in the Diary and Reports. */
+internal val orderedMetrics = setOf(HealthMetric.STEPS, HealthMetric.SLEEP, HealthMetric.WEIGHT)
+
+private val LONG_AGO: LocalDateTime = LocalDateTime.of(2000, 1, 1, 0, 0)
+
 private const val SAVED_HEADER = "mirafit-health-1"
 
 internal fun encodeHealthMonths(months: Map<HealthMonthKey, HealthMonth>, today: LocalDate): String =
@@ -94,10 +99,39 @@ internal class HealthPages(
     var visit by mutableIntStateOf(0)
         private set
 
+    /** The single records behind MiraFit's own count of the activity. */
+    val moves = MoveDays { _, _ -> MoveRecords() }
+
+    var sharing: suspend (Context, HealthMetric, LocalDate) -> Map<String, java.time.Instant> = ::sharingApps
+
+    /** From which apps the readings come. */
+    var sources: List<SourcePlan>? = null
+        private set
+    private var sourcesKnown = false
+
     fun resume() {
         access = currentAccess()
         forgetUnreadable()
+        moves.resume()
+        if (!access.canRead(HealthMetric.ACTIVE) && !access.canRead(HealthMetric.TOTAL)) moves.forget()
         visit++
+    }
+
+    /** Takes over the [sources] of the diary, and reads the days again that they change. */
+    fun use(next: List<SourcePlan>?) {
+        val old = sources
+        if (sourcesKnown && next == old) return
+        sources = next
+        // What was saved earlier was read with the sources of that time.
+        if (!sourcesKnown) {
+            sourcesKnown = true
+            return
+        }
+        fun other(key: HealthMonthKey) =
+            (1..key.month.lengthOfMonth()).any { key.month.atDay(it).let { day -> old.order(day, key.metric) != next.order(day, key.metric) } }
+        val stale = saved.keys.filter { it.metric in orderedMetrics && other(it) }
+        for (key in stale) saved[key] = saved.getValue(key).copy(readAt = LONG_AGO, visit = -1)
+        if (stale.isNotEmpty()) visit++
     }
 
     // A reading must not outlive its permission.
@@ -225,13 +259,16 @@ internal class HealthPages(
             val app = context.applicationContext
             SourceNames.connect(app)
             shared?.let { (owner, pages) -> if (owner === app) return pages }
-            return HealthPages(
+            lateinit var pages: HealthPages
+            pages = HealthPages(
                 File(app.noBackupFilesDir, "health-readings.txt"),
                 CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
                 { healthAccess(app) },
                 { hasHealthHistoryAccess(app) },
-            ) { metric, start, end -> loadHealthTimeline(app, start, end, setOf(metric), burnSoFar = true) }
-                .also { shared = app to it }
+            ) { metric, start, end -> loadHealthTimeline(app, start, end, setOf(metric), burnSoFar = true, sources = pages.sources) }
+            pages.moves.read = { start, end -> readMoves(app, start, end) }
+            shared = app to pages
+            return pages
         }
     }
 }

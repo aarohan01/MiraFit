@@ -196,6 +196,7 @@ internal fun DiaryTab(
                 place.sumOpen,
                 { place.sumOpen = !place.sumOpen },
                 note = { DiaryNotes(diary, place, today, news) },
+                openBurned = { place.open(BURNED) },
             ) { meal, entry ->
                 if (entry == null) add(meal, AddStart.FOODS, null) else place.editEntry(entry, d.food(entry.portion.food))
             }
@@ -264,10 +265,14 @@ internal fun OpenedPage(
         }
         HEALTH -> {
             HealthConnection(d.health, setup, health)
+            SourcesCard(d, today, health) { page -> guards.page.leave { place.open(page) } }
             ManualReadings(d, place.date, today, guards.page, diary::record)
             HealthTransfer(d, diary::commit)
         }
         GOALS -> GoalsPage(d, now, health, { place.open(it) }, change)
+        RESTING -> RestingPage(d, now, health, { place.open(it) }, change)
+        BURNED -> BurnedPage(d, place.date, now, health, { place.open(it) }, diary.keeper::tell)
+        in sourcePages -> SourcePage(d, sourcePages.getValue(screen.page), now, health, change)
         PLAN -> PlanPage(d, now, health, { place.open(it) }, diary.keeper::tell, change)
         MEALS -> MealsPage(d, diary.keeper::tell, change)
         APPEARANCE -> AppearancePage()

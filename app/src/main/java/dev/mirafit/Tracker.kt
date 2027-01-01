@@ -90,6 +90,7 @@ private fun OpenTracker(
     keeper.repairs?.let { RepairDialog(it, keeper::closeRepairs) }
     // Kept here so opening another page or tab does not drop the readings.
     val health = rememberHealthPages()
+    LaunchedEffect(health, d.sources) { health.use(d.sources) }
     // The minute timer stands still while the phone sleeps, so coming back reads the clock again.
     var resumes by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {

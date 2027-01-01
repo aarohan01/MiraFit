@@ -105,7 +105,8 @@ internal fun burnRead(start: LocalDate, end: LocalDate, now: LocalDateTime): Bur
 
 /**
  * [burnSoFar] stops total burn at the current time for the screens that show live readings. History
- * import leaves it off, because it keeps the first total it saves for a day.
+ * import leaves it off, because it keeps the first total it saves for a day. [sources] say from which apps steps,
+ * sleep, and weight come.
  */
 internal suspend fun loadHealthTimeline(
     context: Context,
@@ -113,6 +114,7 @@ internal suspend fun loadHealthTimeline(
     end: LocalDate,
     metrics: Set<HealthMetric>,
     burnSoFar: Boolean = false,
+    sources: List<SourcePlan>? = null,
 ): HealthTimeline = coroutineScope {
     val access = healthAccess(context)
     val manager =
@@ -227,15 +229,20 @@ internal suspend fun loadHealthTimeline(
                             Result.success(
                                 when (metric) {
                                     HealthMetric.STEPS ->
-                                        daily(StepsRecord.STEPS_COUNT_TOTAL) { it.toDouble() }
+                                        inOrder(context, metric, start, end, sources) {
+                                            daily(StepsRecord.STEPS_COUNT_TOTAL) { it.toDouble() }
+                                        }
                                     HealthMetric.WEIGHT ->
-                                        daily(WeightRecord.WEIGHT_AVG) { it.inGrams / 1000.0 }
+                                        inOrder(context, metric, start, end, sources) {
+                                            daily(WeightRecord.WEIGHT_AVG) { it.inGrams / 1000.0 }
+                                        }
                                     HealthMetric.ACTIVE ->
                                         daily(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL) {
                                             it.inCalories / 1000.0
                                         }
                                     HealthMetric.TOTAL -> totalBurn()
-                                    HealthMetric.SLEEP -> manager.sleepSamples(context, start, end)
+                                    HealthMetric.SLEEP ->
+                                        inOrder(context, metric, start, end, sources) { manager.sleepSamples(context, start, end) }
                                     HealthMetric.WORKOUT ->
                                         manager.workoutSamples(context, start, end)
                                 }

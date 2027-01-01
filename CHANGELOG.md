@@ -1,5 +1,15 @@
 # MiraFit changelog
 
+## 0.7.11
+
+MiraFit's own count of the burned calories beside the one of Health Connect, and a say in where readings come from. Backups of this version should not be restored in 0.7.10 or older, which would drop these settings and the workouts you added.
+
+- See resting calories worked out from your weight, height, age, and sex. **Goals → Resting calories** has Mifflin-St Jeor as the default, Harris-Benedict (revised), Katch-McArdle, and your own number, each with its result.
+- See both counts beside each other on the new page **Burned calories**, for a day and for a usual day, with what each app brings to the active calories. The Diary shows the own count as one line in Activity once your details are typed. Each minute counts once, and the phone only fills the time that your watch has nothing for.
+- Add a workout that your watch didn't record. MiraFit works out its calories from the last one of the same kind, or from your weight.
+- Choose where readings come from under **Health Connect → Where readings come from**: the order of the apps for active calories and workouts, and if you want, for steps, sleep, and weight. An app can be switched off, and **Reset to default** goes back. A change counts from that day on.
+- The calorie goal, Reports, and the widgets keep the calories of Health Connect.
+
 ## 0.7.10
 
 - Scan a nutrition label with one camera. **Scan package** now takes the photo itself and goes straight to the numbers, instead of opening Google's scanner as a second camera. It vibrates once the photo is taken. Google's scanner is still there beside **Take photo**, when you scan again from the form.

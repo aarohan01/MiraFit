@@ -61,6 +61,15 @@ Activity shows steps, sleep, active calories, and total calories burned for the 
 - A tap anywhere on Activity opens **Reports → Health** on the week that ends with that day. The heart opens Health Connect.
 - In the bar under the burned calories, orange is active burn, blue is the rest of the total, and gray is the part of today still to come. It shows recorded energy and predicts nothing. When active and total come from different sources, the split is marked as estimated.
 - If a reading is blank, tap the heart and then **Sync now**, or type it under **Manual entries**.
+- **MiraFit's own count** stands below them once your details are typed under [Resting calories](#resting-calories). Tap it for **Burned calories**.
+
+### Burned calories
+
+This page compares MiraFit's own count with the numbers of Health Connect, for any day and for the average of the last 14 finished days. MiraFit takes rest from your formula, for the part of the day that has passed, and adds the active calories. Every minute counts once. Your watch goes first, and the phone only fills the time that the watch has nothing for. Below, you see what each app brings. Some apps share totals with rest in them. Those are left out, and a line says so.
+
+**Add a workout** is for one that your watch didn't record. Choose the kind, the start, and the minutes. The calories follow the last recorded workout of that kind, or else your weight, and you can type your own. It replaces what the apps have for those minutes. Tap an added workout to change or delete it.
+
+Your calorie goal, Reports, and the widgets still go by Health Connect's calories.
 
 ## Add food and search
 
@@ -158,6 +167,16 @@ Choose at the top of the page how your calorie goal is set. Only what belongs to
 
 **By weight** makes your calorie goal move with the day. It is your rest for the whole day, plus your activity so far, minus your deficit. The Diary shows the goal as it is now. Tap **Daily goal** or its number to see how it adds up, and tap again to close it. In the calendar of **Reports → Goals**, a tap on today also says about where it will be by tonight on a usual day, which is the average of your last 14 days. This needs burned calories from Health Connect. Without them, the goal stays at your last fixed one.
 
+### Resting calories
+
+These are the calories your body needs in a whole day without moving. Type your height, birth date, and sex once. The weight is the average of your last 7 days. Then choose how to work them out. Each choice shows its result.
+
+- **Mifflin-St Jeor** is the default, and **Harris-Benedict (revised)** needs the same details.
+- **Katch-McArdle** needs your body fat instead. Type it in percent.
+- **My own number** stays the same when your weight changes.
+
+Another choice counts from that day on. So far, the result is only used for MiraFit's own count on [Burned calories](#burned-calories).
+
 ### Weight goal
 
 This page belongs to **By weight**. Type your target weight, then pick the date to reach it by. The deficit a day follows from both, at 7,700 kcal for a kilogram. The first date is a suggestion. If you change the deficit yourself, the date stays and the target weight follows. **Keep** has no deficit, and **Gain** adds calories. MiraFit warns about a pace above 0.9 kg a week, less than 1,200 kcal to eat, and a target below 40 kg.
@@ -193,6 +212,7 @@ MiraFit reads what other apps, such as the one of your watch or scale, share wit
 - **Not now** keeps the offer away. A line under Activity and the button on the Health Connect page start the same steps later. If Android stops asking after two refusals, that button opens Health Connect instead, where **App permissions** leads to MiraFit.
 - **Sync now** reads the last 30 days again.
 - **Manual entries** takes weight, steps, calories, and sleep for the day you were looking at. Change its date for another day. Sleep belongs to the day you woke up. What you type takes the place of the synced reading, in the Diary and in Reports. Empty a field and save to go back to the synced one. MiraFit asks before you leave with readings that are not saved.
+- **Where readings come from** has a page for each kind of reading. **Active calories and workouts** lists the apps in the order in which they count for MiraFit's own count. Steps are the same as in Health Connect, sleep is the longest record, and weight is the average of the day, until you choose **My own order** for them. Move an app up with its arrow, or switch it off. A change counts from that day on, and **Reset to default** goes back. What you type yourself always goes first.
 - When sleep from last night is missing, the page names the newest night that Health Connect has and the app it is from.
 - **Save readings to a file** and **Load readings from a file** move the readings to another phone, encrypted. Loading adds only the days you don't have.
 
@@ -232,7 +252,7 @@ The choices under Appearance stay on this phone. The others are part of your bac
 - **Save a backup file** saves one encrypted copy where you choose. Every file is read back after saving, and the line then says **Saved and checked**.
 - A passphrase protects each backup. MiraFit asks for a new one twice. It can't be recovered, so keep it in a safe place.
 - Backups hold your diary, foods, photos, Trash, goals, and health readings.
-- **Export for a spreadsheet** and **Export all data** are not encrypted. They leave out health readings, Trash, and your weight goal.
+- **Export for a spreadsheet** and **Export all data** are not encrypted. They leave out health readings, Trash, your weight goal, and the details and workouts for your burned calories.
 - Turning automatic backups off also ends MiraFit's access to the folder. The copies stay there.
 - A backup opens in the version that made it and in every later one, not always in an older one.
 

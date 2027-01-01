@@ -2,6 +2,19 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.11 Burned calories and sources
+
+1. Open **Settings → Goals → Resting calories** and type height, birth date, and sex. Each formula should show its result. Choose another one, then **My own number**, and go back to the default.
+2. Go to the Diary. Activity should have a line **MiraFit's own count**. Today its rest should grow through the day. Tap it.
+3. On **Burned calories**, compare a finished day with the app of the watch. Below it, the parts of the apps should add up to the active calories.
+4. Tap **Add a workout** and choose a kind, a start, and the minutes. It should count at once and take the place of what the apps have for that time. Change it, delete it, and bring it back with **Undo**.
+5. Open **Health Connect → Where readings come from → Active calories and workouts**. Move an app up and switch one off. Only today should change, not yesterday. **Reset to default** should bring the earlier number back.
+6. Choose **My own order** for steps, sleep, and weight in turn. Diary, Reports, and the widgets should follow from today on.
+7. The calorie goal, and the calories in Reports and the widgets, should be the same as before the update.
+8. Save a backup and restore it. Your details, the orders, and the added workout should be there.
+
+`OwnBurnTest.kt` checks the formulas and how records are counted, and `BurnPagesTest.kt` the pages.
+
 ## 0.7.10 Labels with one camera
 
 1. Open **Scan package** and hold a nutrition label in view. The phone should vibrate once, and the form should open with the numbers. No second camera should open.

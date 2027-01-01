@@ -192,6 +192,7 @@ internal fun GoalsPage(
         val burns = health.timeline(today.minusDays(USUAL_DAYS), today, burnMetrics)
         if (goals.waiting && HealthMetric.TOTAL !in burns.pending) NothingBurned(d) { open(HEALTH) }
     }
+    ListCard { add { SettingRow(RESTING, d.restText(today, weight?.kg)) { open(RESTING) } } }
     ListCard {
         add {
             ValueRow("Steps", note(HealthMetric.STEPS, plan.steps, "Every day")) {

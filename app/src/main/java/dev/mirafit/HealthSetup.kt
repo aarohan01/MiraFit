@@ -296,6 +296,7 @@ internal fun rememberHealthSetup(
                 LocalDate.now(),
                 // Android refuses Health Connect reads while MiraFit is in the background.
                 ready = { owner.lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) } },
+                sources = HealthPages.of(context).sources,
                 progress = progress,
             )
         }
