@@ -101,6 +101,8 @@ class BurnPagesTest {
     }
 
     private fun back() {
+        // The arrow rests until a change is saved, which ends a moment after the diary is written.
+        ui.waitUntil(20000) { ui.onAllNodes(hasContentDescription("Back") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithContentDescription("Back").performClick()
         ui.waitForIdle()
     }
@@ -190,14 +192,13 @@ class BurnPagesTest {
             if (page == STEPS_FROM) snap("burn-steps")
             ui.onNodeWithContentDescription("Move Google Fit up").performScrollTo().performClick()
             waitSaved { it.sources.order(today, metric)?.apps == listOf(fit, ZEPP, phone) }
-            ui.onNodeWithContentDescription("Back").performClick()
-            ui.waitForIdle()
+            back()
             waitFor("Google Fit, then Zepp, then this phone")
             tap(metric.title)
             waitFor("My own order")
             tap("Reset to default")
             waitSaved { it.sources.order(today, metric) == null }
-            ui.onNodeWithContentDescription("Back").performClick()
+            back()
         }
     }
 
