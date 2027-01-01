@@ -14,10 +14,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -225,9 +221,7 @@ internal fun PictureLine(icon: String?, packagePhoto: String?, open: () -> Unit,
         Box(Modifier.weight(1f)) { Hint(if (chosen) "Food picture added" else "Food picture (optional)") }
         TextAction(open, edge = if (chosen) null else Edge.END) { Text(if (chosen) "Change" else "Add picture") }
         if (chosen)
-            EdgeIcon({ change(null) }, Edge.END, 6.dp) {
-                Icon(Icons.Default.Close, "Remove photo", Modifier.size(19.dp))
-            }
+            EdgeIcon({ change(null) }, Edge.END, 6.dp) { Cross("Remove photo") }
     }
     if (packagePhoto != null && icon != packagePhoto)
         TextAction({ change(packagePhoto) }) { Text("Use the photo of the package") }
@@ -278,38 +272,31 @@ private fun IconSheet(current: String?, automatic: Int, close: () -> Unit, chang
     }
     val photo = rememberPhotoSource({ problem = it }, ::pick)
     val c = MaterialTheme.colorScheme
-    BottomCard(close) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+    AskSheet("Icon or photo", close) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Heading("Icon or photo")
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                foodIcons.forEach { icon ->
-                    val chosen = icon.name == current
-                    Box(
-                        Modifier.size(46.dp)
-                            .clip(ControlShape)
-                            .background(if (chosen) c.primaryContainer else c.surfaceVariant)
-                            .then(if (chosen) Modifier.border(1.5.dp, c.primary, ControlShape) else Modifier)
-                            .clickable(role = Role.Button) { pick(icon.name) }
-                            .semantics { selected = chosen },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Glyph(icon.image, icon.label, 23, if (chosen) c.onPrimaryContainer else c.secondary)
-                    }
+            foodIcons.forEach { icon ->
+                val chosen = icon.name == current
+                Box(
+                    Modifier.size(46.dp)
+                        .clip(ControlShape)
+                        .background(if (chosen) c.primaryContainer else c.surfaceVariant)
+                        .then(if (chosen) Modifier.border(1.5.dp, c.primary, ControlShape) else Modifier)
+                        .clickable(role = Role.Button) { pick(icon.name) }
+                        .semantics { selected = chosen },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Glyph(icon.image, icon.label, 23, if (chosen) c.onPrimaryContainer else c.secondary)
                 }
             }
-            ButtonPair(
-                { SecondAction("Take photo", icon = ImageVector.vectorResource(R.drawable.ic_camera), click = photo.take) },
-                { SecondAction("Choose photo", icon = ImageVector.vectorResource(R.drawable.ic_image), click = photo.choose) },
-            )
-            if (problem.isNotEmpty()) Text(problem, color = c.error)
-            if (current != null) TextAction({ pick(null) }) { Text("Use the automatic icon") }
         }
+        ButtonPair(
+            { SecondAction("Take photo", icon = ImageVector.vectorResource(R.drawable.ic_camera), click = photo.take) },
+            { SecondAction("Choose photo", icon = ImageVector.vectorResource(R.drawable.ic_image), click = photo.choose) },
+        )
+        if (problem.isNotEmpty()) Problem(problem)
+        if (current != null) TextAction({ pick(null) }) { Text("Use the automatic icon") }
     }
 }

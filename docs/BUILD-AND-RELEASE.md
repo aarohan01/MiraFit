@@ -10,7 +10,7 @@ cd MiraFit
 git switch -c feature/example
 ```
 
-Build the debug variant and test it on an emulator. Check the diff, commit the change, push your branch, and open a pull request. `main` holds only approved work and is the source of every release. Each change is merged as one commit. The repository is public, so keep names, addresses, readings, and real diaries out of code, tests, notes, and commits.
+For anything that is seen on a screen, use the shared parts in [Design parts](DESIGN.md) and add new ones there. Build the debug variant and test it on an emulator. Check the diff, commit the change, push your branch, and open a pull request. `main` holds only approved work and is the source of every release. Each change is merged as one commit. The repository is public, so keep names, addresses, readings, and real diaries out of code, tests, notes, and commits.
 
 ## Verification
 

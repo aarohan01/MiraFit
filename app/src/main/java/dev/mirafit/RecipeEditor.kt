@@ -2,8 +2,6 @@ package dev.mirafit
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -323,7 +321,7 @@ fun RecipeEditor(
                 else
                     PageHeader("Build recipe", close, note = if (unsaved) "Draft, not saved yet" else null) {
                         TextAction({ discard = true }, edge = Edge.END) {
-                            Text("Discard", color = MaterialTheme.colorScheme.error)
+                            Removes("Discard")
                         }
                     }
                 key(searching) {
@@ -398,7 +396,7 @@ private fun DiscardDraft(close: () -> Unit, discard: () -> Unit) =
                 close()
                 discard()
             }) {
-                Text("Discard", color = MaterialTheme.colorScheme.error)
+                Removes("Discard")
             }
         },
         dismissButton = { DialogAction(close) { Text("Cancel") } },
@@ -432,7 +430,7 @@ private fun QuantityPage(quantity: Quantity, recipe: RecipeFields, way: From?, a
                             recipe.remove(index)
                             close()
                         }) {
-                            Text("Remove ingredient", color = MaterialTheme.colorScheme.error)
+                            Removes("Remove ingredient")
                         }
                     TextAction(close) { Text("Cancel") }
                 }
@@ -553,7 +551,7 @@ private fun RecipeWeight(recipe: RecipeFields, start: RecipeDraft, estimated: Do
     Panel(Modifier.clip(CardShape).clickable(onClick = change)) {
         Liner {
             Column(Modifier.weight(1f)) {
-                Text("Total weight", fontWeight = FontWeight.Bold)
+                Heading("Total weight")
                 Hint(
                     when {
                         weight.isNotBlank() -> weight + " g"
@@ -565,7 +563,7 @@ private fun RecipeWeight(recipe: RecipeFields, start: RecipeDraft, estimated: Do
                 if (weight.isNotBlank() && weight == start.weight && parts != start.parts)
                     Hint("The ingredients changed. Check that this weight is still right.")
             }
-            StepIcon(true, "Change total weight", click = change)
+            LeadsOn()
         }
     }
 }
@@ -599,7 +597,7 @@ private fun AddIngredientBar(search: () -> Unit, scan: () -> Unit) =
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.Search, null)
+                Glyph(R.drawable.ic_search, size = 22)
                 Spacer(Modifier.width(10.dp))
                 Text("Add ingredient")
             }

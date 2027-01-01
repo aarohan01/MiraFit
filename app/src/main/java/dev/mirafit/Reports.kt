@@ -10,15 +10,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,7 +33,6 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 internal const val DAY_MS = 86400000L
@@ -414,11 +410,7 @@ private fun ReportDateDialog(
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
             val width = minOf(maxWidth, 480.dp)
-            Surface(
-                modifier = Modifier.width(width).heightIn(max = minOf(maxHeight, 640.dp)),
-                shape = CardShape,
-                color = MaterialTheme.colorScheme.surface,
-            ) {
+            CardShell(Modifier.width(width).heightIn(max = minOf(maxHeight, 640.dp))) {
                 Column {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         Liner {
@@ -429,8 +421,10 @@ private fun ReportDateDialog(
                                 Edge.END,
                                 3.dp,
                             ) {
-                                Icon(if (calendar) Icons.Default.Edit else Icons.Default.DateRange,
-                                    if (calendar) "Type dates" else "Show calendar")
+                                Glyph(
+                                    if (calendar) R.drawable.ic_pen else R.drawable.ic_calendardays,
+                                    if (calendar) "Type dates" else "Show calendar",
+                                )
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -443,9 +437,9 @@ private fun ReportDateDialog(
                                 Text(last?.shown() ?: "Select end")
                             }
                         }
-                        if (tooLong) Text("Choose up to 366 days", color = MaterialTheme.colorScheme.error)
+                        if (tooLong) Problem("Choose up to 366 days")
                     }
-                    HorizontalDivider()
+                    InnerLine()
                     Box(Modifier.weight(1f, fill = false)) {
                         FittedCalendar(width) {
                             DateRangePicker(

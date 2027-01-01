@@ -2,15 +2,12 @@ package dev.mirafit
 
 import android.app.Activity
 import android.content.Context
-import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -196,7 +193,7 @@ internal fun LabelScanner(
     Panel {
         Liner {
             Box(Modifier.weight(1f)) { Heading("Scan a package") }
-            EdgeIcon(close, Edge.END, 6.dp) { Icon(Icons.Default.Close, "Close scan", Modifier.size(21.dp)) }
+            EdgeIcon(close, Edge.END, 6.dp) { Cross("Close scan") }
         }
         Chips(listOf("Nutrition facts", "Product name"), if (front) 1 else 0) {
             if (!busy) front = it == 1
