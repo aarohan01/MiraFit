@@ -44,6 +44,7 @@ class FastingTest {
     @After
     fun reset() {
         draftPrefs(RuntimeEnvironment.getApplication()).edit().clear().commit()
+        ingredientDrafts(RuntimeEnvironment.getApplication()).edit().clear().commit()
         runBlocking(Dispatchers.IO) { db().clearRows() }
     }
 

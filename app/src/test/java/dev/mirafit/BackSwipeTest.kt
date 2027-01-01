@@ -233,6 +233,7 @@ class BackThroughTheAppTest {
     fun reset() {
         val c = ui.activity.applicationContext
         draftPrefs(c).edit().clear().commit()
+        ingredientDrafts(c).edit().clear().commit()
         runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().clearRows() }
         c.getSharedPreferences("appearance", 0).edit().clear().commit()
     }
@@ -337,11 +338,11 @@ class BackThroughTheAppTest {
         icon("Add to Kitchen")
         press("New recipe")
         waitFor("Build recipe")
-        field("Name").performTextInput("Soup")
+        field("Recipe name").performTextInput("Soup")
         press("Add ingredient")
         waitFor("Done")
         back("Done", "Build recipe")
-        field("Name").assert(hasText("Soup"))
+        field("Recipe name").assert(hasText("Soup"))
         ui.pullBack()
         ui.letGo()
         assertFalse(shown("Build recipe"))

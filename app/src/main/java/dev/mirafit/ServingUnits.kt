@@ -38,16 +38,19 @@ internal fun Food.shownPortions(): List<Portion> =
 /** The first of the [shownPortions], or the portion of a dish that its table lists first. */
 internal fun Food.shownPortion(): Portion = household() ?: shownPortions().first()
 
-/** The amount with its unit. One serving also says how much that is, when the package told it. */
+/**
+ * The amount with its unit. One serving also says how much that is, when the package told it, and so do the units of the
+ * USDA.
+ */
 internal fun Portion.shownLabel(f: Food): String {
     val label = UnitAmount(unit, amount).label
-    if (unit != SERVING || f.recipe) return label
+    if (unit != SERVING && !(f.measured && UnitKind.of(unit) != UnitKind.WEIGHT) || f.recipe) return label
     val (first, reference) = f.units.entries.first()
     if (first != "g" && first != "ml") return label
-    val own = f.servingWith(SERVING)
+    val own = f.servingWith(unit)
     val size =
         when {
-            own == null -> amount / f.units.getValue(SERVING) * reference
+            own == null -> amount / f.units.getValue(unit) * reference
             // Calories lead from one to the other, so only the same nutrition is the same amount.
             own.n.kcal > 0 && own.n == f.n -> amount / own.amount * reference
             else -> return label

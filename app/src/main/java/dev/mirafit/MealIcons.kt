@@ -161,15 +161,16 @@ internal fun MealLookSheet(d: Diary, meal: Int, close: () -> Unit, delete: () ->
     val tint = color.on(c)
     AskSheet("Icon for " + d.categories[meal], close) {
         Subheading("Color")
-        // Large text needs more room for the names.
-        InColumns(mealColors, if (LocalDensity.current.fontScale > 1.2f) 3 else 5) { choice, m ->
+        // As many as the icons below, so that the boxes line up. Large text needs the room of two for the names.
+        InColumns(mealColors, if (LocalDensity.current.fontScale > 1.2f) 3 else 6) { choice, m ->
             val on = choice === color
             Column(
                 m.clip(ControlShape)
                     .then(if (on) Modifier.border(1.5.dp, c.primary, ControlShape) else Modifier)
                     .clickable(role = Role.RadioButton) { change { it.withMealLook(meal, color = choice.name) } }
                     .semantics(mergeDescendants = true) { selected = on }
-                    .padding(vertical = 6.dp),
+                    // The line of the name has empty space of its own below.
+                    .padding(top = 8.dp, bottom = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -190,8 +191,8 @@ internal fun MealLookSheet(d: Diary, meal: Int, close: () -> Unit, delete: () ->
             Box(
                 m.height(46.dp)
                     .clip(ControlShape)
-                    .background(if (on) tint.copy(alpha = MEAL_BOX) else c.surfaceVariant)
-                    .then(if (on) Modifier.border(1.5.dp, tint, ControlShape) else Modifier)
+                    .background(c.surfaceVariant)
+                    .then(if (on) Modifier.border(1.5.dp, c.primary, ControlShape) else Modifier)
                     .clickable(role = Role.RadioButton) { change { it.withMealLook(meal, icon = choice.name) } }
                     .semantics { selected = on },
                 contentAlignment = Alignment.Center,
@@ -205,8 +206,8 @@ internal fun MealLookSheet(d: Diary, meal: Int, close: () -> Unit, delete: () ->
         }
         if (meal >= BUILT_IN_MEALS) {
             val can = d.canDeleteMeal(meal)
-            HorizontalDivider(color = c.outlineVariant)
-            TextAction(delete, enabled = can) { Text("Delete meal", color = if (can) c.error else Color.Unspecified) }
+            InnerLine()
+            TextAction(delete, enabled = can) { Removes("Delete meal", can) }
             if (!can) Hint("One meal always stays in the Diary. Switch on another one first.")
         }
     }

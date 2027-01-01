@@ -9,8 +9,17 @@ import kotlinx.coroutines.*
 /** The pages where a change can be undone from the bar at the bottom. The tabs themselves have no name. */
 private val undoPages = setOf("", HEALTH, TRASH, LATER, BACKUP, MIRA)
 
-/** The last change, while it can be undone. That is only offered where it was made. */
-internal data class DiaryUndo(val before: Diary, val spot: Spot, val message: String)
+/**
+ * The last change, while it can be undone. That is only offered where it was made. An [aside] is about no change to the
+ * diary, and has a button of its own.
+ */
+internal data class DiaryUndo(val before: Diary, val spot: Spot, val message: String, val offer: Offer? = null, val aside: Aside? = null)
+
+/**
+ * What can be done next with what was just saved, in place of Undo: the [label] of the button, what it changes, and what
+ * the bar [says] then. [change] gives null when it is too late for it.
+ */
+internal class Offer(val label: String, val says: String, val change: (Diary) -> Diary?)
 
 /** A change that waits for the one before it. With a [message], the bar with Undo tells about it. */
 internal class Waiting(val message: String?, val change: (Diary) -> Diary)
@@ -59,7 +68,7 @@ private fun changeMessage(before: Diary, after: Diary): String? =
 internal class OpenDiary(val d: Diary, val keeper: DiaryKeeper) {
     /**
      * Saves [changed] in place of this diary. With [undo] it takes something back, and that can't be undone again. Once a
-     * change that was asked for with a button is saved, it can be [felt].
+     * change that was asked for with a button is saved, it can be [felt]. An [offer] takes the place of Undo.
      */
     fun save(
         changed: Diary,
@@ -67,8 +76,9 @@ internal class OpenDiary(val d: Diary, val keeper: DiaryKeeper) {
         undoMessage: String? = null,
         keepCopy: Boolean = false,
         felt: Boolean = false,
+        offer: Offer? = null,
         after: () -> Unit = {},
-    ) = keeper.save(this, changed, undo, undoMessage, keepCopy, felt, after)
+    ) = keeper.save(this, changed, undo, undoMessage, keepCopy, felt, offer, after)
 
     fun commit(changed: Diary) = save(changed.catalogUpdate())
 
@@ -140,7 +150,7 @@ internal class DiaryKeeper(
             withContext(Dispatchers.Main.immediate) {
                 // Read before the Diary opens, so the line about it doesn't push the day down later.
                 readBackup()
-                show(withContext(Dispatchers.IO) { (DiaryStore.open(c) ?: seed()).catalogUpdate().tidyTrash(today(), draftFoods(c)) })
+                show(withContext(Dispatchers.IO) { (DiaryStore.open(c) ?: seed()).catalogUpdate(c).tidyTrash(today(), draftFoods(c)) })
                 // An Undo from before would take back what a widget logged.
                 if (seen != version) undo = null
                 seen = version
@@ -173,7 +183,7 @@ internal class DiaryKeeper(
                 tidyCopies(c)
                 // A damaged diary file can name photos that nothing else does.
                 if (damagedFiles(c).listFiles().isNullOrEmpty()) {
-                    val drafts = draftPrefs(c).all.values.map { it.toString() }
+                    val drafts = (draftPrefs(c).all.values + ingredientDrafts(c).all.values).map { it.toString() }
                     FoodPhotos.clean(c, drafts + encode(d) + diaryCopies(c).map { it.json() })
                 }
             }
@@ -209,6 +219,18 @@ internal class DiaryKeeper(
         changes = changes + Waiting(message, change)
     }
 
+    /** Goes back one page, and says that what was filled in there is kept. */
+    fun leave() {
+        val kept = place.leavesBehind(c)
+        place.back()
+        kept?.let(::say)
+    }
+
+    /** Says something about what isn't saved, in the place of what the bar said before. */
+    fun say(aside: Aside) {
+        open?.let { undo = DiaryUndo(it.d, place.spot, aside.says, aside = aside) }
+    }
+
     /**
      * Saves the waiting changes together, once nothing else is being saved. One with a message is saved alone, so that
      * Undo takes back nothing else.
@@ -230,6 +252,7 @@ internal class DiaryKeeper(
         undoMessage: String?,
         keepCopy: Boolean,
         felt: Boolean,
+        offer: Offer?,
         after: () -> Unit,
     ) {
         if (busy || open !== from) {
@@ -261,7 +284,7 @@ internal class DiaryKeeper(
                 val offered = place.page in undoPages || undoMessage != null && place.page in setOf(PLAN, MEALS, BURNED)
                 undo =
                     if (message != null && latest && stillThere && offered && place.over == null)
-                        DiaryUndo(from.d, place.spot, message)
+                        DiaryUndo(from.d, place.spot, message, offer)
                     else null
             } catch (e: CancellationException) {
                 throw e

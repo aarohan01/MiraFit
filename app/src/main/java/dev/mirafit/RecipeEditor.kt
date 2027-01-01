@@ -2,8 +2,6 @@ package dev.mirafit
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,6 +17,11 @@ import androidx.compose.ui.unit.*
 @Stable
 private class RecipeFields(first: RecipeDraft) {
     var name by mutableStateOf(first.name)
+    var details by mutableStateOf(first.details.orEmpty())
+    var others by mutableStateOf(first.others.orEmpty())
+
+    /** Details and other names are extras. They are in sight as soon as one of them says something. */
+    var more by mutableStateOf(details.isNotBlank() || others.isNotBlank())
 
     // Recipes used to be split into servings. A saved recipe keeps its own, for the meals logged with it.
     private val count = first.count
@@ -31,7 +34,7 @@ private class RecipeFields(first: RecipeDraft) {
     private var staged by mutableStateOf(first.foods)
     val notice = RemovalNotice()
 
-    fun draft() = RecipeDraft(name, count, weight, parts, foods(), icon)
+    fun draft() = RecipeDraft(name, count, weight, parts, foods(), icon, details, others)
 
     fun foods(): List<Food> = staged
 
@@ -73,8 +76,8 @@ private class RecipeFields(first: RecipeDraft) {
         val food =
             runCatching {
                     require(parts.isNotEmpty() && name.isNotBlank() && (weight.isBlank() || mass != null))
-                    d.recipe(name, parts, count.toDoubleOrNull()?.takeIf { it.positive() } ?: 1.0, unit, mass)
-                        .copy(icon = icon)
+                    d.recipe(recipeName(name, details), parts, count.toDoubleOrNull()?.takeIf { it.positive() } ?: 1.0, unit, mass)
+                        .copy(icon = icon, otherNames = otherNames(others, name))
                         .let { if (weight.isBlank() && mass != null) it.withEstimatedNote() else it }
                 }
                 .getOrNull()
@@ -139,7 +142,7 @@ private class IngredientSearch {
 /**
  * Builds a recipe, changes the saved [base] with [replace], or starts from a copy of it. Everything that is filled in is
  * kept as a draft until it is saved. [persist] saves a new ingredient, [edit] the changes to one, and [submit] the recipe
- * with the foods it needs.
+ * with the foods it needs. The draft can wait under a key of its own, [draftAt].
  */
 @Composable
 fun RecipeEditor(
@@ -150,10 +153,11 @@ fun RecipeEditor(
     persist: (Food, () -> Unit) -> Unit,
     edit: (Food, Food, (Diary) -> Unit) -> Unit = { _, _, _ -> },
     guard: LeaveGuard = remember { LeaveGuard() },
+    draftAt: String? = null,
     submit: (Collection<Food>, Food, () -> Unit) -> Unit,
 ) {
     val c = LocalContext.current
-    val k = remember(base?.key, replace) { draftKey(base, replace) }
+    val k = remember(base?.key, replace, draftAt) { draftAt ?: draftKey(base, replace) }
     val formerKeys = remember(k) { formerDraftKeys(base, replace) }
     val start = remember(k) { startingDraft(base, replace) }
     val recipe = remember(k) {
@@ -212,7 +216,7 @@ fun RecipeEditor(
         else "The new ingredient has not been saved."
     )
     if (discard)
-        DiscardDraft({ discard = false }) {
+        DiscardDraft("Your saved ingredients are kept. Only unsaved recipe changes are discarded.", { discard = false }) {
             clearDraft(c, k)
             close()
         }
@@ -321,7 +325,7 @@ fun RecipeEditor(
                 else
                     PageHeader("Build recipe", close, note = if (unsaved) "Draft, not saved yet" else null) {
                         TextAction({ discard = true }, edge = Edge.END) {
-                            Text("Discard", color = MaterialTheme.colorScheme.error)
+                            Removes("Discard")
                         }
                     }
                 key(searching) {
@@ -346,20 +350,7 @@ fun RecipeEditor(
                                 ::scan,
                             )
                         else {
-                            PictureAndName(recipe.icon, remember(recipe.name) { foodIcon(recipe.name, true) }, change = { recipe.icon = it }) { m ->
-                                Input(
-                                    "Name",
-                                    recipe.name,
-                                    m = m.focusRequester(nameField),
-                                    textStyle =
-                                        MaterialTheme.typography.headlineSmall.copy(
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                    entered = search::start,
-                                ) {
-                                    recipe.name = it
-                                }
-                            }
+                            RecipeName(recipe, nameField, search::start)
                             RecipeIngredients(recipe, d, expanded, ::openQuantity)
                             RecipeWeight(recipe, start, sum.estimated) { weigh = true }
                         }
@@ -383,20 +374,38 @@ fun RecipeEditor(
     }
 }
 
+/** The picture and the name, and below them what else can be said about the recipe. Enter ends in [addIngredient]. */
 @Composable
-private fun DiscardDraft(close: () -> Unit, discard: () -> Unit) =
+private fun RecipeName(recipe: RecipeFields, nameField: FocusRequester, addIngredient: () -> Unit) =
+    NameAndExtras(
+        "Recipe name",
+        recipe.name,
+        { recipe.name = it },
+        nameField,
+        recipe.icon,
+        remember(recipe.name) { foodIcon(recipe.name, true) },
+        { recipe.icon = it },
+        "Add details, other names or a picture",
+        recipe.more,
+        { recipe.more = true },
+        entered = addIngredient,
+    ) { first ->
+        ExtraLine("Details, e.g. spicy, no sugar", "e.g. spicy, no sugar", recipe.details, first) { recipe.details = it }
+        ExtraLine("Other names, e.g. masala chai", "e.g. masala chai", recipe.others, entered = addIngredient) { recipe.others = it }
+    }
+
+@Composable
+internal fun DiscardDraft(text: String, close: () -> Unit, discard: () -> Unit) =
     AlertDialog(
         onDismissRequest = close,
         title = { Text("Discard draft?") },
-        text = {
-            Text("Your saved ingredients are kept. Only unsaved recipe changes are discarded.")
-        },
+        text = { Text(text) },
         confirmButton = {
             DialogAction({
                 close()
                 discard()
             }) {
-                Text("Discard", color = MaterialTheme.colorScheme.error)
+                Removes("Discard")
             }
         },
         dismissButton = { DialogAction(close) { Text("Cancel") } },
@@ -430,7 +439,7 @@ private fun QuantityPage(quantity: Quantity, recipe: RecipeFields, way: From?, a
                             recipe.remove(index)
                             close()
                         }) {
-                            Text("Remove ingredient", color = MaterialTheme.colorScheme.error)
+                            Removes("Remove ingredient")
                         }
                     TextAction(close) { Text("Cancel") }
                 }
@@ -551,7 +560,7 @@ private fun RecipeWeight(recipe: RecipeFields, start: RecipeDraft, estimated: Do
     Panel(Modifier.clip(CardShape).clickable(onClick = change)) {
         Liner {
             Column(Modifier.weight(1f)) {
-                Text("Total weight", fontWeight = FontWeight.Bold)
+                Heading("Total weight")
                 Hint(
                     when {
                         weight.isNotBlank() -> weight + " g"
@@ -563,7 +572,7 @@ private fun RecipeWeight(recipe: RecipeFields, start: RecipeDraft, estimated: Do
                 if (weight.isNotBlank() && weight == start.weight && parts != start.parts)
                     Hint("The ingredients changed. Check that this weight is still right.")
             }
-            StepIcon(true, "Change total weight", click = change)
+            LeadsOn()
         }
     }
 }
@@ -597,7 +606,7 @@ private fun AddIngredientBar(search: () -> Unit, scan: () -> Unit) =
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.Search, null)
+                Glyph(R.drawable.ic_search, size = 22)
                 Spacer(Modifier.width(10.dp))
                 Text("Add ingredient")
             }

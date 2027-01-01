@@ -108,6 +108,7 @@ class FoodPicturesTest {
     @After
     fun reset() {
         draftPrefs(app).edit().clear().commit()
+        ingredientDrafts(app).edit().clear().commit()
         folder.deleteRecursively()
         runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().clearRows() }
     }
@@ -187,7 +188,7 @@ class FoodPicturesTest {
     fun aNewRecipeStartsWithItsNameAndEnterGoesToTheIngredients() {
         waitFor("Breakfast")
         newRecipe()
-        val name = ui.onNode(hasSetTextAction() and hasText("Name"))
+        val name = ui.onNode(hasSetTextAction() and hasText("Recipe name"))
         name.assertIsFocused()
         name.performTextInput("Lemon rice")
         name.performImeAction()
@@ -197,14 +198,14 @@ class FoodPicturesTest {
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithContentDescription("Actions for Chicken gravy • example").performScrollTo().performClick()
         ui.onNodeWithText("Edit").performClick()
-        ui.onNode(hasSetTextAction() and hasText("Chicken gravy • example")).assertIsNotFocused()
+        ui.onNode(hasSetTextAction() and hasText("Chicken gravy")).assertIsNotFocused()
     }
 
     @Test
     fun theIconCanBeChosenWhileCreatingAndChangedLater() {
         waitFor("Breakfast")
         newRecipe()
-        ui.onNodeWithText("Name").performTextInput("Test soup")
+        ui.onNodeWithText("Recipe name").performTextInput("Test soup")
         ui.onNodeWithContentDescription("Change icon").performClick()
         waitFor("Icon or photo")
         assertTrue(shown("Take photo") && shown("Choose photo"))
@@ -232,27 +233,62 @@ class FoodPicturesTest {
         ui.waitForSave { saved().food("atta").icon == null }
     }
 
-    /** The box of a field, without the half of its label that stands above it. */
-    private fun box(label: String): androidx.compose.ui.geometry.Rect {
-        val field = ui.onNode(hasSetTextAction() and hasText(label)).fetchSemanticsNode().boundsInRoot
-        val inset = 8 * ui.activity.resources.displayMetrics.scaledDensity
-        return field.copy(top = field.top + inset)
+    @Test
+    fun aRecipeStartsLikeAnIngredient() {
+        waitFor("Breakfast")
+        newRecipe()
+        fun top(label: String) =
+            listOf(ui.onNodeWithContentDescription("Change icon"), ui.onNode(hasSetTextAction() and hasText(label)))
+                .map { it.fetchSemanticsNode().boundsInRoot }.map { listOf(it.left, it.width, it.height) }
+        val recipe = top("Recipe name")
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithContentDescription("Add to Kitchen").performClick()
+        ui.onNodeWithText("New ingredient").performClick()
+        waitFor("Ingredient name")
+        assertEquals(top("Ingredient name"), recipe)
     }
 
     @Test
-    fun thePictureIsAsTallAsTheNameBesideIt() {
+    fun aRecipeHasDetailsAndOtherNames() {
         waitFor("Breakfast")
         newRecipe()
-        val picture = ui.onNodeWithContentDescription("Change icon").fetchSemanticsNode().boundsInRoot
-        assertEquals(box("Name").top, picture.top, 1.5f)
-        assertEquals(box("Name").bottom, picture.bottom, 1.5f)
-        assertEquals(picture.height, picture.width, 1.5f)
+        fun field(s: String) = ui.onNode(hasSetTextAction() and hasText(s))
+        field("Recipe name").performTextInput("Milk tea")
+        assertFalse(shown("Details"))
+        ui.onNodeWithText("Add details, other names or a picture").performClick()
+        // Enter goes from line to line, and then to the ingredients.
+        field("Details, e.g. spicy, no sugar").assertIsFocused().performTextInput("ginger, no sugar")
+        field("ginger, no sugar").performImeAction()
+        field("Other names, e.g. masala chai").assertIsFocused().performTextInput("masala chai, adrak chai")
+        field("masala chai, adrak chai").performImeAction()
+        field("Add ingredient").assertIsFocused()
+        ui.onNodeWithContentDescription("Add Egg. • Boiled.").performScrollTo().performClick()
+        ui.onNodeWithText("Done").performClick()
+        ui.onNodeWithText("Save recipe").performClick()
+        waitFor("Recipe saved")
+        val tea = saved().foods.last()
+        assertEquals("Milk tea • Ginger, No sugar.", tea.name)
+        assertEquals(listOf("Masala Chai", "Adrak Chai"), tea.otherNames)
+
+        // Its page shows them, and editing starts with them in sight.
+        ui.onNodeWithText("Milk tea").performScrollTo().performClick()
+        waitFor("Also called Masala Chai and Adrak Chai")
+        ui.onNodeWithText("Ginger, No sugar.").assertExists()
+        ui.onNodeWithText("Edit").performScrollTo().performClick()
+        waitFor("Save recipe")
+        field("Milk tea").assertExists()
+        field("Masala Chai, Adrak Chai").performTextReplacement("")
+        field("Ginger, No sugar").performTextReplacement("strong")
+        ui.onNodeWithText("Save recipe").performClick()
+        ui.waitForSave { saved().latest(tea.key)?.name == "Milk tea • Strong." }
+        assertNull(saved().latest(tea.key)!!.otherNames)
     }
 
     @Test
     fun aPhotoIsAnOptionInTheFormAndSavingAsksNothing() {
         waitFor("Breakfast")
         newRecipe()
+        ui.onNodeWithText("Add details, other names or a picture").performClick()
         ui.onNodeWithText("Food picture (optional)").assertExists()
         ui.onNodeWithText("Add picture").performClick()
         waitFor("Icon or photo")
@@ -262,7 +298,7 @@ class FoodPicturesTest {
         ui.onNodeWithText("Add picture").performClick()
         ui.onNodeWithText("Use the automatic icon").performClick()
         ui.waitUntil(20000) { !shown("Icon or photo") }
-        ui.onNodeWithText("Name").performTextInput("Quiet recipe")
+        ui.onNodeWithText("Recipe name").performTextInput("Quiet recipe")
         ui.onNodeWithText("Add ingredient").performClick()
         ui.onNodeWithContentDescription("Add Egg. • Boiled.").performScrollTo().performClick()
         ui.onNodeWithText("Done").performClick()
@@ -276,7 +312,7 @@ class FoodPicturesTest {
     fun anUnsavedRecipeIsSwipedAwayAndComesBackWithUndo() {
         waitFor("Breakfast")
         newRecipe()
-        ui.onNodeWithText("Name").performTextInput("Lemon rice")
+        ui.onNodeWithText("Recipe name").performTextInput("Lemon rice")
         waitFor("Draft, not saved yet")
         ui.onNodeWithContentDescription("Back").performClick()
         waitFor("Not saved yet")
@@ -288,7 +324,7 @@ class FoodPicturesTest {
         ui.onNodeWithText("Undo").performClick()
         waitFor("Lemon rice")
         ui.onNodeWithText("Continue").performClick()
-        ui.onNodeWithText("Name").assertTextContains("Lemon rice")
+        ui.onNodeWithText("Recipe name").assertTextContains("Lemon rice")
     }
 
     @Test

@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -55,7 +54,7 @@ fun Versions() {
     }
     Panel {
         apps.forEachIndexed { i, (app, version) ->
-            if (i > 0) HorizontalDivider()
+            if (i > 0) InnerLine()
             Column(
                 Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
                 verticalArrangement = Arrangement.spacedBy(2.dp),

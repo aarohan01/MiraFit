@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
-import androidx.compose.ui.unit.dp
 
 /** Where **Choose photo** leads, for a label as well as for the picture of a food. */
 internal enum class PhotosFrom(val label: String, val note: String) {
@@ -74,13 +73,12 @@ internal fun rememberPhotoChoice(problem: (String) -> Unit, done: (Uri) -> Unit)
 @Composable
 private fun PhotoPlaceSheet(close: () -> Unit, choose: (PhotosFrom, Boolean) -> Unit) {
     var always by rememberSaveable { mutableStateOf(false) }
-    BottomCard(close) {
-        Column(Modifier.padding(bottom = 20.dp)) {
-            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) { Heading("Choose photo from") }
+    AskSheet("Choose photo from", close) {
+        Column(Modifier.toEdges()) {
             SettingRow(PhotosFrom.GALLERY.label, PhotosFrom.GALLERY.note, R.drawable.ic_image) { choose(PhotosFrom.GALLERY, always) }
-            HorizontalDivider(Modifier.padding(start = BesideIcon, end = 16.dp))
+            CardLine(BesideIcon)
             SettingRow(PhotosFrom.FILES.label, PhotosFrom.FILES.note, R.drawable.ic_folder) { choose(PhotosFrom.FILES, always) }
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            CardLine()
             SwitchRow("Always use this", "Change it in Settings, under Appearance", always) { always = it }
         }
     }
@@ -91,19 +89,11 @@ private fun PhotoPlaceSheet(close: () -> Unit, choose: (PhotosFrom, Boolean) -> 
 internal fun PhotoSettings() {
     val c = LocalContext.current
     var from by remember { mutableStateOf(photosFrom(c)) }
-    Surface(
-        Modifier.fillMaxWidth().semantics { testTag = "Photo place setting" },
-        shape = CardShape,
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(Modifier.padding(top = 16.dp)) {
-            Box(Modifier.padding(horizontal = 16.dp)) { Subheading("Choose photo from") }
-            PhotosFrom.entries.forEachIndexed { i, x ->
-                if (i > 0) HorizontalDivider(Modifier.padding(start = BesideIcon, end = 16.dp))
-                ChoiceRow(x.label, x.note, x == from) {
-                    choosePhotosFrom(c, x)
-                    from = x
-                }
+    ListCard(Modifier.semantics { testTag = "Photo place setting" }, BesideIcon, "Choose photo from") {
+        for (x in PhotosFrom.entries) add {
+            ChoiceRow(x.label, x.note, x == from) {
+                choosePhotosFrom(c, x)
+                from = x
             }
         }
     }

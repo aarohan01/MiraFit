@@ -129,6 +129,21 @@ class FileKindTest {
         assertEquals(2, old.food("milk-tea").parts.size)
     }
 
+    @Test
+    fun filesFromTheReleased0711Open() {
+        val old = opensUnchanged("diary0711")
+        assertEquals(170.0, old.body!!.cm!!, 0.0)
+        assertEquals(listOf("com.example.watch", "com.example.phone"), old.sources!!.single().active!!.apps)
+        assertEquals(150.0, old.workouts!!.single().kcal, 0.0)
+        // 0.7.12 brought the units of the USDA, and everything else stays as it was.
+        assertFalse("cup" in old.food("fdc_168878").units)
+        val listed = java.io.File("src/main/assets/usda.tsv").readLines().associate { it.substringBefore('\t') to unitsOf(it.substringAfterLast('\t')) }
+        val now = old.withUnits(old.lackingUnits(), listed).validate()
+        assertEquals(158.0, Portion("fdc_168878", 1.0, "cup").gramsOf(now.food("fdc_168878"))!!, 1e-6)
+        assertEquals(old.copy(foods = emptyList()), now.copy(foods = emptyList()))
+        assertEquals(old.foods.map { it.copy(units = emptyMap()) }, now.foods.map { it.copy(units = emptyMap()) })
+    }
+
     /** Nothing in the files with this [name] changes when they are opened, kept up to date, and saved again. */
     private fun opensUnchanged(name: String): Diary {
         val json = file("$name.json").decodeToString()

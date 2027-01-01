@@ -8,9 +8,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
+/** A line of usda.tsv: FDC ID, name, the nutrition of 100 g, and units with their grams. See catalog.py. */
 fun fromUSDA(line: String): Food {
     val row = line.split('\t')
-    require(row.size == 7)
+    require(row.size == 8)
     val n =
         Nutrition(
             row[2].toDouble(),
@@ -23,7 +24,7 @@ fun fromUSDA(line: String): Food {
             "fdc_" + row[0],
             usdaTitle(row[1]).stored(),
             n,
-            mapOf("g" to 100.0),
+            mapOf("g" to 100.0) + unitsOf(row[7]),
             note = "USDA SR Legacy · FDC " + row[0],
             catalogOnly = true,
         )

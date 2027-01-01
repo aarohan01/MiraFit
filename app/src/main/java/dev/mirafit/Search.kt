@@ -4,8 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -109,12 +107,12 @@ fun InlineSearch(
             leadingIcon =
                 if (compact) null
                 else {
-                    { Icon(Icons.Default.Search, null) }
+                    { Glyph(R.drawable.ic_search, size = 22) }
                 },
             trailingIcon = {
                 Row {
                     if (value.isNotEmpty())
-                        IconButton({ update("") }) { Icon(Icons.Default.Close, "Clear search") }
+                        IconButton({ update("") }) { Cross("Clear search") }
                     if (scan != null)
                         IconButton(scan) { Glyph(R.drawable.ic_scan, "Scan package", 22) }
                 }
@@ -190,38 +188,24 @@ private fun SearchSection(
 }
 
 @Composable
-fun CatalogSearchRow(f: Food, choose: (() -> Unit)?, action: @Composable () -> Unit) {
+internal fun CatalogSearchRow(f: Food, choose: (() -> Unit)?, picks: Picks? = null, action: @Composable () -> Unit) {
     val p = f.shownPortion()
     val n = p.of(f)
     // The whole row opens the food, except what [action] puts on top of it.
-    val touch = if (choose != null) Modifier.clickable(onClick = choose) else Modifier
+    val touch =
+        if (choose == null) Modifier else if (picks == null) Modifier.clickable(onClick = choose) else Modifier.pickable(picks, f.key, choose)
     BoxWithConstraints(Modifier.fillMaxWidth().then(touch).padding(LocalRowRoom.current)) {
         val compact = maxWidth < 270.dp || LocalDensity.current.fontScale > 1.25f
-        @Composable
-        fun Identity(modifier: Modifier) {
-            Column(modifier) {
-                FoodName(f)
-                Hint(p.shortLabel() + " · " + kcalText(n.kcal))
-            }
-        }
+        val note = p.shortLabel() + " · " + kcalText(n.kcal)
         if (compact)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Liner {
-                    Artwork(f)
-                    Identity(Modifier.weight(1f))
-                    RecipeMark(f)
-                }
+                FoodRow(f, note)
                 Liner {
                     Spacer(Modifier.weight(1f))
                     action()
                 }
             }
         else
-            Liner {
-                Artwork(f)
-                Identity(Modifier.weight(1f))
-                RecipeMark(f)
-                action()
-            }
+            FoodRow(f, note) { action() }
     }
 }

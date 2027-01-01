@@ -131,11 +131,10 @@ fun NutrientRow(name: String, amount: Stated, part: Boolean = false, highlight: 
 /** All nutrients, one below the other, and the additional ones of a label behind a line that opens them. The [calories] can be left out where they already stand above it. */
 @Composable
 fun NutrientList(n: NutritionText, modifier: Modifier = Modifier, calories: Boolean = true) {
-    val line = MaterialTheme.colorScheme.outlineVariant
     Column(modifier.fillMaxWidth()) {
         if (calories) NutrientRow(null.listName, Stated(kcalText(n.kcal)), highlight = true)
         listedNutrients.forEachIndexed { i, x ->
-            if (calories || i > 0) HorizontalDivider(color = line)
+            if (calories || i > 0) InnerLine()
             NutrientRow(x.listName, n.amounts.getValue(x), part = x == Nutrient.FIBER)
         }
         MoreList(n)
@@ -355,10 +354,7 @@ fun Overview(
                 sum()
             }
         }
-        HorizontalDivider(
-            Modifier.padding(vertical = 3.dp),
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
+        Box(Modifier.padding(vertical = 3.dp)) { InnerLine() }
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
             Measure("Protein", foods.known(Nutrient.PROTEIN), d.protein, true, Modifier.weight(1f), finished)
             Measure("Carbs", foods.known(Nutrient.CARBS), d.carbTarget, false, Modifier.weight(1f), finished)

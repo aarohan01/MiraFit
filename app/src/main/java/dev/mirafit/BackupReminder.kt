@@ -4,9 +4,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -154,9 +151,7 @@ internal fun QuietLine(text: String, action: String, closing: String, open: () -
             style = MaterialTheme.typography.bodyMedium,
         )
         TextAction(open, edge = null, padding = PaddingValues(horizontal = 4.dp)) { Text(action) }
-        EdgeIcon(close, Edge.END, 5.dp, height = 4.dp) {
-            Icon(Icons.Default.Close, closing, Modifier.size(18.dp))
-        }
+        EdgeIcon(close, Edge.END, 6.dp, height = 4.dp) { Cross(closing) }
     }
 }
 

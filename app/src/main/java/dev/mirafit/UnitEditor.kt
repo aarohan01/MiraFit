@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,7 +29,6 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
 /** Points to the field that a tap on Save found empty. Every tap is a new one, so the cursor goes there again. */
@@ -40,7 +37,7 @@ internal class Ask(val missing: Missing)
 /** A card whose lines go from one side to the other. */
 @Composable
 private fun LineCard(title: String, body: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = CardShape, color = MaterialTheme.colorScheme.surface) {
+    CardShell {
         Column(Modifier.padding(top = 14.dp, bottom = 4.dp)) {
             Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)) { Heading(title) }
             body()
@@ -108,7 +105,7 @@ internal fun UnitsCard(forms: ServingForms, asked: Ask?, read: ServingForm?, rem
     var added by remember { mutableStateOf<ServingForm?>(null) }
     LineCard("Units and nutrition") {
         forms.rows.forEachIndexed { i, row ->
-            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (i > 0) CardLine()
             val form = row.form
             key(form?.place ?: row.kind?.name ?: "own") {
                 when (row.state) {
@@ -128,12 +125,7 @@ internal fun UnitsCard(forms: ServingForms, asked: Ask?, read: ServingForm?, rem
                         }
                     RowState.WAITING ->
                         UnitLine(form!!.label, "Open", false, { forms.resume(form) }, { LineWord("Open") }) {
-                            Text(
-                                if (form.captured) "From the label, not saved yet" else "Not saved yet",
-                                color = intakeColor(Intake.APPROACHING),
-                                fontSize = TextSize.SMALL,
-                                lineHeight = TextSize.SMALL_LINE,
-                            )
+                            Problem(if (form.captured) "From the label, not saved yet" else "Not saved yet")
                         }
                     RowState.SAVED ->
                         // A line that was just saved is a new one, so that its color fades every time.
@@ -145,7 +137,7 @@ internal fun UnitsCard(forms: ServingForms, asked: Ask?, read: ServingForm?, rem
                                 { forms.change(form) },
                                 {
                                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                                        PickTick()
                                         LineWord("Saved", strong = true)
                                     }
                                 },
@@ -220,39 +212,7 @@ private fun UnitEditor(
             if (!large) Text("Nutrition for", Modifier.padding(end = 10.dp), color = c.onSurfaceVariant)
             // The amount takes what its text needs, and the rest keeps Cancel at the edge of the card.
             Box(Modifier.weight(1f)) {
-                val interaction = remember { MutableInteractionSource() }
-                Row(
-                    Modifier.pressMotion(interaction)
-                        .clip(ControlShape)
-                        .background(c.primaryContainer)
-                        .clickable(
-                            interaction,
-                            LocalIndication.current,
-                            onClickLabel = if (panel) "Close the amount" else "Change the amount",
-                            role = Role.Button,
-                        ) {
-                            panel = !panel
-                        }
-                        .heightIn(min = 48.dp)
-                        .padding(start = 14.dp, end = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        form.label,
-                        Modifier.weight(1f, fill = false),
-                        color = c.onPrimaryContainer,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Icon(
-                        if (panel) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        null,
-                        Modifier.size(20.dp),
-                        tint = c.onPrimaryContainer,
-                    )
-                }
+                ListButton(form.label, open = panel, tapLabel = if (panel) "Close the amount" else "Change the amount") { panel = !panel }
             }
             TextAction(forms::cancel, edge = Edge.END) { Text(if (form.captured) "Leave out" else "Cancel") }
         }
@@ -261,7 +221,7 @@ private fun UnitEditor(
         Fold(panel) { AmountPanel(form, missing?.field == Missing.AMOUNT, asked) }
         Spacer(Modifier.height(6.dp))
         fieldOrder.forEachIndexed { line, i ->
-            if (line > 0) HorizontalDivider(color = c.outlineVariant)
+            if (line > 0) InnerLine()
             // Only the calories of a further unit are needed, so they alone look like a field.
             val worked = form.fields[i].isBlank() && source != null
             NutrientField(
@@ -277,7 +237,7 @@ private fun UnitEditor(
                 form.write(i, it)
             }
         }
-        HorizontalDivider(color = c.outlineVariant)
+        InnerLine()
         MoreFields(form, n, source, missing?.field, asked, more) { more = !more }
         val hints =
             listOfNotNull(
@@ -292,7 +252,7 @@ private fun UnitEditor(
         // A label for 55 g often names the cookie or the cup that weighs that much.
         if (source != null && forms.changing == null && form.fields.all { it.isBlank() } && !(source.amount == startAmount(source.unit) && startAmount(source.unit) == 100.0))
             TextAction(forms::copyFirst) { Text("Same serving as " + source.label + "? Copy its numbers") }
-        if (forms.changing != null) TextAction(remove) { Text("Remove", color = c.error) }
+        if (forms.changing != null) TextAction(remove) { Removes("Remove") }
     }
 }
 
@@ -373,7 +333,7 @@ private fun MoreFields(form: ServingForm, n: Nutrition?, source: ServingForm?, w
     LaunchedEffect(asked) { asked?.missing?.field?.takeIf { it >= MAIN_FIELDS }?.let { runCatching { cells[More.at(it).ordinal].requestFocus() } } }
     Fold(open) {
         More.entries.forEachIndexed { i, x ->
-            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (i > 0) InnerLine()
             var chosen by remember(form) { mutableStateOf<Boolean?>(null) }
             val filled = listOf(false, true).firstOrNull { form.fields[x.field(it)].isNotBlank() }
             val percent = filled ?: chosen ?: (n?.moreOf(x)?.percent == true)
@@ -492,7 +452,7 @@ internal fun FoodUnits(f: Food, edit: (() -> Unit)?) {
     var open by remember(f.key) { mutableStateOf<String?>(null) }
     LineCard("Units") {
         portions.forEachIndexed { i, p ->
-            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (i > 0) CardLine()
             val n = p.of(f)
             val shown = open == p.unit
             key(p.unit) {
@@ -503,13 +463,7 @@ internal fun FoodUnits(f: Food, edit: (() -> Unit)?) {
                     if (i == 0) null else ({ open = p.unit.takeUnless { shown } }),
                     {
                         // The arrow, not the space around it, ends where the text of the card ends.
-                        if (i > 0)
-                            Icon(
-                                if (shown) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                null,
-                                Modifier.overhang(Edge.END, 6.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        if (i > 0) Unfolds(shown)
                     },
                 ) {
                     UnitFacts(p.unit, n)
@@ -519,7 +473,7 @@ internal fun FoodUnits(f: Food, edit: (() -> Unit)?) {
             }
         }
         if (edit != null) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            CardLine()
             Box(Modifier.padding(horizontal = 16.dp)) { TextAction(edit) { Text("Add or change units") } }
         }
     }

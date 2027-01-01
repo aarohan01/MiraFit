@@ -55,6 +55,7 @@ class SavedAtOnceTest {
     fun reset() {
         val c = RuntimeEnvironment.getApplication()
         draftPrefs(c).edit().clear().commit()
+        ingredientDrafts(c).edit().clear().commit()
         runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().clearRows() }
     }
 
@@ -236,7 +237,7 @@ class SavedAtOnceTest {
         waitFor("Breakfast")
         // Add food, here from a page in Kitchen. Days that are still to come can't be picked.
         tap("Kitchen")
-        tap("Chicken gravy • example")
+        tap("Chicken gravy")
         tap("Log portion")
         fun short(day: LocalDate) = day.format(DateTimeFormatter.ofPattern("MMM d"))
         pick(today, other, ::short)

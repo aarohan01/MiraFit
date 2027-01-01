@@ -43,7 +43,9 @@ class UpdateFrom0615Test {
         val before = decode(json)
         ui.reveal(ui.onNodeWithText("Record fast")).performClick()
         ui.waitForSave { saved().fasts != null }
-        assertEquals(before.copy(fasts = setOf(LocalDate.now().toString())), saved())
+        // Since 0.7.12 the foods that the USDA lists have its units too.
+        assertEquals(before.copy(fasts = setOf(LocalDate.now().toString())).catalogUpdate(app), saved())
+        assertEquals(before.foods, before.foods.map { old -> saved().food(old.key).let { it.copy(units = it.units.filterKeys { unit -> unit in old.units }) } })
         ui.onNode(hasText("Kitchen") and hasClickAction()).performClick()
         waitFor("Oat bowl")
     }

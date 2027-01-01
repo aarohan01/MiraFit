@@ -37,6 +37,7 @@ class FlowTest {
     fun clearSimulatedDiary() {
         val c = ui.activity.applicationContext
         draftPrefs(c).edit().clear().commit()
+        ingredientDrafts(c).edit().clear().commit()
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
             LocalDb.open(c).snapshots().clearRows()
         }
@@ -86,27 +87,27 @@ class FlowTest {
         val action = ui.onNodeWithContentDescription("Actions for Chicken gravy • example")
         action.performScrollTo().performClick()
         text("Delete").performClick()
-        ui.confirmDelete("Chicken gravy • example")
+        ui.confirmDelete("Chicken gravy")
         waitFor("Undo")
-        text("Chicken gravy • example").assertDoesNotExist()
-        text("Gravy & rice • example").assertExists()
+        text("Chicken gravy").assertDoesNotExist()
+        text("Gravy & rice").assertExists()
         text("Undo").performClick()
-        waitFor("Chicken gravy • example")
+        waitFor("Chicken gravy")
     }
 
     @Test
     fun deleteOnTheRecipePageAndUndo() {
         waitFor("Breakfast")
         text("Kitchen").performClick()
-        tap("Chicken gravy • example")
+        tap("Chicken gravy")
         tap("Delete recipe")
-        ui.confirmDelete("Chicken gravy • example")
+        ui.confirmDelete("Chicken gravy")
         // The page closes, and Kitchen offers Undo.
         waitFor("Undo")
         text("Recipe deleted").assertExists()
-        text("Chicken gravy • example").assertDoesNotExist()
+        text("Chicken gravy").assertDoesNotExist()
         text("Undo").performClick()
-        waitFor("Chicken gravy • example")
+        waitFor("Chicken gravy")
     }
 
     @Test
@@ -192,7 +193,7 @@ class FlowTest {
         text("Kitchen").performClick()
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         text("New recipe").performClick()
-        text("Name").performTextInput("Rice combo")
+        text("Recipe name").performTextInput("Rice combo")
         searchRecipe("white rice cooked")
         plus("White Rice. • Cooked.")
         text("Done").performClick()
@@ -208,7 +209,7 @@ class FlowTest {
         text("Kitchen").performClick()
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         text("New recipe").performClick()
-        text("Name").performTextInput("Test draft")
+        text("Recipe name").performTextInput("Test draft")
         text("Egg.").assertDoesNotExist()
         val trigger = text("Add ingredient").assertIsDisplayed()
         val idle = trigger.getUnclippedBoundsInRoot().top
@@ -230,8 +231,13 @@ class FlowTest {
         text("Egg.").assertExists()
         ui.onNodeWithTag("recipe add ingredient bar").assertIsDisplayed()
         ui.onNodeWithContentDescription("Back").performClick()
+        // A new recipe starts empty, and the one that was left waits in Kitchen.
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         text("New recipe").performClick()
+        text("Test draft").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Back").performClick()
+        waitFor("Not saved yet · 1 ingredient")
+        text("Continue").performClick()
         text("Test draft").assertExists()
         text("Egg.").assertExists()
         tap("Save recipe")
@@ -285,7 +291,7 @@ class FlowTest {
         text("Search your kitchen").performTextReplacement("")
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         text("New recipe").performClick()
-        text("Name").performTextInput("Search test")
+        text("Recipe name").performTextInput("Search test")
         searchRecipe("egg")
         waitFor("USDA foods")
         text("Your kitchen").assertExists()
@@ -786,13 +792,13 @@ class FlowTest {
     fun batchAndExpand() {
         waitFor("Breakfast")
         text("Kitchen").performClick()
-        tap("Chicken gravy • example")
+        tap("Chicken gravy")
         // Nutrition is for 100 g. The ingredients below make the whole recipe.
         text("Nutrition for 100 g").assertExists()
         text("146 kcal").assertExists()
         text("Makes 600 g · 878 kcal").assertExists()
         text("622 kcal").assertExists()
-        tap("Tikka • example")
+        tap("Tikka")
         text("Chicken Thighs.").assertExists()
         ui.onNodeWithText("serving", substring = true, ignoreCase = true).assertDoesNotExist()
         // The same page as Add food, with this recipe selected.
@@ -804,7 +810,7 @@ class FlowTest {
         tap("Apply amount")
         text("Log portion").performClick()
         waitFor("Meals")
-        text("Chicken gravy • example").assertExists()
+        text("Chicken gravy").assertExists()
         text("Recipe").assertExists()
     }
 
@@ -812,13 +818,13 @@ class FlowTest {
     fun duplicateRecipe() {
         waitFor("Breakfast")
         text("Kitchen").performClick()
-        tap("Chicken gravy • example")
+        tap("Chicken gravy")
         tap("Copy")
         tap("Save recipe")
         waitFor("Undo")
         waitFor("Search your kitchen")
-        waitFor("Chicken gravy • example copy")
-        text("Chicken gravy • example").assertExists()
+        waitFor("Chicken gravy copy")
+        text("Chicken gravy").assertExists()
     }
 
     @Test
@@ -884,12 +890,12 @@ class FlowTest {
     fun swipeRecipeAndUndo() {
         waitFor("Breakfast")
         text("Kitchen").performClick()
-        text("Chicken gravy • example").performScrollTo().pull()
-        ui.confirmDelete("Chicken gravy • example")
+        text("Chicken gravy").performScrollTo().pull()
+        ui.confirmDelete("Chicken gravy")
         waitFor("Undo")
-        text("Chicken gravy • example").assertDoesNotExist()
+        text("Chicken gravy").assertDoesNotExist()
         text("Undo").performClick()
-        waitFor("Chicken gravy • example")
+        waitFor("Chicken gravy")
     }
 
     @Test
@@ -898,12 +904,12 @@ class FlowTest {
         text("Kitchen").performClick()
         ui.onNodeWithContentDescription("Actions for Chicken gravy • example").performScrollTo().performClick()
         text("Copy").performClick()
-        ui.onNode(hasSetTextAction() and hasText("Chicken gravy • example copy")).assertExists()
+        ui.onNode(hasSetTextAction() and hasText("Chicken gravy copy")).assertExists()
         tap("Save recipe")
         ui.waitUntil(10000) {
-            ui.onAllNodesWithContentDescription("Actions for Chicken gravy • example copy").fetchSemanticsNodes().isNotEmpty()
+            ui.onAllNodesWithContentDescription("Actions for Chicken gravy copy • Example.").fetchSemanticsNodes().isNotEmpty()
         }
-        text("Chicken gravy • example").assertExists()
+        text("Chicken gravy").assertExists()
     }
 
     @Test
@@ -1109,7 +1115,7 @@ class FlowTest {
         text("Kitchen").performClick()
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         text("New recipe").performClick()
-        text("Name").performTextInput("Test chicken")
+        text("Recipe name").performTextInput("Test chicken")
         searchRecipe("173627")
         waitFor("Chicken Thighs.")
         tap("Chicken Thighs.")
@@ -1168,7 +1174,7 @@ class FlowTest {
         text("Kitchen").performClick()
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         text("New recipe").performClick()
-        text("Name").performTextInput("Ticks")
+        text("Recipe name").performTextInput("Ticks")
         searchRecipe("egg")
         waitFor("USDA foods")
         plus("Egg. • Boiled.")
@@ -1221,7 +1227,7 @@ class FlowTest {
         ui.onNodeWithContentDescription("Add to Kitchen").performClick()
         text("New ingredient").assertExists()
         text("New recipe").performClick()
-        text("Name").performTextInput("My shake")
+        text("Recipe name").performTextInput("My shake")
         text("Add ingredient").performClick()
         ui.onNodeWithContentDescription("Scan package").performClick()
         text("Scan label").performClick()

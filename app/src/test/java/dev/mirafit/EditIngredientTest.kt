@@ -73,7 +73,7 @@ class EditedFoodTest {
 
     @Test
     fun aUsdaFoodBecomesOnesOwn() {
-        val usda = fromUSDA("173627\tChicken thigh, raw\t121\t19.66\t0\t4.12\t0")
+        val usda = fromUSDA("173627\tChicken thigh, raw\t121\t19.66\t0\t4.12\t0\t")
         val before = d.saveCatalogFood(usda)
         val saved = before.food(usda.key)
         val next = before.editIngredient(saved, saved.copy(key = "mine", name = "Thigh"))
@@ -127,6 +127,7 @@ class EditIngredientTest {
     fun reset() {
         val c = RuntimeEnvironment.getApplication()
         draftPrefs(c).edit().clear().commit()
+        ingredientDrafts(c).edit().clear().commit()
         runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().clearRows() }
     }
 
@@ -156,7 +157,7 @@ class EditIngredientTest {
 
     @Test
     fun anIngredientIsEditedFromItsPageAndUndone() {
-        val start = seed().catalogUpdate().put(today.toString(), 0, Portion("atta", 100.0, "g"))
+        val start = seed().catalogUpdate(ui.activity.applicationContext).put(today.toString(), 0, Portion("atta", 100.0, "g"))
         load(start)
         val before = saved()
         ui.onNodeWithText("Kitchen").performClick()
@@ -174,9 +175,13 @@ class EditIngredientTest {
         ui.onNodeWithText("Save ingredient").assertIsNotEnabled()
         ui.onNode(hasText("100 g") and hasClickAction()).performScrollTo().performClick()
         field("Calories (kcal)").performScrollTo().performTextReplacement("400")
+        // Changes that were left without saving are still there.
         icon("Back")
-        waitFor("The changes have not been saved.")
-        ui.onNodeWithText("Keep editing").performClick()
+        waitFor("Kept in Kitchen, not saved yet")
+        assertEquals(before.foods, saved().foods)
+        tap("Edit")
+        waitFor("Draft, not saved yet")
+        field("Calories (kcal)").performScrollTo().assertTextContains("400")
         ui.onNodeWithText("Save").performClick()
         waitFor("400 kcal")
         ui.onNodeWithText("Save ingredient").performClick()
@@ -199,7 +204,7 @@ class EditIngredientTest {
     fun aRecipeIsEditedFromItsPageAndTheWayBackLeadsThere() {
         waitFor("Breakfast")
         ui.onNodeWithText("Kitchen").performClick()
-        tap("Chicken gravy • example")
+        tap("Chicken gravy")
         tap("Edit")
         waitFor("Save recipe")
         icon("Back")

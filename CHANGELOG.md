@@ -1,5 +1,16 @@
 # MiraFit changelog
 
+## 0.7.12
+
+Cups, pieces, and servings for the foods of the USDA, room for several unfinished recipes, and several foods at once. Backups of this version open in 0.7.11.
+
+- Log a USDA food by what the USDA weighed: a cup, a spoon, a small, medium, or large one, a slice, a piece, or a serving, each with its weight, such as **1 medium (110 g)**. 5,620 of the 7,793 foods have them. Those you saved in Kitchen before and the ingredients that came with MiraFit get them too, where the USDA lists the same food. Nothing is guessed, and logged meals keep their numbers.
+- Begin as many recipes and ingredients as you like. **New recipe** and **New ingredient** always start empty. Leave one without a question, and it waits at the top of Kitchen: one as a row with **Continue**, several behind the line **Not saved yet**.
+- Select several foods in the Diary with a long press, from any meal of the day. Copy, move, or delete them together, or make a recipe of them, which can take their place in the Diary.
+- Select several recipes or ingredients in Kitchen the same way, and delete them or make them favorites.
+- Give a recipe details and other names, such as "spicy" or "masala chai". The search finds it by all of them.
+- See the same tick, arrows, menus, rows, and lines on every page. **Delete** is last in every menu, what removes something is red, and the colors of a meal's icon stand in even rows.
+
 ## 0.7.11
 
 MiraFit's own count of the burned calories beside the one of Health Connect, and a say in where readings come from. Backups of this version should not be restored in 0.7.10 or older, which would drop these settings and the workouts you added.

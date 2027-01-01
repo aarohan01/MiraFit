@@ -1,11 +1,8 @@
 package dev.mirafit
 
 import androidx.compose.foundation.*
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,7 +65,7 @@ fun Sheet(
             return@Column
         }
         PageHeader(title, if (innerPage) close else null, "Back to foods") {
-            if (!innerPage) EdgeIcon(close, Edge.END, 5.dp) { Icon(Icons.Default.Close, "Close") }
+            if (!innerPage) EdgeIcon(close, Edge.END, 5.dp) { Cross("Close", PAGE_ICON) }
         }
         header()
         val foot = remember { PageFoot() }
@@ -90,30 +87,7 @@ fun Sheet(
 @Composable
 fun MealChoice(d: Diary, cat: Int, select: (Int) -> Unit, modifier: Modifier = Modifier) {
     val visible = d.categories.indices.filter { it !in d.hidden }
-    var show by remember { mutableStateOf(false) }
-    Box(modifier) {
-        val interaction = remember { MutableInteractionSource() }
-        FilledTonalButton(
-            { show = true },
-            Modifier.heightIn(min = 48.dp).pressMotion(interaction),
-            shape = ControlShape,
-            interactionSource = interaction,
-        ) {
-            Text(d.categories[cat], Modifier.weight(1f, fill = false))
-            Icon(Icons.Default.KeyboardArrowDown, "Meal category", Modifier.padding(start = 4.dp).size(20.dp))
-        }
-        DropdownMenu(expanded = show, onDismissRequest = { show = false }) {
-            visible.forEach { j ->
-                DropdownMenuItem(
-                    text = { Text(d.categories[j]) },
-                    onClick = {
-                        show = false
-                        select(j)
-                    },
-                )
-            }
-        }
-    }
+    ChoiceButton(d.categories[cat], visible, { d.categories[it] }, modifier, "Meal category", select)
 }
 
 /** What the lists of foods show while nothing is searched, in the order of [Diary.suggestions]. */
@@ -136,7 +110,7 @@ fun ReplaceFood(d: Diary, category: Int, current: Food, choose: (Food) -> Unit) 
     @Composable
     fun Row(f: Food, related: Boolean = false) =
         FoodSearchRow(f, d.suggestedPortion(f, category), { choose(f) }, { choose(f) }, related = related, selects = false)
-    Hint("Instead of " + parseTitle(current.name).main)
+    Hint("Instead of " + current.shortName)
     InlineSearch(find, { find = it }, Modifier.fillMaxWidth())
     val groups = sharedFoodSearch(d.foods, find)
     if (find.isNotBlank())
@@ -514,7 +488,7 @@ private fun SelectedPortion(original: Diary, f: Food, p: Portion, selected: Sele
                 selected.remove(f)
                 close()
             }) {
-                Text("Remove food", color = MaterialTheme.colorScheme.error)
+                Removes("Remove food")
             }
         TextAction(close) { Text("Cancel") }
     }

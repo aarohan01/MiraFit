@@ -3,16 +3,14 @@ package dev.mirafit
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlin.math.*
 
@@ -22,7 +20,17 @@ class KitchenPlace {
     var section by mutableIntStateOf(0)
         private set
 
-    var search by mutableStateOf("")
+    private var typed by mutableStateOf("")
+    var search: String
+        get() = typed
+        set(text) {
+            // Foods that are out of sight don't stay selected.
+            if (text != typed) picks = emptySet()
+            typed = text
+        }
+
+    /** The keys of the foods that are selected. Another list ends that. */
+    var picks by mutableStateOf(emptySet<String>())
     var usda by mutableStateOf("")
     var limit by mutableIntStateOf(PAGE)
         private set
@@ -33,6 +41,7 @@ class KitchenPlace {
     private var listed: Any = listOf(0, "", "")
 
     fun open(next: Int) {
+        if (next != section) picks = emptySet()
         section = next
         search = ""
     }
@@ -61,23 +70,7 @@ class KitchenPlace {
     }
 }
 
-/** The three dots of a food in Kitchen, with the same choices for recipes and ingredients. */
-@Composable
-private fun FoodActions(recipe: Food, edit: (Food, Boolean) -> Unit, delete: () -> Unit) {
-    var expanded by remember(recipe.key) { mutableStateOf(false) }
-    Box {
-        IconButton({ expanded = true }, Modifier.size(36.dp, 44.dp)) {
-            Icon(Icons.Default.MoreVert, "Actions for " + recipe.name, Modifier.size(20.dp))
-        }
-        DropdownMenu(expanded, { expanded = false }) {
-            DropdownMenuItem({ Text("Edit") }, { expanded = false; edit(recipe, false) })
-            DropdownMenuItem({ Text("Copy") }, { expanded = false; edit(recipe, true) })
-            DropdownMenuItem({ Text("Delete", color = MaterialTheme.colorScheme.error) }, { expanded = false; delete() })
-        }
-    }
-}
-
-/** The heart and the menu. */
+/** The heart and the menu. While foods are selected in [picks], the heart only shows, and the tick stands for the menu. */
 @Composable
 private fun KitchenActions(
     d: Diary,
@@ -85,26 +78,32 @@ private fun KitchenActions(
     change: ((Diary) -> Diary) -> Unit,
     edit: (Food, Boolean) -> Unit,
     delete: (Food) -> Unit,
-    modifier: Modifier = Modifier,
+    picks: Picks,
 ) {
     val favorite = f.key in d.favorites
     val c = MaterialTheme.colorScheme
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ change { it.copy(favorites = it.favorites.toggle(f.key)) } }, Modifier.size(40.dp)) {
-            Icon(
-                if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // Its touch area reaches over the gap before it, and stops where the one of the dots begins.
+        IconButton(
+            { change { it.copy(favorites = it.favorites.toggle(f.key)) } },
+            Modifier.overhang(Edge.START, 8.dp, 5.dp).size(40.dp),
+            enabled = !picks.on,
+        ) {
+            Glyph(
+                if (favorite) R.drawable.ic_heartfilled else R.drawable.ic_heart,
                 "Favorite " + f.name,
-                Modifier.size(19.dp),
+                ROW_ICON,
                 if (favorite) c.primary else c.onSurfaceVariant,
             )
         }
-        FoodActions(f, edit) { delete(f) }
+        if (picks.on) MenuTick(f.key in picks.keys)
+        else FoodMenu(f.name, "Edit" to { edit(f, false) }, "Copy" to { edit(f, true) }) { delete(f) }
     }
 }
 
 /** The saved recipes and ingredients. [delete] asks first, however it was reached. */
 @Composable
-fun Kitchen(
+internal fun Kitchen(
     d: Diary,
     change: ((Diary) -> Diary) -> Unit,
     view: (Food) -> Unit,
@@ -113,14 +112,24 @@ fun Kitchen(
     delete: (Food) -> Unit,
     place: KitchenPlace,
     keyboardVisible: Boolean = false,
+    say: (Aside) -> Unit = {},
     continueDraft: (UnsavedRecipe) -> Unit = {},
+    continueIngredient: (UnsavedIngredient) -> Unit = {},
 ) {
+    val picks = Picks(place.picks) { place.picks = it }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    LaunchedEffect(picks.on) {
+        // The bar with what can be done would be behind the keyboard.
+        if (picks.on) {
+            keyboard?.hide()
+            focus.clearFocus()
+        }
+    }
     val section = place.section
     val search = place.search
     place.Watch()
     val global = search.isNotBlank() && section != 3
-    val notice = remember { RemovalNotice() }
-    notice.Watch()
     Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
         Fold(!keyboardVisible) {
             Chips(
@@ -149,13 +158,13 @@ fun Kitchen(
                     val groups = sharedFoodSearch(d.foods, search)
                     GroupedFoodResults(groups, search) { f, saved ->
                         if (saved) {
-                            SwipeRow(remove = { delete(f) }, asks = true) {
-                                CatalogSearchRow(f, { view(f) }) {
-                                    KitchenActions(d, f, change, edit, delete, Modifier.overhang(Edge.END, 16.dp))
+                            SwipeRow(remove = { delete(f) }, asks = true, on = !picks.on) {
+                                CatalogSearchRow(f, { view(f) }, picks) {
+                                    KitchenActions(d, f, change, edit, delete, picks)
                                 }
                             }
                         } else {
-                            CatalogSearchRow(f, { view(f) }) { SaveCatalogFood(d, f, change) }
+                            CatalogSearchRow(f, { view(f) }.takeIf { !picks.on }) { SaveCatalogFood(d, f, change) }
                         }
                     }
                     TextAction({ create(true) }) { Text("Scan a missing ingredient") }
@@ -176,102 +185,53 @@ fun Kitchen(
                             }
                             .matched(search)
                     }
-                if (section == 0) UnsavedRecipes(d, notice, continueDraft)
+                if (section == 0) UnsavedRecipes(d, say, continueDraft)
+                if (section == 1) UnsavedIngredients(d, say, continueIngredient)
                 if (results.isEmpty()) Hint("No matching items")
                 val arrives = rememberArrivals()
                 results.take(place.limit).chunked(KitchenPlace.PAGE).forEachIndexed { page, foods ->
                     key(page) {
                         Fold(true, opened = page == 0 || remember { !arrives() }) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                foods.forEach { f -> key(f.key) { KitchenRow(d, f, section != 0, view, change, edit, delete) } }
+                                foods.forEach { f -> key(f.key) { KitchenRow(d, f, section != 0, picks, view, change, edit, delete) } }
                             }
                         }
                     }
                 }
                 if (results.size > place.limit) TextAction(place::more) { Text("Show more") }
             }
-            if (notice.showing) notice.Host()
         }
     }
 }
 
-/** A saved food. All of its card opens it, except the heart and the dots on top. [marked] tells recipes from ingredients. */
+/**
+ * A saved food. All of its card opens it, except the heart and the dots on top. A long press selects it in [picks].
+ * [marked] tells recipes from ingredients.
+ */
 @Composable
 private fun KitchenRow(
     d: Diary,
     f: Food,
     marked: Boolean,
+    picks: Picks,
     view: (Food) -> Unit,
     change: ((Diary) -> Diary) -> Unit,
     edit: (Food, Boolean) -> Unit,
     delete: (Food) -> Unit,
 ) =
-    SwipeRow(remove = { delete(f) }, asks = true) {
-        Row(
-            // The dots have empty space of their own at the end.
-            Modifier.fillMaxWidth().clip(CardShape).clickable { view(f) }.padding(start = 16.dp, top = 9.dp, bottom = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    SwipeRow(remove = { delete(f) }, asks = true, on = !picks.on) {
+        val p = f.shownPortion()
+        val n = p.of(f)
+        FoodRow(
+            f,
+            p.label() + " · " + kcalText(n.kcal) + " · " + grams(n.protein) + " protein",
+            Modifier.clip(CardShape).pickable(picks, f.key) { view(f) }.padding(horizontal = 16.dp, vertical = 9.dp),
+            // The list of recipes says it already.
+            marked,
         ) {
-            Row(
-                Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Artwork(f)
-                val p = f.shownPortion()
-                val n = p.of(f)
-                Column(Modifier.weight(1f)) {
-                    FoodName(f)
-                    Text(
-                        p.label() + " · " + kcalText(n.kcal) + " · " + grams(n.protein) + " protein",
-                        fontSize = TextSize.SMALL,
-                        lineHeight = TextSize.SMALL_LINE,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                // The list of recipes says it already.
-                if (marked) RecipeMark(f)
-            }
-            KitchenActions(d, f, change, edit, delete)
+            KitchenActions(d, f, change, edit, delete, picks)
         }
     }
-
-/** Recipes that were changed and left without saving, so they are not lost from sight. */
-@Composable
-private fun UnsavedRecipes(d: Diary, notice: RemovalNotice, open: (UnsavedRecipe) -> Unit) {
-    val c = LocalContext.current
-    var changes by remember { mutableIntStateOf(0) }
-    val drafts = remember(d, changes) { unsavedRecipes(c, d) }
-    fun remove(item: UnsavedRecipe) {
-        clearDraft(c, item.key)
-        changes++
-        notice.show("Unsaved recipe deleted") {
-            writeDraft(c, item.key, item.draft)
-            changes++
-        }
-    }
-    if (drafts.isEmpty()) return
-    Panel {
-        Text("Not saved yet", fontWeight = FontWeight.Bold)
-        drafts.forEach { item ->
-            key(item.key) {
-                val count = item.draft.parts.size
-                SwipeRow(remove = { remove(item) }) {
-                    Liner {
-                        Column(Modifier.weight(1f)) {
-                            Text(item.draft.name.ifBlank { "New recipe" })
-                            Hint(
-                                (if (item.replace) "Changes to a saved recipe" else "New recipe") + " · " +
-                                    if (count == 1) "1 ingredient" else "$count ingredients"
-                            )
-                        }
-                        TextAction({ open(item) }, edge = Edge.END) { Text("Continue") }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
@@ -299,12 +259,7 @@ fun Breakdown(d: Diary, f: Food, scale: Double, depth: Int = 0) {
                     }
                     Text(kcalText(e.kcal), fontSize = TextSize.SMALL)
                     if (child.recipe)
-                        Icon(
-                            if (expanded) Icons.Default.KeyboardArrowUp
-                            else Icons.Default.KeyboardArrowDown,
-                            if (expanded) "Collapse " + child.name else "Expand " + child.name,
-                            Modifier.size(18.dp),
-                        )
+                        Unfolds(expanded, (if (expanded) "Collapse " else "Expand ") + child.name)
                 }
                 Box(
                     Modifier.padding(top = 7.dp)
@@ -397,7 +352,7 @@ fun Detail(
             TextAction(choosePicture, edge = if (large) Edge.START else null) { Text("Change picture") }
         if (remove != null)
             TextAction(remove, edge = if (large) Edge.START else Edge.END) {
-                Text(if (f.recipe) "Delete recipe" else "Delete ingredient", color = MaterialTheme.colorScheme.error)
+                Removes(if (f.recipe) "Delete recipe" else "Delete ingredient")
             }
     }
 }

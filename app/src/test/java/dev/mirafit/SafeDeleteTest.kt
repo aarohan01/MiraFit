@@ -26,6 +26,7 @@ class SafeDeleteTest {
     fun reset() {
         val c = RuntimeEnvironment.getApplication()
         draftPrefs(c).edit().clear().commit()
+        ingredientDrafts(c).edit().clear().commit()
         runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().clearRows() }
     }
 
@@ -60,20 +61,20 @@ class SafeDeleteTest {
         load(seed().catalogUpdate())
         kitchen()
         ui.onNodeWithText("Recipes").performClick()
-        ui.onNodeWithText("Tikka • example").performScrollTo().pull()
-        waitFor("Delete Tikka • example?")
-        waitFor("Chicken gravy • example uses it and keeps it.")
+        ui.onNodeWithText("Tikka").performScrollTo().pull()
+        waitFor("Delete Tikka?")
+        waitFor("Chicken gravy uses it and keeps it.")
         ui.onNodeWithText("Cancel").performClick()
         ui.waitForIdle()
         assertFalse(shown("Delete Tikka"))
         assertFalse(saved().food("tikka").deleted)
         // A flick doesn't even ask.
-        ui.onNodeWithText("Tikka • example").pull(hold = 0)
+        ui.onNodeWithText("Tikka").pull(hold = 0)
         ui.waitForIdle()
         assertFalse(shown("Delete Tikka"))
         icon("Actions for Tikka • example")
         ui.onNodeWithText("Delete").performClick()
-        ui.confirmDelete("Tikka • example")
+        ui.confirmDelete("Tikka")
         waitFor("Recipe deleted")
         assertEquals("tikka", saved().trash!!.single().food)
         assertEquals(seed().food("gravy").n, saved().food("gravy").n)

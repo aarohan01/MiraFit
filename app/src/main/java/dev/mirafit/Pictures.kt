@@ -14,26 +14,29 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import java.io.File
 import kotlin.math.roundToInt
@@ -188,30 +191,86 @@ internal fun Modifier.changesPicture(open: () -> Unit): Modifier =
     clip(ControlShape).clickable(role = Role.Button, onClick = open).semantics { contentDescription = "Change icon" }
 
 /**
- * The picture of a new food beside the field for its [name], as tall as the box of the field, and below them the
- * choices for a photo.
+ * The top of the page that fills in an ingredient or a recipe: its picture, its [name] called [label], and the lines
+ * with what else can be said about it. These stay behind the words of [offer] until [more] is true, which a tap makes
+ * so with [open]. [lines] are [ExtraLine]s, and the first one takes the modifier, for the cursor. [enter] and [entered]
+ * are for the name while the lines are closed.
  */
 @Composable
-internal fun PictureAndName(
+internal fun NameAndExtras(
+    label: String,
+    name: String,
+    rename: (String) -> Unit,
+    nameField: FocusRequester,
     icon: String?,
     automatic: Int,
-    change: (String?) -> Unit,
-    name: @Composable (Modifier) -> Unit,
+    changeIcon: (String?) -> Unit,
+    offer: String,
+    more: Boolean,
+    open: () -> Unit,
+    enter: Enter = Enter.NEXT,
+    entered: (() -> Unit)? = null,
+    wrong: Boolean = false,
+    packagePhoto: String? = null,
+    lines: @Composable (Modifier) -> Unit,
 ) {
-    val open = rememberIconSheet(icon, automatic, change)
-    Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Picture(
-            icon,
-            automatic,
-            56,
-            Modifier.besideField().fillMaxHeight().aspectRatio(1f, true).changesPicture(open),
-        )
-        name(Modifier.weight(1f))
+    val choosePicture = rememberIconSheet(icon, automatic, changeIcon)
+    val firstLine = remember { FocusRequester() }
+    var opened by remember { mutableStateOf(false) }
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Picture(icon, automatic, 72, Modifier.size(72.dp).changesPicture(choosePicture))
+            Column(Modifier.weight(1f)) {
+                Input(
+                    label,
+                    name,
+                    m = Modifier.fillMaxWidth().focusRequester(nameField),
+                    textStyle = TextStyle(fontSize = TextSize.TITLE, fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp),
+                    enter = if (more) Enter.NEXT else enter,
+                    entered = entered.takeIf { !more },
+                    look = FieldLook.LINE,
+                    wrong = wrong,
+                    update = rename,
+                )
+                if (!more)
+                    TextAction({
+                        open()
+                        opened = true
+                    }) {
+                        Text(offer)
+                    }
+            }
+        }
+        Fold(more) {
+            Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                lines(Modifier.focusRequester(firstLine))
+                StartTyping(firstLine, opened)
+                PictureLine(icon, packagePhoto, choosePicture, changeIcon)
+            }
+        }
     }
-    PictureLine(icon, null, open, change)
+}
+
+/** Something about a food that can stay empty. It stands under the picture, and its value under the name. */
+@Composable
+internal fun ExtraLine(
+    label: String,
+    hint: String,
+    value: String,
+    m: Modifier = Modifier,
+    enter: Enter = Enter.NEXT,
+    entered: (() -> Unit)? = null,
+    update: (String) -> Unit,
+) {
+    val scale = (LocalDensity.current.fontScale / 1.4f).coerceAtLeast(1f)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label.substringBefore(" (").substringBefore(","),
+            Modifier.width(86.dp * scale).clearAndSetSemantics {},
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Input(label, value, m = Modifier.weight(1f).then(m), enter = enter, entered = entered, look = FieldLook.LINE, hint = hint, update = update)
+    }
 }
 
 /**
@@ -225,9 +284,7 @@ internal fun PictureLine(icon: String?, packagePhoto: String?, open: () -> Unit,
         Box(Modifier.weight(1f)) { Hint(if (chosen) "Food picture added" else "Food picture (optional)") }
         TextAction(open, edge = if (chosen) null else Edge.END) { Text(if (chosen) "Change" else "Add picture") }
         if (chosen)
-            EdgeIcon({ change(null) }, Edge.END, 6.dp) {
-                Icon(Icons.Default.Close, "Remove photo", Modifier.size(19.dp))
-            }
+            EdgeIcon({ change(null) }, Edge.END, 6.dp) { Cross("Remove photo") }
     }
     if (packagePhoto != null && icon != packagePhoto)
         TextAction({ change(packagePhoto) }) { Text("Use the photo of the package") }
@@ -278,38 +335,31 @@ private fun IconSheet(current: String?, automatic: Int, close: () -> Unit, chang
     }
     val photo = rememberPhotoSource({ problem = it }, ::pick)
     val c = MaterialTheme.colorScheme
-    BottomCard(close) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+    AskSheet("Icon or photo", close) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Heading("Icon or photo")
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                foodIcons.forEach { icon ->
-                    val chosen = icon.name == current
-                    Box(
-                        Modifier.size(46.dp)
-                            .clip(ControlShape)
-                            .background(if (chosen) c.primaryContainer else c.surfaceVariant)
-                            .then(if (chosen) Modifier.border(1.5.dp, c.primary, ControlShape) else Modifier)
-                            .clickable(role = Role.Button) { pick(icon.name) }
-                            .semantics { selected = chosen },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Glyph(icon.image, icon.label, 23, if (chosen) c.onPrimaryContainer else c.secondary)
-                    }
+            foodIcons.forEach { icon ->
+                val chosen = icon.name == current
+                Box(
+                    Modifier.size(46.dp)
+                        .clip(ControlShape)
+                        .background(if (chosen) c.primaryContainer else c.surfaceVariant)
+                        .then(if (chosen) Modifier.border(1.5.dp, c.primary, ControlShape) else Modifier)
+                        .clickable(role = Role.Button) { pick(icon.name) }
+                        .semantics { selected = chosen },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Glyph(icon.image, icon.label, 23, if (chosen) c.onPrimaryContainer else c.secondary)
                 }
             }
-            ButtonPair(
-                { SecondAction("Take photo", icon = ImageVector.vectorResource(R.drawable.ic_camera), click = photo.take) },
-                { SecondAction("Choose photo", icon = ImageVector.vectorResource(R.drawable.ic_image), click = photo.choose) },
-            )
-            if (problem.isNotEmpty()) Text(problem, color = c.error)
-            if (current != null) TextAction({ pick(null) }) { Text("Use the automatic icon") }
         }
+        ButtonPair(
+            { SecondAction("Take photo", icon = ImageVector.vectorResource(R.drawable.ic_camera), click = photo.take) },
+            { SecondAction("Choose photo", icon = ImageVector.vectorResource(R.drawable.ic_image), click = photo.choose) },
+        )
+        if (problem.isNotEmpty()) Problem(problem)
+        if (current != null) TextAction({ pick(null) }) { Text("Use the automatic icon") }
     }
 }

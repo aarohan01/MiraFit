@@ -31,6 +31,7 @@ class TextSizesTest {
     fun reset() {
         val app = ui.activity.applicationContext
         draftPrefs(app).edit().clear().commit()
+        ingredientDrafts(app).edit().clear().commit()
         runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().clearRows() }
     }
 

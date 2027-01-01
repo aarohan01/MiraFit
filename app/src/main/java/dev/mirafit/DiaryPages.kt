@@ -11,6 +11,8 @@ import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
@@ -157,7 +159,7 @@ internal fun Modifier.turns(pager: PagerState?): Modifier =
     if (pager == null) this
     else scrollable(pager, Orientation.Horizontal, reverseDirection = true, flingBehavior = pageFling(pager))
 
-/** The week strip and the day pages. They scroll sideways separately and share the selected day. */
+/** The week strip and the day pages. They scroll sideways separately and share the selected day. While [still], the page can't be swiped. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DiaryPages(
@@ -167,6 +169,7 @@ internal fun DiaryPages(
     slide: Boolean,
     select: (day: LocalDate, slide: Boolean) -> Unit,
     goal: @Composable (day: LocalDate) -> DayGoals,
+    still: Boolean = false,
     page: @Composable (day: LocalDate, settled: Boolean) -> Unit,
 ) {
     val days = remember { DiaryDays(date, today) }
@@ -182,14 +185,18 @@ internal fun DiaryPages(
         }
     }
     LaunchedEffect(days.pager.settledPage) { days.settled() }
-    LocalSidePages.current?.Hold(days.pager)
+    LocalSidePages.current?.Hold(days.pager.takeIf { !still })
     if (d.hideDiaryWeek != true) Week(d, date, today, days, animated, goal, select)
     HorizontalPager(
         days.pager,
-        Modifier.fillMaxWidth().semantics { testTag = "Diary day navigation" },
+        Modifier.fillMaxWidth()
+            .semantics { testTag = "Diary day navigation" }
+            // A swipe across a row must not count as a tap on it, so it is taken here and does nothing.
+            .draggable(rememberDraggableState {}, Orientation.Horizontal, enabled = still),
         pageSpacing = 16.dp,
         verticalAlignment = Alignment.Top,
         flingBehavior = pageFling(days.pager),
+        userScrollEnabled = !still,
     ) { index ->
         val day = days.day(index)
         key(day) {

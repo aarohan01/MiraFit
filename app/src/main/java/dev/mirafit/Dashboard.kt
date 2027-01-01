@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -36,7 +34,7 @@ fun Glyph(
 fun foodIcon(f: Food): Int = foodIcon(f.name, f.recipe)
 
 internal fun foodIcon(name: String, recipe: Boolean): Int {
-    val main = tokens(if (recipe) name else parseTitle(name).main)
+    val main = tokens((if (recipe) recipeTitle(name) else parseTitle(name)).main)
     if (recipe) {
         return when {
             "tikka" in main -> R.drawable.ic_drumstick
@@ -111,6 +109,7 @@ internal fun RepeatMealsDialog(
     )
 }
 
+/** A day of the Diary. While foods are selected in [picks], a tap on a food selects it too. */
 @Composable
 internal fun Daily(
     d: Diary,
@@ -130,6 +129,7 @@ internal fun Daily(
     toggleSum: () -> Unit = {},
     note: @Composable () -> Unit = {},
     openBurned: () -> Unit = {},
+    picks: Picks = Picks(),
     open: (Int, Entry?) -> Unit,
 ) {
     val today = now.toLocalDate()
@@ -147,7 +147,7 @@ internal fun Daily(
     DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup, openBurned)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
-        TextAction(quick, edge = Edge.END) {
+        TextAction(quick, enabled = !picks.on, edge = Edge.END) {
             Glyph(R.drawable.ic_zap, size = 17)
             Spacer(Modifier.width(5.dp))
             Text("Quick add")
@@ -160,17 +160,16 @@ internal fun Daily(
                 val items = entries.filter { it.category == i }
                 val name = d.categories[i]
                 var expanded by remember(items.size) { mutableStateOf(items.isNotEmpty()) }
-                val c = MaterialTheme.colorScheme
-                Surface(shape = CardShape) {
+                CardShell {
                     Column {
-                        MealLine(d, i, name, items, expanded, { expanded = !expanded }) { open(i, null) }
+                        MealLine(d, i, name, items, expanded, { expanded = !expanded }, picks, { expanded = true }) { open(i, null) }
                         Fold(expanded) {
                             val arrives = rememberArrivals()
                             val repeats = prev.any { it.category == i }
                             // The last food lights up to the edge of the card.
                             val below = if (items.isEmpty() || repeats) 0.dp else 6.dp
                             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp - below)) {
-                                HorizontalDivider(color = c.outlineVariant)
+                                InnerLine()
                                 if (items.isEmpty())
                                     Box(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
                                         Hint(if (date == now.toLocalDate()) "Nothing logged yet" else "Nothing logged")
@@ -179,14 +178,14 @@ internal fun Daily(
                                     val room = PaddingValues(16.dp, 9.dp, 16.dp, if (place == items.lastIndex) 9.dp + below else 9.dp)
                                     key(e.key) {
                                         CompositionLocalProvider(LocalRowRoom provides room) {
-                                            SwipeRow({ removeEntry(e) }, modifier = Modifier.toEdges(), arrives = arrives()) { delete ->
-                                                EntryRow(e, d.food(e.portion.food), { open(i, e) }, delete) { transferEntry(e, it) }
+                                            SwipeRow({ removeEntry(e) }, modifier = Modifier.toEdges(), arrives = arrives(), on = !picks.on) { delete ->
+                                                EntryRow(e, d.food(e.portion.food), picks, { open(i, e) }, delete) { transferEntry(e, it) }
                                             }
                                         }
                                     }
                                 }
                                 if (repeats)
-                                    TextAction({ repeat = i }) {
+                                    TextAction({ repeat = i }, enabled = !picks.on) {
                                         Text("Repeat yesterday’s " + name.lowercase())
                                     }
                             }
@@ -200,13 +199,41 @@ internal fun Daily(
     Hint("Starter nutrition is approximate. Check labels and edible weights.")
 }
 
-/** The name of a meal with what was eaten. All of it opens and closes the meal, except the plus on top of it. */
+/**
+ * The name of a meal with what was eaten. All of it opens and closes the meal, except the plus on top of it. A long press
+ * selects all of its foods or none, and [show]s them.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MealLine(d: Diary, i: Int, name: String, items: List<Entry>, expanded: Boolean, toggle: () -> Unit, add: () -> Unit) {
+private fun MealLine(
+    d: Diary,
+    i: Int,
+    name: String,
+    items: List<Entry>,
+    expanded: Boolean,
+    toggle: () -> Unit,
+    picks: Picks,
+    show: () -> Unit,
+    add: () -> Unit,
+) {
     val c = MaterialTheme.colorScheme
+    val haptics = LocalHaptics.current
+    val chosen = picks.count(items)
+    val pick = {
+        haptics.play(Feel.HELD)
+        picks.toggle(items)
+        show()
+    }
     Row(
         Modifier.fillMaxWidth()
-            .clickable(role = Role.Button, onClickLabel = if (expanded) "Close" else "Open", onClick = toggle)
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = if (expanded) "Close" else "Open",
+                onLongClickLabel = if (chosen == items.size) "Deselect all" else "Select all",
+                onLongClick = pick.takeIf { items.isNotEmpty() },
+                hapticFeedbackEnabled = false,
+                onClick = toggle,
+            )
             // Without an arrow, this is how a screen reader knows.
             .semantics { stateDescription = if (expanded) "Open" else "Closed" }
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -226,6 +253,10 @@ private fun MealLine(d: Diary, i: Int, name: String, items: List<Entry>, expande
                 )
             }
         }
+        if (picks.on) {
+            if (chosen > 0) Hint("$chosen of ${items.size}")
+            return@Row
+        }
         val interaction = remember { MutableInteractionSource() }
         // The box, not its touch area, ends where the other cards' text ends.
         FilledTonalIconButton(
@@ -234,40 +265,25 @@ private fun MealLine(d: Diary, i: Int, name: String, items: List<Entry>, expande
             shape = ControlShape,
             interactionSource = interaction,
         ) {
-            Icon(Icons.Default.Add, "Add to $name")
+            Glyph(R.drawable.ic_plus, "Add to $name", PAGE_ICON)
         }
     }
 }
 
-/** A logged food. All of it opens the entry, except the dots on top of it. [transfer] copies the food, or moves it. */
+/**
+ * A logged food. All of it opens the entry, except the dots on top of it. [transfer] copies the food, or moves it. A long
+ * press selects it, and then so does a tap.
+ */
 @Composable
-private fun EntryRow(e: Entry, f: Food, open: () -> Unit, delete: () -> Unit, transfer: (copy: Boolean) -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = open).padding(LocalRowRoom.current),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+private fun EntryRow(e: Entry, f: Food, picks: Picks, open: () -> Unit, delete: () -> Unit, transfer: (copy: Boolean) -> Unit) =
+    FoodRow(
+        f,
+        e.portion.label() + " · " + kcalText(e.n.kcal),
+        Modifier.pickable(picks, e.key, open).padding(LocalRowRoom.current),
     ) {
-        Artwork(f)
-        Column(Modifier.weight(1f)) {
-            FoodName(f)
-            Hint(e.portion.label() + " · " + kcalText(e.n.kcal))
-        }
-        RecipeMark(f)
-        Box {
-            var menu by remember { mutableStateOf(false) }
-            IconButton({ menu = true }, Modifier.overhang(Edge.END, 4.dp, 9.dp)) {
-                Icon(Icons.Default.MoreVert, "Actions for " + f.name, tint = c.onSurfaceVariant)
-            }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text("Edit") }, { menu = false; open() })
-                DropdownMenuItem({ Text("Delete", color = c.error) }, { menu = false; delete() })
-                DropdownMenuItem({ Text("Move to") }, { menu = false; transfer(false) })
-                DropdownMenuItem({ Text("Copy to") }, { menu = false; transfer(true) })
-            }
-        }
+        if (picks.on) MenuTick(e.key in picks.keys)
+        else FoodMenu(f.name, "Edit" to open, "Copy to" to { transfer(true) }, "Move to" to { transfer(false) }, delete = delete)
     }
-}
 
 @Composable
 fun BottomTabs(tab: Int, go: (Int) -> Unit, add: () -> Unit) {
@@ -311,7 +327,7 @@ fun BottomTabs(tab: Int, go: (Int) -> Unit, add: () -> Unit) {
                 shape = PlusShape,
                 interactionSource = plusInteraction,
             ) {
-                Icon(Icons.Default.Add, if (tab == 1) "Add to Kitchen" else "Add food")
+                Glyph(R.drawable.ic_plus, if (tab == 1) "Add to Kitchen" else "Add food", PAGE_ICON)
             }
             Destination(2, "Reports", R.drawable.ic_chartnoaxescolumn)
             Destination(4, "Settings", R.drawable.ic_slidershorizontal)
@@ -349,64 +365,53 @@ internal fun Diary.transferEntry(entry: Entry, date: LocalDate, category: Int, d
     return copy(log = entries)
 }
 
-/** Where a logged food goes, over the Diary: a day up to [today], and below it the meals. A tap on a meal finishes it. */
+/** Where logged foods of one day go, over the Diary: a day up to [today], and below it the meals. A tap on a meal finishes it. */
 @Composable
 internal fun EntryDestination(
     diary: Diary,
-    entry: Entry,
+    entries: List<Entry>,
     duplicate: Boolean,
     enabled: Boolean,
     today: LocalDate,
     close: () -> Unit,
     choose: (LocalDate, Int) -> Unit,
 ) {
-    val from = LocalDate.parse(entry.date)
+    val from = LocalDate.parse(entries.first().date)
     var date by remember { mutableStateOf(minOf(from, today)) }
     val c = MaterialTheme.colorScheme
-    BottomCard(close) {
-        Column(
-            Modifier.fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
-                .semantics { testTag = "entry destination" },
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Heading(if (duplicate) "Copy to" else "Move to")
-            Liner {
-                val food = diary.food(entry.portion.food)
-                Artwork(food)
-                Column(Modifier.weight(1f)) {
-                    FoodName(food)
-                    Hint(entry.portion.label() + " · " + kcalText(entry.n.kcal))
-                }
-                RecipeMark(food)
-            }
+    AskSheet(if (duplicate) "Copy to" else "Move to", close, Modifier.semantics { testTag = "entry destination" }) {
+        val entry = entries.first()
+        if (entries.size == 1) FoodRow(diary.food(entry.portion.food), entry.portion.label() + " · " + kcalText(entry.n.kcal))
+        else
             Column {
-                HorizontalDivider(color = c.outlineVariant)
-                DateStrip(date, last = today) { date = it }
-                HorizontalDivider(color = c.outlineVariant)
+                Text("${entries.size} foods", fontWeight = FontWeight.Bold)
+                Hint(entries.joinToString { diary.food(it.portion.food).titleLine } + " · " + kcalText(entries.sumOf { it.n.kcal }))
             }
-            Column {
-                diary.categories.forEachIndexed { i, name ->
-                    if (i in diary.hidden && i != entry.category) return@forEachIndexed
-                    val here = !duplicate && date == from && i == entry.category
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clip(ControlShape)
-                            .clickable(enabled && !here, role = Role.Button) { choose(date, i) }
-                            .padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        MealBadge(diary, i)
-                        Text(
-                            name,
-                            Modifier.weight(1f),
-                            color = if (here) c.onSurfaceVariant else c.onSurface,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        if (here) Hint("It is here now")
-                    }
+        Column {
+            InnerLine()
+            DateStrip(date, last = today) { date = it }
+            InnerLine()
+        }
+        Column {
+            diary.categories.forEachIndexed { i, name ->
+                if (i in diary.hidden && entries.none { it.category == i }) return@forEachIndexed
+                val here = !duplicate && date == from && entries.all { it.category == i }
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(ControlShape)
+                        .clickable(enabled && !here, role = Role.Button) { choose(date, i) }
+                        .padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MealBadge(diary, i)
+                    Text(
+                        name,
+                        Modifier.weight(1f),
+                        color = if (here) c.onSurfaceVariant else c.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (here) Hint(if (entries.size > 1) "They are here now" else "It is here now")
                 }
             }
         }

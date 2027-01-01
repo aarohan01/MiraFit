@@ -124,6 +124,7 @@ class Fixes070ScreensTest {
     @After
     fun reset() {
         draftPrefs(app).edit().clear().commit()
+        ingredientDrafts(app).edit().clear().commit()
         java.io.File(app.filesDir, "food-photos").deleteRecursively()
         runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().clearRows() }
     }

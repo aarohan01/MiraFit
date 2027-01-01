@@ -23,13 +23,12 @@ internal fun Food.household(): Portion? =
 internal fun fromDish(line: String): Pair<Food, String> {
     val row = line.split('\t')
     require(row.size == 9)
-    val portions = row[7].split(';').filter { it.isNotEmpty() }.associate { it.substringBefore('=') to 100 / it.substringAfter('=').toDouble() }
     val food =
         Food(
                 row[0],
                 row[1],
                 Nutrition(row[2].toDouble(), row[3].toDouble(), row[4].toDouble(), row[5].toDouble(), row[6].toDoubleOrNull()),
-                mapOf("g" to 100.0) + portions,
+                mapOf("g" to 100.0) + unitsOf(row[7]),
                 note = if (row[0].startsWith("fdc_")) FNDDS + row[0].removePrefix("fdc_") else COFID + row[0].removePrefix("cofid_"),
                 catalogOnly = true,
             )

@@ -3,8 +3,6 @@ package dev.mirafit
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -242,19 +240,13 @@ internal fun GoalsPage(
             }
         @Composable
         fun Amount(name: String, shade: Int?, note: String?, field: @Composable RowScope.() -> Unit) {
-            Row(
-                Modifier.findable(name).fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 16.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            CardRow(Modifier.findable(name), room = 7.dp) {
                 // The marks belong to the bar above, which only a fixed goal has.
                 if (plan.goal != null) {
                     Box(Modifier.size(9.dp).background(shade?.let { shades[it] } ?: Color.Transparent, BarShape))
                     Spacer(Modifier.width(11.dp))
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(name, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
-                    if (note != null) Hint(note)
-                }
+                Words(name, note)
                 Spacer(Modifier.width(12.dp))
                 field()
             }
@@ -381,12 +373,7 @@ private fun WeightGoalLine(d: Diary, today: LocalDate, now: Double?, open: () ->
                     }
                 )
             }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                null,
-                Modifier.overhang(Edge.END, 6.dp).size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            LeadsOn()
         }
         when {
             plan.direction == Direction.KEEP -> Hint("Your calorie goal is what you burn.")
@@ -454,7 +441,7 @@ internal fun LedgerLines(l: Ledger, today: Boolean) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         l.parts(today).forEach { (name, amount) -> Line(name, amount) }
-        HorizontalDivider(color = c.outlineVariant)
+        InnerLine()
         Line("Daily goal", kcalText(l.goal), sum = true)
     }
 }

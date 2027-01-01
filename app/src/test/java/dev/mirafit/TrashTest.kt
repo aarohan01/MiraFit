@@ -112,7 +112,7 @@ class TrashTest {
 
     @Test
     fun aUsdaFoodThatWasSavedAgainIsNoLongerInTheTrash() {
-        val usda = fromUSDA("173627\tChicken thigh, raw\t121\t19.66\t0\t4.12\t0")
+        val usda = fromUSDA("173627\tChicken thigh, raw\t121\t19.66\t0\t4.12\t0\t")
         val kept = d.saveCatalogFood(usda)
         val next = kept.trashFood(usda.key, today)
         assertTrue(next.food(usda.key).catalogOnly)

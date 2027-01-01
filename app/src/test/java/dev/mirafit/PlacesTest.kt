@@ -110,6 +110,7 @@ class PlacesTest {
     fun reset() {
         val c = RuntimeEnvironment.getApplication()
         draftPrefs(c).edit().clear().commit()
+        ingredientDrafts(c).edit().clear().commit()
         c.getSharedPreferences("BackupReminder", 0).edit().clear().commit()
         runBlocking(Dispatchers.IO) { LocalDb.open(c).snapshots().clearRows() }
     }
@@ -258,7 +259,7 @@ class PlacesTest {
         ui.reveal(ui.onNodeWithText("Recipe"))
         fun place(s: String) = ui.onNodeWithText(s, useUnmergedTree = true).getUnclippedBoundsInRoot()
         val mark = place("Recipe")
-        val row = place("Chicken gravy • example")
+        val row = place("Chicken gravy")
         val egg = place("Egg.")
         assertTrue(mark.left >= row.right && mark.top > egg.bottom)
         icon("Add to Lunch")

@@ -1,6 +1,6 @@
 # Design review of 0.6.2 to 0.6.4
 
-This is history. It records why the pages, buttons, and motion of these versions changed. Later choices are in the [plan](../PLAN.md), and the app as it is now is in the [user guide](USER-GUIDE.md).
+This is history. It records why the pages, buttons, and motion of these versions changed. Later choices are in the [plan](../PLAN.md), and the app as it is now is in the [user guide](USER-GUIDE.md). The parts to build screens from are in [Design parts](DESIGN.md).
 
 ## 0.6.3 design correction
 
