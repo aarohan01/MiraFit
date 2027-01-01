@@ -20,6 +20,9 @@ private class RecipeFields(first: RecipeDraft) {
     var details by mutableStateOf(first.details.orEmpty())
     var others by mutableStateOf(first.others.orEmpty())
 
+    /** Details and other names are extras. They are in sight as soon as one of them says something. */
+    var more by mutableStateOf(details.isNotBlank() || others.isNotBlank())
+
     // Recipes used to be split into servings. A saved recipe keeps its own, for the meals logged with it.
     private val count = first.count
     var icon by mutableStateOf(first.icon)
@@ -346,20 +349,7 @@ fun RecipeEditor(
                                 ::scan,
                             )
                         else {
-                            PictureAndName(recipe.icon, remember(recipe.name) { foodIcon(recipe.name, true) }, change = { recipe.icon = it }) { m ->
-                                Input(
-                                    "Name",
-                                    recipe.name,
-                                    m = m.focusRequester(nameField),
-                                    textStyle =
-                                        MaterialTheme.typography.headlineSmall.copy(
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                    entered = search::start,
-                                ) {
-                                    recipe.name = it
-                                }
-                            }
+                            RecipeName(recipe, nameField, search::start)
                             RecipeIngredients(recipe, d, expanded, ::openQuantity)
                             RecipeWeight(recipe, start, sum.estimated) { weigh = true }
                         }
@@ -382,6 +372,26 @@ fun RecipeEditor(
             }
     }
 }
+
+/** The picture and the name, and below them what else can be said about the recipe. Enter ends in [addIngredient]. */
+@Composable
+private fun RecipeName(recipe: RecipeFields, nameField: FocusRequester, addIngredient: () -> Unit) =
+    NameAndExtras(
+        "Recipe name",
+        recipe.name,
+        { recipe.name = it },
+        nameField,
+        recipe.icon,
+        remember(recipe.name) { foodIcon(recipe.name, true) },
+        { recipe.icon = it },
+        "Add details, other names or a picture",
+        recipe.more,
+        { recipe.more = true },
+        entered = addIngredient,
+    ) { first ->
+        ExtraLine("Details, e.g. spicy, no sugar", "e.g. spicy, no sugar", recipe.details, first) { recipe.details = it }
+        ExtraLine("Other names, e.g. masala chai", "e.g. masala chai", recipe.others, entered = addIngredient) { recipe.others = it }
+    }
 
 @Composable
 private fun DiscardDraft(close: () -> Unit, discard: () -> Unit) =

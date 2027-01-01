@@ -121,6 +121,8 @@ In SettingsParts.kt. Each one fills the line, and all of the line can be tapped.
 | `Passing` | Around a sheet, so that it slides away after a choice. |
 | `Input` | Every field to type in. `FieldLook` says how it looks. In Controls.kt. |
 | `StartTyping` | Puts the cursor in the first field of a form. |
+| `NameAndExtras` | The top of the page that fills in a food, the same for ingredients and recipes: the picture, the name, and the lines that open below it. In Pictures.kt. |
+| `ExtraLine` | One of those lines, such as Details or Other names. In Pictures.kt. |
 | `InlineSearch` | The search field. In Search.kt. |
 | `PassphraseForm` | Asks for a passphrase. |
 | `rememberFileSaver` | Saves a file where the person chooses. |
