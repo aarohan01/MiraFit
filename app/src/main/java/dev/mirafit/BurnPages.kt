@@ -228,10 +228,22 @@ private fun rememberSharing(health: HealthPages, metric: HealthMetric, today: Lo
 
 /** The page about the sources of one reading. */
 @Composable
-internal fun SourcePage(d: Diary, metric: HealthMetric, now: ZonedDateTime, health: HealthPages, change: ((Diary) -> Diary) -> Unit) {
+internal fun SourcePage(
+    d: Diary,
+    metric: HealthMetric,
+    now: ZonedDateTime,
+    health: HealthPages,
+    tell: (String, (Diary) -> Diary) -> Unit,
+    change: ((Diary) -> Diary) -> Unit,
+) {
     val today = now.toLocalDate()
     val order = d.sources.order(today, metric)
-    fun set(next: AppOrder?) = change { it.withOrder(today, metric, next) }
+    fun set(next: AppOrder) = change { it.withOrder(today, metric, next) }
+    /** Goes back to the usual way. An order that somebody made would be lost with it. */
+    fun reset() {
+        val usual = { it: Diary -> it.withOrder(today, metric, null) }
+        if (order == null || order == AppOrder()) change(usual) else tell("Your own order removed", usual)
+    }
     if (metric == HealthMetric.ACTIVE) {
         LaunchedEffect(today, health.visit) { health.moves.load(today.minusDays(TELLING_DAYS - 1), today, today) }
         val active = health.activeDay(d, today)
@@ -244,12 +256,12 @@ internal fun SourcePage(d: Diary, metric: HealthMetric, now: ZonedDateTime, heal
             leftOutText(active.leftOut)?.let { CardNote(it) }
         }
         CardNote("$FROM_TODAY $GOAL_STAYS")
-        if (order != null) SecondAction("Reset to default") { set(null) }
+        if (order != null) SecondAction("Reset to default", click = ::reset)
         return
     }
     val (usual, note) = usualWay(metric)
     ListCard(inset = 52.dp) {
-        add { ChoiceRow(usual, note, order == null) { set(null) } }
+        add { ChoiceRow(usual, note, order == null, choose = ::reset) }
         add { ChoiceRow("My own order", "You say which app goes first", order != null) { if (order == null) set(AppOrder()) } }
     }
     if (order != null) {
@@ -263,7 +275,7 @@ internal fun SourcePage(d: Diary, metric: HealthMetric, now: ZonedDateTime, heal
                 else -> "A day’s weight comes from the first app that has one. Another scale or app shows up here once it shares a weight."
             }
         )
-        SecondAction("Reset to default") { set(null) }
+        SecondAction("Reset to default", click = ::reset)
     }
     CardNote(FROM_TODAY)
 }

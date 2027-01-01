@@ -80,14 +80,12 @@ internal fun SavedInput(
             } else if (next == saved) {
                 if (!quiet) {
                     glows++
-                    sign.arrived(true)
+                    sign.unchanged()
                 }
             } else {
-                if (!quiet) {
-                    handed = next
-                    sign.expect()
-                }
+                if (!quiet) handed = next
                 save(next)
+                if (quiet) sign.forget()
             }
         }
     }
@@ -268,9 +266,17 @@ private fun SettingsList(
     }
 }
 
-/** The page behind Meals: their icons and names, and which ones the Diary shows. [tell] offers Undo for a change. */
+/**
+ * The page behind Meals: their icons and names, and which ones the Diary shows. [tell] offers Undo for a change, and
+ * [dress] gives a meal another icon or color, which shows by itself.
+ */
 @Composable
-internal fun MealsPage(d: Diary, tell: (String, (Diary) -> Diary) -> Unit, change: ((Diary) -> Diary) -> Unit) {
+internal fun MealsPage(
+    d: Diary,
+    tell: (String, (Diary) -> Diary) -> Unit,
+    dress: ((Diary) -> Diary) -> Unit,
+    change: ((Diary) -> Diary) -> Unit,
+) {
     // The meals whose sheets are open. Once a meal is deleted, a place can belong to another one.
     var icon by rememberSaveable(d.categories.size) { mutableStateOf<Int?>(null) }
     var leaving by rememberSaveable(d.categories.size) { mutableStateOf<Int?>(null) }
@@ -319,7 +325,7 @@ internal fun MealsPage(d: Diary, tell: (String, (Diary) -> Diary) -> Unit, chang
             icon = null
             delete(shown, meal)
         }
-        MealLookSheet(shown, meal, { icon = null }, ::deleted, change)
+        MealLookSheet(shown, meal, { icon = null }, ::deleted, dress)
     }
     Passing(leaving) { meal ->
         MoveMealSheet(shown, meal, { leaving = null }) { to ->

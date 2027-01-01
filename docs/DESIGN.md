@@ -135,6 +135,24 @@ In SettingsParts.kt. Each one fills the line, and all of the line can be tapped.
 | `rememberFileSaver` | Saves a file where the person chooses. |
 | `KeepPlace` | Keeps a list where it was left. |
 
+## Signs of saving
+
+MiraFit saves by itself. What a person sees then depends on what was done, and never on the page. Look for the kind of change here, and use the sign beside it.
+
+| What was done | Sign | How |
+| --- | --- | --- |
+| One thing was changed on a page of Settings: a number, a name, a date, a choice, or a switch | "Saved" beside the title, and one vibration. A field that was typed in glows too. What can't be saved gives way to the old value, with an orange "Not saved". | The page saves with the `change` that `OpenedPage` wraps in `saidBy`. Fields are `SavedInput` or `AmountField`, and switches use `felt`, which keeps them from vibrating twice. In SaveSign.kt, Settings.kt, and Haptics.kt. |
+| Something was added with a button, deleted, moved, or changed in a way that loses something | The bar with Undo, which says what happened | `DiaryKeeper.tell`, or `undoMessage` of `OpenDiary.save`. The page has to be in `undoPages` or `toldPages` in DiaryKeeper.kt. |
+| Several fields were filled in that belong together | A Save button, then the bar with Undo | `Action`, or `PageAction` for a whole page |
+| The result is in view at once: themes, corners, motion, hearts, the icon and color of a meal or a food, a food that was logged | No word | The plain `change` of `DiaryKeeper` |
+
+- **Every control on a page follows the same line.** A date or a switch never stays silent beside a number that says "Saved". Only Appearance, where the whole app changes before one's eyes, has no word.
+- **A word that stays on its line** is only for the units of an ingredient, which are kept before the ingredient is, and for backup files, which take a while (`TaskRow`). Don't use it anywhere else.
+- **No silent change.** If none of these fits, ask the owner with a picture.
+- A tap on what is chosen already changes nothing, and says nothing.
+- A sheet covers the title, so "Saved" can't be seen there. What is asked on a sheet needs a button, or shows its result at once.
+- Nothing may move when a sign appears.
+
 ## Movement and numbers that change
 
 In Motion.kt, if nothing else is said. Everything that moves takes `QUICK` (100 ms), `NORMAL` (200 ms), or `SLIDE` (300 ms), and never a time of its own. **Reduced** only fades, and with **Off** everything is there at once. The parts below take care of that.

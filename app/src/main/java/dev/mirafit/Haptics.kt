@@ -73,8 +73,10 @@ internal val LocalHaptics = staticCompositionLocalOf { Haptics() }
 @Composable
 internal fun felt(change: (Boolean) -> Unit): (Boolean) -> Unit {
     val haptics = LocalHaptics.current
+    val sign = LocalSaveSign.current
     return { on ->
         change(on)
+        sign.wasFelt()
         haptics.play(if (on) Feel.ON else Feel.OFF)
     }
 }
