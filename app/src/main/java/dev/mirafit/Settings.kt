@@ -202,9 +202,11 @@ internal fun Settings(
     health: HealthAccess,
     synced: LocalDateTime?,
     place: AppPlace,
+    /** The apps that share movement. */
+    apps: Collection<String> = emptySet(),
 ) {
     InlineSearch(place.settingsSearch, { place.settingsSearch = it }, label = "Search settings")
-    if (place.settingsSearch.isBlank()) SettingsList(d, today, backup, health, synced) { place.open(it) }
+    if (place.settingsSearch.isBlank()) SettingsList(d, today, backup, health, synced, apps) { place.open(it) }
     else
         SettingResults(remember(d, today, backup.automatic) { settingPlaces(d, today, backup.automatic) }, place.settingsSearch) {
             place.open(it.page, sought = it.line)
@@ -218,6 +220,7 @@ private fun SettingsList(
     backup: BackupState,
     health: HealthAccess,
     synced: LocalDateTime?,
+    apps: Collection<String>,
     open: (String) -> Unit,
 ) {
     val c = LocalContext.current
@@ -225,12 +228,14 @@ private fun SettingsList(
     val palette = palettes[look.selected]
     GroupTitle("Tracking")
     ListCard(inset = BesideIcon) {
+        add { SettingRow(ABOUT_ME, d.aboutText(today), R.drawable.ic_user) { open(ABOUT_ME) } }
         add {
             SettingRow(GOALS, d.goalsText(today), R.drawable.ic_target) {
                 open(GOALS)
             }
         }
         add { SettingRow(MEALS, d.mealsText(), R.drawable.ic_utensils) { open(MEALS) } }
+        add { SettingRow(ACTIVITY, d.activityText(today, apps), R.drawable.ic_flame) { open(ACTIVITY) } }
         add { SettingRow(HEALTH, healthText(health, synced, today), R.drawable.ic_health) { open(HEALTH) } }
     }
     GroupTitle("App")

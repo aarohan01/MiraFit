@@ -44,13 +44,19 @@ internal val Diary.healthLayout: DiaryHealthLayout
             ?: DiaryHealthLayout.GRID
 
 internal val diaryHealthMetrics =
-    listOf(HealthMetric.TOTAL, HealthMetric.STEPS, HealthMetric.ACTIVE, HealthMetric.SLEEP)
+    listOf(HealthMetric.TOTAL, HealthMetric.SLEEP, HealthMetric.ACTIVE, HealthMetric.STEPS)
 
+/** The reading of a [day]. Burned calories are MiraFit's own from [Diary.ownFrom] on. */
 internal fun HealthTimeline.forDay(
     diary: Diary,
     day: LocalDate,
     metric: HealthMetric,
-): HealthSample? {
+    now: ZonedDateTime = ZonedDateTime.now(),
+): HealthSample? =
+    if (metric in burnMetrics && diary.countsOwn(day)) ownSample(diary, day, metric, now) else readDay(diary, day, metric)
+
+/** The reading of a [day] as Health Connect has it, or as it was typed. */
+internal fun HealthTimeline.readDay(diary: Diary, day: LocalDate, metric: HealthMetric): HealthSample? {
     val live = samples[metric]?.firstOrNull { it.day == day }
     val local = diary.health[day.toString()]?.let { savedHealthSample(it, metric, day) }
     return chosenSample(local, live)
@@ -122,7 +128,7 @@ internal fun DiaryHealth(
     openHealth: () -> Unit,
     openReports: () -> Unit,
     setup: HealthSetup? = null,
-    openBurned: () -> Unit = {},
+    openAbout: () -> Unit = {},
 ) {
     if (diary.healthLayout == DiaryHealthLayout.OFF) return
     val today = date == now.toLocalDate()
@@ -139,8 +145,8 @@ internal fun DiaryHealth(
         }
     }
     val plan = diary.planFor(date)
-    val active = timeline.forDay(diary, date, HealthMetric.ACTIVE)
-    val total = timeline.forDay(diary, date, HealthMetric.TOTAL)
+    val active = timeline.forDay(diary, date, HealthMetric.ACTIVE, now)
+    val total = timeline.forDay(diary, date, HealthMetric.TOTAL, now)
     val share = burnShare(active?.value, total?.value, date, now)
     val mixedSources = share?.splitKnown == true && active?.source != total?.source
     val burnCaption = listOfNotNull(
@@ -184,7 +190,7 @@ internal fun DiaryHealth(
                 diaryHealthMetrics.chunked(if (compact) 4 else 2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
                         row.forEach { metric ->
-                            val reading = timeline.forDay(diary, date, metric)
+                            val reading = timeline.forDay(diary, date, metric, now)
                             Column(
                                 Modifier.weight(1f).padding(vertical = if (compact) 4.dp else 8.dp),
                             ) {
@@ -251,13 +257,24 @@ internal fun DiaryHealth(
                 }
             }
         }
-        OwnBurnLine(diary, date, now, health, settled, openBurned)
+        if (today && setup?.detailsAsked == true && timeline.access.canRead(HealthMetric.ACTIVE))
+            health.missingForOwn(diary, date)?.let { TextAction(openAbout) { Text("Add $it for your own count") } }
         if (date <= now.toLocalDate())
             setup?.let {
                 val action = it.diaryAction(diary.health)
                 if (action != null) TextAction(it::connect) { Text(action) }
             }
     }
+}
+
+/** What the own count still needs, or null when nothing is missing or the weight isn't read yet. */
+@Composable
+private fun HealthPages.missingForOwn(d: Diary, today: LocalDate): String? {
+    val details = d.missingDetails(today)
+    if (details.isNotEmpty()) return details.listed()
+    val weights = timeline(today.minusDays(60), today, setOf(HealthMetric.WEIGHT))
+    val known = remember(d, weights, today) { d.restOn(today, d.weightNow(today, weights)?.kg) != null }
+    return if (known || HealthMetric.WEIGHT in weights.pending) null else "your weight"
 }
 
 /** A value with its [goal] behind it, smaller and lighter. The goal stays in one piece when it needs a line of its own. */
@@ -270,7 +287,7 @@ private fun String.withGoal(goal: String): AnnotatedString = buildAnnotatedStrin
 }
 
 @Composable
-private fun BurnBar(share: BurnShare?, modifier: Modifier) {
+internal fun BurnBar(share: BurnShare?, modifier: Modifier) {
     val track = MaterialTheme.colorScheme.track
     val active = share?.active ?: 0f
     val blue = share?.passive ?: 0f

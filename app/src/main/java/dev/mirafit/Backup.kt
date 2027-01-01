@@ -192,6 +192,8 @@ internal fun Diary.forExport(today: LocalDate): Diary =
         rests = null,
         sources = null,
         workouts = null,
+        ownFrom = null,
+        ownDays = null,
     ).withoutUnusedFoods()
 
 fun csv(d: Diary): String {

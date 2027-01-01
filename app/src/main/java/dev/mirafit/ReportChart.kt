@@ -402,6 +402,9 @@ private class ChartSlots(private val start: LocalDate, end: LocalDate, private v
     /** A moving average keeps its own day inside a month's slot. */
     fun exact(date: LocalDate): Float = of(date) + if (months) (date.dayOfMonth - .5f) / date.lengthOfMonth() else .5f
 
+    /** Where a [date] begins. */
+    fun edge(date: LocalDate): Float = of(date) + if (months) (date.dayOfMonth - 1f) / date.lengthOfMonth() else 0f
+
     /** The goal of every day, or of every month. Days from before there was one have none. */
     fun goals(goal: (LocalDate) -> Double?): List<Double?>? =
         List(count) { goal(if (months) start.plusMonths(it.toLong()) else start.plusDays(it.toLong())) }
@@ -435,6 +438,8 @@ private class ChartPainter(
     private val slots: ChartSlots,
     private val scale: ChartScale,
     private val goals: List<Double?>?,
+    /** Where a line from top to bottom divides the days, or null. */
+    private val mark: Float?,
     private val selected: LocalDate?,
     private val colors: ColorScheme,
 ) {
@@ -487,6 +492,10 @@ private class ChartPainter(
         var index = 0
         if (!view.onlyAverage) shown.forEach { track ->
             if (track.bars) bars(track, barOffset(index++)) else line(track)
+        }
+        if (mark != null) {
+            val x = (step * mark).coerceAtLeast(1.dp.toPx())
+            goalLine(colors.onSurfaceVariant, listOf(Offset(x, inset), Offset(x, size.height - inset)), dots = true)
         }
         if (goals != null) goalSteps(goals)
         movingAverages()
@@ -604,6 +613,8 @@ internal fun ReportChart(
     subtitle: String? = null,
     switches: ChartSwitches,
     loading: Boolean = false,
+    /** The day from which the readings are MiraFit's own count. A line marks it. */
+    since: LocalDate? = null,
 ) {
     val view = ChartView(tracks, switches.off(title), overlayBars)
     val days = view.days
@@ -612,6 +623,7 @@ internal fun ReportChart(
     val format = remember(byMonth) { DateTimeFormatter.ofPattern(if (byMonth) "MMM yyyy" else "EEE, MMM d") }
     val slots = ChartSlots(start, end, monthlyValues)
     val goals = target?.let { slots.goals(it) }
+    val mark = since?.takeIf { it in start..end }
     Panel {
         val index = days.indexOf(selected)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -646,7 +658,7 @@ internal fun ReportChart(
         val haptics = LocalHaptics.current
         fun place(date: LocalDate): Float = if (view.onLine) slots.exact(date) else slots.middle(date)
         ChartGraph(
-            view, slots, ChartScale.of(view.values(goals), scaleFromZero), goals, selected,
+            view, slots, ChartScale.of(view.values(goals), scaleFromZero), goals, mark?.let(slots::edge), selected,
             selected?.let { place(it) / slots.count } ?: 0f,
             title + " graph, " + days.size + if (byMonth) " recorded months" else " recorded days",
             label,
@@ -672,6 +684,7 @@ internal fun ReportChart(
             val own = goals.filterNotNull().distinct().singleOrNull() ?: day?.let { goals.getOrNull(slots.of(it).toInt()) }
             GoalKey(if (own == null) "Goal" else "Goal " + label(own), MaterialTheme.colorScheme.goalLine)
         }
+        if (mark != null) GoalKey("MiraFit’s own count since " + mark.format(DateTimeFormatter.ofPattern("MMM d")), MaterialTheme.colorScheme.onSurfaceVariant, dots = true)
         chartSources(points.map { (track, point) -> track.name to point.source })?.let { Hint(it) }
     }
 }
@@ -736,6 +749,7 @@ private fun ChartGraph(
     slots: ChartSlots,
     scale: ChartScale,
     goals: List<Double?>?,
+    mark: Float?,
     selected: LocalDate?,
     place: Float,
     description: String,
@@ -745,7 +759,7 @@ private fun ChartGraph(
 ) {
     val latest by rememberUpdatedState(pick)
     val marker = guide(place)
-    val painter = ChartPainter(view, slots, scale, goals, selected, MaterialTheme.colorScheme)
+    val painter = ChartPainter(view, slots, scale, goals, mark, selected, MaterialTheme.colorScheme)
     Row(Modifier.fillMaxWidth()) {
         Column(
             Modifier.height(150.dp).widthIn(min = 41.dp).padding(end = 7.dp),

@@ -80,6 +80,7 @@ internal suspend fun readForWidgets(c: Context, d: Diary, kinds: Set<WidgetKind>
         pages.use(d.sources)
         pages.load(needs.start, today, needs.days)
         if (needs.weight.isNotEmpty()) pages.load(needs.weightStart, today, needs.weight)
+        if (d.planFor(today).own == true) pages.count(d.forCount(), today)
     }
 }
 

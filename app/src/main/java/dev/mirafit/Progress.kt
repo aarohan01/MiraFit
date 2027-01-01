@@ -72,7 +72,7 @@ internal fun WeightQuestion(d: Diary, now: ZonedDateTime, health: HealthPages, t
         }
         Panel {
             Heading(check.title())
-            Text(check.reason())
+            Text(check.reason(d.planFor(today).own == true))
             Hint("If you keep it as it is, MiraFit asks again in two weeks.")
             ButtonPair(
                 { Action("Correct by $by") { answer(true) } },
@@ -84,7 +84,7 @@ internal fun WeightQuestion(d: Diary, now: ZonedDateTime, health: HealthPages, t
             Heading("Corrected by " + whole(abs(plan.correction)) + " kcal a day")
             Hint(
                 "Your weight showed that you burn " + (if (plan.correction > 0) "less" else "more") +
-                    " than the watch says, so your calorie goal is " + (if (plan.correction > 0) "lower." else "higher.")
+                    " than " + counter(plan.own == true) + " says, so your calorie goal is " + (if (plan.correction > 0) "lower." else "higher.")
             )
             TextAction({ tell("Correction removed") { it.withPlan(today) { copy(correction = 0.0) }.copy(weightAnswer = today.toString()) } }) {
                 Text("Remove the correction")
@@ -97,11 +97,14 @@ private fun moved(kg: Double) = kgText(abs(kg)) + if (kg >= 0) " lost" else " ga
 internal fun WeightCheck.title(): String =
     "You " + (if (lost >= 0) "lost " else "gained ") + kgText(abs(lost)) + " in 4 weeks"
 
-internal fun WeightCheck.reason(): String {
+/** Who counted the burned calories that a goal goes by. */
+private fun counter(own: Boolean) = if (own) "MiraFit’s count" else "the watch"
+
+internal fun WeightCheck.reason(own: Boolean = false): String {
     val by = whole(abs(change))
-    return "By your meals and your watch it should be " + moved(expected) + ". " +
-        if (change > 0) "The watch may count too much, or some food was not logged. A correction makes your calorie goal $by lower each day."
-        else "You seem to burn more than the watch says. A correction makes your calorie goal $by higher each day."
+    return "By your meals and " + (if (own) "MiraFit’s count" else "your watch") + " it should be " + moved(expected) + ". " +
+        if (change > 0) (if (own) "The count may be too high," else "The watch may count too much,") + " or some food was not logged. A correction makes your calorie goal $by lower each day."
+        else "You seem to burn more than " + counter(own) + " says. A correction makes your calorie goal $by higher each day."
 }
 
 /** What a day came to, for the line below the calendar. */

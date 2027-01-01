@@ -28,11 +28,11 @@ internal val privacy =
                 "MiraFit also keeps copies on this phone: a second copy of your diary, and for $COPY_DAYS days the one " +
                 "from before each restore or repair. Widgets show some of your diary and readings on the home screen.",
         HEALTH to
-            "With your permission, MiraFit reads steps, weight, active and total calories, sleep, and workouts, and older " +
+            "With your permission, MiraFit reads steps, weight, height, body fat, active and total calories, sleep, and workouts, and older " +
                 "days if you allow it. It never writes anything there. While MiraFit is closed, it reads only if you " +
                 "allowed that in the settings of a widget.\n\n" +
-                "If you type your height, birth date, sex, or body fat for the resting calories, they stay on this phone and " +
-                "go nowhere but into your encrypted backups. So do the workouts you add.\n\n" +
+                "Your height, birth date, sex, and body fat for the resting calories stay on this phone, typed or read, and " +
+                "go nowhere but into your encrypted backups. So do the workouts you add and MiraFit’s own count of your calories.\n\n" +
                 "Readings leave the phone only in encrypted files: backups, recovery copies, and the file with readings " +
                 "that you can save on the $HEALTH page.",
         "Backups" to

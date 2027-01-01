@@ -144,6 +144,10 @@ internal class HealthSetup(
     var step by mutableStateOf<HealthStep?>(null)
         private set
     var hidden by mutableStateOf(false)
+
+    /** Whether the question about height, birth date, and sex was answered. It comes only once. */
+    var detailsAsked by mutableStateOf(prefs.getBoolean("details", false))
+        private set
     private var imported by mutableStateOf(
         if (prefs.contains("imported")) prefs.getBoolean("imported", false) else null
     )
@@ -191,6 +195,16 @@ internal class HealthSetup(
 
     fun notNow() = answer(true)
 
+    /** Whether it is time to ask for what the own count still needs. The question about Health Connect goes first. */
+    fun asksForDetails(d: Diary, today: LocalDate): Boolean =
+        !detailsAsked && step == null && access.canRead(HealthMetric.ACTIVE) &&
+            (answered || need(d.health) == HealthNeed.NONE) && d.missingDetails(today).isNotEmpty()
+
+    fun detailsAnswered() {
+        detailsAsked = true
+        prefs.edit().putBoolean("details", true).apply()
+    }
+
     fun connect() {
         if (!access.available || (step != null && step !is HealthStep.Done)) return
         answer(true)
@@ -199,7 +213,8 @@ internal class HealthSetup(
         else {
             step = HealthStep.Asking
             askedAt = SystemClock.elapsedRealtime()
-            askForAccess(missing.toTypedArray())
+            // Nothing is missing without height and body fat, so they are only asked for along with the rest.
+            askForAccess((missing + bodyPermissions.filterNot { canRead(context, it) }).toTypedArray())
         }
     }
 

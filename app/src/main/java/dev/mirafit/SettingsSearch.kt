@@ -45,6 +45,7 @@ internal fun settingPlaces(d: Diary, today: LocalDate, automaticBackups: Boolean
         add(SettingPlace(name, name, icon, group, null))
         lines.forEach { add(SettingPlace(it, name, icon, name)) }
     }
+    page(ABOUT_ME, R.drawable.ic_user, "Tracking", "Height", "Birth date", "Sex", "Body fat")
     page(GOALS, R.drawable.ic_target, "Tracking", "Calorie goal")
     val plan = d.planFor(today)
     /** What belongs to the weight goal is on its page, or starts with the choice By weight. */
@@ -60,15 +61,14 @@ internal fun settingPlaces(d: Diary, today: LocalDate, automaticBackups: Boolean
     }
     for (name in listOf("Steps", "Sleep", "Macros follow the calories", "Protein", "Carbs", "Fat", "Fiber", "What the colors mean"))
         add(SettingPlace(name, GOALS, R.drawable.ic_target, GOALS))
-    add(SettingPlace(RESTING, RESTING, R.drawable.ic_target, GOALS, null))
-    for (name in listOf("Height", "Birth date", "Body fat")) add(SettingPlace(name, RESTING, R.drawable.ic_target, "$GOALS, $RESTING"))
-    add(SettingPlace(BURNED, BURNED, R.drawable.ic_target, "$GOALS, $RESTING", null))
-    add(SettingPlace("Add a workout", BURNED, R.drawable.ic_target, "$GOALS, $BURNED"))
     page(MEALS, R.drawable.ic_utensils, "Tracking", *d.categories.toTypedArray())
+    page(ACTIVITY, R.drawable.ic_flame, "Tracking")
+    for (name in listOf(RESTING, ACTIVE_FROM, BURNED)) add(SettingPlace(name, name, R.drawable.ic_flame, ACTIVITY, null))
+    add(SettingPlace("Add a workout", BURNED, R.drawable.ic_flame, "$ACTIVITY, $BURNED"))
     page(HEALTH, R.drawable.ic_health, "Tracking", "Connection")
     add(SettingPlace("Manage permissions", HEALTH, R.drawable.ic_health, HEALTH, "Connection"))
     for (name in listOf("Manual entries", SAVE_READINGS, LOAD_READINGS)) add(SettingPlace(name, HEALTH, R.drawable.ic_health, HEALTH))
-    for (name in sourcePages.keys) add(SettingPlace(name, name, R.drawable.ic_health, HEALTH, null))
+    for (name in sourcePages.keys - ACTIVE_FROM) add(SettingPlace(name, name, R.drawable.ic_health, HEALTH, null))
     page(APPEARANCE, R.drawable.ic_palette, "App", LIGHT_OR_DARK, "Dark themes")
     fun themes(choices: List<Int>) = choices.forEach { add(SettingPlace(palettes[it].name, APPEARANCE, R.drawable.ic_palette, APPEARANCE)) }
     themes(darkThemes)

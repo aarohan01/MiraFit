@@ -58,7 +58,7 @@ internal fun Diary.planCheck(now: ZonedDateTime, health: HealthTimeline): PlanCh
     val recent = today.minusDays(OFF_DAYS).toString()
     if (goal.from > recent || plans.orEmpty().any { it.from > recent && (it.kg != null || it.goal != null) }) return null
     val before = planFor(LocalDate.parse(recent))
-    if (before.goal != null || before.correction != plan.correction || before.deficit != plan.deficit) return null
+    if (before.goal != null || before.own != plan.own || before.correction != plan.correction || before.deficit != plan.deficit) return null
     val kg = weightNow(today, health)?.kg ?: return null
     if (goal.reached(kg)) return null
     val path = weightPath(today, health) ?: return null
@@ -207,7 +207,7 @@ internal fun PlanLine(d: Diary, news: PlanNews, today: LocalDate, open: () -> Un
         is PlanNews.Changed -> news.change.title(d, today)
         is PlanNews.Off ->
             when {
-                news.check.waits -> "Your weight and your watch don’t agree"
+                news.check.waits -> if (d.planFor(today).own == true) "Your weight and MiraFit’s count don’t agree" else "Your weight and your watch don’t agree"
                 // The change that is about to be made tells about itself.
                 d.planSelf == true -> return
                 else -> news.check.title()

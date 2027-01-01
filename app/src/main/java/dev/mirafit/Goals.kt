@@ -51,7 +51,7 @@ internal fun LocalDate.ahead(today: LocalDate): String =
     if (this < today.plusMonths(11)) format(thisYear) else shown()
 
 /** An amount that is taken off, or added when it is below zero. */
-private fun signed(less: Double) = (if (less < 0) "+ " else "− ") + whole(abs(less))
+internal fun signed(less: Double) = (if (less < 0) "+ " else "− ") + whole(abs(less))
 
 /** What the Goals line in Settings says: what to eat, and below it steps and sleep. */
 internal fun Diary.goalsText(today: LocalDate): String {
@@ -168,6 +168,7 @@ internal fun GoalsPage(
     now: ZonedDateTime,
     health: HealthPages,
     open: (String) -> Unit,
+    tell: (String, (Diary) -> Diary) -> Unit,
     change: ((Diary) -> Diary) -> Unit,
 ) {
     val today = now.toLocalDate()
@@ -190,7 +191,7 @@ internal fun GoalsPage(
         val burns = health.timeline(today.minusDays(USUAL_DAYS), today, burnMetrics)
         if (goals.waiting && HealthMetric.TOTAL !in burns.pending) NothingBurned(d) { open(HEALTH) }
     }
-    ListCard { add { SettingRow(RESTING, d.restText(today, weight?.kg)) { open(RESTING) } } }
+    OwnGoalLine(d, goals.ledger, now, health, tell)
     ListCard {
         add {
             ValueRow("Steps", note(HealthMetric.STEPS, plan.steps, "Every day")) {
@@ -281,6 +282,23 @@ internal fun GoalsPage(
         Spacer(Modifier.height(2.dp))
         Hint("Protein and fiber" + if (plan.steps != null || plan.sleep != null) ", steps and sleep" else "")
         Samples(Triple("Still to go", .55f, Intake.BUILDING), Triple("Goal met", 1f, Intake.REACHED), null)
+    }
+}
+
+/** Offers to let the goal go by MiraFit's own count, as long as it still goes by Health Connect's. */
+@Composable
+private fun OwnGoalLine(d: Diary, old: Ledger?, now: ZonedDateTime, health: HealthPages, tell: (String, (Diary) -> Diary) -> Unit) {
+    val today = now.toLocalDate()
+    var asks by remember { mutableStateOf(false) }
+    val switched = remember(d, today) { if (d.canUseOwnGoal(today)) d.withOwnGoal(today) else null }
+    val new = switched?.let { health.goals(it, today, now).ledger }
+    if (new != null)
+        ListCard { add { SettingRow("Use MiraFit’s count", "Your goal still goes by Health Connect’s calories") { asks = true } } }
+    Passing(new.takeIf { asks }) { ledger ->
+        GoalStep(old, ledger, { asks = false }) {
+            asks = false
+            tell("Your goal now goes by MiraFit’s count") { it.withOwnGoal(today) }
+        }
     }
 }
 

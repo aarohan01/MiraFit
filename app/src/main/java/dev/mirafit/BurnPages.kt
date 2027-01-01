@@ -47,11 +47,11 @@ internal val sourcePages =
     )
 
 private const val FROM_TODAY = "A change counts from today on. Earlier days keep their numbers."
-private const val GOAL_STAYS = "Your calorie goal, Reports, and the widgets still go by Health Connect’s numbers."
+private const val GOAL_STAYS = "Your calorie goal still goes by Health Connect’s numbers, until you change it in Goals."
 
 // Resting calories
 
-/** What the line in Goals says about rest. */
+/** What the lines that lead to the page say about rest. */
 internal fun Diary.restText(today: LocalDate, kg: Double?): String {
     val by = restPlan(today).formula
     restOn(today, kg)?.let { return by.title + ", " + kcalText(it) + " a day" }
@@ -63,7 +63,7 @@ internal fun Diary.restText(today: LocalDate, kg: Double?): String {
     }
 }
 
-/** The page behind Resting calories in Goals. */
+/** The page behind Resting calories in Activity. The details for the formulas are in About me. */
 @Composable
 internal fun RestingPage(
     d: Diary,
@@ -74,10 +74,8 @@ internal fun RestingPage(
 ) {
     val today = now.toLocalDate()
     val weights = health.weights(today)
-    val weight = remember(d, weights, today) { d.weightNow(today, weights) }
+    val kg = remember(d, weights, today) { d.weightNow(today, weights) }?.kg
     val plan = d.restPlan(today)
-    val body = d.body ?: Body()
-    var calendar by remember { mutableStateOf(false) }
     GroupTitle("Work it out with")
     ListCard(inset = 52.dp) {
         for (by in RestBy.entries) add {
@@ -86,7 +84,7 @@ internal fun RestingPage(
                 by.needs,
                 plan.formula == by,
                 value = {
-                    if (by != RestBy.OWN) d.restOn(today, weight?.kg, by)?.let { Text(kcalText(it), fontWeight = FontWeight.Bold) }
+                    if (by != RestBy.OWN) d.restOn(today, kg, by)?.let { Text(kcalText(it), fontWeight = FontWeight.Bold) }
                     else if (plan.formula == by)
                         AmountField(
                             by.title, plan.own?.f().orEmpty(), "kcal",
@@ -101,84 +99,24 @@ internal fun RestingPage(
             }
         }
     }
+    if (plan.formula == RestBy.KATCH) ListCard { add { BodyFat(d, today, "Katch-McArdle needs it", change) } }
+    // Until the one number that they alone need is there, the default stands in for these two.
+    val lacks =
+        when (plan.formula) {
+            RestBy.KATCH -> "your body fat is there".takeIf { d.fatOn(today) == null }
+            RestBy.OWN -> "you type your number".takeIf { plan.own == null }
+            else -> null
+        }
     CardNote(
-        "Calories of a whole day at rest." +
-            (if (d.restOn(today, weight?.kg) == null) " " + d.restText(today, weight?.kg) + "." else "") +
-            " A change of the formula counts from today on."
+        "Calories of a whole day at rest. A change of the formula counts from today on." +
+            lacks?.let { " Until $it, " + RestBy.MIFFLIN.title + " is used." }.orEmpty()
     )
-    ListCard {
-        add { SettingRow(BURNED, "Compare this count with Health Connect, and add a workout") { open(BURNED) } }
-    }
-    CardNote(GOAL_STAYS)
-    GroupTitle("Your details")
-    ListCard {
-        add {
-            ValueRow("Weight", if (weight == null) "No weight yet. Your scale or Manual entries can add one" else "Average of the last 7 days") {
-                if (weight != null) Text(kgText(weight.kg), fontWeight = FontWeight.Bold)
-            }
-        }
-        add {
-            val inches = body.cm?.let { (it / CM_PER_INCH).roundToInt() }
-            fun set(feet: Int?, rest: Int?) = change {
-                val old = it.body?.cm?.let { cm -> (cm / CM_PER_INCH).roundToInt() } ?: 0
-                val all = (feet ?: (old / 12)) * 12 + (rest ?: (old % 12))
-                val cm = (all * CM_PER_INCH).takeIf { high -> high in HEIGHTS } ?: return@change it
-                it.copy(body = (it.body ?: Body()).copy(cm = cm))
-            }
-            fun part(from: IntRange) = { typed: String -> typed.toIntOrNull()?.takeIf { it in from }?.toString() }
-            WideValueRow("Height", body.cm?.let { "${it.roundToInt()} cm" } ?: "Not typed yet", 240.dp) {
-                AmountField("Height in feet", inches?.div(12)?.toString().orEmpty(), "ft", part(3..8), 40.dp, 18.dp) { set(it.toInt(), null) }
-                Spacer(Modifier.width(8.dp))
-                AmountField(
-                    "And inches", inches?.rem(12)?.toString().orEmpty(), "in",
-                    // Inches alone are no height.
-                    { typed -> part(0..11)(typed).takeIf { body.cm != null } },
-                    40.dp, 18.dp,
-                ) {
-                    set(null, it.toInt())
-                }
-            }
-        }
-        add {
-            val born = body.born?.let(LocalDate::parse)
-            ValueRow("Birth date", born?.let { "${ChronoUnit.YEARS.between(it, today)} years" } ?: "For your age") {
-                TextAction({ calendar = true }, edge = Edge.END) { Text(born?.shown() ?: "Choose", fontWeight = FontWeight.Bold) }
-            }
-            if (calendar)
-                DayCalendar(born ?: today.minusYears(30), today.minusYears(10), { calendar = false }, today.minusYears(110)) { day ->
-                    change { it.copy(body = (it.body ?: Body()).copy(born = day.toString())) }
-                }
-        }
-        add {
-            val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-            WideValueRow("Sex", "For the formulas", 250.dp) {
-                Box(Modifier.width(50.dp + 74.dp * scale)) {
-                    Chips(listOf("Female", "Male"), if (body.sex == null) -1 else if (body.sex == MALE) 1 else 0) { i ->
-                        change { it.copy(body = (it.body ?: Body()).copy(sex = if (i == 1) MALE else FEMALE)) }
-                    }
-                }
-            }
-        }
-        add {
-            ValueRow("Body fat", "Only for Katch-McArdle") {
-                AmountField(
-                    "Body fat", plan.fat?.f().orEmpty(), "%",
-                    { typed -> if (typed.isBlank()) "" else typed.toDoubleOrNull()?.takeIf { it in BODY_FATS }?.f() },
-                    56.dp, 18.dp, last = true,
-                ) { typed ->
-                    change { it.withRest(today) { copy(fat = typed.toDoubleOrNull()) } }
-                }
-            }
-        }
-    }
-    CardNote("Typed once, and kept on this phone and in your encrypted backups. The weight follows your scale.")
+    ListCard { add { SettingRow(ABOUT_ME, d.aboutText(today)) { open(ABOUT_ME) } } }
 }
-
-private const val CM_PER_INCH = 2.54
 
 // Where readings come from
 
-private fun AppOrder.text(known: Collection<String>): String =
+internal fun AppOrder.text(known: Collection<String>): String =
     used(known).map(SourceNames::app).distinct().mapIndexed { i, name -> if (i > 0 && name == THIS_PHONE) "this phone" else name }.joinToString(", then ")
 
 /** How a reading is taken when nothing else was chosen. */
@@ -193,20 +131,18 @@ private fun usualWay(metric: HealthMetric): Pair<String, String> =
 @Composable
 internal fun SourcesCard(d: Diary, today: LocalDate, health: HealthPages, open: (String) -> Unit) {
     LaunchedEffect(today, health.visit) { health.moves.load(today.minusDays(TELLING_DAYS - 1), today, today) }
-    val active = health.activeDay(d, today)
     GroupTitle("Where readings come from")
     ListCard {
         for ((page, metric) in sourcePages) add {
             val order = d.sources.order(today, metric)
             val note =
-                if (metric == HealthMetric.ACTIVE)
-                    (order ?: AppOrder()).text(active?.apps?.keys.orEmpty()).ifEmpty { if (active == null) "The watch first, then the phone" else "No app shares them yet" }
+                if (metric == HealthMetric.ACTIVE) health.activeText(d, today)
                 else if (order == null) usualWay(metric).first
                 else order.text(emptySet()).ifEmpty { "My own order" }
             SettingRow(if (metric == HealthMetric.ACTIVE) page else metric.title, note) { open(page) }
         }
     }
-    CardNote("Resting calories are worked out in Goals. What you type yourself always goes first.")
+    CardNote("Resting calories are worked out in $ACTIVITY. What you type yourself always goes first.")
 }
 
 @Composable
@@ -237,13 +173,13 @@ internal fun SourcePage(d: Diary, metric: HealthMetric, now: ZonedDateTime, heal
         val active = health.activeDay(d, today)
         GroupTitle("Order of the apps")
         AppList(order ?: AppOrder(), active?.apps, today, if (health.moves.failed) UNREAD else null, ::set)
-        CardNote("The first app counts. The next one only fills the minutes when the first has nothing, so nothing counts twice.")
+        CardNote("The first app counts. The next one only fills the time when the first had nothing for 15 minutes before and after, so nothing counts twice.")
         if (active != null) {
             GroupTitle("Today with this order")
             ActiveParts(active)
             leftOutText(active.leftOut)?.let { CardNote(it) }
         }
-        CardNote("$FROM_TODAY $GOAL_STAYS")
+        CardNote(FROM_TODAY + if (d.canUseOwnGoal(today)) " $GOAL_STAYS" else "")
         if (order != null) SecondAction("Reset to default") { set(null) }
         return
     }
@@ -362,7 +298,7 @@ internal fun HealthPages.activity(d: Diary, day: LocalDate, rest: Double?): Acti
 
 /** Reads the weight and the records that the own count of a [day] needs, and today's again every five minutes. */
 @Composable
-private fun HealthPages.LoadOwnBurn(day: LocalDate, now: ZonedDateTime, settled: Boolean = true) {
+internal fun HealthPages.LoadOwnBurn(day: LocalDate, now: ZonedDateTime, settled: Boolean = true) {
     val today = now.toLocalDate()
     val fiveMinutes = if (day == today) now.toEpochSecond() / 300 else 0
     val opened = remember(day) { fiveMinutes }
@@ -377,35 +313,9 @@ private fun HealthPages.LoadOwnBurn(day: LocalDate, now: ZonedDateTime, settled:
 
 /** The weight that counts for a [day], by the readings of the days before it. */
 @Composable
-private fun HealthPages.weightOn(d: Diary, day: LocalDate): Double? {
+internal fun HealthPages.weightOn(d: Diary, day: LocalDate): Double? {
     val weights = timeline(day.minusDays(60), day, setOf(HealthMetric.WEIGHT))
     return remember(d.health, weights, day) { d.weightNow(day, weights)?.kg }
-}
-
-/** One line in Activity with MiraFit's own count. It is there once rest can be worked out. */
-@Composable
-internal fun OwnBurnLine(d: Diary, day: LocalDate, now: ZonedDateTime, health: HealthPages, settled: Boolean, open: () -> Unit) {
-    // Without the details for it, nothing is read for it either.
-    if (day > now.toLocalDate() || d.restOn(day, 70.0) == null) return
-    health.LoadOwnBurn(day, now, settled)
-    val kg = health.weightOn(d, day)
-    val rest = d.restOn(day, kg) ?: return
-    val read = health.activeDay(d, day, rest)?.kcal
-    if (read != null && day == now.toLocalDate()) LaunchedEffect(day, read) { health.keepOwn(day, read) }
-    val own = d.ownBurn(day, now, kg, read ?: health.lastOwn(day).takeIf { !health.moves.failed })
-    InnerLine()
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open burned calories", onClick = open).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val name = "MiraFit’s own count"
-        if (own.rest != null && own.active != null)
-            Counting(own.active) {
-                Words(name, whole(own.rest) + " resting + " + whole(it) + " active = " + kcalText(own.rest + it))
-            }
-        else Words(name, if (health.moves.failed) "Health Connect couldn’t be read" else "Counting…")
-        LeadsOn()
-    }
 }
 
 /** MiraFit's count and Health Connect's beside each other. */
@@ -463,16 +373,19 @@ internal fun BurnedPage(
     val kg = health.weightOn(d, day)
     val rest = d.restOn(day, kg)
     val active = health.activeDay(d, day, rest)
-    val usual = health.timeline(day, day, burnMetrics).usualBurn(d, day)
+    val timeline = health.timeline(day, day, burnMetrics)
+    val usual = timeline.usualBurn(d, day)
+    // A day that was counted stays as it is, also with other details and another weight since then.
+    val counted = timeline.ownDay(d, day)
     DateStrip(day, today) { chosen = minOf(it, today).toString() }
     Panel {
-        Compared(d.ownBurn(day, now, kg, active?.kcal), usual)
+        Compared(d.ownParts(day, now, counted?.rest ?: rest, counted?.active ?: active?.kcal), usual)
         if (day == today) Hint("So far today. Rest grows evenly through the day.")
         if (health.moves.failed) Hint("Health Connect couldn’t be read. Check the permissions.")
     }
     if (rest == null)
         ListCard { add { SettingRow(RESTING, d.restText(day, kg)) { open(RESTING) } } }
-    CardNote(GOAL_STAYS)
+    if (d.canUseOwnGoal(today)) CardNote(GOAL_STAYS)
     if (active != null) {
         GroupTitle("Where active comes from")
         ActiveParts(active)
