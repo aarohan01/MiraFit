@@ -44,14 +44,23 @@ private data class PageBelow(val page: String, val food: Food?)
 /** What fills the screen: a [tab], a [page] over it with the [food] that it is about, or what lies [over] both. */
 internal data class Screen(val tab: Int, val page: String = "", val food: Food? = null, val over: Over? = null)
 
-/** A logged food on its way to another day or meal. */
-internal data class EntryTransfer(val entry: Entry, val duplicate: Boolean)
+/** Logged foods of one day on their way to another day or meal. */
+internal data class EntryTransfer(val entries: List<Entry>, val duplicate: Boolean)
 
 /** How Add food opens. The number of the [time] tells one from the next, because each starts anew. */
 internal data class Adding(val meal: Int = 0, val start: AddStart = AddStart.FOODS, val food: Food? = null, val time: Int = 0)
 
-/** How the page of an ingredient or a recipe opens. With [replace] it edits the saved one. */
-internal data class FoodForm(val replace: Boolean = false, val scan: Boolean = false, val scanned: Scanned? = null)
+/**
+ * How the page of an ingredient or a recipe opens. With [replace] it edits the saved one. A recipe can go on with the
+ * draft that waits at [draft], and can be made [from] logged foods, by their keys.
+ */
+internal data class FoodForm(
+    val replace: Boolean = false,
+    val scan: Boolean = false,
+    val scanned: Scanned? = null,
+    val draft: String? = null,
+    val from: Set<String>? = null,
+)
 
 /**
  * Where the app is: the tab, the pages over it, what lies over those, and the day of the Diary. Every tab stays as it
@@ -63,7 +72,10 @@ internal class AppPlace(today: LocalDate) {
     var tab: Int
         get() = shownTab
         set(next) {
-            if (next != shownTab) came = From.BELOW
+            if (next != shownTab) {
+                came = From.BELOW
+                picks = emptySet()
+            }
             shownTab = next
         }
 
@@ -96,6 +108,9 @@ internal class AppPlace(today: LocalDate) {
 
     /** The sum behind the daily goal stays open from day to day, and is closed when MiraFit is opened again. */
     var sumOpen by mutableStateOf(false)
+
+    /** The keys of the foods that are selected in the Diary. Leaving the day ends that. */
+    var picks by mutableStateOf(emptySet<String>())
 
     private var openedDay by mutableStateOf(today)
 
@@ -143,6 +158,7 @@ internal class AppPlace(today: LocalDate) {
     var deleting by mutableStateOf<Food?>(null)
 
     fun open(next: String, food: Food? = null, sought: String? = null) {
+        picks = emptySet()
         behind = behind + PageBelow(page, this.food)
         came = From.DEEPER
         page = next
@@ -191,11 +207,12 @@ internal class AppPlace(today: LocalDate) {
         if (day == date) return
         slides = slide
         date = day
+        picks = emptySet()
     }
 
     /** A Diary left open on today moves on at midnight, so new food is logged on the right day. */
     fun newDay(today: LocalDate) {
-        if (today == openedDay || over != null || page.isNotEmpty()) return
+        if (today == openedDay || over != null || page.isNotEmpty() || picks.isNotEmpty()) return
         if (date == openedDay) selectDate(today)
         openedDay = today
     }
@@ -223,6 +240,7 @@ internal class AppPlace(today: LocalDate) {
         val shown = meal?.takeIf { it in d.categories.indices && it !in d.hidden }
         adding = Adding(shown ?: d.mealAt(hour), start, food, adding.time + 1)
         over = Over.ADD_FOOD
+        picks = emptySet()
     }
 
     fun editEntry(entry: Entry, food: Food) {
@@ -230,12 +248,12 @@ internal class AppPlace(today: LocalDate) {
         open(EDIT_ENTRY, food)
     }
 
-    fun move(entry: Entry, duplicate: Boolean) {
-        transfer = EntryTransfer(entry, duplicate)
+    fun move(entries: List<Entry>, duplicate: Boolean) {
+        transfer = EntryTransfer(entries, duplicate)
         over = Over.DESTINATION
     }
 
-    fun newRecipe() = openForm(RECIPE_FORM, null, FoodForm())
+    fun newRecipe(draft: String? = null, from: Set<String>? = null) = openForm(RECIPE_FORM, null, FoodForm(draft = draft, from = from))
 
     fun newIngredient(scanned: Scanned? = null) =
         openForm(FOOD_FORM, scanned?.food, FoodForm(scan = scanned?.label == true, scanned = scanned))
@@ -249,7 +267,7 @@ internal class AppPlace(today: LocalDate) {
     }
 
     /** Goes on with a recipe that was left without saving. */
-    fun continueDraft(draft: UnsavedRecipe) = openForm(RECIPE_FORM, draft.base, FoodForm(replace = draft.replace))
+    fun continueDraft(draft: UnsavedRecipe) = openForm(RECIPE_FORM, draft.base, FoodForm(replace = draft.replace, draft = draft.key))
 
     private fun openForm(page: String, food: Food?, form: FoodForm) {
         over = null
@@ -261,6 +279,7 @@ internal class AppPlace(today: LocalDate) {
     fun show(tap: WidgetTap.Open, d: Diary, now: ZonedDateTime) {
         dismiss()
         close()
+        picks = emptySet()
         val today = now.toLocalDate()
         when (tap.place) {
             Shortcut.ACTIVITY -> openReports { openWeek(today, today) }
@@ -288,6 +307,7 @@ internal class AppPlace(today: LocalDate) {
             val transfer: EntryTransfer?,
             val adding: Adding,
             val form: FoodForm,
+            val picks: Set<String>,
         )
 
         /** What each page and what lies over it can't be shown without. */
@@ -305,7 +325,7 @@ internal class AppPlace(today: LocalDate) {
         fun saver(today: () -> LocalDate) =
             keptAs<AppPlace, Kept>(
                 Kept::class.java,
-                { Kept(it.tab, it.page, it.food, it.behind, it.over, "${it.date}", "${it.openedDay}", it.entry, it.transfer, it.adding, it.form) },
+                { Kept(it.tab, it.page, it.food, it.behind, it.over, "${it.date}", "${it.openedDay}", it.entry, it.transfer, it.adding, it.form, it.picks) },
             ) { kept ->
                 AppPlace(LocalDate.parse(kept.openedDay)).apply {
                     tab = kept.tab
@@ -318,6 +338,7 @@ internal class AppPlace(today: LocalDate) {
                     transfer = kept.transfer
                     adding = kept.adding
                     form = kept.form
+                    picks = kept.picks
                 }.takeIf { it.whole && (it.openedDay == today() || it.page != "" || it.over != null) }
             }
     }

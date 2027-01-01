@@ -136,6 +136,10 @@ fun EdgeIcon(
     content: @Composable () -> Unit,
 ) = IconButton(click, Modifier.overhang(edge, 12.dp + margin, height), enabled = enabled, content = content)
 
+/** The tick of something that is selected in a list, wherever that is. */
+@Composable
+internal fun PickTick(label: String? = null) = Glyph(R.drawable.ic_check, label, tint = MaterialTheme.colorScheme.primary)
+
 /** One step back or forward, at the left or right side of a row. */
 @Composable
 fun StepIcon(

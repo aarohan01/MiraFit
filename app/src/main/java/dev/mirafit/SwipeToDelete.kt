@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
  * Then the row leaves and the rows below move up. With [asks], [remove] opens a question instead, so the row goes
  * back to its place. Only a left swipe that starts on the row is taken, so a right swipe still reaches the Diary's
  * day pages and vertical drags still scroll. [content] gets the same way to delete for its menu, and a row that
- * [arrives] in a list in view, as after Undo, unfolds there.
+ * [arrives] in a list in view, as after Undo, unfolds there. While it is not [on], the row stays where it is.
  */
 @Composable
 fun SwipeRow(
@@ -48,6 +48,7 @@ fun SwipeRow(
     asks: Boolean = false,
     modifier: Modifier = Modifier,
     arrives: Boolean = false,
+    on: Boolean = true,
     content: @Composable (delete: () -> Unit) -> Unit,
 ) {
     val moves = moves()
@@ -61,6 +62,7 @@ fun SwipeRow(
     val action by rememberUpdatedState(remove)
     val haptics = LocalHaptics.current
     val question by rememberUpdatedState(asks)
+    val swipes by rememberUpdatedState(on)
     val returning = remember { arrayOfNulls<Job>(1) }
     val room = LocalRowRoom.current.calculateEndPadding(LocalLayoutDirection.current)
     val turning = remember { arrayOfNulls<Job>(1) }
@@ -116,6 +118,7 @@ fun SwipeRow(
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        if (!swipes) return@awaitEachGesture
                         var moved = Offset.Zero
                         while (moved.x > -viewConfiguration.touchSlop) {
                             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }

@@ -103,7 +103,11 @@ private fun OpenTracker(
     LoadGoals(d, place.date, now, health)
     LaunchedEffect(resumes, today) { Widgets.refresh(c, open = true) }
     LaunchedEffect(resumes, place.tab, place.page) { keeper.readBackup() }
-    LaunchedEffect(today, place.over, place.page) { place.newDay(today) }
+    LaunchedEffect(today, place.over, place.page, place.picks.isEmpty()) { place.newDay(today) }
+    // A selected food can be taken out from elsewhere, such as with Undo on a widget.
+    LaunchedEffect(d.log) {
+        if (place.picks.isNotEmpty()) place.picks = d.log.mapNotNull { e -> e.key.takeIf { it in place.picks } }.toSet()
+    }
     val snackbars = remember { SnackbarHostState() }
     OfferUndo(diary, place, snackbars)
     LaunchedEffect(keeper.busy, keeper.changes) { keeper.saveChanges() }
@@ -189,7 +193,22 @@ private fun OpenScreen(
     Scaffold(
         Modifier.endsTyping(LocalSaveSign.current),
         bottomBar = {
-            BottomBar(
+            val c = LocalContext.current
+            val picked = if (screen.page == "" && screen.tab == Tabs.DIARY) d.log.filter { it.key in place.picks } else emptyList()
+            if (picked.isNotEmpty())
+                SelectBar(
+                    picked,
+                    { place.picks = emptySet() },
+                    { copy -> place.move(picked, copy) },
+                    {
+                        val keys = place.picks
+                        place.picks = emptySet()
+                        keeper.tell(foods(picked.size, "deleted")) { it.trashEntries(keys, today) }
+                    },
+                ) {
+                    place.makeRecipe(c, d, picked)
+                }
+            else BottomBar(
                 place,
                 screen,
                 toTop = { tab -> scope.launch { place.scrollOf(tab)?.toTop(moves) } },
@@ -262,15 +281,21 @@ private fun OfferUndo(diary: OpenDiary, place: AppPlace, snackbars: SnackbarHost
             keeper.undo = null
             return@LaunchedEffect
         }
+        val offer = notice.offer
         val result = snackbars.showSnackbar(
             message = notice.message,
-            actionLabel = "Undo",
+            actionLabel = offer?.label ?: "Undo",
             withDismissAction = true,
-            duration = SnackbarDuration.Long,
+            // An offer can't be found anywhere else, so it waits for an answer.
+            duration = if (offer == null) SnackbarDuration.Long else SnackbarDuration.Indefinite,
         )
         if (keeper.undo === notice) {
             keeper.undo = null
-            if (result == SnackbarResult.ActionPerformed) latest.save(notice.before, undo = true)
+            if (result != SnackbarResult.ActionPerformed) return@LaunchedEffect
+            if (offer == null) latest.save(notice.before, undo = true)
+            else
+                offer.change(latest.d)?.let { latest.save(it, undoMessage = offer.says, felt = true) }
+                    ?: keeper.say("These foods are no longer in the diary")
         }
     }
 }

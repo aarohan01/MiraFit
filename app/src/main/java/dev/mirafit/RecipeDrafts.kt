@@ -16,6 +16,9 @@ data class RecipeDraft(
 fun draftKey(base: Food?, replace: Boolean) =
     (base?.key ?: "new") + if (base != null && !replace) "-copy" else ""
 
+/** Where a new recipe waits that is made from logged foods, beside one that was begun in Kitchen. */
+internal fun newDraftKey() = "new-" + id()
+
 /** Where changes to [base] may wait from before it became this version, newest first. */
 internal fun formerDraftKeys(base: Food?, replace: Boolean) =
     base?.former.orEmpty().asReversed().map { it + if (replace) "" else "-copy" }
@@ -72,7 +75,7 @@ fun unsavedRecipes(c: Context, d: Diary): List<UnsavedRecipe> =
     draftPrefs(c).all.keys.sorted().mapNotNull { key ->
         val replace = !key.endsWith("-copy")
         val base =
-            if (key == "new") null
+            if (key == "new" || key.startsWith("new-") && key != "new-copy") null
             else d.latest(key.removeSuffix("-copy")) ?: return@mapNotNull null
         readDraft(c, key, d)
             ?.takeIf { it.differsFrom(startingDraft(base, replace)) }

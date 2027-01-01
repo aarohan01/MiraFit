@@ -665,13 +665,8 @@ fun FoodSearchRow(
                 Modifier.overhang(Edge.END, 17.dp).pressMotion(interaction),
                 interactionSource = interaction,
             ) {
-                Icon(
-                    if (selected) Icons.Default.Check else Icons.Default.Add,
-                    (if (selected) "Deselect " else "Add ") + f.name,
-                    Modifier.size(21.dp),
-                    tint = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (selected) PickTick("Deselect " + f.name)
+                else Icon(Icons.Default.Add, "Add " + f.name, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (compact) {

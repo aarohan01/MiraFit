@@ -139,7 +139,7 @@ private class IngredientSearch {
 /**
  * Builds a recipe, changes the saved [base] with [replace], or starts from a copy of it. Everything that is filled in is
  * kept as a draft until it is saved. [persist] saves a new ingredient, [edit] the changes to one, and [submit] the recipe
- * with the foods it needs.
+ * with the foods it needs. The draft can wait under a key of its own, [draftAt].
  */
 @Composable
 fun RecipeEditor(
@@ -150,10 +150,11 @@ fun RecipeEditor(
     persist: (Food, () -> Unit) -> Unit,
     edit: (Food, Food, (Diary) -> Unit) -> Unit = { _, _, _ -> },
     guard: LeaveGuard = remember { LeaveGuard() },
+    draftAt: String? = null,
     submit: (Collection<Food>, Food, () -> Unit) -> Unit,
 ) {
     val c = LocalContext.current
-    val k = remember(base?.key, replace) { draftKey(base, replace) }
+    val k = remember(base?.key, replace, draftAt) { draftAt ?: draftKey(base, replace) }
     val formerKeys = remember(k) { formerDraftKeys(base, replace) }
     val start = remember(k) { startingDraft(base, replace) }
     val recipe = remember(k) {

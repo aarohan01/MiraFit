@@ -2,6 +2,18 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## Selecting several foods in the Diary
+
+1. Hold a food in the Diary. The phone should vibrate, the food should get a tick, and the bar with **Copy**, **Move**, **Delete**, and **Make recipe** should take the place of the tabs. Nothing in the row should move.
+2. Tap foods in other meals. The count, calories, and protein in the bar should follow. Take the last one out again, and the tabs should come back.
+3. Hold a closed meal. It should open with all of its foods selected. Tap it, and it should close. Hold it again, and none should be selected.
+4. While foods are selected, swipe a food to the left and the page to the side. Nothing should happen. Back should only end the selection.
+5. Copy a meal to yesterday, and take it back with **Undo**. Do the same with **Move** and **Delete**. Deleted foods should be in Trash.
+6. Select the same food in two meals and a few others, and tap **Make recipe**. The food should be there once, with both amounts. Name and save it, then tap **Replace in diary**. The calories of the day should stay the same. **Undo** should bring the foods back, and the recipe should stay in Kitchen.
+7. Begin a recipe in Kitchen and leave it. Then make one from the Diary and leave that too. Both should wait under **Not saved yet**.
+
+`DiarySelectTest.kt` checks all of this on a simulated phone.
+
 ## 0.7.11 Burned calories and sources
 
 1. Open **Settings → Goals → Resting calories** and type height, birth date, and sex. Each formula should show its result. Choose another one, then **My own number**, and go back to the default.
