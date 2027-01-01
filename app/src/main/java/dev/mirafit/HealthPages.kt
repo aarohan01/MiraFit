@@ -12,8 +12,10 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,14 +46,17 @@ private val LONG_AGO: LocalDateTime = LocalDateTime.of(2000, 1, 1, 0, 0)
 
 private const val SAVED_HEADER = "mirafit-health-1"
 
-internal fun encodeHealthMonths(months: Map<HealthMonthKey, HealthMonth>, today: LocalDate): String =
+/** New readings wait this long for each other at most, in milliseconds. */
+internal const val TOGETHER = 1000L
+
+internal fun encodeHealthMonths(months: Map<HealthMonthKey, HealthMonth>, own: OwnActive? = null): String =
     buildString {
         appendLine(SAVED_HEADER)
+        own?.let { appendLine("O\t${it.day}\t${it.kcal}") }
         for ((key, month) in months) {
             if (month.failed) continue
             appendLine("M\t${key.metric.name}\t${key.month}\t${month.readAt}\t${month.history}")
-            // Today is still changing, so it is always read again.
-            month.samples.filter { it.day < today }.forEach {
+            month.samples.forEach {
                 appendLine("S\t${it.day}\t${it.value}\t${it.source.replace(Regex("\\s+"), " ")}")
             }
         }
@@ -65,6 +70,7 @@ internal fun decodeHealthMonths(text: String): Map<HealthMonthKey, HealthMonth> 
     var samples = mutableListOf<HealthSample>()
     for (line in lines) {
         val parts = line.split('\t')
+        if (parts[0] == "O") continue
         if (parts[0] == "M") {
             samples = mutableListOf()
             key = HealthMonthKey(HealthMetric.valueOf(parts[1]), YearMonth.parse(parts[2]))
@@ -77,10 +83,25 @@ internal fun decodeHealthMonths(text: String): Map<HealthMonthKey, HealthMonth> 
     months
 }.getOrDefault(emptyMap())
 
+/** The active calories of MiraFit's own count for a [day], as they were last seen. */
+internal data class OwnActive(val day: LocalDate, val kcal: Double)
+
+internal fun decodeOwnActive(text: String): OwnActive? = runCatching {
+    val (_, day, kcal) = text.lineSequence().first { it.startsWith("O\t") }.split('\t')
+    OwnActive(LocalDate.parse(day), kcal.toDouble())
+}.getOrNull()
+
+/** Without the days that were still going on when they were read, except [today] itself. */
+internal fun HealthMonth.still(today: LocalDate): HealthMonth {
+    val read = readAt.toLocalDate()
+    return if (read == today) this else copy(samples = samples.filter { it.day < read })
+}
+
 /**
- * Health Connect readings by month, shared by the screens that show them. Each metric appears as
- * soon as it is read. Finished days stay in a private file outside backups, so long periods open
- * at once and are checked again in the background.
+ * Health Connect readings by month, shared by the screens that show them. They stay in a private file
+ * outside backups, so the app opens with the last ones, and long periods open at once. All are checked
+ * again in the background. What changed since the last visit appears in one go, and after that each
+ * metric as soon as it is read.
  */
 @Stable
 internal class HealthPages(
@@ -95,12 +116,21 @@ internal class HealthPages(
     private val fileLock = Mutex()
     private var restored = false
     private var changed = false
+
+    // What was read since the app came into view, until all of it can be shown.
+    private val arrived = linkedMapOf<HealthMonthKey, HealthMonth>()
+    private val waiting = mutableListOf<() -> Unit>()
+    private var gathers = false
+    private var running = 0
+    private var limit: Job? = null
+
+    private var own: OwnActive? = null
     private var access by mutableStateOf(currentAccess())
     var visit by mutableIntStateOf(0)
         private set
 
     /** The single records behind MiraFit's own count of the activity. */
-    val moves = MoveDays { _, _ -> MoveRecords() }
+    val moves = MoveDays(arrive = ::arrive) { _, _ -> MoveRecords() }
 
     var sharing: suspend (Context, HealthMetric, LocalDate) -> Map<String, java.time.Instant> = ::sharingApps
 
@@ -110,17 +140,80 @@ internal class HealthPages(
     private var sourcesKnown = false
 
     fun resume() {
+        show()
+        gathers = true
         access = currentAccess()
         forgetUnreadable()
         moves.resume()
-        if (!access.canRead(HealthMetric.ACTIVE) && !access.canRead(HealthMetric.TOTAL)) moves.forget()
+        if (!readsMoves()) moves.forget()
         visit++
+    }
+
+    private fun readsMoves() = access.canRead(HealthMetric.ACTIVE) || access.canRead(HealthMetric.TOTAL)
+
+    private fun known(key: HealthMonthKey) = arrived[key] ?: saved[key]
+
+    private fun keep(key: HealthMonthKey, month: HealthMonth) {
+        if (!gathers) {
+            saved[key] = month
+            return
+        }
+        arrived[key] = month
+        limitWait()
+    }
+
+    /** Runs [change] together with the other readings that come in now. */
+    private fun arrive(change: () -> Unit) {
+        if (!gathers) return change()
+        waiting += change
+        limitWait()
+    }
+
+    private fun limitWait() {
+        if (limit == null) limit = scope.launch {
+            delay(TOGETHER)
+            limit = null
+            show()
+        }
+    }
+
+    /** Shows all that came in so far. What comes later appears by itself. */
+    private fun show() {
+        if (arrived.isEmpty() && waiting.isEmpty()) return
+        gathers = false
+        limit?.cancel()
+        limit = null
+        saved.putAll(arrived)
+        arrived.clear()
+        waiting.forEach { it() }
+        waiting.clear()
+    }
+
+    /** What [reads] bring is shown once all that run now are through. */
+    suspend fun together(reads: suspend () -> Unit) {
+        running++
+        try {
+            reads()
+        } finally {
+            if (--running == 0) show()
+        }
+    }
+
+    /** The active calories of the own count for a [day] when they were last seen, until they are read again. */
+    fun lastOwn(day: LocalDate): Double? = own?.takeIf { it.day == day && readsMoves() }?.kcal
+
+    fun keepOwn(day: LocalDate, kcal: Double) {
+        if (own == OwnActive(day, kcal)) return
+        own = OwnActive(day, kcal)
+        changed = true
+        scope.launch { store() }
     }
 
     /** Takes over the [sources] of the diary, and reads the days again that they change. */
     fun use(next: List<SourcePlan>?) {
         val old = sources
         if (sourcesKnown && next == old) return
+        show()
         sources = next
         // What was saved earlier was read with the sources of that time.
         if (!sourcesKnown) {
@@ -137,18 +230,24 @@ internal class HealthPages(
     // A reading must not outlive its permission.
     private fun forgetUnreadable() {
         val lost = saved.keys.filterNot { access.canRead(it.metric) }
-        if (lost.isEmpty()) return
+        val ownLost = own != null && !readsMoves()
+        if (lost.isEmpty() && !ownLost) return
         lost.forEach(saved::remove)
+        if (ownLost) own = null
         changed = true
         if (restored) scope.launch { store() }
     }
 
-    private suspend fun restore() = fileLock.withLock {
+    /** Opens what was saved. Read before the Diary opens, it stands there at once. */
+    suspend fun restore() = fileLock.withLock {
         if (restored) return@withLock
-        val months = withContext(Dispatchers.IO) {
-            if (file.exists()) decodeHealthMonths(file.readText()) else emptyMap()
+        val (months, last) = withContext(Dispatchers.IO) {
+            val text = if (file.exists()) runCatching { file.readText() }.getOrDefault("") else ""
+            decodeHealthMonths(text) to decodeOwnActive(text)
         }
-        months.forEach { (key, month) -> if (key !in saved) saved[key] = month }
+        val today = LocalDate.now()
+        months.forEach { (key, month) -> if (key !in saved) saved[key] = month.still(today) }
+        if (own == null) own = last
         restored = true
         forgetUnreadable()
     }
@@ -156,11 +255,12 @@ internal class HealthPages(
     private suspend fun store() = fileLock.withLock {
         if (!changed) return@withLock
         changed = false
-        val months = saved.toMap()
+        val months = saved + arrived
+        val last = own
         withContext(Dispatchers.IO) {
             runCatching {
                 val next = File(file.path + ".new")
-                next.writeText(encodeHealthMonths(months, LocalDate.now()))
+                next.writeText(encodeHealthMonths(months, last))
                 next.takePlaceOf(file)
             }
         }
@@ -168,7 +268,7 @@ internal class HealthPages(
     }
 
     private fun isFresh(key: HealthMonthKey, reading: Int): Boolean {
-        val known = saved[key] ?: return false
+        val known = known(key) ?: return false
         val now = LocalDateTime.now()
         if (known.visit == reading && known.readAt > now.minusMinutes(1)) return true
         // Late watch syncs change recent days. Older months are checked once a day.
@@ -177,7 +277,7 @@ internal class HealthPages(
     }
 
     /** Reads what is missing or out of date. [force] reads again even right after another read. */
-    suspend fun load(start: LocalDate, end: LocalDate, metrics: Set<HealthMetric>, force: Boolean = false) {
+    suspend fun load(start: LocalDate, end: LocalDate, metrics: Set<HealthMetric>, force: Boolean = false) = together {
         restore()
         val reading = visit
         val today = LocalDate.now()
@@ -189,7 +289,7 @@ internal class HealthPages(
                         for ((index, month) in months.withIndex()) {
                             val key = HealthMonthKey(metric, month)
                             val worked = locks.getValue(metric).withLock {
-                                if (!force && isFresh(key, reading)) saved[key]?.failed != true
+                                if (!force && isFresh(key, reading)) known(key)?.failed != true
                                 else readMonth(key, reading, today)
                             }
                             if (!worked && !hasHistory()) {
@@ -207,10 +307,10 @@ internal class HealthPages(
     }
 
     private fun fail(key: HealthMonthKey, reading: Int) {
-        val known = saved[key]
+        val known = known(key)
         // Readings from before the history permission was withdrawn are dropped with it.
         val kept = known?.samples?.takeIf { !known.history || hasHistory() }.orEmpty()
-        saved[key] = HealthMonth(kept, LocalDateTime.now(), reading, failed = true, history = hasHistory())
+        keep(key, HealthMonth(kept, LocalDateTime.now(), reading, failed = true, history = hasHistory()))
         if (known != null && kept.isEmpty()) changed = true
     }
 
@@ -226,7 +326,7 @@ internal class HealthPages(
             fail(key, reading)
             return false
         }
-        saved[key] = HealthMonth(samples, LocalDateTime.now(), reading, history = hasHistory())
+        keep(key, HealthMonth(samples, LocalDateTime.now(), reading, history = hasHistory()))
         changed = true
         return true
     }

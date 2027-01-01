@@ -368,8 +368,10 @@ private fun HealthPages.LoadOwnBurn(day: LocalDate, now: ZonedDateTime, settled:
     val opened = remember(day) { fiveMinutes }
     LaunchedEffect(day, settled, visit, fiveMinutes) {
         if (!settled) return@LaunchedEffect
-        load(day.minusDays(60), day, setOf(HealthMetric.WEIGHT))
-        moves.load(day.minusDays(TELLING_DAYS - 1), day, today, force = fiveMinutes != opened)
+        together {
+            load(day.minusDays(60), day, setOf(HealthMetric.WEIGHT))
+            moves.load(day.minusDays(TELLING_DAYS - 1), day, today, force = fiveMinutes != opened)
+        }
     }
 }
 
@@ -388,19 +390,20 @@ internal fun OwnBurnLine(d: Diary, day: LocalDate, now: ZonedDateTime, health: H
     health.LoadOwnBurn(day, now, settled)
     val kg = health.weightOn(d, day)
     val rest = d.restOn(day, kg) ?: return
-    val own = d.ownBurn(day, now, kg, health.activeDay(d, day, rest)?.kcal)
+    val read = health.activeDay(d, day, rest)?.kcal
+    if (read != null && day == now.toLocalDate()) LaunchedEffect(day, read) { health.keepOwn(day, read) }
+    val own = d.ownBurn(day, now, kg, read ?: health.lastOwn(day).takeIf { !health.moves.failed })
     InnerLine()
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open burned calories", onClick = open).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Words(
-            "MiraFit’s own count",
-            if (own.rest != null && own.active != null)
-                whole(own.rest) + " resting + " + whole(own.active) + " active = " + kcalText(own.total ?: 0.0)
-            else if (health.moves.failed) "Health Connect couldn’t be read"
-            else "Counting…",
-        )
+        val name = "MiraFit’s own count"
+        if (own.rest != null && own.active != null)
+            Counting(own.active) {
+                Words(name, whole(own.rest) + " resting + " + whole(it) + " active = " + kcalText(own.rest + it))
+            }
+        else Words(name, if (health.moves.failed) "Health Connect couldn’t be read" else "Counting…")
         LeadsOn()
     }
 }

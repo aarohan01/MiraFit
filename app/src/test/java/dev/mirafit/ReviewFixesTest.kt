@@ -64,7 +64,7 @@ class ReviewFixesTest {
             listOf(HealthSample(5.0, day, "com.android.healthconnect.phone.x1")), day.atStartOfDay())
         val key = HealthMonthKey(HealthMetric.STEPS, java.time.YearMonth.from(day))
         assertEquals("This phone",
-            decodeHealthMonths(encodeHealthMonths(mapOf(key to month), today)).getValue(key).samples.single().source)
+            decodeHealthMonths(encodeHealthMonths(mapOf(key to month))).getValue(key).samples.single().source)
     }
 
     @Test

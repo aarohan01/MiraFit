@@ -385,7 +385,7 @@ private fun Week(
                 Text(day.dayOfMonth.toString(), fontWeight = FontWeight.Bold, color = dayColor)
                 val v = eaten[day.toString()] ?: 0.0
                 val goals = goal(day)
-                val progress = intakeColor(goals.level(v, null, day < today), bar = true)
+                val progress = fadingColor(intakeColor(goals.level(v, null, day < today), bar = true))
                 Box(
                     Modifier.padding(top = 4.dp)
                         .width(22.dp)

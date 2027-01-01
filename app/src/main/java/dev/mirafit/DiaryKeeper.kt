@@ -150,6 +150,8 @@ internal class DiaryKeeper(
             withContext(Dispatchers.Main.immediate) {
                 // Read before the Diary opens, so the line about it doesn't push the day down later.
                 readBackup()
+                // The same goes for the last readings, or the goal and Activity would fill in later.
+                HealthPages.of(c).restore()
                 show(withContext(Dispatchers.IO) { (DiaryStore.open(c) ?: seed()).catalogUpdate(c).tidyTrash(today(), draftFoods(c)) })
                 // An Undo from before would take back what a widget logged.
                 if (seen != version) undo = null

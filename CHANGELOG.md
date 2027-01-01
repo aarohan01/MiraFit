@@ -1,5 +1,9 @@
 # MiraFit changelog
 
+## Next version
+
+- The Diary no longer jerks when MiraFit opens. It starts with your last readings and the goal that goes with them, then the new ones come in together, and the numbers count to them. Nothing moves down any more.
+
 ## 0.7.12
 
 Cups, pieces, and servings for the foods of the USDA, room for several unfinished recipes, and several foods at once. Backups of this version open in 0.7.11.

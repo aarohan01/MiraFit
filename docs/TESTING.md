@@ -2,6 +2,16 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## Next version: a calm opening
+
+1. Open MiraFit, wait until Activity shows today's numbers, and swipe the app away from the recent apps. Walk a little and open it again. The Diary should open with the numbers of before, and they should count to the new ones once. The daily goal should never show your old fixed goal, and **Meals** should not move.
+2. Open it for the first time on a new day. Steps and calories should be a dash until they are read, and nothing of yesterday should show. Nothing should move down.
+3. Log a food with **Quick add**. The calories remaining should count to the new amount together with the bar.
+4. Set **Motion** to **Reduced** and then to **Off**. Numbers should change at once. With Off, colors should too.
+5. Take away MiraFit's access in Health Connect, and open it again. No earlier readings from Health Connect should show.
+
+`OpeningTest.kt` checks the first two on a simulated phone, and that a slow reading holds the others back for a second at most.
+
 ## 0.7.12 Units of the USDA, unfinished foods, and selecting
 
 1. In **Kitchen → USDA search**, open **Onions, raw**. **Units** should list cups, sizes, and slices with their weights, such as **1 medium (110 g)**. Log one medium, and check the calories against 110 g.

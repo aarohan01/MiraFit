@@ -2,6 +2,7 @@ package dev.mirafit
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -209,6 +210,33 @@ internal fun smoothProgress(name: String, target: Float): Float {
         if (moves) fill.animateTo(target, tween(SLIDE, easing = FastOutSlowInEasing)) else fill.snapTo(target)
     }
     return if (moves) fill.value else target
+}
+
+/** An amount on its way to [target], for [body] to write. It starts there, and counts when it changes, as fast as the bars. */
+@Composable
+internal fun Counting(target: Double, body: @Composable (Double) -> Unit) {
+    val end = target.toFloat()
+    val amount = remember { Animatable(end) }
+    val moves = moves()
+    LaunchedEffect(end) {
+        if (amount.value == end) return@LaunchedEffect
+        if (moves) amount.animateTo(end, tween(SLIDE, easing = FastOutSlowInEasing)) else amount.snapTo(end)
+    }
+    body(if (!moves || amount.value == end) target else amount.value.toDouble())
+}
+
+/** The color of a bar or a text that changes with an amount. It fades to [target] while the amount counts. */
+@Composable
+internal fun fadingColor(target: Color): Color =
+    if (LocalMotion.current.now == Motion.OFF) target
+    else animateColorAsState(target, tween(SLIDE), label = "amount").value
+
+/** Lets an amount fade in once it is [known], in place of the dash before. */
+@Composable
+internal fun Modifier.appears(known: Boolean): Modifier {
+    if (LocalMotion.current.now == Motion.OFF) return this
+    val shown = animateFloatAsState(if (known) 1f else 0f, tween(SLIDE), label = "known")
+    return graphicsLayer { alpha = if (known) shown.value else 1f }
 }
 
 /** The short lines under tabs. Each tab tells where its line belongs, and the line slides from one to the next. */

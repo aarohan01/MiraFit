@@ -60,6 +60,7 @@ Pages that open over a tab have a Back arrow on the left or a cross on the right
 
 Activity shows steps, sleep, active calories, and total calories burned for the day. Choose **Off**, **Grid**, or **Row** in **Settings → Diary and Reports**. Row uses two lines when the screen is narrow or the text is large.
 
+- When you open MiraFit, Activity and your calorie goal start with the last readings and their time. New ones come in together a moment later, and the numbers count to them. The first time you open it on a day, steps and calories are a dash until they are read.
 - A tap anywhere on Activity opens **Reports → Health** on the week that ends with that day. The heart opens Health Connect.
 - In the bar under the burned calories, orange is active burn, blue is the rest of the total, and gray is the part of today still to come. It shows recorded energy and predicts nothing. When active and total come from different sources, the split is marked as estimated.
 - If a reading is blank, tap the heart and then **Sync now**, or type it under **Manual entries**.

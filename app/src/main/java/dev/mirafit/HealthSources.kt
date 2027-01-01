@@ -122,6 +122,8 @@ internal const val TELLING_DAYS = 7L
 @Stable
 internal class MoveDays(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    /** Shows what was read, at once or together with other readings. */
+    private val arrive: (() -> Unit) -> Unit = { it() },
     var read: suspend (LocalDate, LocalDate) -> MoveRecords,
 ) {
     private val days = mutableStateMapOf<LocalDate, MoveRecords>()
@@ -153,7 +155,7 @@ internal class MoveDays(
         val now = visit
         val wanted =
             generateSequence(last) { it.minusDays(1) }.takeWhile { it >= start }
-                .filter { it !in days || force && it == last || it > today.minusDays(3) && visits[it] != now }.toList()
+                .filter { it !in visits || force && it == last || it > today.minusDays(3) && visits[it] != now }.toList()
         // A week at a time and the newest first, because that is what is looked at.
         for (part in wanted.chunked(7)) {
             val (from, until) = part.last() to part.first()
@@ -170,10 +172,9 @@ internal class MoveDays(
                     return@withLock
                 }
             failed = false
-            for (day in part) {
-                days[day] = records.ofDay(day, zone())
-                visits[day] = now
-            }
+            val read = part.associateWith { records.ofDay(it, zone()) }
+            part.forEach { visits[it] = now }
+            arrive { days.putAll(read) }
         }
     }
 

@@ -163,8 +163,10 @@ internal fun DiaryHealth(
                     Glyph(R.drawable.ic_health, "Open Health Connect")
                 }
             }
-            if (timeline.samples.values.any { it.isNotEmpty() }) {
-                val checked = timeline.checkedAt?.takeIf { it > java.time.LocalDateTime.MIN }?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+            // The line is there before the first reading of the day, so that nothing moves down for it.
+            if (metrics.any(timeline.access::canRead)) {
+                val read = timeline.samples.values.any { it.isNotEmpty() }
+                val checked = timeline.checkedAt?.takeIf { read }?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
                 Hint(if (checked == null) "Health Connect" else "Health Connect · $checked")
             }
         }
@@ -194,25 +196,32 @@ internal fun DiaryHealth(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                val value = reading?.let {
-                                    if (compact && metric in setOf(HealthMetric.ACTIVE, HealthMetric.TOTAL))
-                                        whole(it.value)
-                                    else metric.display(it.value)
-                                } ?: "—"
                                 val goal = when (metric) {
                                     HealthMetric.STEPS -> plan.steps
                                     HealthMetric.SLEEP -> plan.sleep
                                     else -> null
                                 }.takeIf { reading != null }?.let { "/ " + metric.display(it) }
-                                Text(
-                                    if (goal == null || compact) AnnotatedString(value) else value.withGoal(goal),
-                                    style =
-                                        if (compact) MaterialTheme.typography.titleSmall
-                                        else figure,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = if (compact) 1 else Int.MAX_VALUE,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                val look = Modifier.appears(reading != null)
+                                @Composable
+                                fun Amount(value: String) =
+                                    Text(
+                                        if (goal == null || compact) AnnotatedString(value) else value.withGoal(goal),
+                                        look,
+                                        style =
+                                            if (compact) MaterialTheme.typography.titleSmall
+                                            else figure,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = if (compact) 1 else Int.MAX_VALUE,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                if (reading == null) Amount("—")
+                                else
+                                    Counting(reading.value) {
+                                        Amount(
+                                            if (compact && metric in setOf(HealthMetric.ACTIVE, HealthMetric.TOTAL)) whole(it)
+                                            else metric.display(it)
+                                        )
+                                    }
                                 // Four in a row leave no space beside the value.
                                 if (goal != null && compact) BurnCaption(goal)
                                 if (metric == HealthMetric.TOTAL && !compact) {

@@ -135,6 +135,28 @@ In SettingsParts.kt. Each one fills the line, and all of the line can be tapped.
 | `rememberFileSaver` | Saves a file where the person chooses. |
 | `KeepPlace` | Keeps a list where it was left. |
 
+## Movement and numbers that change
+
+In Motion.kt, if nothing else is said. Everything that moves takes `QUICK` (100 ms), `NORMAL` (200 ms), or `SLIDE` (300 ms), and never a time of its own. **Reduced** only fades, and with **Off** everything is there at once. The parts below take care of that.
+
+| Part | Use it for |
+| --- | --- |
+| `Counting` | An amount that can change while it is in view, such as the calories remaining, the goal, and steps. It counts from the old number to the new one, as fast as the bars. It never counts up from zero when a page opens. |
+| `smoothProgress` | How full a bar is. |
+| `fadingColor` | The color of a bar or a text that depends on an amount, such as green that turns orange. |
+| `appears` | An amount that was not known before. It fades in where the dash was. A modifier. |
+| `Fold` | What opens below a line, and closes again. |
+| `enterMotion` | A page that comes into view. |
+| `Underline` | The short line under tabs. |
+| `Busy` | The spinner. Only for what takes long enough to be noticed. |
+
+What comes in later must not be seen as a page that loads again:
+
+1. **Begin with what is known.** A page opens with the last readings and their time, not with dashes or with another goal. `HealthPages` keeps them, and `DiaryKeeper.read` opens them before the Diary.
+2. **Change once.** What is read when the app comes into view is shown in one go (`HealthPages.together`), after a second at the latest.
+3. **Keep the room.** A line that fills in later stands there from the start. Nothing below it moves.
+4. **Then let it move.** `Counting`, `fadingColor`, and `appears` come on top of these three and never replace them, or they only draw the eye to wrong numbers. No gray placeholders that shimmer.
+
 ## Decided, and not to be changed by the way
 
 - A page that keeps what is filled in closes without a question, and the message below says so with Discard. `DiscardDraft` asks only for the Discard on the page itself, which has no Undo.
