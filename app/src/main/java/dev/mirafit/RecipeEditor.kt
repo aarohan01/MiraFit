@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.*
 @Stable
 private class RecipeFields(first: RecipeDraft) {
     var name by mutableStateOf(first.name)
+    var details by mutableStateOf(first.details.orEmpty())
+    var others by mutableStateOf(first.others.orEmpty())
 
     // Recipes used to be split into servings. A saved recipe keeps its own, for the meals logged with it.
     private val count = first.count
@@ -31,7 +33,7 @@ private class RecipeFields(first: RecipeDraft) {
     private var staged by mutableStateOf(first.foods)
     val notice = RemovalNotice()
 
-    fun draft() = RecipeDraft(name, count, weight, parts, foods(), icon)
+    fun draft() = RecipeDraft(name, count, weight, parts, foods(), icon, details, others)
 
     fun foods(): List<Food> = staged
 
@@ -73,8 +75,8 @@ private class RecipeFields(first: RecipeDraft) {
         val food =
             runCatching {
                     require(parts.isNotEmpty() && name.isNotBlank() && (weight.isBlank() || mass != null))
-                    d.recipe(name, parts, count.toDoubleOrNull()?.takeIf { it.positive() } ?: 1.0, unit, mass)
-                        .copy(icon = icon)
+                    d.recipe(recipeName(name, details), parts, count.toDoubleOrNull()?.takeIf { it.positive() } ?: 1.0, unit, mass)
+                        .copy(icon = icon, otherNames = otherNames(others, name))
                         .let { if (weight.isBlank() && mass != null) it.withEstimatedNote() else it }
                 }
                 .getOrNull()

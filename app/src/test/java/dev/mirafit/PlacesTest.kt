@@ -258,7 +258,7 @@ class PlacesTest {
         ui.reveal(ui.onNodeWithText("Recipe"))
         fun place(s: String) = ui.onNodeWithText(s, useUnmergedTree = true).getUnclippedBoundsInRoot()
         val mark = place("Recipe")
-        val row = place("Chicken gravy • example")
+        val row = place("Chicken gravy")
         val egg = place("Egg.")
         assertTrue(mark.left >= row.right && mark.top > egg.bottom)
         icon("Add to Lunch")

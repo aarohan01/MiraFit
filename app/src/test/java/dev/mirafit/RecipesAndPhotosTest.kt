@@ -197,7 +197,7 @@ class FoodPicturesTest {
         ui.onNodeWithContentDescription("Back").performClick()
         ui.onNodeWithContentDescription("Actions for Chicken gravy • example").performScrollTo().performClick()
         ui.onNodeWithText("Edit").performClick()
-        ui.onNode(hasSetTextAction() and hasText("Chicken gravy • example")).assertIsNotFocused()
+        ui.onNode(hasSetTextAction() and hasText("Chicken gravy")).assertIsNotFocused()
     }
 
     @Test

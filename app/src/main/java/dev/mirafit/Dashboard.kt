@@ -36,7 +36,7 @@ fun Glyph(
 fun foodIcon(f: Food): Int = foodIcon(f.name, f.recipe)
 
 internal fun foodIcon(name: String, recipe: Boolean): Int {
-    val main = tokens(if (recipe) name else parseTitle(name).main)
+    val main = tokens((if (recipe) recipeTitle(name) else parseTitle(name)).main)
     if (recipe) {
         return when {
             "tikka" in main -> R.drawable.ic_drumstick

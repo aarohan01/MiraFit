@@ -97,10 +97,10 @@ class SwipeToDeleteTest {
         ui.waitForIdle()
     }
 
-    private fun editGravy() {
+    private fun editGravy(details: String = "example") {
         // On the Kitchen tab its name is also the page title.
         ui.onNode(hasText("Kitchen") and hasClickAction()).performClick()
-        ui.onNodeWithContentDescription("Actions for Chicken gravy • example").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Actions for Chicken gravy • $details").performScrollTo().performClick()
         text("Edit").performClick()
         waitFor("Save recipe")
     }
@@ -196,9 +196,9 @@ class SwipeToDeleteTest {
         // The saved recipe keeps the change.
         text("Save recipe").performClick()
         ui.waitUntil(20000) {
-            ui.onAllNodesWithContentDescription("Actions for Chicken gravy • example").fetchSemanticsNodes().isNotEmpty()
+            ui.onAllNodesWithContentDescription("Actions for Chicken gravy • Example.").fetchSemanticsNodes().isNotEmpty()
         }
-        editGravy()
+        editGravy("Example.")
         Assert.assertEquals(before - before[2], ingredients())
     }
 

@@ -86,27 +86,27 @@ class FlowTest {
         val action = ui.onNodeWithContentDescription("Actions for Chicken gravy • example")
         action.performScrollTo().performClick()
         text("Delete").performClick()
-        ui.confirmDelete("Chicken gravy • example")
+        ui.confirmDelete("Chicken gravy")
         waitFor("Undo")
-        text("Chicken gravy • example").assertDoesNotExist()
-        text("Gravy & rice • example").assertExists()
+        text("Chicken gravy").assertDoesNotExist()
+        text("Gravy & rice").assertExists()
         text("Undo").performClick()
-        waitFor("Chicken gravy • example")
+        waitFor("Chicken gravy")
     }
 
     @Test
     fun deleteOnTheRecipePageAndUndo() {
         waitFor("Breakfast")
         text("Kitchen").performClick()
-        tap("Chicken gravy • example")
+        tap("Chicken gravy")
         tap("Delete recipe")
-        ui.confirmDelete("Chicken gravy • example")
+        ui.confirmDelete("Chicken gravy")
         // The page closes, and Kitchen offers Undo.
         waitFor("Undo")
         text("Recipe deleted").assertExists()
-        text("Chicken gravy • example").assertDoesNotExist()
+        text("Chicken gravy").assertDoesNotExist()
         text("Undo").performClick()
-        waitFor("Chicken gravy • example")
+        waitFor("Chicken gravy")
     }
 
     @Test
@@ -786,13 +786,13 @@ class FlowTest {
     fun batchAndExpand() {
         waitFor("Breakfast")
         text("Kitchen").performClick()
-        tap("Chicken gravy • example")
+        tap("Chicken gravy")
         // Nutrition is for 100 g. The ingredients below make the whole recipe.
         text("Nutrition for 100 g").assertExists()
         text("146 kcal").assertExists()
         text("Makes 600 g · 878 kcal").assertExists()
         text("622 kcal").assertExists()
-        tap("Tikka • example")
+        tap("Tikka")
         text("Chicken Thighs.").assertExists()
         ui.onNodeWithText("serving", substring = true, ignoreCase = true).assertDoesNotExist()
         // The same page as Add food, with this recipe selected.
@@ -804,7 +804,7 @@ class FlowTest {
         tap("Apply amount")
         text("Log portion").performClick()
         waitFor("Meals")
-        text("Chicken gravy • example").assertExists()
+        text("Chicken gravy").assertExists()
         text("Recipe").assertExists()
     }
 
@@ -812,13 +812,13 @@ class FlowTest {
     fun duplicateRecipe() {
         waitFor("Breakfast")
         text("Kitchen").performClick()
-        tap("Chicken gravy • example")
+        tap("Chicken gravy")
         tap("Copy")
         tap("Save recipe")
         waitFor("Undo")
         waitFor("Search your kitchen")
-        waitFor("Chicken gravy • example copy")
-        text("Chicken gravy • example").assertExists()
+        waitFor("Chicken gravy copy")
+        text("Chicken gravy").assertExists()
     }
 
     @Test
@@ -884,12 +884,12 @@ class FlowTest {
     fun swipeRecipeAndUndo() {
         waitFor("Breakfast")
         text("Kitchen").performClick()
-        text("Chicken gravy • example").performScrollTo().pull()
-        ui.confirmDelete("Chicken gravy • example")
+        text("Chicken gravy").performScrollTo().pull()
+        ui.confirmDelete("Chicken gravy")
         waitFor("Undo")
-        text("Chicken gravy • example").assertDoesNotExist()
+        text("Chicken gravy").assertDoesNotExist()
         text("Undo").performClick()
-        waitFor("Chicken gravy • example")
+        waitFor("Chicken gravy")
     }
 
     @Test
@@ -898,12 +898,12 @@ class FlowTest {
         text("Kitchen").performClick()
         ui.onNodeWithContentDescription("Actions for Chicken gravy • example").performScrollTo().performClick()
         text("Copy").performClick()
-        ui.onNode(hasSetTextAction() and hasText("Chicken gravy • example copy")).assertExists()
+        ui.onNode(hasSetTextAction() and hasText("Chicken gravy copy")).assertExists()
         tap("Save recipe")
         ui.waitUntil(10000) {
-            ui.onAllNodesWithContentDescription("Actions for Chicken gravy • example copy").fetchSemanticsNodes().isNotEmpty()
+            ui.onAllNodesWithContentDescription("Actions for Chicken gravy copy • Example.").fetchSemanticsNodes().isNotEmpty()
         }
-        text("Chicken gravy • example").assertExists()
+        text("Chicken gravy").assertExists()
     }
 
     @Test

@@ -532,7 +532,7 @@ private fun EditedRecipes(food: Food, existing: List<Food>, forms: ServingForms)
             if (recipes.isEmpty()) "" else " Recipes with this ingredient use the new ones from now on."
     )
     if (left.isNotEmpty())
-        Hint("These count it in a unit that is gone now, so they keep the old ones: " + left.joinToString { it.name } + ".")
+        Hint("These count it in a unit that is gone now, so they keep the old ones: " + left.joinToString { it.shortName } + ".")
 }
 
 private fun noName(name: String) = name.trim().trim('.').isBlank()
