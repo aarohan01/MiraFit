@@ -298,10 +298,10 @@ internal class HealthPages(
         }
         val today = LocalDate.now()
         months.forEach { (key, month) -> if (key !in saved) saved[key] = month.still(today) }
-        // A new day begins with the rest of the one before, and without any movement.
+        // A new day begins with the rest of the one before, and without its movement.
         if (lastOwn == null)
             lastOwn = last?.takeIf { it.day <= today }
-                ?.let { if (it.day == today) it else LastOwn(today, OwnDay(it.count.rest, 0.0, today.toString())) }
+                ?.let { if (it.day == today) it else LastOwn(today, OwnDay(it.count.rest, NOT_READ, today.toString())) }
         restored = true
         forgetUnreadable()
     }
@@ -310,7 +310,7 @@ internal class HealthPages(
         if (!changed) return@withLock
         changed = false
         val months = saved + arrived
-        val last = lastOwn
+        val last = lastOwn?.takeIf { it.count.active.isFinite() }
         withContext(Dispatchers.IO) {
             runCatching {
                 val next = File(file.path + ".new")

@@ -144,6 +144,21 @@ class FileKindTest {
         assertEquals(old.foods.map { it.copy(units = emptyMap()) }, now.foods.map { it.copy(units = emptyMap()) })
     }
 
+    @Test
+    fun filesFromTheReleased0712Open() {
+        val old = opensUnchanged("diary0712")
+        // The switch to the own count begins with 0.7.13, and nothing from before says otherwise.
+        assertNull(old.ownFrom)
+        assertNull(old.ownDays)
+        assertTrue(old.plans!!.all { it.own == null })
+        assertEquals(170.0, old.body!!.height!!, 0.0)
+        val today = LocalDate.of(2027, 1, 2)
+        val day = today.minusDays(1)
+        val now = old.withOwnDays(day, emptyMap()).withOwnDays(today, mapOf(day to OwnDay(1700.0, 250.0, today.toString()))).validate()
+        assertEquals(now, decode(encode(now)))
+        assertEquals(old, now.copy(ownFrom = null, ownDays = null))
+    }
+
     /** Nothing in the files with this [name] changes when they are opened, kept up to date, and saved again. */
     private fun opensUnchanged(name: String): Diary {
         val json = file("$name.json").decodeToString()

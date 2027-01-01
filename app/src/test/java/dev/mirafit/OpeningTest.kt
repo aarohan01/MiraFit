@@ -125,6 +125,7 @@ class OpeningTest {
     fun aNewDayBeginsWithoutTheReadingsOfTheOneBefore() {
         open(today.minusDays(1).atTime(20, 0))
         assertTrue(goal(0.0) in texts())
+        assertFalse("Movement that isn't read yet is not zero", "0 kcal" in texts())
         assertFalse(texts().any { it.startsWith("4,810") })
         val meals = top("Meals")
         gates.values.forEach { it.complete(Unit) }

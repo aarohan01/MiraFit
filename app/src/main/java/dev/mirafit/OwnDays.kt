@@ -31,6 +31,9 @@ data class OwnDay(val rest: Double = 0.0, val active: Double = 0.0, val seen: St
 
 internal const val LATE_DAYS = 3L
 
+/** Stands for movement that isn't read yet, while the rest of a new day is known from the day before. */
+internal const val NOT_READ = Double.NaN
+
 /** Without the permission for older readings, Health Connect gives the last thirty days. */
 internal const val RECENT_DAYS = 29L
 
@@ -59,7 +62,7 @@ internal fun HealthTimeline.ownDay(d: Diary, day: LocalDate): OwnDay? = own[day]
 internal fun HealthTimeline.ownSample(d: Diary, day: LocalDate, metric: HealthMetric, now: ZonedDateTime): HealthSample? {
     if (day > now.toLocalDate()) return null
     val known = ownDay(d, day)
-    val parts = d.ownParts(day, now, known?.rest, known?.active)
+    val parts = d.ownParts(day, now, known?.rest, known?.active?.takeIf { it.isFinite() })
     val value = (if (metric == HealthMetric.TOTAL) parts.total else parts.active) ?: return null
     return HealthSample(value, day, if (d.typed(metric, day) != null) TYPED else "MiraFit")
 }

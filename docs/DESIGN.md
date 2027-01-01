@@ -106,8 +106,16 @@ In SettingsParts.kt. Each one fills the line, and all of the line can be tapped.
 | `WideValueRow` | The same for a wide value, which moves below the name on a narrow screen. |
 | `ChoiceRow` | One of a few answers below each other. |
 | `TaskRow` | Does something at once, and then says how that went. |
+| `HeightFields`, `BirthDate`, `SexChoice`, `BodyFat` | The details of a person. They are the same in About me and in the question that asks for them. `HeightFields` also takes the inches before the feet. In AboutMe.kt. |
 | `CardRow` | The empty line for anything else. |
 | `Words` | The name and the quiet line below it in a `CardRow`. |
+
+## Readings
+
+| Part | Use it for |
+| --- | --- |
+| `BurnBar` | How much of the burned calories was active and at rest, and how much of the day is left. In DiaryHealth.kt. |
+| `GoalKey` | Names a line of a chart below the graph. Dashes are a goal, and dots a guess or the day from which the numbers are counted in another way (`since` of `ReportChart`). In ReportChart.kt. |
 
 ## Choosing
 
@@ -141,7 +149,7 @@ MiraFit saves by itself. What a person sees then depends on what was done, and n
 
 | What was done | Sign | How |
 | --- | --- | --- |
-| One thing was changed on a page of Settings: a number, a name, a date, a choice, or a switch | "Saved" beside the title, and one vibration. A field that was typed in glows too. What can't be saved gives way to the old value, with an orange "Not saved". | The page saves with the `change` that `OpenedPage` wraps in `saidBy`. Fields are `SavedInput` or `AmountField`, and switches use `felt`, which keeps them from vibrating twice. In SaveSign.kt, Settings.kt, and Haptics.kt. |
+| One thing was changed on a page of Settings: a number, a name, a date, a choice, or a switch | "Saved" beside the title, and one vibration. A field that was typed in glows too. What can't be saved gives way to the old value, with an orange "Not saved". | The page saves with the `change` that `OpenedPage` wraps in `saidBy`. A box that opens once to ask for several things, such as the one for your details, needs a Save button. Fields are `SavedInput` or `AmountField`, and switches use `felt`, which keeps them from vibrating twice. In SaveSign.kt, Settings.kt, and Haptics.kt. |
 | Something was added with a button, deleted, moved, or changed in a way that loses something | The bar with Undo, which says what happened | `DiaryKeeper.tell`, or `undoMessage` of `OpenDiary.save`. The page has to be in `undoPages` or `toldPages` in DiaryKeeper.kt. |
 | Several fields were filled in that belong together | A Save button, then the bar with Undo | `Action`, or `PageAction` for a whole page |
 | The result is in view at once: themes, corners, motion, hearts, the icon and color of a meal or a food, a food that was logged | No word | The plain `change` of `DiaryKeeper` |

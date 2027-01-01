@@ -215,7 +215,7 @@ internal class GoalDays(private val d: Diary, private val health: HealthTimeline
         if (days.isEmpty()) {
             // The first day of the own count has its rest from the formula, and only the movement is still a guess.
             val first = health.ownDay(d, today)?.takeIf { own } ?: return null
-            return Burn(first.rest, usual(day, false)?.takeIf { it.split }?.active ?: first.active)
+            return Burn(first.rest, usual(day, false)?.takeIf { it.split }?.active ?: first.active.takeIf { it.isFinite() } ?: 0.0)
         }
         val used = days.filter { it.split }.ifEmpty { days }
         return Burn(used.map { it.rest }.average(), used.map { it.active }.average(), used.first().split)

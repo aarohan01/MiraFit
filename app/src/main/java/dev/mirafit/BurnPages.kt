@@ -391,7 +391,7 @@ internal fun BurnedPage(
     val counted = timeline.ownDay(d, day)
     DateStrip(day, today) { chosen = minOf(it, today).toString() }
     Panel {
-        Compared(d.ownParts(day, now, counted?.rest ?: rest, counted?.active ?: active?.kcal), usual)
+        Compared(d.ownParts(day, now, counted?.rest ?: rest, counted?.active?.takeIf { it.isFinite() } ?: active?.kcal), usual)
         if (day == today) Hint("So far today. Rest grows evenly through the day.")
         if (health.moves.failed) Hint("Health Connect couldn’t be read. Check the permissions.")
     }
