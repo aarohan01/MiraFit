@@ -44,6 +44,12 @@ class OpeningTest {
         HealthSample(value, today.minusDays(ago), "Zepp")
     }
 
+    private val rest = seed().copy(body = Body(172.0, "1990-05-14", FEMALE)).restOn(today, 74.0)!!
+
+    private fun counted(active: Double) = OwnDay(rest, active, today.toString())
+
+    private fun goal(active: Double) = kcalText(kotlin.math.round(rest) + active - 500)
+
     private fun texts() =
         ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
             .flatMap { it.config[SemanticsProperties.Text] }.map { it.text }
@@ -62,15 +68,15 @@ class OpeningTest {
     private fun open(lastRead: LocalDateTime) {
         ui.waitUntil(20000) { "Breakfast" in texts() }
         val d = seed().copy(
-            body = Body(172.0, "1990-05-14", FEMALE),
-            plans = listOf(GoalPlan("1900-01-01", deficit = 500.0, steps = 10000.0)), macrosFollow = true,
+            body = Body(172.0, "1990-05-14", FEMALE), ownFrom = today.minusDays(2).toString(),
+            plans = listOf(GoalPlan("1900-01-01", deficit = 500.0, steps = 10000.0, own = true)), macrosFollow = true,
         ).quick(today, 0, "Oats", 420.0, 18.0)
         runBlocking(Dispatchers.IO) { LocalDb.open(app).snapshots().save(Snapshot(json = encode(d.validate()))) }
         val left = HealthMetric.entries.flatMap { metric ->
             values(metric, 4810.0, 290.0, 1240.0).filter { it.day <= lastRead.toLocalDate() }.groupBy { YearMonth.from(it.day) }
                 .map { (month, days) -> HealthMonthKey(metric, month) to HealthMonth(days, lastRead, history = true) }
         }.toMap()
-        path.writeText(encodeHealthMonths(left, OwnActive(lastRead.toLocalDate(), 290.0)))
+        path.writeText(encodeHealthMonths(left, LastOwn(lastRead.toLocalDate(), counted(290.0))))
         val pages = HealthPages(path, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), { access }, { true }) { metric, from, until ->
             gates.getValue(metric).await()
             HealthTimeline(access, mapOf(metric to values(metric, 6240.0, 410.0, 1580.0).filter { it.day in from..until }), checkedAt = LocalDateTime.now())
@@ -96,36 +102,34 @@ class OpeningTest {
     @Test
     fun theLastReadingsStandThereUntilAllNewOnesAreIn() {
         open(today.atStartOfDay())
-        // 1,700 rest + 290 active - 500 deficit, and not the fixed goal of before.
-        for (s in listOf("1,490 kcal", "1,240 kcal", "290 kcal", "6h 40m")) assertTrue(s, s in texts())
+        // The whole rest + 290 active - 500 deficit, and not the fixed goal of before.
+        for (s in listOf(goal(290.0), "290 kcal", "6h 40m")) assertTrue(s, s in texts())
         assertTrue(texts().any { it.startsWith("4,810") })
-        assertTrue(texts().any { "+ 290 active" in it })
         val meals = top("Meals")
         for (metric in listOf(HealthMetric.TOTAL, HealthMetric.STEPS, HealthMetric.ACTIVE)) gates.getValue(metric).complete(Unit)
         settle()
-        assertTrue("1,490 kcal" in texts())
-        assertTrue("1,240 kcal" in texts())
+        assertTrue(goal(290.0) in texts())
+        assertTrue("290 kcal" in texts())
         gates.values.forEach { it.complete(Unit) }
         records.complete(Unit)
-        ui.waitUntil(5000) { settle(); "1,610 kcal" in texts() }
-        for (s in listOf("1,580 kcal", "410 kcal")) assertTrue(s, s in texts())
+        ui.waitUntil(5000) { settle(); goal(410.0) in texts() }
+        assertTrue("410 kcal" in texts())
         assertTrue(texts().any { it.startsWith("6,240") })
-        assertTrue(texts().any { "+ 410 active" in it })
         assertEquals(meals, top("Meals"), 0f)
         // The next visit begins with these.
-        ui.waitUntil(5000) { decodeOwnActive(path.readText()) == OwnActive(today, 410.0) }
+        ui.waitUntil(5000) { decodeLastOwn(path.readText())?.count?.active == 410.0 }
         assertTrue(decodeHealthMonths(path.readText()).getValue(HealthMonthKey(HealthMetric.STEPS, YearMonth.from(today))).samples.any { it.value == 6240.0 })
     }
 
     @Test
     fun aNewDayBeginsWithoutTheReadingsOfTheOneBefore() {
         open(today.minusDays(1).atTime(20, 0))
-        assertTrue("1,200 kcal" in texts())
+        assertTrue(goal(0.0) in texts())
         assertFalse(texts().any { it.startsWith("4,810") })
         val meals = top("Meals")
         gates.values.forEach { it.complete(Unit) }
         records.complete(Unit)
-        ui.waitUntil(5000) { settle(); "1,610 kcal" in texts() }
+        ui.waitUntil(5000) { settle(); goal(410.0) in texts() }
         assertEquals(meals, top("Meals"), 0f)
     }
 
@@ -137,6 +141,6 @@ class OpeningTest {
         assertTrue(texts().any { it.startsWith("4,810") })
         ShadowLooper.idleMainLooper(TOGETHER, java.util.concurrent.TimeUnit.MILLISECONDS)
         ui.waitUntil(5000) { settle(); texts().any { it.startsWith("6,240") } }
-        assertTrue("1,240 kcal" in texts())
+        assertTrue("290 kcal" in texts())
     }
 }

@@ -298,7 +298,10 @@ internal class HealthPages(
         }
         val today = LocalDate.now()
         months.forEach { (key, month) -> if (key !in saved) saved[key] = month.still(today) }
-        if (lastOwn == null) lastOwn = last?.takeIf { it.day == today }
+        // A new day begins with the rest of the one before, and without any movement.
+        if (lastOwn == null)
+            lastOwn = last?.takeIf { it.day <= today }
+                ?.let { if (it.day == today) it else LastOwn(today, OwnDay(it.count.rest, 0.0, today.toString())) }
         restored = true
         forgetUnreadable()
     }

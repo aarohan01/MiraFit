@@ -82,10 +82,12 @@ class SavedEverywhereTest {
     @Test
     fun choicesAndDatesSaySaved() {
         start()
-        settings(GOALS, RESTING)
+        settings(ACTIVITY, RESTING)
+        waitFor("Work it out with")
+        says("the formula") { tap("Harris-Benedict (revised)") }
+        tap(ABOUT_ME)
         waitFor("Birth date")
         says("the sex") { tap("Male") }
-        says("the formula") { tap("Harris-Benedict (revised)") }
         says("the birth date") {
             tap(LocalDate.parse("1988-05-14").shown())
             ui.onNode(hasText("May 20, 1988", substring = true) and hasClickAction()).performClick()

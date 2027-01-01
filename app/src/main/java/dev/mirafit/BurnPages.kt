@@ -59,7 +59,7 @@ internal fun Diary.restText(today: LocalDate, kg: Double?): String {
         by == RestBy.OWN -> "Type your own number"
         kg == null -> "Needs your weight"
         by == RestBy.KATCH -> "Katch-McArdle needs your body fat"
-        else -> "Needs your height, birth date, and sex"
+        else -> "Needs your " + missingDetails(today).listed()
     }
 }
 

@@ -93,44 +93,65 @@ class BurnPagesTest {
             .use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    private fun type(label: String, text: String) = ui.onNode(hasSetTextAction() and hasText(label)).run {
+        performScrollTo()
+        performClick()
+        performTextReplacement(text)
+        performImeAction()
+    }
+
+    private fun back() {
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.waitForIdle()
+    }
+
     @Test
     fun theDetailsAndTheFormulaAreSavedAndEachShowsItsResult() {
         start()
-        settings(GOALS)
+        ui.onNode(hasText("Settings") and hasClickAction()).performClick()
         waitFor("Needs your height, birth date, and sex")
-        snap("burn-goals")
-        tap(RESTING)
-        waitFor("Your details")
-        fun type(label: String, text: String) = ui.onNode(hasSetTextAction() and hasText(label)).run {
-            performScrollTo()
-            performClick()
-            performTextReplacement(text)
-            performImeAction()
-        }
+        snap("burn-settings")
+        tap(ABOUT_ME)
+        waitFor("Used for")
+        // Inches can come first. They wait for the feet.
+        type("And inches", "8")
+        ui.waitForIdle()
+        assertNull(saved().body)
         type("Height in feet", "5")
         waitSaved { it.body?.cm != null }
-        type("And inches", "8")
-        waitSaved { it.body!!.cm!! > 172 }
+        assertEquals(172.72, saved().body!!.cm!!, 1e-9)
+        waitFor("173 cm")
         tap("Female")
         waitSaved { it.body?.sex == FEMALE }
-        assertEquals(172.72, saved().body!!.cm!!, 1e-9)
         tap("Choose")
         waitFor("Select")
         ui.onNodeWithText("Select").performClick()
         waitSaved { it.body?.born != null }
         // 680 + 1,079.5 - 150 - 161, with the day that the calendar suggests 30 years ago.
-        waitFor("1,449 kcal")
-        snap("burn-resting")
+        waitFor("Mifflin-St Jeor, 1,449 kcal a day")
+        waitFor("Optional, only for Katch-McArdle")
+        snap("burn-about")
+        tap(RESTING)
+        waitFor("Work it out with")
+        ui.onNodeWithText("Body fat").assertDoesNotExist()
+        tap("Katch-McArdle")
+        waitFor("Until your body fat is there, Mifflin-St Jeor is used.")
         type("Body fat", "25")
         waitFor("1,472 kcal")
-        tap("Katch-McArdle")
-        waitSaved { it.restPlan(today).formula == RestBy.KATCH }
+        waitSaved { it.restPlan(today).run { formula == RestBy.KATCH && fat == 25.0 } }
+        snap("burn-resting")
         tap("My own number")
-        waitFor("Type your own number")
+        waitFor("Until you type your number")
         type("My own number", "1550")
         waitSaved { it.restOn(today, null) == 1550.0 }
         assertEquals("One plan for one day", 1, saved().rests!!.size)
         assertEquals("The calorie goal stays", 1800.0, saved().goal, 0.0)
+        // An emptied height is gone.
+        back()
+        waitFor("Used for")
+        ui.onNode(hasSetTextAction() and hasText("Height in feet")).performScrollTo().performClick().performTextReplacement("")
+        ui.onNode(hasSetTextAction() and hasText("Height in feet")).performImeAction()
+        waitSaved { it.body!!.cm == null && it.body!!.sex == FEMALE }
     }
 
     @Test
@@ -183,10 +204,10 @@ class BurnPagesTest {
     @Test
     fun bothCountsStandBesideEachOtherAndAForgottenWorkoutCounts() {
         start(details)
-        // The Diary shows the own count under Activity and leads to the page.
-        waitFor("MiraFit’s own count")
-        snap("burn-diary")
-        tap("MiraFit’s own count")
+        settings(ACTIVITY)
+        waitFor("From Zepp, then this phone")
+        snap("burn-activity")
+        tap(BURNED)
         waitFor("Where active comes from")
         waitFor("A usual day")
         fun day() = ui.onAllNodesWithContentDescription("Previous day").onFirst()
