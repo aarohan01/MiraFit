@@ -23,6 +23,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 
+/** Health Connect gives no more records than this at once. */
+private const val MOST_RECORDS = 5000
+
 internal data class HealthInterval(
     val start: Instant,
     val end: Instant,
@@ -114,18 +117,18 @@ internal suspend fun <T : Record> HealthConnectManager.readRecordPage(
         )
     }
 
-private suspend fun <T : Record> HealthConnectManager.readIntervals(
+internal suspend fun <T : Record> HealthConnectManager.readIntervals(
     context: Context,
     type: Class<T>,
     start: Instant,
     end: Instant,
 ): List<T> =
-    withTimeout(8000) {
+    withTimeout(15000) {
         val range = TimeInstantRangeFilter.Builder().setStartTime(start).setEndTime(end).build()
         val records = mutableListOf<T>()
         var token = -1L
         do {
-            val req = ReadRecordsRequestUsingFilters.Builder(type).setTimeRangeFilter(range)
+            val req = ReadRecordsRequestUsingFilters.Builder(type).setTimeRangeFilter(range).setPageSize(MOST_RECORDS)
             if (token != -1L) req.setPageToken(token)
             val response = readRecordPage(context, req.build())
             records.addAll(response.records)

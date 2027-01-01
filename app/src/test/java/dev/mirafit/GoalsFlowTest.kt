@@ -261,10 +261,10 @@ class GoalsFlowTest {
         assertFalse(shown("Days met"))
         tap("Goals")
         waitFor("Your calorie goal is fixed.")
-        waitFor("when you ate no more than that day’s goal")
-        // Yesterday can lie in the month before.
+        // Yesterday can lie in the month before. The new month has no finished day then.
         val yesterday = today.minusDays(1)
         if (yesterday.month != today.month) ui.reveal(ui.onNodeWithContentDescription("Previous month")).performClick()
+        waitFor("when you ate no more than that day’s goal")
         val label = yesterday.format(java.time.format.DateTimeFormatter.ofPattern("MMMM d"))
         ui.reveal(ui.onNodeWithContentDescription("$label, goal met")).performClick()
         waitFor("1,500 of 1,800 kcal")
@@ -279,10 +279,10 @@ class GoalsFlowTest {
         fun noGoal(day: LocalDate) =
             "No goal for steps in " +
                 day.format(java.time.format.DateTimeFormatter.ofPattern(if (day.year == today.year) "MMMM" else "MMMM yyyy")) + "."
-        waitFor(noGoal(today))
+        waitFor(noGoal(yesterday))
         ui.onNodeWithContentDescription("Earlier").performClick()
         waitFor(noGoal(today.minusDays(90)))
-        assertFalse(shown(noGoal(today)))
+        assertFalse(shown(noGoal(yesterday)))
         tap("Open Goals")
         waitFor("Macros follow the calories")
         ui.onNodeWithContentDescription("Back").performClick()

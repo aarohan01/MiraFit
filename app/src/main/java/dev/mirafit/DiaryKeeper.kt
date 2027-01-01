@@ -257,8 +257,8 @@ internal class DiaryKeeper(
                 after()
                 if (felt) feel()
                 val message = if (undoing) null else undoMessage ?: changeMessage(from.d, next)
-                // On these two pages, only what is told about can be undone.
-                val offered = place.page in undoPages || undoMessage != null && place.page in setOf(PLAN, MEALS)
+                // On these pages, only what is told about can be undone.
+                val offered = place.page in undoPages || undoMessage != null && place.page in setOf(PLAN, MEALS, BURNED)
                 undo =
                     if (message != null && latest && stillThere && offered && place.over == null)
                         DiaryUndo(from.d, place.spot, message)

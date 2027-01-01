@@ -104,6 +104,7 @@ private fun partName(key: String, part: JsonElement): String {
         "foods" -> text("name") ?: "A food"
         "trash" -> "Something in Trash"
         "plans" -> "An earlier goal"
+        "workouts" -> "A workout you added"
         else -> settingName(key)
     }
 }
@@ -179,6 +180,12 @@ private fun Diary.mended(kept: MutableList<String>, lost: MutableList<String>): 
     for (plan in plans.orEmpty())
         if (runCatching { plan.check() }.isSuccess && earlier.lastOrNull().let { it == null || it.from < plan.from }) earlier += plan
         else lost += "An earlier goal"
+    /** Keeps what is whole and comes after the one before it. */
+    fun <T : Any> List<T>.inOrder(name: String, from: (T) -> String, check: (T) -> Unit): List<T> =
+        fold(emptyList()) { good, next ->
+            val fits = runCatching { check(next); good.isEmpty() || from(good.last()) < from(next) }.getOrDefault(false)
+            if (fits) good + next else good.also { lost += name }
+        }
     // Only what can be broken is named here, so that everything else in the diary stays as it is.
     return copy(
         foods = good.values + alone,
@@ -203,6 +210,10 @@ private fun Diary.mended(kept: MutableList<String>, lost: MutableList<String>): 
         planAnswer = planAnswer?.takeIf(::isDay),
         planChange = planChange?.takeIf { change -> runCatching { change.check() }.isSuccess },
         mealLooks = mealLooks?.filter { (meal, look) -> meal in meals.indices && look.or(MealLook()) != MealLook() }?.ifEmpty { null },
+        body = body?.takeIf { own -> runCatching { own.check() }.isSuccess },
+        rests = rests?.inOrder("Setting: resting calories", { it.from }) { it.check() },
+        sources = sources?.inOrder("Setting: sources", { it.from }) { it.check() },
+        workouts = workouts?.filter { own -> runCatching { own.check() }.isSuccess.also { if (!it) lost += "A workout you added" } }?.distinctBy { it.key },
     )
 }
 

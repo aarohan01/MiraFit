@@ -77,6 +77,7 @@ internal suspend fun readForWidgets(c: Context, d: Diary, kinds: Set<WidgetKind>
     val needs = WidgetNeeds(d, kinds, today)
     withContext(Dispatchers.Main.immediate) {
         val pages = HealthPages.of(c)
+        pages.use(d.sources)
         pages.load(needs.start, today, needs.days)
         if (needs.weight.isNotEmpty()) pages.load(needs.weightStart, today, needs.weight)
     }
@@ -93,6 +94,7 @@ internal suspend fun widgetReadings(
     val readings =
         withContext(Dispatchers.Main.immediate) {
             val pages = HealthPages.of(c)
+            pages.use(d.sources)
             // Without a metric this only opens what was saved.
             pages.load(needs.start, today, emptySet())
             val recent = pages.readings(needs.start, today, needs.days)

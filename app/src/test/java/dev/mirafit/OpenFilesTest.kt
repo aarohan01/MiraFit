@@ -231,7 +231,7 @@ class ExportTest {
         val open =
             "version foods log categories hidden favorites goal protein complete applied carbohydrateGoal fatGoal fiberGoal " +
                 "diaryHealthLayout hideDiaryWeek excludedReportDays reportDates plans macrosFollow fasts mealLooks"
-        val away = "health trash weightGoal weightAnswer planSelf planAnswer planChange"
+        val away = "health trash weightGoal weightAnswer planSelf planAnswer planChange body rests sources workouts"
         assertEquals((open + " " + away).split(" ").toSet(), parts(Diary::class.java))
         assertEquals("from goal deficit correction steps sleep kg".split(" ").toSet(), parts(GoalPlan::class.java))
     }

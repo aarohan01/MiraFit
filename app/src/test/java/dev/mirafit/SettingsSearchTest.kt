@@ -94,7 +94,7 @@ class SettingWordsTest {
 
     @Test
     fun whatHasNothingToDoWithSettingsFindsNothing() {
-        for (typed in listOf("xyzzy", "football", "birthday cake recipe idea", "?", "")) assertEquals(typed, emptyList<String>(), all(typed))
+        for (typed in listOf("xyzzy", "violin", "birthday cake recipe idea", "?", "")) assertEquals(typed, emptyList<String>(), all(typed))
     }
 
     @Test

@@ -13,6 +13,12 @@ Carbs	carbohydrates, carb goal, sugar, starch, low carb, keto
 Fat	fat goal, oil, grams of fat, low fat
 Fiber	fibre, fiber goal, roughage, digestion
 What the colors mean	legend, color key, green, orange, red, explanation of colours, bars
+Resting calories	BMR, basal metabolic rate, metabolism, Mifflin-St Jeor, Harris-Benedict, Katch-McArdle, formula, calories at rest, passive calories
+Height	how tall, tall, feet, inches, centimeters, stature
+Birth date	birthday, age, born, how old, date of birth, years
+Body fat	fat percentage, lean mass, body composition
+Burned calories	calories burned, total burned, energy expenditure, compare with Health Connect, active and resting, TDEE
+Add a workout	log exercise, forgotten workout, missing workout, training, cycling, gym, run, sport
 Meals	rename a meal, add a meal, delete a meal, remove a meal, hide a meal, meal names, meal icons, snacks, breakfast, lunch, dinner, order of meals
 Health Connect	watch, wearable, fitness tracker, smartwatch, Samsung Health, Fitbit, Google Fit, health data
 Connection	connect, sync, synchronize, import health data, refresh, pair
@@ -20,6 +26,10 @@ Manage permissions	access, allow, revoke, privacy of health data, authorization
 Manual entries	type in weight, log weight, enter weight, weigh in, scale, enter steps, enter sleep, add by hand, body weight
 Save readings to a file	export health data, health backup, move readings to another phone
 Load readings from a file	import readings, bring in health data from a file, old phone
+Steps from	source of steps, which app counts steps, priority of apps, order of apps, phone or watch
+Active calories and workouts	source of active calories, Zepp, smartwatch calories, movement, activity, priority of apps, order of apps
+Sleep from	source of sleep, which app tracks sleep, priority of apps, order of apps, sleep tracker
+Weight from	source of weight, smart scale, VeSync, which scale, priority of apps, order of apps
 Appearance	look, style, design, theme, customize, personalize, display
 Light or dark	dark mode, night mode, light mode, day mode, follow phone, brightness, black, white, bright, eyes
 Dark themes	dark colors, night colors, black background, color scheme

@@ -31,6 +31,8 @@ internal val privacy =
             "With your permission, MiraFit reads steps, weight, active and total calories, sleep, and workouts, and older " +
                 "days if you allow it. It never writes anything there. While MiraFit is closed, it reads only if you " +
                 "allowed that in the settings of a widget.\n\n" +
+                "If you type your height, birth date, sex, or body fat for the resting calories, they stay on this phone and " +
+                "go nowhere but into your encrypted backups. So do the workouts you add.\n\n" +
                 "Readings leave the phone only in encrypted files: backups, recovery copies, and the file with readings " +
                 "that you can save on the $HEALTH page.",
         "Backups" to
@@ -42,7 +44,7 @@ internal val privacy =
         "Files that anyone can read" to
             "Export for a spreadsheet and Export all data are not encrypted. The first holds your meals. The second also " +
                 "holds your foods, recipes, fasts, and goals for calories, nutrients, steps, and sleep. Both leave out " +
-                "health readings, Trash, and your weight goal.",
+                "health readings, Trash, your weight goal, and the details and workouts for your burned calories.",
         "Scanning a label" to
             "Google’s label scanner reads the photo on this phone. Google says that neither the photo nor its text is " +
                 "sent to it. It does receive details about the phone, the version of MiraFit, an ID for the " +

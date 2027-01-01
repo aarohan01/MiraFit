@@ -188,6 +188,10 @@ internal fun Diary.forExport(today: LocalDate): Diary =
         planSelf = null,
         planAnswer = null,
         planChange = null,
+        body = null,
+        rests = null,
+        sources = null,
+        workouts = null,
     ).withoutUnusedFoods()
 
 fun csv(d: Diary): String {

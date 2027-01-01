@@ -124,6 +124,7 @@ internal fun DiaryHealth(
     openHealth: () -> Unit,
     openReports: () -> Unit,
     setup: HealthSetup? = null,
+    openBurned: () -> Unit = {},
 ) {
     if (diary.healthLayout == DiaryHealthLayout.OFF) return
     val today = date == now.toLocalDate()
@@ -246,6 +247,7 @@ internal fun DiaryHealth(
                 }
             }
         }
+        OwnBurnLine(diary, date, now, health, settled, openBurned)
         if (date <= now.toLocalDate())
             setup?.let {
                 val action = it.diaryAction(diary.health)
