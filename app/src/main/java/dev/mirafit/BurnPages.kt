@@ -185,7 +185,7 @@ internal fun SourcePage(
         val active = health.activeDay(d, today)
         GroupTitle("Order of the apps")
         AppList(order ?: AppOrder(), active?.apps, today, if (health.moves.failed) UNREAD else null, ::set)
-        CardNote("The first app counts. The next one only fills the time when the first had nothing for 15 minutes before and after, so nothing counts twice.")
+        CardNote(APART)
         if (active != null) {
             GroupTitle("Today with this order")
             ActiveParts(active)
@@ -206,7 +206,7 @@ internal fun SourcePage(
         CardNote(
             when (metric) {
                 HealthMetric.STEPS ->
-                    "The next app only fills the minutes when the first has nothing. The number can differ from the one in Health Connect."
+                    "$APART The number can differ from the one in Health Connect."
                 HealthMetric.SLEEP -> "A night comes from one app, the first one that has it. Nights aren’t mixed from two apps."
                 else -> "A day’s weight comes from the first app that has one. Another scale or app shows up here once it shares a weight."
             }
@@ -216,6 +216,8 @@ internal fun SourcePage(
     CardNote(FROM_TODAY)
 }
 
+private const val APART =
+    "The first app counts. The next one only fills the time when the first had nothing for $APART_MINUTES minutes before and after, so nothing counts twice."
 private const val UNREAD = "Health Connect couldn’t be read. Check the permissions, then open this page again."
 
 /** The apps of a reading, the first one on top. [known] says when each last shared something, or is null before that is read. */

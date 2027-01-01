@@ -1,5 +1,9 @@
 # MiraFit changelog
 
+## 0.7.14
+
+- With your own order of apps for steps, the same walk no longer counts twice. The next app only counts when the one before it recorded nothing for 15 minutes before and after, as for calories. The days since you chose that order are counted again. Steps that are the same as in Health Connect stay as they were.
+
 ## 0.7.13
 
 MiraFit's own count of the burned calories, with a place in Settings, and a Diary that opens without a jerk. Backups of this version should not be restored in 0.7.12 or older.

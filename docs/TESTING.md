@@ -2,6 +2,14 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.14 Steps with an own order
+
+1. Open **Settings → Health Connect**, then **Steps**, and choose **My own order** with the watch first. Take a walk with the watch and the phone. The steps in the Diary should be those of the watch, without some of the phone's on top.
+2. Leave the watch at home for a walk. Its steps should come from the phone.
+3. Tap **Reset to default**. The steps should be the same as in Health Connect again.
+
+`OwnBurnTest.kt` checks the rule.
+
 ## 0.7.13 Burned calories, Activity, and About me
 
 1. Make a backup first. Open MiraFit on the first day. Activity should show **Burned so far**, **Sleep**, **Active calories**, and **Steps** in this order, without a line of its own for MiraFit's count. Compare the active calories with the app of the watch in the evening.

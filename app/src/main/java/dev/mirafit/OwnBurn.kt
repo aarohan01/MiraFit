@@ -286,18 +286,6 @@ private class Covered {
     }
 }
 
-/** Counts every moment between [from] and [until] once. Where two [layers] have something, the one that comes first counts. */
-internal fun countOnce(layers: List<List<EnergyPiece>>, from: Instant, until: Instant): Map<String, Double> {
-    val covered = Covered()
-    val sums = linkedMapOf<String, Double>()
-    for (layer in layers)
-        for (piece in layer.sortedBy { it.start }) {
-            if (piece.end <= from || piece.start >= until) continue
-            sums[piece.source] = (sums[piece.source] ?: 0.0) + covered.take(piece, from, until)
-        }
-    return sums
-}
-
 /** An app stays out of the time that one before it recorded, and out of this much before and after. */
 internal const val APART_MINUTES = 15L
 
@@ -305,7 +293,7 @@ internal const val APART_MINUTES = 15L
 private const val LONGEST_WALK = 2 * 3600L
 
 /** What one app has for a day: the [layers] that count, and the [marks] of when it was recording. */
-private class AppMoves(val layers: List<List<EnergyPiece>>, marks: List<EnergyPiece>) {
+private class AppMoves(val layers: List<List<EnergyPiece>>, marks: List<EnergyPiece> = emptyList()) {
     val marks = (layers.flatten() + marks.filter { it.seconds <= LONGEST_WALK }).filter { it.value > 0 }
 }
 
@@ -470,7 +458,7 @@ internal fun orderedSamples(
         val until = day.plusDays(1).atStartOfDay(zone).toInstant()
         val apps = order(day).used(bySource.keys)
         if (metric == HealthMetric.STEPS) {
-            val counted = countOnce(apps.map { bySource[it].orEmpty() }, from, until).filterValues { it > 0 }
+            val counted = countApart(emptyList(), apps.map { AppMoves(listOf(bySource[it].orEmpty())) }, from, until).filterValues { it > 0 }
             return@mapNotNull if (counted.isEmpty()) null else HealthSample(kotlin.math.round(counted.values.sum()), day, name(counted.keys))
         }
         // A night and a weight come from one app, the first one that has something for the day.
