@@ -9,6 +9,9 @@ import kotlinx.coroutines.*
 /** The pages where a change can be undone from the bar at the bottom. The tabs themselves have no name. */
 private val undoPages = setOf("", HEALTH, TRASH, LATER, BACKUP, MIRA)
 
+/** On these pages, only what is told about can be undone. The rest says "Saved". */
+private val toldPages = setOf(PLAN, MEALS, BURNED, GOALS) + sourcePages.keys
+
 /**
  * The last change, while it can be undone. That is only offered where it was made. An [aside] is about no change to the
  * diary, and has a button of its own.
@@ -150,6 +153,8 @@ internal class DiaryKeeper(
             withContext(Dispatchers.Main.immediate) {
                 // Read before the Diary opens, so the line about it doesn't push the day down later.
                 readBackup()
+                // The same goes for the last readings, or the goal and Activity would fill in later.
+                HealthPages.of(c).restore()
                 show(withContext(Dispatchers.IO) { (DiaryStore.open(c) ?: seed()).catalogUpdate(c).tidyTrash(today(), draftFoods(c)) })
                 // An Undo from before would take back what a widget logged.
                 if (seen != version) undo = null
@@ -280,8 +285,7 @@ internal class DiaryKeeper(
                 after()
                 if (felt) feel()
                 val message = if (undoing) null else undoMessage ?: changeMessage(from.d, next)
-                // On these pages, only what is told about can be undone.
-                val offered = place.page in undoPages || undoMessage != null && place.page in setOf(PLAN, MEALS, BURNED)
+                val offered = place.page in undoPages || undoMessage != null && place.page in toldPages
                 undo =
                     if (message != null && latest && stillThere && offered && place.over == null)
                         DiaryUndo(from.d, place.spot, message, offer)

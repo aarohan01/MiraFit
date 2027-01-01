@@ -114,7 +114,7 @@ class HealthSetupTest {
         assertEquals(HealthNeed.CONNECT.action, setup.diaryAction(emptyMap()))
         setup.connect()
         setup.connect()
-        assertEquals(listOf(permissions), asked)
+        assertEquals(listOf(permissions + bodyPermissions), asked)
         assertEquals(0, reads)
         allow(permissions)
         setup.accessAnswered()
@@ -338,6 +338,55 @@ class HealthSetupTest {
         field("Steps").assertTextContains("9120")
         field("Sleep (min)").assertTextContains("50")
         ui.onNodeWithText("Save readings").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theDetailsAreAskedForOnceAndNeverBodyFat() {
+        allow(healthSetupPermissions(app))
+        val today = LocalDate.now()
+        val setup = newSetup()
+        assertFalse("Health Connect asks first", setup.asksForDetails(seed(), today))
+        setup.notNow()
+        assertTrue(setup.asksForDetails(seed(), today))
+        assertFalse(setup.asksForDetails(seed().copy(body = Body(172.0, "1988-05-14", FEMALE)), today))
+        // A number of one's own needs no details.
+        assertFalse(setup.asksForDetails(seed().withRest(today) { copy(by = "OWN", own = 1500.0) }, today))
+        var body: Body? = null
+        ui.setContent { MiraTheme { DetailsQuestion(seed().copy(body = Body(readCm = 172.0)), today, {}) { body = it } } }
+        ui.onNodeWithText("5 ft 8 in").assertExists()
+        ui.onNodeWithText("Body fat", substring = true).assertDoesNotExist()
+        ui.onNodeWithText("Save").assertIsNotEnabled()
+        capture("Details-question")
+        ui.onNodeWithText("Male").performClick()
+        ui.onNodeWithText("Choose").performClick()
+        ui.onNodeWithText("Select").performClick()
+        ui.onNodeWithText("Save").assertIsEnabled().performClick()
+        assertEquals(listOf(null, MALE, 172.0), listOf(body!!.cm, body!!.sex, body!!.readCm))
+        setup.detailsAnswered()
+        assertFalse(newSetup().asksForDetails(seed(), today))
+    }
+
+    @Test
+    fun heightCanBeTypedInsteadOfReadInEitherOrder() {
+        var body: Body? = null
+        ui.setContent { MiraTheme { DetailsQuestion(seed().copy(body = Body(born = "1988-05-14", sex = FEMALE)), LocalDate.now(), {}) { body = it } } }
+        ui.onNode(hasSetTextAction() and hasText("And inches")).performTextInput("8")
+        ui.onNodeWithText("Save").assertIsNotEnabled()
+        ui.onNode(hasSetTextAction() and hasText("Height in feet")).performTextInput("5")
+        ui.onNodeWithText("Save").assertIsEnabled().performClick()
+        assertEquals(172.72, body!!.cm!!, 1e-9)
+    }
+
+    @Test
+    fun heightAndBodyFatAreAskedForAlongButNeverMissed() {
+        allow(healthSetupPermissions(app) - HealthMetric.SLEEP.permission)
+        shadowOf(app).denyPermissions(*bodyPermissions.toTypedArray())
+        val setup = newSetup()
+        assertEquals(setOf(HealthMetric.SLEEP.permission), setup.missing)
+        setup.connect()
+        assertEquals(setOf(HealthMetric.SLEEP.permission) + bodyPermissions, asked.single())
+        allow(healthSetupPermissions(app))
+        assertEquals(emptySet<String>(), newSetup().missing)
     }
 
     @Test

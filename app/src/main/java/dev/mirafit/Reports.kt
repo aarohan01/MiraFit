@@ -471,7 +471,19 @@ internal fun reportHealthSeries(
     metric: HealthMetric,
     start: LocalDate,
     end: LocalDate,
+    now: ZonedDateTime = ZonedDateTime.now(),
 ): List<ChartValue> {
+    // From the switch on, burned calories are MiraFit's own, and nothing of Health Connect's is mixed in.
+    val own = diary.ownFrom?.takeIf { metric in burnMetrics }?.let(LocalDate::parse)
+    if (own != null && end >= own) {
+        val counted =
+            generateSequence(maxOf(start, own)) { it.plusDays(1) }.takeWhile { it <= minOf(end, now.toLocalDate()) }.mapNotNull { day ->
+                timeline.ownSample(diary, day, metric, now)?.let {
+                    ChartValue(day, it.value, it.source, note = SO_FAR.takeIf { _ -> it.source != TYPED && day == now.toLocalDate() })
+                }
+            }
+        return (if (start < own) reportHealthSeries(diary, timeline, metric, start, own.minusDays(1), now) else emptyList()) + counted
+    }
     val live = timeline.samples[metric].orEmpty().associateBy { it.day }
     val keys = start.toString()..end.toString()
     val saved =
@@ -493,6 +505,10 @@ internal fun reportHealthSeries(
             }
         }
 }
+
+/** Whether the burned calories went over to MiraFit's own count between two days. */
+private fun Diary.changesCount(from: LocalDate, until: LocalDate): Boolean =
+    ownFrom?.let { it > from.toString() && it <= until.toString() } == true
 
 /** Marks today's amounts, which still grow. */
 private const val SO_FAR = "so far"
@@ -644,7 +660,7 @@ private fun NutritionReports(
 
     val from = start.minusDays(6)
     val timeline = health.timeline(from, end, nutritionMetrics)
-    val everyBurn = remember(d, timeline.samples, from, end) {
+    val everyBurn = remember(d, timeline.samples, timeline.own, from, end) {
         reportHealthSeries(d, timeline, HealthMetric.TOTAL, from, end)
     }
     // The numbers come first, and the graphs follow them.
@@ -681,6 +697,7 @@ private fun NutritionReports(
         subtitle = if (monthly) "Daily average by month" else null,
         switches = switches,
         loading = HealthMetric.TOTAL in timeline.pending,
+        since = d.ownFrom?.let(LocalDate::parse),
     )
 }
 
@@ -816,7 +833,7 @@ private fun HealthReports(
     val kind = averageKind(period, start, end)
     // Six earlier days feed the first moving averages. Each metric is prepared once it arrives.
     val series = healthMetrics.associateWith { metric ->
-        remember(d, timeline.samples[metric], from, end) { reportHealthSeries(d, timeline, metric, from, end) }
+        remember(d, timeline.samples[metric], timeline.own.takeIf { metric in burnMetrics }, from, end) { reportHealthSeries(d, timeline, metric, from, end) }
     }
     fun values(metric: HealthMetric): List<ChartValue> = series.getValue(metric).filter { it.day >= start }
     // Today is unfinished, except for sleep, which ended this morning.
@@ -838,7 +855,8 @@ private fun HealthReports(
         val until = earlierDates(period, style, start, stop)?.second
         return chartSummary(
             finished(metric).filter { it.day >= start },
-            if (until == null || before == null || metric in before.pending) null
+            // The numbers of Health Connect and MiraFit's own can't be compared with each other.
+            if (until == null || before == null || metric in before.pending || metric in burnMetrics && d.changesCount(earlier.first, stop)) null
             else earlierSeries.getValue(metric).filter { it.day <= until },
             amount,
         )
@@ -888,6 +906,7 @@ private fun HealthReports(
         subtitle = if (monthly) "Daily average by month" else null,
         switches = switches,
         loading = HealthMetric.TOTAL in timeline.pending || HealthMetric.ACTIVE in timeline.pending,
+        since = d.ownFrom?.let(LocalDate::parse),
     )
     val sleep = values(HealthMetric.SLEEP)
     ReportChart(

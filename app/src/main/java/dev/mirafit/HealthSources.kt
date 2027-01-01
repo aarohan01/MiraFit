@@ -112,7 +112,14 @@ internal suspend fun readMoves(context: Context, start: LocalDate, end: LocalDat
             }
         }
     }
-    MoveRecords(active.await(), total.await(), workouts.await())
+    val steps = async {
+        allowed(HealthMetric.STEPS) { first ->
+            manager.readIntervals(context, StepsRecord::class.java, first, until).map {
+                EnergyPiece(it.startTime, it.endTime, it.metadata.dataOrigin.packageName, it.count.toDouble(), it.metadata.lastModifiedTime)
+            }
+        }
+    }
+    MoveRecords(active.await(), total.await(), workouts.await(), steps.await())
 }
 
 /** What the totals of an app are is told by this many days, the day itself included. */
@@ -122,12 +129,15 @@ internal const val TELLING_DAYS = 7L
 @Stable
 internal class MoveDays(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    /** Shows what was read, at once or together with other readings. */
+    private val arrive: (() -> Unit) -> Unit = { it() },
     var read: suspend (LocalDate, LocalDate) -> MoveRecords,
 ) {
     private val days = mutableStateMapOf<LocalDate, MoveRecords>()
     private val visits = mutableMapOf<LocalDate, Int>()
     private val lock = Mutex()
     private var visit = 0
+    private var coming = 0
 
     /** The last read did not work, so some days can be missing or old. */
     var failed by mutableStateOf(false)
@@ -145,15 +155,24 @@ internal class MoveDays(
 
     fun knows(day: LocalDate) = day in days
 
+    /** Whether a [day] was read in this visit, and everything that was read is in. */
+    fun fresh(day: LocalDate) = visits[day] == visit && day in days && coming == 0
+
     fun hasWorkout(day: LocalDate, kind: WorkoutKind) = days[day]?.workouts.orEmpty().any { it.type in kind.types }
 
-    /** Reads the days that are missing, and the last three once in each visit. [force] reads the last day again. */
-    suspend fun load(start: LocalDate, end: LocalDate, today: LocalDate, force: Boolean = false) = lock.withLock {
+    /** Reads the days that are missing, and the last three and the [late] ones once in each visit. [force] reads the last day again. */
+    suspend fun load(
+        start: LocalDate,
+        end: LocalDate,
+        today: LocalDate,
+        force: Boolean = false,
+        late: Collection<LocalDate> = emptyList(),
+    ) = lock.withLock {
         val last = minOf(end, today)
         val now = visit
         val wanted =
             generateSequence(last) { it.minusDays(1) }.takeWhile { it >= start }
-                .filter { it !in days || force && it == last || it > today.minusDays(3) && visits[it] != now }.toList()
+                .filter { it !in visits || force && it == last || (it > today.minusDays(3) || it in late) && visits[it] != now }.toList()
         // A week at a time and the newest first, because that is what is looked at.
         for (part in wanted.chunked(7)) {
             val (from, until) = part.last() to part.first()
@@ -170,9 +189,12 @@ internal class MoveDays(
                     return@withLock
                 }
             failed = false
-            for (day in part) {
-                days[day] = records.ofDay(day, zone())
-                visits[day] = now
+            val read = part.associateWith { records.ofDay(it, zone()) }
+            part.forEach { visits[it] = now }
+            coming++
+            arrive {
+                days.putAll(read)
+                coming--
             }
         }
     }
@@ -186,6 +208,7 @@ internal class MoveDays(
             known.flatMap { it.active }.distinct(),
             known.flatMap { it.total }.distinct(),
             known.flatMap { it.workouts }.distinct(),
+            known.flatMap { it.steps }.distinct(),
         )
     }
 
@@ -196,6 +219,7 @@ internal class MoveDays(
             active.filter { it.end > from && it.start < until },
             total.filter { it.end > from && it.start < until },
             workouts.filter { it.end > from && it.start < until },
+            steps.filter { it.end > from && it.start < until },
         )
     }
 }

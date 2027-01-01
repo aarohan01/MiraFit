@@ -9,17 +9,28 @@ import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
 // MiraFit's own count of the burned calories, without any screen: rest by a formula, and activity from single records in
-// an order of apps. It stands beside Health Connect's numbers. The calorie goal and Reports don't use it.
+// an order of apps. From the day [Diary.ownFrom] on it is what the Diary, Reports, and the widgets show. Days before it
+// keep Health Connect's numbers. The calorie goal goes by it once that was confirmed, see [GoalPlan.own].
 
-/** What the formulas for rest need besides the weight. It is the same for every day. */
+/** What the formulas for rest need besides the weight. What was typed goes before what was read from Health Connect. */
 data class Body(
     val cm: Double? = null,
     val born: String? = null,
     val sex: String? = null,
+    val readCm: Double? = null,
+    val readFat: Double? = null,
 ) {
+    internal val height
+        get() = cm ?: readCm
+
     fun check() {
         born?.let { LocalDate.parse(it) }
-        require((cm == null || cm in HEIGHTS) && (sex == null || sex == FEMALE || sex == MALE)) { "Check your details" }
+        require(
+            listOfNotNull(cm, readCm).all { it in HEIGHTS } && (readFat == null || readFat in BODY_FATS) &&
+                (sex == null || sex == FEMALE || sex == MALE)
+        ) {
+            "Check your details"
+        }
     }
 }
 
@@ -66,13 +77,27 @@ internal fun Diary.withRest(today: LocalDate, change: RestPlan.() -> RestPlan): 
     return copy(rests = rests.orEmpty().filter { it.from < from } + next.copy(from = from))
 }
 
-/** The calories of a whole day at rest with a weight of [kg], or null while something for it is missing. */
-internal fun Diary.restOn(day: LocalDate, kg: Double?, by: RestBy = restPlan(day).formula): Double? {
+/** The body fat that counts on a [day]. */
+internal fun Diary.fatOn(day: LocalDate): Double? = restPlan(day).fat ?: body?.readFat
+
+/** The chosen formula, or the default until the number that it alone needs is there. */
+private fun Diary.usedFormula(day: LocalDate): RestBy {
     val plan = restPlan(day)
-    if (by == RestBy.OWN) return plan.own
+    val ready =
+        when (plan.formula) {
+            RestBy.OWN -> plan.own != null
+            RestBy.KATCH -> fatOn(day) != null
+            else -> true
+        }
+    return if (ready) plan.formula else RestBy.MIFFLIN
+}
+
+/** The calories of a whole day at rest with a weight of [kg], or null while something for it is missing. */
+internal fun Diary.restOn(day: LocalDate, kg: Double?, by: RestBy = usedFormula(day)): Double? {
+    if (by == RestBy.OWN) return restPlan(day).own
     if (kg == null) return null
-    if (by == RestBy.KATCH) return plan.fat?.let { 370 + 21.6 * kg * (1 - it / 100) }
-    val cm = body?.cm ?: return null
+    if (by == RestBy.KATCH) return fatOn(day)?.let { 370 + 21.6 * kg * (1 - it / 100) }
+    val cm = body?.height ?: return null
     val age = body.born?.let { ChronoUnit.YEARS.between(LocalDate.parse(it), day) } ?: return null
     val male = (body.sex ?: return null) == MALE
     val rest =
@@ -223,11 +248,12 @@ internal data class EnergyPiece(
 /** A workout that an app recorded. */
 internal data class RecordedWorkout(val start: Instant, val end: Instant, val source: String, val type: Int)
 
-/** What the apps wrote about movement in some days. */
+/** What the apps wrote about movement in some days. Steps only tell when an app was counting. */
 internal data class MoveRecords(
     val active: List<EnergyPiece> = emptyList(),
     val total: List<EnergyPiece> = emptyList(),
     val workouts: List<RecordedWorkout> = emptyList(),
+    val steps: List<EnergyPiece> = emptyList(),
 )
 
 /** The stretches of time that already count. */
@@ -269,6 +295,38 @@ internal fun countOnce(layers: List<List<EnergyPiece>>, from: Instant, until: In
             if (piece.end <= from || piece.start >= until) continue
             sums[piece.source] = (sums[piece.source] ?: 0.0) + covered.take(piece, from, until)
         }
+    return sums
+}
+
+/** An app stays out of the time that one before it recorded, and out of this much before and after. */
+internal const val APART_MINUTES = 15L
+
+/** A longer record of steps is a sum, and doesn't tell when someone walked. */
+private const val LONGEST_WALK = 2 * 3600L
+
+/** What one app has for a day: the [layers] that count, and the [marks] of when it was recording. */
+private class AppMoves(val layers: List<List<EnergyPiece>>, marks: List<EnergyPiece>) {
+    val marks = (layers.flatten() + marks.filter { it.seconds <= LONGEST_WALK }).filter { it.value > 0 }
+}
+
+/**
+ * Counts every moment between [from] and [until] once. What was [added] by hand comes first and holds for its own minutes.
+ * Then comes each app, but only while the ones before it recorded nothing. Two apps cut the same walk into different
+ * times, so the minutes around a record belong to it too, and nothing of one walk counts twice.
+ */
+private fun countApart(added: List<EnergyPiece>, apps: List<AppMoves>, from: Instant, until: Instant): Map<String, Double> {
+    val sums = linkedMapOf<String, Double>()
+    fun Covered.count(pieces: List<EnergyPiece>) {
+        for (piece in pieces.sortedBy { it.start })
+            if (piece.end > from && piece.start < until) sums[piece.source] = (sums[piece.source] ?: 0.0) + take(piece, from, until)
+    }
+    val margin = Duration.ofMinutes(APART_MINUTES).toMillis()
+    val taken = Covered().apply { count(added) }
+    for (app in apps) {
+        app.layers.forEach { taken.count(it) }
+        // Zero is nothing recorded, such as from a watch that lies on a table.
+        for (mark in app.marks) taken.add(mark.start.toEpochMilli() - margin, mark.end.toEpochMilli() + margin)
+    }
     return sums
 }
 
@@ -343,15 +401,16 @@ internal fun activeOn(
     val kinds = total.mapValues { (_, pieces) -> totalsOf(pieces.ofDay(), pieces, rest) }
     val apps = active.keys + kinds.filterValues { it == Totals.MOVEMENT }.keys
     val used = (order ?: AppOrder()).used(apps).filter { it in apps }
-    val layers =
-        listOf(added.map { it.piece(zone) }) +
-            used.flatMap { app ->
-                listOf(
-                    active[app].orEmpty().ofDay(),
-                    if (kinds[app] == Totals.MOVEMENT) total[app].orEmpty().ofDay() else emptyList(),
-                )
-            }
-    val counted = countOnce(layers, from, until)
+    val own = added.map { it.piece(zone) }
+    val steps = records.steps.groupBy { it.source }
+    val moves =
+        used.map { app ->
+            AppMoves(
+                listOf(active[app].orEmpty(), if (kinds[app] == Totals.MOVEMENT) total[app].orEmpty() else emptyList()),
+                steps[app].orEmpty(),
+            )
+        }
+    val counted = countApart(own, moves, from, until)
     val place = used.withIndex().associate { (i, app) -> app to i }
     val workouts =
         records.workouts
@@ -360,11 +419,11 @@ internal fun activeOn(
             .fold(emptyList<RecordedWorkout>()) { all, next ->
                 // A copy from another app, or one that was added instead, isn't a second workout.
                 val twice = all.any { it.start < next.end && next.start < it.end } ||
-                    layers.first().any { it.start < next.end && next.start < it.end }
+                    own.any { it.start < next.end && next.start < it.end }
                 if (twice) all else all + next
             }
             .sortedBy { it.start }
-            .map { CountedWorkout(it, countOnce(layers, it.start, it.end).values.sum()) }
+            .map { CountedWorkout(it, countApart(own, moves, it.start, it.end).values.sum()) }
     return ActiveDay(
         counted,
         workouts,
@@ -385,20 +444,14 @@ internal fun passedPart(day: LocalDate, now: ZonedDateTime): Double {
     return (Duration.between(from, now.toInstant()).seconds.toDouble() / Duration.between(from, until).seconds).coerceIn(0.0, 1.0)
 }
 
-/** MiraFit's own numbers for a [day]. What was typed in Manual entries goes first. */
-internal fun Diary.ownBurn(day: LocalDate, now: ZonedDateTime, kg: Double?, active: Double?): TwoParts {
-    fun typed(metric: HealthMetric) =
-        health[day.toString()]?.let { savedHealthSample(it, metric, day) }?.takeIf { it.source == TYPED }?.value
-    val moved = typed(HealthMetric.ACTIVE) ?: active
-    val total = typed(HealthMetric.TOTAL)
-    if (total != null) return TwoParts(moved?.takeIf { it <= total }?.let { total - it }, moved, total)
-    return TwoParts(restOn(day, kg)?.let { it * passedPart(day, now) }, moved)
-}
+/** MiraFit's own numbers for a [day] with a weight of [kg]. */
+internal fun Diary.ownBurn(day: LocalDate, now: ZonedDateTime, kg: Double?, active: Double?): TwoParts =
+    ownParts(day, now, restOn(day, kg), active)
 
 /** Health Connect's numbers for a [day], where rest is what the total has beyond the activity. */
 internal fun HealthTimeline.usualBurn(d: Diary, day: LocalDate): TwoParts {
-    val total = forDay(d, day, HealthMetric.TOTAL)?.value
-    val active = forDay(d, day, HealthMetric.ACTIVE)?.value
+    val total = readDay(d, day, HealthMetric.TOTAL)?.value
+    val active = readDay(d, day, HealthMetric.ACTIVE)?.value
     return TwoParts(if (total != null && active != null && active <= total) total - active else null, active, total)
 }
 

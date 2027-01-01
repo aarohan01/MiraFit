@@ -1,5 +1,21 @@
 # MiraFit changelog
 
+## 0.7.13
+
+MiraFit's own count of the burned calories, with a place in Settings, and a Diary that opens without a jerk. Backups of this version should not be restored in 0.7.12 or older.
+
+- Burned calories in the Diary, Reports, and the widgets are now MiraFit's own count, from the first day it can be worked out. The separate line is gone. Days before it keep their numbers and their goals, and a dotted line in Reports marks the day.
+- The same walk no longer counts twice. The phone only counts when the watch recorded nothing for 15 minutes before and after.
+- A finished day keeps its count, whatever your weight or the formula is later.
+- A goal by weight goes over to this count only when you confirm it. **Use MiraFit's count** in Goals shows the old and the new goal side by side.
+- **Activity** is new in Settings, with resting calories, the order of the apps, the comparison, and your workouts. **About me** has your height, birth date, sex, and, if you like, body fat.
+- Height and body fat can come from Health Connect. MiraFit asks for missing details once, and never for body fat.
+- Where readings come from is now on top of the Health Connect page, and inches can be typed before feet.
+- In the Activity card of the Diary, steps now stand beside the active calories.
+- The Diary no longer jerks when MiraFit opens. It starts with your last readings and the goal that goes with them, then the new ones come in together, and the numbers count to them. Nothing moves down any more.
+- Every change on a page of Settings now says "Saved" beside the title, also dates, choices, and switches. Themes and the icons of meals show their change by themselves.
+- Undo after you reset your own order of apps, and after you change a logged food.
+
 ## 0.7.12
 
 Cups, pieces, and servings for the foods of the USDA, room for several unfinished recipes, and several foods at once. Backups of this version open in 0.7.11.

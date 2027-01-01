@@ -19,8 +19,8 @@ internal fun hasHealthBackgroundAccess(c: Context): Boolean =
     c.checkSelfPermission(BACKGROUND_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
 /**
- * The readings of today, kept for the widgets. [HealthPages] saves only finished days, because the app reads today again
- * every time it opens. A widget has to do with the last ones when Android closed the app in the meantime.
+ * The readings of today, kept for the widgets. A widget has to do with the last ones when Android closed the app in the
+ * meantime.
  */
 internal class ReadingsOfToday(private val file: File) {
     constructor(c: Context) : this(File(c.noBackupFilesDir, "widget-readings.txt"))
@@ -49,7 +49,7 @@ internal class ReadingsOfToday(private val file: File) {
         if (now.isNotEmpty() && now != kept)
             runCatching {
                 val fresh = File(file.path + ".new")
-                fresh.writeText(encodeHealthMonths(now, today.plusDays(1)))
+                fresh.writeText(encodeHealthMonths(now))
                 fresh.takePlaceOf(file)
             }
         return next
@@ -80,6 +80,7 @@ internal suspend fun readForWidgets(c: Context, d: Diary, kinds: Set<WidgetKind>
         pages.use(d.sources)
         pages.load(needs.start, today, needs.days)
         if (needs.weight.isNotEmpty()) pages.load(needs.weightStart, today, needs.weight)
+        if (d.planFor(today).own == true) pages.count(d.forCount(), today)
     }
 }
 

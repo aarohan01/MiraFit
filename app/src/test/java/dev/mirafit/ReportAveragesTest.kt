@@ -84,16 +84,23 @@ class ReportAveragesTest {
     }
 
     @Test
-    fun savedMonthsKeepFinishedDaysOnly() {
+    fun savedMonthsKeepADayOnlyUntilItEnds() {
         val key = HealthMonthKey(HealthMetric.STEPS, YearMonth.from(today))
         val finished = HealthSample(5000.0, today.minusDays(1), "Watch\tapp")
-        val month = HealthMonth(listOf(finished, HealthSample(20.0, today, "Watch")), LocalDateTime.now(), 3, history = true)
+        val now = HealthSample(20.0, today, "Watch")
+        val month = HealthMonth(listOf(finished, now), today.atTime(9, 0), 3, history = true)
         val failed = HealthMonthKey(HealthMetric.SLEEP, key.month) to month.copy(failed = true)
-        val restored = decodeHealthMonths(encodeHealthMonths(mapOf(key to month, failed), today))
+        val text = encodeHealthMonths(mapOf(key to month, failed), LastOwn(today, OwnDay(1500.0, 210.5, today.toString())))
+        val restored = decodeHealthMonths(text)
         assertEquals(setOf(key), restored.keys)
-        assertEquals(listOf(finished.copy(source = "Watch app")), restored.getValue(key).samples)
-        assertEquals(-1, restored.getValue(key).visit)
-        assertTrue(restored.getValue(key).history)
+        val kept = restored.getValue(key)
+        assertEquals(listOf(finished.copy(source = "Watch app"), now), kept.still(today).samples)
+        // A day that was still going on when it was read must not count as a whole one later.
+        assertEquals(listOf(finished.copy(source = "Watch app")), kept.still(today.plusDays(1)).samples)
+        assertEquals(-1, kept.visit)
+        assertTrue(kept.history)
+        assertEquals(LastOwn(today, OwnDay(1500.0, 210.5, today.toString())), decodeLastOwn(text))
+        assertNull(decodeLastOwn(encodeHealthMonths(mapOf(key to month))))
         assertTrue(decodeHealthMonths("damaged").isEmpty())
         assertTrue(decodeHealthMonths("mirafit-health-1\nM\tSTEPS").isEmpty())
     }

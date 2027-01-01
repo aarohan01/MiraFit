@@ -291,6 +291,9 @@ data class Diary(
     val rests: List<RestPlan>? = null,
     val sources: List<SourcePlan>? = null,
     val workouts: List<AddedWorkout>? = null,
+    // The first day that goes by that count, and the finished days since then. See OwnDays.kt.
+    val ownFrom: String? = null,
+    val ownDays: Map<String, OwnDay>? = null,
 ) {
     // Old exports lack these fields. Keep the original calorie and protein targets.
     val carbTarget
@@ -439,6 +442,11 @@ data class Diary(
         rests.orEmpty().forEach { it.check() }
         sources.orEmpty().forEach { it.check() }
         workouts.orEmpty().forEach { it.check() }
+        ownFrom?.let { LocalDate.parse(it) }
+        ownDays.orEmpty().forEach { (day, own) ->
+            LocalDate.parse(day)
+            own.check()
+        }
         require(
             rests.orEmpty().zipWithNext().all { (a, b) -> a.from < b.from } &&
                 sources.orEmpty().zipWithNext().all { (a, b) -> a.from < b.from } &&

@@ -207,7 +207,7 @@ fun IntakeLine(
     val fraction = ((value ?: 0.0) / goal).toFloat().coerceIn(0f, 1f)
     val fill = smoothProgress(name, fraction)
     val state = level(value ?: 0.0, goal, minimum, finished)
-    val color = intakeColor(state, bar = true)
+    val color = fadingColor(intakeColor(state, bar = true))
     val track = MaterialTheme.colorScheme.track
     val description =
         when {
@@ -287,7 +287,7 @@ fun Overview(
     val n = foods.total()
     val left = d.goal - n.kcal
     val state = level(n.kcal, d.goal, finished = finished)
-    val tint = intakeColor(state)
+    val tint = fadingColor(intakeColor(state))
     Panel {
         Box {
             // Both names share a line, and so do both amounts.
@@ -300,14 +300,16 @@ fun Overview(
                 }
                 Row(Modifier.fillMaxWidth()) {
                     Row(Modifier.weight(1f).alignByBaseline()) {
-                        Text(
-                            whole(abs(left)),
-                            Modifier.alignByBaseline(),
-                            fontSize = TextSize.HUGE,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-1.2).sp,
-                            lineHeight = TextSize.HUGE_LINE,
-                        )
+                        Counting(left) {
+                            Text(
+                                whole(abs(it)),
+                                Modifier.alignByBaseline(),
+                                fontSize = TextSize.HUGE,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-1.2).sp,
+                                lineHeight = TextSize.HUGE_LINE,
+                            )
+                        }
                         Text(
                             " kcal",
                             Modifier.alignByBaseline(),
@@ -315,12 +317,14 @@ fun Overview(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Text(
-                        kcalText(d.goal),
-                        Modifier.alignByBaseline(),
-                        fontSize = TextSize.NORMAL,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    Counting(d.goal) {
+                        Text(
+                            kcalText(it),
+                            Modifier.alignByBaseline(),
+                            fontSize = TextSize.NORMAL,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             }
             // The goal and its name are one place to tap, over both lines. Nothing on the card points to it.
@@ -347,7 +351,7 @@ fun Overview(
                     fontSize = TextSize.SMALL,
                     fontWeight = FontWeight.Medium,
                 )
-                Hint("${(n.kcal/d.goal*100).roundToInt()}%")
+                Counting(n.kcal / d.goal * 100) { Hint("${it.roundToInt()}%") }
             }
             Fold(open && toggle != null) {
                 Spacer(Modifier.height(9.dp))

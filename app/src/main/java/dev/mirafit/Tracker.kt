@@ -126,6 +126,14 @@ private fun OpenTracker(
             diary.save(d.copy(health = change.apply(d.health)), undo = true) { setup.undone() }
         }
 
+    // A bar with Undo belongs to the last change, so this one waits until it is gone.
+    KeepOwnCount(d, now, health, free = { keeper.undo == null }, keeper::change)
+    if (place.page == "" && place.tab == Tabs.DIARY && place.over == null && setup.asksForDetails(d, today))
+        DetailsQuestion(d, today, setup::detailsAnswered) { typed ->
+            setup.detailsAnswered()
+            keeper.change { it.copy(body = (it.body ?: Body()).copy(cm = typed.cm, born = typed.born, sex = typed.sex)) }
+        }
+
     val guards = remember { Guards() }
     guards.page.Question(
         when {
@@ -277,7 +285,8 @@ private fun OpenScreen(
                                     screen.tab == Tabs.DIARY -> DiaryTab(diary, place, now, health, setup, news, add)
                                     screen.tab == Tabs.REPORTS -> ReportsTab(diary, place, now, scroll)
                                     else ->
-                                        Settings(d, today, keeper.backup, setup.access, health.syncedAt(today), place)
+                                        Settings(d, today, keeper.backup, setup.access, health.syncedAt(today), place,
+                                            health.activeDay(d, today)?.apps?.keys.orEmpty())
                                 }
                             }
                     }

@@ -108,12 +108,33 @@ class OwnBurnTest {
     @Test
     fun theOrderAndTheSwitchesDecide() {
         val records = MoveRecords(active = listOf(piece(ZEPP, at(10), 10, 50.0), piece(phone, at(10), 20, 60.0)))
-        assertEquals(50.0 + 30, count(records).kcal, 1e-9)
+        // The phone has the same walk for longer. It counts nothing of it while the watch was there shortly before.
+        assertEquals(50.0, count(records).kcal, 1e-9)
         assertEquals(60.0, count(records, AppOrder(listOf(phone, ZEPP))).kcal, 1e-9)
         assertEquals(mapOf(phone to 60.0), count(records, AppOrder(off = setOf(ZEPP))).parts)
         // An app that was never put in order comes after the others.
         assertEquals(listOf(phone, ZEPP, fit), AppOrder(listOf(phone)).all(listOf(fit, ZEPP, phone)))
         assertEquals(listOf(ZEPP, fit, phone), usualOrder(listOf(phone, fit, ZEPP)))
+    }
+
+    @Test
+    fun thePhoneOnlyCountsWhileTheWatchIsSilent() {
+        fun both(phoneAt: Instant, minutes: Int = 10, watch: MoveRecords = MoveRecords(active = listOf(piece(ZEPP, at(10), 10, 50.0)))) =
+            count(watch.copy(active = watch.active + piece(phone, phoneAt, minutes, 40.0))).parts[phone] ?: 0.0
+        // The watch has 10:00 to 10:10, so nothing counts from 9:45 to 10:25.
+        assertEquals(0.0, both(at(10, 12)), 1e-9)
+        assertEquals(0.0, both(at(9, 46)), 1e-9)
+        assertEquals(40.0, both(at(10, 25)), 1e-9)
+        assertEquals(40.0, both(at(9, 35)), 1e-9)
+        // Half an hour from 10:10 on keeps its last 15 minutes.
+        assertEquals(20.0, both(at(10, 10), 30), 1e-9)
+        // Steps of the watch say the same, and a record without anything in it says nothing.
+        fun stepsOf(app: String, from: Instant, steps: Double) =
+            MoveRecords(active = listOf(piece(ZEPP, at(20), 10, 50.0)), steps = listOf(piece(app, from, 10, steps)))
+        assertEquals(0.0, both(at(10, 12), watch = stepsOf(ZEPP, at(10), 700.0)), 1e-9)
+        assertEquals(40.0, both(at(10, 12), watch = stepsOf(ZEPP, at(10), 0.0)), 1e-9)
+        // The steps of the phone don't hold it back itself.
+        assertEquals(40.0, both(at(10, 12), watch = stepsOf(phone, at(10, 12), 700.0)), 1e-9)
     }
 
     @Test
@@ -208,17 +229,20 @@ class OwnBurnTest {
     fun theDiaryKeepsItAndExportsLeaveItOut() {
         val own = AddedWorkout("k", day.toString(), "17:40", 30, "YOGA", 50.0)
         val d = woman.withRest(day) { copy(by = "KATCH", fat = 26.0) }.withOrder(day, HealthMetric.ACTIVE, AppOrder(off = setOf(phone)))
-            .copy(workouts = listOf(own)).validate()
+            .copy(workouts = listOf(own), ownFrom = day.toString(), ownDays = mapOf(day.toString() to OwnDay(1500.0, 300.0, today.toString()))).validate()
         assertEquals(d, decode(encode(d)))
         val file = encode(d.forExport(today))
-        for (word in listOf("body", "rests", "sources", "workouts", "1988")) assertFalse(word, word in file)
+        for (word in listOf("body", "rests", "sources", "workouts", "ownFrom", "ownDays", "1988")) assertFalse(word, word in file)
         // A broken part doesn't take the rest along.
-        val broken = openDiary(encode(d.copy(rests = d.rests!! + RestPlan("2020-01-01"), workouts = listOf(own, own.copy("x", minutes = -4)), body = Body(5.0))))
+        val broken = openDiary(encode(d.copy(rests = d.rests!! + RestPlan("2020-01-01"), workouts = listOf(own, own.copy("x", minutes = -4)), body = Body(5.0),
+            ownDays = d.ownDays!! + ("someday" to OwnDay(1.0, 1.0, today.toString())) + (today.toString() to OwnDay(-1.0, 1.0, today.toString())))))
         assertTrue(broken.repaired)
         assertEquals(d.rests, broken.diary.rests)
         assertEquals(listOf(own), broken.diary.workouts)
         assertNull(broken.diary.body)
         assertEquals(d.sources, broken.diary.sources)
+        assertEquals(d.ownDays, broken.diary.ownDays)
+        assertEquals(d.ownFrom, broken.diary.ownFrom)
     }
 
     @Test

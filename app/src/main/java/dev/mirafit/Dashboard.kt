@@ -128,7 +128,7 @@ internal fun Daily(
     sumOpen: Boolean = false,
     toggleSum: () -> Unit = {},
     note: @Composable () -> Unit = {},
-    openBurned: () -> Unit = {},
+    openAbout: () -> Unit = {},
     picks: Picks = Picks(),
     open: (Int, Entry?) -> Unit,
 ) {
@@ -144,7 +144,7 @@ internal fun Daily(
     Overview(d.withGoals(goals), entries.map { it.n }, sumOpen, toggleSum.takeIf { goals.ledger != null }, date < today) {
         goals.ledger?.let { LedgerLines(it, date == today) }
     }
-    DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup, openBurned)
+    DiaryHealth(d, date, now, health, settled, openHealth, openReports, healthSetup, openAbout)
     Liner {
         Box(Modifier.weight(1f)) { Heading("Meals") }
         TextAction(quick, enabled = !picks.on, edge = Edge.END) {

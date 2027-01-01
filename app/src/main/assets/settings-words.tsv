@@ -1,3 +1,8 @@
+About me	profile, personal details, my data, my body, age and height, weight and height
+Height	how tall, tall, feet, inches, centimeters, stature
+Birth date	birthday, age, born, how old, date of birth, years
+Sex	gender, male, female, man, woman
+Body fat	fat percentage, lean mass, body composition
 Goals	targets, daily goals, objectives, limits
 Calorie goal	calories a day, kcal, energy, daily limit, fixed or by weight, how much to eat, diet, food budget
 Weight goal	target weight, lose weight, gain weight, keep weight, slim down, bulk, cut, maintain, diet plan, get thinner
@@ -13,13 +18,12 @@ Carbs	carbohydrates, carb goal, sugar, starch, low carb, keto
 Fat	fat goal, oil, grams of fat, low fat
 Fiber	fibre, fiber goal, roughage, digestion
 What the colors mean	legend, color key, green, orange, red, explanation of colours, bars
+Meals	rename a meal, add a meal, delete a meal, remove a meal, hide a meal, meal names, meal icons, snacks, breakfast, lunch, dinner, order of meals
+Activity	movement, active, exercise, burned today, energy, calories I burn, fitness
 Resting calories	BMR, basal metabolic rate, metabolism, Mifflin-St Jeor, Harris-Benedict, Katch-McArdle, formula, calories at rest, passive calories
-Height	how tall, tall, feet, inches, centimeters, stature
-Birth date	birthday, age, born, how old, date of birth, years
-Body fat	fat percentage, lean mass, body composition
+Active calories and workouts	source of active calories, Zepp, smartwatch calories, movement, activity, priority of apps, order of apps
 Burned calories	calories burned, total burned, energy expenditure, compare with Health Connect, active and resting, TDEE
 Add a workout	log exercise, forgotten workout, missing workout, training, cycling, gym, run, sport
-Meals	rename a meal, add a meal, delete a meal, remove a meal, hide a meal, meal names, meal icons, snacks, breakfast, lunch, dinner, order of meals
 Health Connect	watch, wearable, fitness tracker, smartwatch, Samsung Health, Fitbit, Google Fit, health data
 Connection	connect, sync, synchronize, import health data, refresh, pair
 Manage permissions	access, allow, revoke, privacy of health data, authorization
@@ -27,7 +31,6 @@ Manual entries	type in weight, log weight, enter weight, weigh in, scale, enter 
 Save readings to a file	export health data, health backup, move readings to another phone
 Load readings from a file	import readings, bring in health data from a file, old phone
 Steps from	source of steps, which app counts steps, priority of apps, order of apps, phone or watch
-Active calories and workouts	source of active calories, Zepp, smartwatch calories, movement, activity, priority of apps, order of apps
 Sleep from	source of sleep, which app tracks sleep, priority of apps, order of apps, sleep tracker
 Weight from	source of weight, smart scale, VeSync, which scale, priority of apps, order of apps
 Appearance	look, style, design, theme, customize, personalize, display

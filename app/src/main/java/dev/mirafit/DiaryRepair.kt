@@ -214,6 +214,8 @@ private fun Diary.mended(kept: MutableList<String>, lost: MutableList<String>): 
         rests = rests?.inOrder("Setting: resting calories", { it.from }) { it.check() },
         sources = sources?.inOrder("Setting: sources", { it.from }) { it.check() },
         workouts = workouts?.filter { own -> runCatching { own.check() }.isSuccess.also { if (!it) lost += "A workout you added" } }?.distinctBy { it.key },
+        ownFrom = ownFrom?.takeIf(::isDay),
+        ownDays = ownDays?.filter { (day, own) -> isDay(day) && runCatching { own.check() }.isSuccess }?.ifEmpty { null },
     )
 }
 

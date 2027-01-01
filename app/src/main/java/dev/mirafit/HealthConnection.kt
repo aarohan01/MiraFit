@@ -74,6 +74,8 @@ internal data class HealthTimeline(
     val checkedAt: LocalDateTime? = null,
     /** Metrics with dates that have not been read yet. */
     val pending: Set<HealthMetric> = emptySet(),
+    /** The days that MiraFit counted itself and that are not saved in the diary yet, with today. */
+    val own: Map<LocalDate, OwnDay> = emptyMap(),
 )
 
 internal fun healthAccess(context: Context) =
