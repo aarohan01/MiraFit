@@ -8,8 +8,6 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,7 +15,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -214,43 +211,10 @@ fun Portion.label() =
 fun Portion.shortLabel() =
     amount.shown() + " " + displayUnit(unit) + if (edible < 100) " edible" else ""
 
+/** How much of a food. A tap changes it. In long lists it is [muted], without a box. */
 @Composable
-fun PortionChip(p: Portion, f: Food, muted: Boolean = false, click: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Surface(
-        Modifier.clip(ControlShape)
-            .pressMotion(interaction)
-            .clickable(
-                interactionSource = interaction,
-                indication = LocalIndication.current,
-                onClick = click,
-            )
-            .semantics { contentDescription = "Change " + f.name }
-            .heightIn(min = 44.dp),
-        color = if (muted) Color.Transparent else MaterialTheme.colorScheme.primaryContainer,
-        shape = ControlShape,
-    ) {
-        val ink = if (muted) MaterialTheme.colorScheme.onSurfaceVariant
-            else MaterialTheme.colorScheme.onPrimaryContainer
-        Row(
-            Modifier.padding(horizontal = if (muted) 6.dp else 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                p.shortLabel(),
-                fontSize = TextSize.SMALL,
-                fontWeight = if (muted) FontWeight.Medium else FontWeight.Bold,
-                color = ink,
-            )
-            Icon(
-                Icons.Default.KeyboardArrowDown,
-                null,
-                Modifier.size(17.dp),
-                tint = ink,
-            )
-        }
-    }
-}
+fun PortionChip(p: Portion, f: Food, muted: Boolean = false, click: () -> Unit) =
+    ListButton(p.shortLabel(), says = "Change " + f.name, plain = muted, click = click)
 
 internal fun wheelAmounts(unit: String, exact: Double): List<Double> {
     val common =
@@ -433,14 +397,9 @@ internal fun <T> PortionWheel(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             if (active && onCenterTap != null)
-                                Icon(
-                                    Icons.Default.Edit,
-                                    null,
-                                    Modifier.align(Alignment.CenterEnd)
-                                        .padding(end = 8.dp)
-                                        .size(14.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
+                                Box(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) {
+                                    Glyph(R.drawable.ic_pen, size = 14, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
                         }
                     }
                 }
@@ -643,17 +602,7 @@ fun FoodSearchRow(
             maxWidth < 278.dp ||
                 LocalDensity.current.fontScale > 1.25f ||
                 p.shortLabel().length > 17
-        @Composable
-        fun Identity(modifier: Modifier = Modifier) {
-            Column(modifier) {
-                FoodName(f)
-                val n = p.of(f)
-                Hint(
-                    kcalText(n.kcal) +
-                        if (related) " · Related match" else ""
-                )
-            }
-        }
+        val note = kcalText(p.of(f).kcal) + if (related) " · Related match" else ""
         @Composable
         fun AddButton() {
             val interaction = remember { MutableInteractionSource() }
@@ -666,16 +615,12 @@ fun FoodSearchRow(
                 interactionSource = interaction,
             ) {
                 if (selected) PickTick("Deselect " + f.name)
-                else Icon(Icons.Default.Add, "Add " + f.name, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                else Glyph(R.drawable.ic_plus, "Add " + f.name, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (compact) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Liner {
-                    Artwork(f)
-                    Identity(Modifier.weight(1f))
-                    RecipeMark(f)
-                }
+                FoodRow(f, note)
                 Liner {
                     Spacer(Modifier.weight(1f))
                     PortionChip(p, f, muted = true, click = choose)
@@ -683,9 +628,7 @@ fun FoodSearchRow(
                 }
             }
         } else {
-            Liner {
-                Artwork(f)
-                Identity(Modifier.weight(1f))
+            FoodRow(f, note, marked = false) {
                 MarkedPortion(f) { PortionChip(p, f, muted = true, click = choose) }
                 AddButton()
             }

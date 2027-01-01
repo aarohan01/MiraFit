@@ -2,8 +2,6 @@ package dev.mirafit
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -351,7 +349,7 @@ fun FoodEditor(
             val narrow = maxWidth < 300.dp
             PageHeader(if (replace) "Edit ingredient" else "New ingredient", back, backLabel, enabled = !busy) {
                 Busy(busy)
-                if (started) TextAction(back, enabled = !busy, edge = Edge.END) { Text("Discard", color = MaterialTheme.colorScheme.error) }
+                if (started) TextAction(back, enabled = !busy, edge = Edge.END) { Removes("Discard") }
                 else if (!showScan)
                     TextAction(::openScan, edge = Edge.END) {
                         if (!narrow && LocalDensity.current.fontScale <= 1.2f) {
@@ -399,17 +397,11 @@ fun FoodEditor(
             removed.Host()
             if (started && !showScan) ScanBar(::openScan)
             if (problem != null)
-                Text(
-                    problem,
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    color = intakeColor(Intake.APPROACHING),
-                    fontSize = TextSize.SMALL,
-                    lineHeight = TextSize.SMALL_LINE,
-                )
+                Problem(problem, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             else if (form == null && forms.kept.isEmpty()) Hint(NO_UNIT)
             else if (form == null)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    PickTick()
                     Hint("Includes " + listed(forms.kept.map { it.label }))
                 }
             // A copy or a product that was found can be saved as it is. Everything else waits for a change.

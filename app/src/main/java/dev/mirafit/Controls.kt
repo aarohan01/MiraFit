@@ -1,8 +1,10 @@
 package dev.mirafit
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -10,12 +12,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -30,6 +31,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -136,9 +138,31 @@ fun EdgeIcon(
     content: @Composable () -> Unit,
 ) = IconButton(click, Modifier.overhang(edge, 12.dp + margin, height), enabled = enabled, content = content)
 
-/** The tick of something that is selected in a list, wherever that is. */
+/** One of a few buttons side by side in a bar at the bottom of the screen. Each has an icon with its [text] below. */
 @Composable
-internal fun PickTick(label: String? = null) = Glyph(R.drawable.ic_check, label, tint = MaterialTheme.colorScheme.primary)
+internal fun RowScope.BarAction(icon: Int, text: String, removes: Boolean = false, click: () -> Unit) {
+    val ink = if (removes) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        Modifier.weight(1f)
+            .pressMotion(interaction)
+            .clip(ControlShape)
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = click)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Glyph(icon, tint = ink)
+        Text(
+            text,
+            color = ink,
+            fontSize = TextSize.TINY,
+            lineHeight = TextSize.TINY_LINE,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
 
 /** One step back or forward, at the left or right side of a row. */
 @Composable
@@ -155,7 +179,7 @@ fun StepIcon(
         Modifier.overhang(edge ?: Edge.START, if (edge == null) 0.dp else 20.dp, height),
         enabled = enabled,
     ) {
-        Icon(if (forward) Icons.Default.KeyboardArrowRight else Icons.Default.KeyboardArrowLeft, label)
+        Arrow(if (forward) Way.RIGHT else Way.LEFT, label)
     }
 }
 
@@ -187,7 +211,7 @@ fun PageHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (back != null) {
-            EdgeIcon(back, Edge.START, 4.dp, enabled) { Icon(Icons.Default.ArrowBack, backLabel) }
+            EdgeIcon(back, Edge.START, 4.dp, enabled) { Glyph(R.drawable.ic_arrowleft, backLabel, PAGE_ICON) }
             Spacer(Modifier.width(4.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -245,9 +269,9 @@ fun Action(text: String, enabled: Boolean = true, click: () -> Unit) {
     }
 }
 
-/** An outlined button as large as [Action], for the choices beside it. */
+/** An outlined button as large as [Action], for the choices beside it. One that [removes] something has red words. */
 @Composable
-fun SecondAction(text: String, enabled: Boolean = true, icon: ImageVector? = null, click: () -> Unit) {
+fun SecondAction(text: String, enabled: Boolean = true, icon: ImageVector? = null, removes: Boolean = false, click: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     OutlinedButton(
         click,
@@ -261,7 +285,7 @@ fun SecondAction(text: String, enabled: Boolean = true, icon: ImageVector? = nul
             Icon(it, null, Modifier.size(19.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(text, textAlign = TextAlign.Center)
+        Text(text, color = if (removes && enabled) MaterialTheme.colorScheme.error else Color.Unspecified, textAlign = TextAlign.Center)
     }
 }
 

@@ -13,18 +13,12 @@ import java.time.ZonedDateTime
 /** What the plus adds in Kitchen. */
 @Composable
 internal fun NewInKitchen(place: AppPlace) =
-    BottomCard(place::dismiss) {
-        Column(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Heading("Add to Kitchen")
-            Action("New recipe") { place.newRecipe() }
-            SecondAction("New ingredient") { place.newIngredient() }
-            SecondAction("Scan package") {
-                place.dismiss()
-                place.open(SCAN_PAGE)
-            }
+    AskSheet("Add to Kitchen", place::dismiss) {
+        Action("New recipe") { place.newRecipe() }
+        SecondAction("New ingredient") { place.newIngredient() }
+        SecondAction("Scan package") {
+            place.dismiss()
+            place.open(SCAN_PAGE)
         }
     }
 

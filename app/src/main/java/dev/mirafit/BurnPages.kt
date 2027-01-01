@@ -3,9 +3,6 @@ package dev.mirafit
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -289,24 +286,20 @@ private fun AppList(order: AppOrder, known: Map<String, Instant>?, today: LocalD
                 val name = SourceNames.app(app)
                 val used = app !in off
                 val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 16.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                CardRow(room = 5.dp) {
                     Text(
                         if (used) "${on.indexOf(app) + 1}" else "–", Modifier.width(26.dp), fontWeight = FontWeight.Bold,
                         color = if (used) MaterialTheme.colorScheme.primary else quiet,
                     )
-                    Column(Modifier.weight(1f)) {
-                        Text(name, fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE, color = if (used) LocalContentColor.current else quiet)
-                        Hint(
-                            if (!used) "Not used"
-                            else known?.get(app)?.let { "Shared " + it.sharedAt(today) } ?: if (known == null) "Looking…" else "Nothing lately"
-                        )
-                    }
+                    Words(
+                        name,
+                        if (!used) "Not used"
+                        else known?.get(app)?.let { "Shared " + it.sharedAt(today) } ?: if (known == null) "Looking…" else "Nothing lately",
+                        quiet = !used,
+                    )
                     if (i > 0)
                         IconButton({ set(order.copy(apps = apps.toMutableList().apply { add(i - 1, removeAt(i)) })) }) {
-                            Icon(Icons.Default.KeyboardArrowUp, "Move $name up", tint = MaterialTheme.colorScheme.primary)
+                            Arrow(Way.UP, "Move $name up", MaterialTheme.colorScheme.primary)
                         }
                     Spacer(Modifier.width(4.dp))
                     Switch(
@@ -396,24 +389,19 @@ internal fun OwnBurnLine(d: Diary, day: LocalDate, now: ZonedDateTime, health: H
     val kg = health.weightOn(d, day)
     val rest = d.restOn(day, kg) ?: return
     val own = d.ownBurn(day, now, kg, health.activeDay(d, day, rest)?.kcal)
-    HorizontalDivider()
+    InnerLine()
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open burned calories", onClick = open).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text("MiraFit’s own count", fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE)
-            Hint(
-                if (own.rest != null && own.active != null)
-                    whole(own.rest) + " resting + " + whole(own.active) + " active = " + kcalText(own.total ?: 0.0)
-                else if (health.moves.failed) "Health Connect couldn’t be read"
-                else "Counting…"
-            )
-        }
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.overhang(Edge.END, 6.dp).size(20.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        Words(
+            "MiraFit’s own count",
+            if (own.rest != null && own.active != null)
+                whole(own.rest) + " resting + " + whole(own.active) + " active = " + kcalText(own.total ?: 0.0)
+            else if (health.moves.failed) "Health Connect couldn’t be read"
+            else "Counting…",
         )
+        LeadsOn()
     }
 }
 
@@ -596,7 +584,6 @@ private fun WorkoutSheet(
     var minutes by remember { mutableStateOf(workout.minutes.takeIf { it > 0 }?.toString().orEmpty()) }
     // Until calories are typed, they follow the kind and the minutes.
     var typed by remember { mutableStateOf(if (new) null else workout.kcal.f()) }
-    var choosing by remember { mutableStateOf(false) }
     var clock by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { health.moves.load(today.minusDays(27), today, today) }
     val rest = d.restOn(today, kg)
@@ -611,12 +598,7 @@ private fun WorkoutSheet(
         ListCard {
             add {
                 ValueRow("Kind") {
-                    Box {
-                        TextAction({ choosing = true }, edge = Edge.END) { Text(kind?.label ?: "Choose", fontWeight = FontWeight.Bold) }
-                        DropdownMenu(choosing, { choosing = false }) {
-                            for (one in WorkoutKind.entries) DropdownMenuItem({ Text(one.label) }, { kind = one; choosing = false })
-                        }
-                    }
+                    ChoiceButton(kind?.label ?: "Choose", WorkoutKind.entries, { it.label }, says = "Kind of workout") { kind = it }
                 }
             }
             add {
@@ -651,7 +633,7 @@ private fun WorkoutSheet(
                 )
             )
         }
-        if (!new) SecondAction("Delete workout") { done(null) }
+        if (!new) SecondAction("Delete workout", removes = true) { done(null) }
     }
     if (clock) {
         val at = start ?: now.toLocalTime().minusHours(1).takeIf { day == today && now.hour > 0 } ?: LocalTime.of(18, 0)

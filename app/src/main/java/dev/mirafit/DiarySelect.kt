@@ -2,17 +2,13 @@ package dev.mirafit
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
@@ -46,9 +42,8 @@ internal fun SelectBar(
     delete: () -> Unit,
     makeRecipe: () -> Unit,
 ) {
-    val c = MaterialTheme.colorScheme
     BackHandler(onBack = close)
-    Surface(Modifier.semantics { testTag = "selected foods" }, color = c.background) {
+    Surface(Modifier.semantics { testTag = "selected foods" }, color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${picked.size} selected", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, fontWeight = FontWeight.Bold)
@@ -56,38 +51,17 @@ internal fun SelectBar(
                     val n = picked.map { it.n }
                     Hint(kcalText(n.sumOf { it.kcal }) + " · " + n.known(Nutrient.PROTEIN).proteinText())
                 }
-                EdgeIcon(close, Edge.END, 5.dp, height = 6.dp) { Glyph(R.drawable.ic_x, "Stop selecting", tint = c.onSurfaceVariant) }
+                EdgeIcon(close, Edge.END, 6.dp, height = 6.dp) { Cross("Stop selecting") }
             }
             Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 6.dp)) {
-                SelectAction(R.drawable.ic_copy, "Copy") { transfer(true) }
-                SelectAction(R.drawable.ic_moveto, "Move") { transfer(false) }
-                SelectAction(R.drawable.ic_trash, "Delete", c.error, delete)
-                SelectAction(R.drawable.ic_cookingpot, "Make recipe", click = makeRecipe)
+                BarAction(R.drawable.ic_copy, "Copy") { transfer(true) }
+                BarAction(R.drawable.ic_moveto, "Move") { transfer(false) }
+                BarAction(R.drawable.ic_trash, "Delete", removes = true, delete)
+                BarAction(R.drawable.ic_cookingpot, "Make recipe", click = makeRecipe)
             }
         }
     }
 }
-
-@Composable
-private fun RowScope.SelectAction(icon: Int, label: String, color: Color = MaterialTheme.colorScheme.primary, click: () -> Unit) =
-    Column(
-        Modifier.weight(1f)
-            .clip(ControlShape)
-            .clickable(role = Role.Button, onClick = click)
-            .heightIn(min = 48.dp)
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Glyph(icon, tint = color)
-        Text(
-            label,
-            color = color,
-            fontSize = TextSize.TINY,
-            lineHeight = TextSize.TINY_LINE,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-        )
-    }
 
 internal fun Diary.transferEntries(entries: List<Entry>, date: LocalDate, category: Int, duplicate: Boolean): Diary {
     val there = log.map { it.key }.toSet()

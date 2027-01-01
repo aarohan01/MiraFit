@@ -2,8 +2,6 @@ package dev.mirafit
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -386,7 +384,7 @@ private fun NewMeal(d: Diary, add: (String) -> Unit) {
     Row(mealRow, verticalAlignment = Alignment.CenterVertically) {
         val c = MaterialTheme.colorScheme
         Box(Modifier.size(38.dp).background(c.primary.copy(alpha = .11f), ControlShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Add, null, Modifier.size(21.dp), tint = c.primary)
+            Glyph(R.drawable.ic_plus, tint = c.primary)
         }
         Spacer(Modifier.width(2.dp))
         Input(
@@ -447,18 +445,10 @@ internal fun DisplayPage(d: Diary, change: ((Diary) -> Diary) -> Unit) {
             }
         }
     }
-    Surface(
-        Modifier.fillMaxWidth().semantics { testTag = "Report dates setting" },
-        shape = CardShape,
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(Modifier.padding(top = 16.dp)) {
-            Box(Modifier.padding(horizontal = 16.dp)) { Subheading("Dates in Reports") }
-            ReportDates.entries.forEachIndexed { i, dates ->
-                if (i > 0) HorizontalDivider(Modifier.padding(start = BesideIcon, end = 16.dp))
-                ChoiceRow(dates.label, dates.explanation, dates == d.reportDateStyle) {
-                    change { it.copy(reportDates = dates.name) }
-                }
+    ListCard(Modifier.semantics { testTag = "Report dates setting" }, BesideIcon, "Dates in Reports") {
+        for (dates in ReportDates.entries) add {
+            ChoiceRow(dates.label, dates.explanation, dates == d.reportDateStyle) {
+                change { it.copy(reportDates = dates.name) }
             }
         }
     }
@@ -475,7 +465,8 @@ private fun BoxScope.LayoutPicture(layout: DiaryHealthLayout) {
         }
     val gray = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .55f)
     Column(
-        Modifier.align(Alignment.Center).fillMaxWidth(.9f),
+        // Two rows leave the top to the tick.
+        Modifier.align(if (rows.size > 1) Alignment.BottomCenter else Alignment.Center).fillMaxWidth(.9f),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         rows.forEach { count ->

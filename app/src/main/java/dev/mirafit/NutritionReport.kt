@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -213,7 +211,7 @@ private fun AverageCard(report: Report, before: Report?, goals: GoalDays) {
         }
         Column {
             rows.forEachIndexed { i, row ->
-                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (i > 0) InnerLine()
                 AverageLine(row)
             }
         }
@@ -265,12 +263,7 @@ private fun OpeningRow(
                     maxLines = 1,
                     softWrap = false,
                 )
-            Icon(
-                if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                null,
-                Modifier.size(20.dp).overhang(Edge.END, 4.dp),
-                tint = c.onSurfaceVariant,
-            )
+            Unfolds(open)
         }
         bar()
     }
@@ -316,7 +309,7 @@ private fun SourcesCard(report: Report, choice: SourceChoice) {
         if (report.countedDays.size > 1) Hint("A day on average")
         Column {
             Growing(sources, if (choice.foods) FOODS_SHOWN else sources.size, all) { i, source ->
-                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (i > 0) InnerLine()
                 val id = source.food?.key ?: source.name
                 key(id) {
                     OpeningRow(
@@ -384,7 +377,7 @@ private fun DaysCard(
         }
         Column {
             Growing(days, DAYS_SHOWN, all) { i, day ->
-                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (i > 0) InnerLine()
                 key(day) {
                     val n = report.days.getValue(day.toString())
                     val goal = goals.on(day)
@@ -408,19 +401,18 @@ private fun DaysCard(
                     }
                     Fold(open == day) {
                         Column(Modifier.padding(bottom = 6.dp)) {
-                            val line = MaterialTheme.colorScheme.outlineVariant
                             NutrientList(foods.text(), calories = false)
                             burned[day]?.let { burn ->
-                                HorizontalDivider(color = line)
+                                InnerLine()
                                 NutrientRow(if (today) "Burned so far" else "Burned", Stated(kcalText(burn)))
                                 if (!today) {
-                                    HorizontalDivider(color = line)
+                                    InnerLine()
                                     val left = burn - n.kcal
                                     NutrientRow(if (left >= 0) "Deficit" else "Surplus", Stated(kcalText(abs(left))))
                                 }
                             }
                             if (!today) {
-                                HorizontalDivider(color = line)
+                                InnerLine()
                                 CountSwitch(report, day, change)
                             }
                             TextAction({ openDay(day) }) { Text("Open in Diary") }

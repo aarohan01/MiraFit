@@ -2,9 +2,6 @@ package dev.mirafit
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -151,12 +148,7 @@ internal fun MoreTitle(open: Boolean, count: Int, toggle: () -> Unit) {
     ) {
         Text("Additional nutrients", Modifier.weight(1f), fontSize = TextSize.NORMAL, lineHeight = TextSize.NORMAL_LINE, color = c.primary, fontFamily = dmMedium)
         if (count > 0) Hint(count.toString())
-        Icon(
-            if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-            null,
-            Modifier.overhang(Edge.END, 6.dp),
-            tint = c.onSurfaceVariant,
-        )
+        Unfolds(open)
     }
 }
 
@@ -165,13 +157,12 @@ internal fun MoreTitle(open: Boolean, count: Int, toggle: () -> Unit) {
 internal fun MoreList(n: NutritionText) {
     if (n.more.isEmpty()) return
     var open by remember { mutableStateOf(false) }
-    val line = MaterialTheme.colorScheme.outlineVariant
-    HorizontalDivider(color = line)
+    InnerLine()
     MoreTitle(open, n.more.size) { open = !open }
     Fold(open) {
         Column(Modifier.semantics { testTag = "Additional nutrients" }) {
             n.more.forEachIndexed { i, x ->
-                if (i > 0) HorizontalDivider(color = line)
+                if (i > 0) InnerLine()
                 NutrientRow(x.title, x.stated, part = x.part)
             }
             listOfNotNull(

@@ -3,7 +3,6 @@ package dev.mirafit
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -117,7 +116,7 @@ internal fun DeleteFoodDialog(d: Diary, f: Food, close: () -> Unit, delete: () -
                 close()
                 delete()
             }) {
-                Text("Delete", color = MaterialTheme.colorScheme.error)
+                Removes("Delete")
             }
         },
         dismissButton = { DialogAction(close) { Text("Cancel") } },
@@ -145,12 +144,12 @@ internal fun TrashPage(d: Diary, today: LocalDate, restore: (Trashed) -> Unit, p
         Panel {
             Heading(title)
             group.forEachIndexed { i, item ->
-                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (i > 0) InnerLine()
                 key(item.key) { TrashRow(d, item, today, { restore(item) }) { question = listOf(item) } }
             }
         }
     }
-    TextAction({ question = items }) { Text("Empty trash", color = MaterialTheme.colorScheme.error) }
+    TextAction({ question = items }) { Removes("Empty trash") }
 }
 
 @Composable
@@ -158,16 +157,12 @@ private fun TrashRow(d: Diary, item: Trashed, today: LocalDate, restore: () -> U
     val entry = item.entry
     val f = d.food(item.food ?: checkNotNull(entry).portion.food)
     val left = item.daysLeft(today)
-    Liner {
-        Artwork(f)
-        Column(Modifier.weight(1f)) {
-            FoodName(f)
-            if (entry != null) Hint(d.categories[entry.category] + " · " + entry.day(today) + " · " + kcalText(entry.n.kcal))
-            Hint(if (left == 1) "1 day left" else "$left days left")
-        }
+    val days = if (left == 1) "1 day left" else "$left days left"
+    val where = entry?.let { d.categories[it.category] + " · " + it.day(today) + " · " + kcalText(it.n.kcal) }
+    FoodRow(f, where ?: days, marked = false, more = days.takeIf { where != null }) {
         TextAction(restore, edge = null, padding = PaddingValues(horizontal = 8.dp)) { Text("Restore") }
         EdgeIcon(purge, Edge.END, 5.dp, height = 2.dp) {
-            Glyph(R.drawable.ic_trash, "Delete " + f.name + " for good", 19, MaterialTheme.colorScheme.onSurfaceVariant)
+            Glyph(R.drawable.ic_trash, "Delete " + f.name + " for good", ROW_ICON, MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -187,7 +182,7 @@ private fun PurgeDialog(d: Diary, items: List<Trashed>, close: () -> Unit, purge
                 close()
                 purge()
             }) {
-                Text(if (all) "Empty trash" else "Delete for good", color = MaterialTheme.colorScheme.error)
+                Removes(if (all) "Empty trash" else "Delete for good")
             }
         },
         dismissButton = { DialogAction(close) { Text("Cancel") } },

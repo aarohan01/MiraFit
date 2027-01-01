@@ -273,6 +273,24 @@ class DiarySelectTest {
     }
 
     @Test
+    fun nothingInARowMovesWhenTheTickTakesThePlaceOfTheDots() {
+        val d = saved()
+        val bowl = d.recipe("Rice bowl", listOf(Portion("rice", 180.0, "g")), 1.0, "serving", 180.0, key = "ricebowl")
+        val next = d.copy(foods = d.foods + bowl).put("$today", 2, Portion("ricebowl", 1.0, "serving"), "ricebowl")
+        runBlocking(Dispatchers.IO) { LocalDb.open(context).snapshots().save(Snapshot(json = encode(next))) }
+        ui.activityRule.scenario.recreate()
+        waitFor("Rice bowl")
+        fun place() = row("Rice bowl").fetchSemanticsNode().boundsInRoot.size to
+            listOf("Rice bowl", "Recipe").map { ui.onNodeWithText(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left }
+        val before = place()
+        hold("Rice bowl")
+        assertEquals(before, place())
+        tap("Samosa")
+        tap("Rice bowl")
+        assertEquals(before, place())
+    }
+
+    @Test
     fun theSelectionIsStillThereAfterTheScreenTurned() {
         hold("Samosa")
         ui.activityRule.scenario.recreate()
