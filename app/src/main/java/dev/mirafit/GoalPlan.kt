@@ -21,7 +21,7 @@ data class GoalPlan(
     val sleep: Double? = null,
     // The weight that the deficit was worked out from. The way to the target goes on from there.
     val kg: Double? = null,
-    // Whether a goal that follows the burned calories goes by MiraFit's own count. It was confirmed then.
+    // Whether a goal that follows the burned calories goes by MiraFit's own count, which it does as soon as there is one.
     val own: Boolean? = null,
 ) {
     fun check() {
@@ -127,9 +127,18 @@ internal data class Ledger(
     val usual: Boolean = false,
     /** Whether activity is known apart from [rest]. */
     val split: Boolean = true,
+    /** Who counted the burned calories. */
+    val source: BurnSource = BurnSource.HEALTH_CONNECT,
 ) {
     val goal
         get() = (rest + active - correction - deficit).coerceAtLeast(LEAST_GOAL)
+}
+
+/** Where the burned calories behind a goal come from. */
+internal enum class BurnSource(val label: String) {
+    OWN("by MiraFit’s count"),
+    HEALTH_CONNECT("from Health Connect"),
+    TYPED("with your manual entries"),
 }
 
 /** The goals of one day. Those of today are the ones at this moment. Steps and sleep can be without a goal. */
@@ -226,9 +235,11 @@ internal class GoalDays(private val d: Diary, private val health: HealthTimeline
         val own = own(minOf(day, today))
         val usual = usual(minOf(day, today), own)
         fun of(burn: Burn, estimate: Boolean = false, more: Double? = null): Ledger {
+            val typed = !estimate && burnMetrics.any { d.typed(it, day) != null }
             val now = Ledger(
                 round(burn.rest), round(burn.active), round(plan.correction), round(plan.deficit),
                 usual = estimate, split = burn.split,
+                source = if (typed) BurnSource.TYPED else if (own) BurnSource.OWN else BurnSource.HEALTH_CONNECT,
             )
             return now.copy(tonight = more?.let { now.goal + round(it) })
         }
@@ -247,7 +258,13 @@ internal class GoalDays(private val d: Diary, private val health: HealthTimeline
         // Without a reading of its own, activity is what was burned above rest.
         val moved = active ?: total?.let { (it - rest * passed).coerceAtLeast(0.0) } ?: 0.0
         val left = activityLeft(now.toLocalTime())
-        return of(Burn(rest, moved), more = usual?.takeIf { left >= .1 }?.let { it.active * left })
+        // A total that was typed is what was burned so far, and only rest is added for what is left of the day. So the goal
+        // comes out the same as tomorrow, when the day is over.
+        val whole = d.typed(HealthMetric.TOTAL, day)?.let { typed ->
+            val part = moved.takeIf { it <= typed } ?: 0.0
+            Burn(typed - part + rest * (1 - passed), part)
+        }
+        return of(whole ?: Burn(rest, moved), more = usual?.takeIf { left >= .1 }?.let { it.active * left })
     }
 
     fun on(day: LocalDate): DayGoals = known.getOrPut(day) { find(day) }
@@ -396,6 +413,15 @@ internal fun Diary.withGoal(today: LocalDate, now: Double, target: Double, until
     ).withPlan(today) { copy(kg = now) }
 }
 
+/**
+ * The weight that the way to a [goal] is measured from. It is the one of its first day, or of a later change of the plan
+ * when the weight had gone further away from the target by then. The deficit was worked out from that one.
+ */
+internal fun Diary.startWeight(goal: WeightGoal): Double {
+    val all = plans.orEmpty().filter { it.from >= goal.from }.mapNotNull { it.kg } + goal.kg
+    return if (goal.losing) all.max() else all.min()
+}
+
 /** Aims for the [target] on the day [until]. The deficit follows, and at its limit the day moves back. */
 private fun Diary.aim(today: LocalDate, now: Double, target: Double, until: LocalDate): Diary {
     val days = ChronoUnit.DAYS.between(today, until)
@@ -460,8 +486,11 @@ internal fun Diary.withFixedGoal(today: LocalDate): Diary =
 internal fun Diary.withOwnGoal(today: LocalDate): Diary = withPlan(today) { copy(own = true, correction = 0.0) }
 
 /** Whether the goal goes by the weight and still by Health Connect's calories, although there is an own count. */
-internal fun Diary.canUseOwnGoal(today: LocalDate): Boolean =
+internal fun Diary.needsOwnGoal(today: LocalDate): Boolean =
     countsOwn(today) && planFor(today).let { it.goal == null && it.own != true }
+
+/** A goal by weight goes by MiraFit's own count from the day on that there is one. The days before keep their goals. */
+internal fun Diary.withOwnGoalIfCounted(today: LocalDate): Diary = if (needsOwnGoal(today)) withOwnGoal(today) else this
 
 /** Whether there is a goal by weight to go back to. One that was set and left on the same day has no plan of its own. */
 internal fun Diary.hadGoalByWeight(today: LocalDate): Boolean = goalMoves || planFor(today).deficit != 0.0
@@ -472,7 +501,7 @@ internal fun Diary.hadGoalByWeight(today: LocalDate): Boolean = goalMoves || pla
  */
 internal fun Diary.withGoalByWeight(today: LocalDate, now: Double?): Diary {
     val typed = plans.orEmpty().takeLastWhile { it.goal != null }.firstOrNull()?.from
-    val next = withPlan(today) { copy(goal = null) }
+    val next = withPlan(today) { copy(goal = null) }.withOwnGoalIfCounted(today)
     val goal = weightGoal
     if (typed == null || typed >= today.toString() || goal == null || goal.from >= today.toString()) return next
     if (now == null) {
@@ -500,9 +529,8 @@ internal fun Diary.withDirection(today: LocalDate, now: Double?, direction: Dire
     }
     val kept = weightGoal?.takeIf { direction != Direction.KEEP && it.losing == (direction == Direction.LOSE) }
     val next = copy(weightGoal = kept, macrosFollow = macrosFollow ?: true).withPlan(today) {
-        // The first goal by weight has no other count behind it that it could go away from.
-        copy(goal = null, deficit = deficit, own = if (!hadGoalByWeight(today) && countsOwn(today)) true else own)
-    }
+        copy(goal = null, deficit = deficit)
+    }.withOwnGoalIfCounted(today)
     return if (kept == null || now == null) next else next.withTarget(today, now, kept.target)
 }
 

@@ -45,7 +45,7 @@ internal const val RECENT_DAYS = 29L
 internal fun Diary.countsOwn(day: LocalDate): Boolean = ownFrom != null && day.toString() >= ownFrom
 
 /** What was typed for a [day] in Manual entries. */
-private fun Diary.typed(metric: HealthMetric, day: LocalDate): Double? =
+internal fun Diary.typed(metric: HealthMetric, day: LocalDate): Double? =
     health[day.toString()]?.let { savedHealthSample(it, metric, day) }?.takeIf { it.source == TYPED }?.value
 
 /**
@@ -161,7 +161,7 @@ internal fun Diary.withBodyRead(read: BodyRead): Diary {
 
 /**
  * Keeps the own count going while the app is open: reads what it needs, starts it on the first day it can be worked out,
- * and saves the days that are over. Nothing here is asked for or told, so it changes the diary only when it has to.
+ * and saves the days that are over. A goal by weight goes over to it once today's count is there. Nothing here is asked for or told, so it changes the diary only when it has to.
  */
 @Composable
 internal fun KeepOwnCount(
@@ -182,13 +182,14 @@ internal fun KeepOwnCount(
         snapshotFlow(free).first { it }
         if (kept.withBodyRead(read) != kept) change { it.withBodyRead(read) }
     }
-    LaunchedEffect(health.visit, today, fiveMinutes, kept) {
+    val goalWaits = d.needsOwnGoal(today)
+    LaunchedEffect(health.visit, today, fiveMinutes, kept, goalWaits) {
         // A workout that was added to an older day makes that one count again.
         val again = kept.otherWorkouts(workouts)
         val days = health.count(kept, today, again, force = fiveMinutes != opened) ?: return@LaunchedEffect
         workouts = kept.workouts
-        if (kept.withOwnDays(today, days) == kept) return@LaunchedEffect
+        if (kept.withOwnDays(today, days) == kept && !goalWaits) return@LaunchedEffect
         snapshotFlow(free).first { it }
-        change { it.withOwnDays(today, days) }
+        change { it.withOwnDays(today, days).withOwnGoalIfCounted(today) }
     }
 }

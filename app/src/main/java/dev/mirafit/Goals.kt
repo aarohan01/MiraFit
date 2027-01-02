@@ -168,7 +168,6 @@ internal fun GoalsPage(
     now: ZonedDateTime,
     health: HealthPages,
     open: (String) -> Unit,
-    tell: (String, (Diary) -> Diary) -> Unit,
     change: ((Diary) -> Diary) -> Unit,
 ) {
     val today = now.toLocalDate()
@@ -191,7 +190,6 @@ internal fun GoalsPage(
         val burns = health.timeline(today.minusDays(USUAL_DAYS), today, burnMetrics)
         if (goals.waiting && HealthMetric.TOTAL !in burns.pending) NothingBurned(d) { open(HEALTH) }
     }
-    OwnGoalLine(d, goals.ledger, now, health, tell)
     ListCard {
         add {
             ValueRow("Steps", note(HealthMetric.STEPS, plan.steps, "Every day")) {
@@ -282,23 +280,6 @@ internal fun GoalsPage(
         Spacer(Modifier.height(2.dp))
         Hint("Protein and fiber" + if (plan.steps != null || plan.sleep != null) ", steps and sleep" else "")
         Samples(Triple("Still to go", .55f, Intake.BUILDING), Triple("Goal met", 1f, Intake.REACHED), null)
-    }
-}
-
-/** Offers to let the goal go by MiraFit's own count, as long as it still goes by Health Connect's. */
-@Composable
-private fun OwnGoalLine(d: Diary, old: Ledger?, now: ZonedDateTime, health: HealthPages, tell: (String, (Diary) -> Diary) -> Unit) {
-    val today = now.toLocalDate()
-    var asks by remember { mutableStateOf(false) }
-    val switched = remember(d, today) { if (d.canUseOwnGoal(today)) d.withOwnGoal(today) else null }
-    val new = switched?.let { health.goals(it, today, now).ledger }
-    if (new != null)
-        ListCard { add { SettingRow("Use MiraFit’s count", "Your goal still goes by Health Connect’s calories") { asks = true } } }
-    Passing(new.takeIf { asks }) { ledger ->
-        GoalStep(old, ledger, { asks = false }) {
-            asks = false
-            tell("Your goal now goes by MiraFit’s count") { it.withOwnGoal(today) }
-        }
     }
 }
 
@@ -397,8 +378,9 @@ private fun WeightGoalLine(d: Diary, today: LocalDate, now: Double?, open: () ->
             plan.direction == Direction.KEEP -> Hint("Your calorie goal is what you burn.")
             goal == null -> Hint("About " + perWeek(plan.deficit) + " a week. Add a target weight and a date.")
             else -> {
-                val all = abs(goal.kg - goal.target)
-                val done = (if (goal.losing) goal.kg - (now ?: goal.kg) else (now ?: goal.kg) - goal.kg).coerceAtLeast(0.0)
+                val start = d.startWeight(goal)
+                val all = abs(start - goal.target)
+                val done = (if (goal.losing) start - (now ?: start) else (now ?: start) - start).coerceAtLeast(0.0)
                 Box(
                     Modifier.fillMaxWidth().height(6.dp).clip(BarShape)
                         .background(MaterialTheme.colorScheme.track)
@@ -439,6 +421,9 @@ internal fun Ledger.parts(today: Boolean): List<Pair<String, String>> {
     )
 }
 
+/** Says who counted the burned calories in the sum. Those in Activity can be from the other count on an earlier day. */
+internal fun Ledger.sourceText(): String = (if (split) "Rest and active " else "Burned calories ") + source.label
+
 /** The sum behind the goal of a day, one part on each line. */
 @Composable
 internal fun LedgerLines(l: Ledger, today: Boolean) {
@@ -461,6 +446,7 @@ internal fun LedgerLines(l: Ledger, today: Boolean) {
         l.parts(today).forEach { (name, amount) -> Line(name, amount) }
         InnerLine()
         Line("Daily goal", kcalText(l.goal), sum = true)
+        Hint(l.sourceText())
     }
 }
 

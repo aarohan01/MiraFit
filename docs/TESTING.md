@@ -2,6 +2,16 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.16 The own count for a goal by weight
+
+1. Update from 0.7.15 with a goal **By weight** that still goes by Health Connect. The goal of today should change by itself, and **Use MiraFit's count** should be gone from **Goals**. The goals of the days before should stay.
+2. Tap **Daily goal** in the Diary, today and on a day before the update. The line below the sum should say **by MiraFit's count** today, and **from Health Connect** on the earlier day.
+3. Choose **Fixed**, then **By weight** again. The goal should go by MiraFit's count.
+4. Change the date of a weight goal while your weight is above the one it started from. The line in **Goals** should count from the higher weight.
+5. Type a total for today in **Manual entries**. The goal should change at once. Take it out again, and the goal should be the one from before.
+
+`OwnDaysTest.kt` and `GoalPlanTest.kt` check the rules, `OwnCountTest.kt` the whole app, and `OpenFilesTest.kt` a diary of 0.7.15.
+
 ## 0.7.15 Active calories from steps
 
 1. In the evening, after the watch has synced, compare the active calories and the steps in the Diary with the app of the watch. The calories should be within about 10%.

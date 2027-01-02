@@ -47,7 +47,6 @@ internal val sourcePages =
     )
 
 private const val FROM_TODAY = "A change counts from today on. Earlier days keep their numbers."
-private const val GOAL_STAYS = "Your calorie goal still goes by Health Connect’s numbers, until you change it in Goals."
 
 // Resting calories
 
@@ -191,7 +190,7 @@ internal fun SourcePage(
             ActiveParts(active)
             leftOutText(active.leftOut)?.let { CardNote(it) }
         }
-        CardNote(FROM_TODAY + if (d.canUseOwnGoal(today)) " $GOAL_STAYS" else "")
+        CardNote(FROM_TODAY)
         if (order != null) SecondAction("Reset to default", click = ::reset)
         return
     }
@@ -410,7 +409,6 @@ internal fun BurnedPage(
     }
     if (rest == null)
         ListCard { add { SettingRow(RESTING, d.restText(day, kg)) { open(RESTING) } } }
-    if (d.canUseOwnGoal(today)) CardNote(GOAL_STAYS)
     if (active != null) {
         GroupTitle("Where active comes from")
         ActiveParts(active)

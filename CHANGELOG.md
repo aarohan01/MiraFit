@@ -1,5 +1,12 @@
 # MiraFit changelog
 
+## 0.7.16
+
+- A calorie goal by weight now goes by MiraFit's own count of the burned calories by itself, from the day on that you install this version. **Use MiraFit's count** in Goals is gone. The days before keep their goals, and a correction from your weight starts at 0, because it belonged to the other count. A fixed goal stays as it is.
+- The sum behind **Daily goal** in the Diary says whether rest and active are MiraFit's count, from Health Connect, or go by your manual entries.
+- What you lost or gained in **Goals** is measured from the weight that your deficit goes by. When you changed the goal at a weight further away from the target, it was still measured from the first one.
+- A total that you type for today in **Manual entries** changes the calorie goal at once, not only from the next day on.
+
 ## 0.7.15
 
 Active calories now count every step of your watch. Backups of this version should not be restored in 0.7.14 or older.

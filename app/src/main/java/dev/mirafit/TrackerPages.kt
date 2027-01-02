@@ -291,7 +291,7 @@ internal fun OpenedPage(
             ManualReadings(d, place.date, today, guards.page, diary::record)
             HealthTransfer(d, diary::commit)
         }
-        GOALS -> GoalsPage(d, now, health, { place.open(it) }, diary.keeper::tell, setting)
+        GOALS -> GoalsPage(d, now, health, { place.open(it) }, setting)
         ACTIVITY -> ActivityPage(d, now, health) { place.open(it) }
         ABOUT_ME -> AboutPage(d, now, health, setup.access, { place.open(it) }, setting)
         RESTING -> RestingPage(d, now, health, { place.open(it) }, setting)

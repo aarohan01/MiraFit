@@ -87,7 +87,7 @@ The page **Burned calories** compares the count with the numbers of Health Conne
 
 **Add a workout** is for one that your watch didn't record. Choose the kind, the start, and the minutes. The calories follow the last recorded workout of that kind, or else your weight, and you can type your own. It replaces what the apps have for those minutes. Tap an added workout to change or delete it.
 
-A calorie goal [By weight](#goals) from before goes on by Health Connect's calories until you change it. **Use MiraFit's count** in **Settings → Goals** shows today's goal by both counts beside each other first. The new one counts from that day on, and its correction starts at 0. After four weeks, MiraFit checks it against your weight. A **Fixed** goal isn't affected, and a first goal by weight uses MiraFit's count from the start.
+A calorie goal [By weight](#goals) goes by this count too, from the first day on that there is one. The days before keep their goals, and a correction from your weight starts at 0, because it belonged to the other count. After four weeks, MiraFit checks the goal against your weight. A **Fixed** goal isn't affected. The sum behind **Daily goal** in the Diary says for each day whether rest and active are MiraFit's count or from Health Connect, or go by your manual entries. A total that you type for today counts at once, as what you burned so far.
 
 ## Add food and search
 
@@ -196,7 +196,7 @@ Choose at the top of the page how your calorie goal is set. Only what belongs to
 
 ### Weight goal
 
-This page belongs to **By weight**. Type your target weight, then pick the date to reach it by. The deficit a day follows from both, at 7,700 kcal for a kilogram. The first date is a suggestion. If you change the deficit yourself, the date stays and the target weight follows. **Keep** has no deficit, and **Gain** adds calories. MiraFit warns about a pace above 0.9 kg a week, less than 1,200 kcal to eat, and a target below 40 kg.
+This page belongs to **By weight**. Type your target weight, then pick the date to reach it by. The deficit a day follows from both, at 7,700 kcal for a kilogram. The first date is a suggestion. If you change the deficit yourself, the date stays and the target weight follows. **Keep** has no deficit, and **Gain** adds calories. MiraFit warns about a pace above 0.9 kg a week, less than 1,200 kcal to eat, and a target below 40 kg. What you have lost or gained is measured from the weight on the first day of the goal. If you change the plan when your weight has gone further away from the target, it is measured from that weight, which the deficit goes by as well.
 
 **When you're off the plan** decides what happens when your average weight is more than 0.5 kg off for two weeks. MiraFit looks once a week.
 
