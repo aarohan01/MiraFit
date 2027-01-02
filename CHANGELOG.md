@@ -1,5 +1,15 @@
 # MiraFit changelog
 
+## 0.7.15
+
+Active calories now count every step of your watch. Backups of this version should not be restored in 0.7.14 or older.
+
+- A watch such as one with Zepp shares calories only for its longer walks and its workouts, but all of its steps. MiraFit now keeps those calories, and works out the calories of all the other steps from your weight and height.
+- The phone counts by its steps too, and only in blocks of 10 minutes in which the watch had nothing. Its own calories no longer count, because they are the same for every weight and often too high. When the watch sends its steps later, they take the place of the phone's.
+- Steps during a workout don't count again, and the steps that Google Fit copies from the phone and the watch never count.
+- The days since MiraFit began its own count are counted once more by this rule. Their resting calories stay.
+- **Burned calories** and **Active calories and workouts** say how much of each app's part is worked out from steps.
+
 ## 0.7.14
 
 - With your own order of apps for steps, the same walk no longer counts twice. The next app only counts when the one before it recorded nothing for 15 minutes before and after, as for calories. The days since you chose that order are counted again. Steps that are the same as in Health Connect stay as they were.

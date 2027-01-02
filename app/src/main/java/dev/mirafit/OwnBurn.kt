@@ -119,11 +119,13 @@ data class AppOrder(val apps: List<String>? = null, val off: Set<String>? = null
 /** The watch first and the phone last, because a phone doesn't come along everywhere. */
 internal fun usualOrder(apps: Collection<String>): List<String> =
     apps.sortedWith(
-        compareBy({ if (it == ZEPP) 0 else if (SourceNames.app(it) == THIS_PHONE) 2 else 1 }, { SourceNames.app(it).lowercase() }, { it })
+        compareBy({ if (it == ZEPP) 0 else if (isPhone(it)) 2 else 1 }, { SourceNames.app(it).lowercase() }, { it })
     )
 
 internal const val ZEPP = "com.huami.watch.hmwatchmanager"
 internal const val THIS_PHONE = "This phone"
+
+private fun isPhone(app: String) = SourceNames.app(app) == THIS_PHONE
 
 /** Where readings come from, from the day [from] on. Without an order a reading is taken as usual. */
 data class SourcePlan(
@@ -248,7 +250,7 @@ internal data class EnergyPiece(
 /** A workout that an app recorded. */
 internal data class RecordedWorkout(val start: Instant, val end: Instant, val source: String, val type: Int)
 
-/** What the apps wrote about movement in some days. Steps only tell when an app was counting. */
+/** What the apps wrote about movement in some days. */
 internal data class MoveRecords(
     val active: List<EnergyPiece> = emptyList(),
     val total: List<EnergyPiece> = emptyList(),
@@ -286,37 +288,70 @@ private class Covered {
     }
 }
 
-/** An app stays out of the time that one before it recorded, and out of this much before and after. */
+/** With an order for steps, an app stays out of the time that one before it recorded, and out of this much before and after. */
 internal const val APART_MINUTES = 15L
+
+/** For calories, an app stays out of each block in which one before it recorded something. Zepp's steps come in such blocks. */
+internal const val BLOCK_MINUTES = 10L
 
 /** A longer record of steps is a sum, and doesn't tell when someone walked. */
 private const val LONGEST_WALK = 2 * 3600L
 
-/** What one app has for a day: the [layers] that count, and the [marks] of when it was recording. */
-private class AppMoves(val layers: List<List<EnergyPiece>>, marks: List<EnergyPiece> = emptyList()) {
-    val marks = (layers.flatten() + marks.filter { it.seconds <= LONGEST_WALK }).filter { it.value > 0 }
+private fun List<EnergyPiece>.walks() = filter { it.value > 0 && it.seconds <= LONGEST_WALK }
+
+// From when until when a record holds the other apps back, in milliseconds.
+
+private fun withMinutesAround(piece: EnergyPiece): Pair<Long, Long> =
+    Duration.ofMinutes(APART_MINUTES).toMillis().let { piece.start.toEpochMilli() - it to piece.end.toEpochMilli() + it }
+
+private fun inWholeBlocks(piece: EnergyPiece): Pair<Long, Long> {
+    val block = Duration.ofMinutes(BLOCK_MINUTES).toMillis()
+    return Math.floorDiv(piece.start.toEpochMilli(), block) * block to -Math.floorDiv(-piece.end.toEpochMilli(), block) * block
 }
+
+/** What counts of a record of an app. [kind] is the place of its list among those of the app, from 0 on. */
+private class Counted(val app: String, val kind: Int, val value: Double)
+
+private fun List<Counted>.byApp(): Map<String, Double> = groupingBy { it.app }.fold(0.0) { sum, next -> sum + next.value }
 
 /**
  * Counts every moment between [from] and [until] once. What was [added] by hand comes first and holds for its own minutes.
- * Then comes each app, but only while the ones before it recorded nothing. Two apps cut the same walk into different
- * times, so the minutes around a record belong to it too, and nothing of one walk counts twice.
+ * Then comes each of the [apps] with its kinds of records, the first ones first. Two apps cut the same walk into different
+ * times, so a record holds the apps after it back for all the time that [reach] gives it.
  */
-private fun countApart(added: List<EnergyPiece>, apps: List<AppMoves>, from: Instant, until: Instant): Map<String, Double> {
-    val sums = linkedMapOf<String, Double>()
-    fun Covered.count(pieces: List<EnergyPiece>) {
-        for (piece in pieces.sortedBy { it.start })
-            if (piece.end > from && piece.start < until) sums[piece.source] = (sums[piece.source] ?: 0.0) + take(piece, from, until)
-    }
-    val margin = Duration.ofMinutes(APART_MINUTES).toMillis()
-    val taken = Covered().apply { count(added) }
-    for (app in apps) {
-        app.layers.forEach { taken.count(it) }
-        // Zero is nothing recorded, such as from a watch that lies on a table.
-        for (mark in app.marks) taken.add(mark.start.toEpochMilli() - margin, mark.end.toEpochMilli() + margin)
-    }
-    return sums
+private fun countApart(
+    added: List<EnergyPiece>,
+    apps: List<List<List<EnergyPiece>>>,
+    from: Instant,
+    until: Instant,
+    reach: (EnergyPiece) -> Pair<Long, Long>,
+): List<Counted> {
+    val taken = Covered()
+    fun count(pieces: List<EnergyPiece>, kind: Int = 0) =
+        pieces.filter { it.end > from && it.start < until }.sortedBy { it.start }.map { Counted(it.source, kind, taken.take(it, from, until)) }
+    return count(added) +
+        apps.flatMap { kinds ->
+            // Zero is nothing recorded, such as from a watch that lies on a table.
+            val records = kinds.map { all -> all.filter { it.value > 0 } }
+            val counted = records.flatMapIndexed { kind, pieces -> count(pieces, kind) }
+            for (piece in records.flatten()) reach(piece).let { (start, end) -> taken.add(start, end) }
+            counted
+        }
 }
+
+// Calories from steps. To change what a step takes, change one of these two numbers and raise COUNT_RULE in OwnDays.kt.
+
+/** What walking takes on top of rest, in joules for each kilogram and meter: the average of 18 studies, 2.4 ± 0.4. */
+internal const val WALKING = 2.4
+
+/** How long a step is, as a part of the height. */
+internal const val STEP_LENGTH = .414
+
+/** The calories of one step on top of rest. An adult of average size stands in for a weight or a height that is missing. */
+internal fun stepKcal(kg: Double?, cm: Double?): Double = WALKING * (kg ?: 70.0) * STEP_LENGTH * (cm ?: 170.0) / 100 / 4184
+
+/** Google Fit. It passes on the steps of the phone and the watch, so they are there already. */
+private const val COPIES_STEPS = "com.google.android.apps.fitness"
 
 /** What an app's records of total calories hold. */
 internal enum class Totals {
@@ -356,10 +391,12 @@ internal data class CountedWorkout(val workout: RecordedWorkout, val kcal: Doubl
 /** The activity of a day by app, in the order in which they count. */
 internal data class ActiveDay(
     val parts: Map<String, Double>,
+    /** How much of each part was worked out from steps. */
+    val fromSteps: Map<String, Double> = emptyMap(),
     val workouts: List<CountedWorkout> = emptyList(),
     /** Every app that could count, and when it last shared something. */
     val apps: Map<String, Instant> = emptyMap(),
-    /** Apps whose totals are left out, because they hold rest or can't be told apart. */
+    /** Apps whose totals are left out, because rest is in them or it can't be told. */
     val leftOut: Map<String, Totals> = emptyMap(),
 ) {
     val kcal
@@ -370,8 +407,10 @@ internal data class ActiveDay(
 internal const val SOME_REST = 1400.0
 
 /**
- * Works out the activity of [day]. First comes what was [added] by hand, then each app in its [order], with its active
- * calories before its totals. [records] also hold the days before, which tell what the totals of an app are.
+ * Works out the activity of [day]. First comes what was [added] by hand, then each app in its [order]: its active
+ * calories, its totals when they are only movement, and for its other steps [perStep] calories each. A watch shares
+ * calories only for longer walks, but all of its steps. [records] also hold the days before, which tell what the totals of
+ * an app are.
  */
 internal fun activeOn(
     day: LocalDate,
@@ -380,25 +419,25 @@ internal fun activeOn(
     added: List<AddedWorkout>,
     rest: Double,
     zone: ZoneId,
+    perStep: Double,
 ): ActiveDay {
     val from = day.atStartOfDay(zone).toInstant()
     val until = day.plusDays(1).atStartOfDay(zone).toInstant()
-    fun List<EnergyPiece>.ofDay() = filter { it.end > from && it.start < until }
-    val active = records.active.groupBy { it.source }
     val total = records.total.groupBy { it.source }
-    val kinds = total.mapValues { (_, pieces) -> totalsOf(pieces.ofDay(), pieces, rest) }
-    val apps = active.keys + kinds.filterValues { it == Totals.MOVEMENT }.keys
+    val kinds = total.mapValues { (_, pieces) -> totalsOf(pieces.filter { it.end > from && it.start < until }, pieces, rest) }
+    val steps = records.steps.walks().groupBy { it.source } - COPIES_STEPS
+    // The phone works its calories out from its steps, but for the same weight for everybody. They only stand in for steps
+    // that can't be read.
+    val active = records.active.groupBy { it.source }.filterKeys { !isPhone(it) || it !in steps }
+    val movement = total.filterKeys { kinds[it] == Totals.MOVEMENT }
+    val apps = active.keys + movement.keys + steps.keys
     val used = (order ?: AppOrder()).used(apps).filter { it in apps }
     val own = added.map { it.piece(zone) }
-    val steps = records.steps.groupBy { it.source }
-    val moves =
-        used.map { app ->
-            AppMoves(
-                listOf(active[app].orEmpty(), if (kinds[app] == Totals.MOVEMENT) total[app].orEmpty() else emptyList()),
-                steps[app].orEmpty(),
-            )
-        }
-    val counted = countApart(own, moves, from, until)
+    val walked = steps.mapValues { (_, pieces) -> pieces.map { it.copy(value = it.value * perStep) } }
+    val kindsOfRecords = listOf(active, movement, walked)
+    val moves = used.map { app -> kindsOfRecords.map { it[app].orEmpty() } }
+    fun count(from: Instant, until: Instant) = countApart(own, moves, from, until, ::inWholeBlocks)
+    val counted = count(from, until)
     val place = used.withIndex().associate { (i, app) -> app to i }
     val workouts =
         records.workouts
@@ -411,13 +450,12 @@ internal fun activeOn(
                 if (twice) all else all + next
             }
             .sortedBy { it.start }
-            .map { CountedWorkout(it, countApart(own, moves, it.start, it.end).values.sum()) }
+            .map { workout -> CountedWorkout(workout, count(workout.start, workout.end).sumOf { it.value }) }
     return ActiveDay(
-        counted,
+        counted.byApp(),
+        counted.filter { it.kind == kindsOfRecords.indexOf(walked) && it.app != ADDED }.byApp(),
         workouts,
-        apps.associateWith { app ->
-            (active[app].orEmpty() + if (kinds[app] == Totals.MOVEMENT) total[app].orEmpty() else emptyList()).maxOf { it.shared }
-        },
+        apps.associateWith { app -> listOf(active, movement, steps).flatMap { it[app].orEmpty() }.maxOf { it.shared } },
         kinds.filterValues { it != Totals.MOVEMENT }.filterKeys { app -> app !in active.keys || kinds[app] == Totals.UNCLEAR },
     )
 }
@@ -458,7 +496,8 @@ internal fun orderedSamples(
         val until = day.plusDays(1).atStartOfDay(zone).toInstant()
         val apps = order(day).used(bySource.keys)
         if (metric == HealthMetric.STEPS) {
-            val counted = countApart(emptyList(), apps.map { AppMoves(listOf(bySource[it].orEmpty())) }, from, until).filterValues { it > 0 }
+            val counted =
+                countApart(emptyList(), apps.map { listOf(bySource[it].orEmpty()) }, from, until, ::withMinutesAround).byApp().filterValues { it > 0 }
             return@mapNotNull if (counted.isEmpty()) null else HealthSample(kotlin.math.round(counted.values.sum()), day, name(counted.keys))
         }
         // A night and a weight come from one app, the first one that has something for the day.

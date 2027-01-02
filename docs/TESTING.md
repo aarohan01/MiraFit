@@ -2,6 +2,16 @@
 
 The newest version comes first. Use MiraFit Debug with made-up data for anything that deletes or restores. Lists of earlier versions describe the app as it was then. Where a later one differs, the later one counts.
 
+## 0.7.15 Active calories from steps
+
+1. In the evening, after the watch has synced, compare the active calories and the steps in the Diary with the app of the watch. The calories should be within about 10%.
+2. Open **Settings → Activity → Burned calories**. The part of the watch should say how much of it is from steps. The phone should add nothing for a time in which the watch was worn.
+3. Open January 1. Its active calories should be higher than before the update, and its resting calories the same.
+4. Take a walk with the phone alone. Its part should say **From steps**. Wear the watch on the next one, and open MiraFit before and after the watch syncs. The part of the phone should go over to the watch, and the sum should stay about the same.
+5. Record a workout with the watch. Its calories should be the ones of the watch, without its steps on top.
+
+`OwnBurnTest.kt` checks the rules, `OwnDaysTest.kt` that older days are counted once more, `OpenFilesTest.kt` a diary of 0.7.14, and `BurnPagesTest.kt` the pages.
+
 ## 0.7.14 Steps with an own order
 
 1. Open **Settings → Health Connect**, then **Steps**, and choose **My own order** with the watch first. Take a walk with the watch and the phone. The steps in the Diary should be those of the watch, without some of the phone's on top.

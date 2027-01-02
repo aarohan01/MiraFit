@@ -66,6 +66,7 @@ class BurnPagesTest {
                 days.flatMap { listOf(piece(ZEPP, at(it, 17), 30, 240.0), piece(phone, at(it, 8), 10, 30.0), piece(phone, at(it, 20), 10, 36.0)) },
                 days.flatMap { day -> (8..12).map { piece(ZEPP, at(day, it), 10, 5.0) } + piece(fit, at(day, 0), 1440, 1700.0) },
                 days.map { RecordedWorkout(at(it, 17), at(it, 17, 30), ZEPP, 5) },
+                days.flatMap { listOf(piece(ZEPP, at(it, 14), 10, 1000.0), piece(phone, at(it, 8), 10, 700.0), piece(phone, at(it, 20), 10, 900.0)) },
             )
         }
         pages.sharing = { _, _, _ -> mapOf(ZEPP to Instant.now(), phone to Instant.now(), fit to at(today.minusDays(3), 9)) }
@@ -164,7 +165,8 @@ class BurnPagesTest {
         snap("burn-health")
         tap(ACTIVE_FROM)
         waitFor("Order of the apps")
-        waitFor("Google Fit isn’t listed")
+        waitFor("The total calories of Google Fit are left out")
+        waitFor("This phone counts by its steps")
         ui.onNodeWithContentDescription("Move This phone up").performClick()
         waitSaved { it.sources.order(today, HealthMetric.ACTIVE)?.apps == listOf(phone, ZEPP) }
         ui.onNodeWithContentDescription("Use Zepp").performClick()
@@ -213,11 +215,13 @@ class BurnPagesTest {
         waitFor("A usual day")
         fun day() = ui.onAllNodesWithContentDescription("Previous day").onFirst()
         if (ui.onAllNodesWithText("So far today", substring = true).fetchSemanticsNodes().isNotEmpty()) day().performClick()
-        // 240 from the ride, 25 from strolls, and 36 from the phone in the evening.
-        waitFor("301 kcal")
+        // 240 from the ride, 25 from strolls, and 0.0278 for each step: 1,000 others of the watch and 900 of the phone in the evening.
+        waitFor("318 kcal")
+        waitFor("28 kcal from steps")
+        for (s in listOf("From steps", "25 kcal")) ui.onNodeWithText(s, useUnmergedTree = true).assertExists()
         // 680 + 1,075 - 190 - 161
         waitFor("1,404")
-        waitFor("1,705")
+        waitFor("1,722")
         waitFor("Average of 14 finished days")
         snap("burn-page")
         ui.onNodeWithText("Indoor cycling").assertExists()
