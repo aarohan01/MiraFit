@@ -15,7 +15,7 @@ class OwnDaysTest {
     private val everything = HealthAccess(true, HealthMetric.entries.toSet())
     private val woman = seed().copy(body = Body(172.0, "1988-05-14", FEMALE))
 
-    private fun day(rest: Double, active: Double, seen: LocalDate = today) = OwnDay(rest, active, seen.toString())
+    private fun day(rest: Double, active: Double, seen: LocalDate = today) = OwnDay(rest, active, seen.toString(), COUNT_RULE)
 
     /** Health Connect has 1,700 and 400 for every day, and the own count 1,500 and 300 since [from]. */
     private fun readings(own: Map<LocalDate, OwnDay> = mapOf(today to day(1500.0, 200.0)), days: Long = 40) =
@@ -138,11 +138,16 @@ class OwnDaysTest {
     private fun piece(from: LocalDateTime, minutes: Long, kcal: Double) =
         from.atZone(zone).toInstant().let { EnergyPiece(it, it.plusSeconds(minutes * 60), ZEPP, kcal) }
 
-    private fun pages(scope: CoroutineScope, access: HealthAccess = everything, kcal: (LocalDate) -> Double = { 250.0 }) =
+    private fun pages(
+        scope: CoroutineScope,
+        access: HealthAccess = everything,
+        weighed: LocalDate = today.minusDays(20),
+        kcal: (LocalDate) -> Double = { 250.0 },
+    ) =
         HealthPages(File.createTempFile("own-days", ".txt").apply { delete() }, scope, { access }, { true }) { metric, start, end ->
             HealthTimeline(
                 access,
-                mapOf(metric to if (metric != HealthMetric.WEIGHT) emptyList() else listOf(HealthSample(68.0, today.minusDays(20), "Scale")).filter { it.day in start..end }),
+                mapOf(metric to if (metric != HealthMetric.WEIGHT) emptyList() else listOf(HealthSample(68.0, weighed, "Scale")).filter { it.day in start..end }),
                 checkedAt = LocalDateTime.now(),
             )
         }.apply {
@@ -160,20 +165,50 @@ class OwnDaysTest {
         val d = woman.withOwnDays(today.minusDays(4), emptyMap())
         val days = pages.count(d.forCount(), today)!!
         assertEquals((0L..4L).map { today.minusDays(it) }.toSet(), days.keys)
-        assertEquals(OwnDay(woman.restOn(today, 68.0)!!, 250.0, today.toString()), days.getValue(today))
+        assertEquals(day(woman.restOn(today, 68.0)!!, 250.0), days.getValue(today))
         assertEquals(days, pages.readings(today, today, emptySet()).own)
         // The watch sends more for yesterday, and the details are others now. The rest of a counted day stays.
         walk[today.minusDays(1)] = 300.0
         val kept = d.withOwnDays(today, days).copy(body = woman.body!!.copy(cm = 180.0))
         pages.resume()
         val again = pages.count(kept.forCount(), today)!!
-        assertEquals(OwnDay(days.getValue(today).rest, 300.0, today.toString()), again.getValue(today.minusDays(1)))
+        assertEquals(day(days.getValue(today).rest, 300.0), again.getValue(today.minusDays(1)))
         assertEquals(kept.restOn(today, 68.0)!!, again.getValue(today).rest, 1e-9)
         // A workout that is added to an older day counts there too.
         val ride = AddedWorkout("r", today.minusDays(4).toString(), "10:00", 30, "CYCLING", 200.0)
         val older = kept.copy(workouts = listOf(ride), ownDays = kept.ownDays!!.mapValues { it.value.copy(seen = today.toString()) })
         assertEquals(setOf(today.minusDays(4)), older.otherWorkouts(null))
         assertEquals(450.0, pages.count(older.forCount(), today, older.otherWorkouts(null))!!.getValue(today.minusDays(4)).active, 1e-9)
+        coroutineContext.cancelChildren()
+    }
+
+    @Test
+    fun daysOfAnEarlierRuleAreCountedOnceMore() = runBlocking {
+        val old = (1L..9L).associate { today.minusDays(it) to OwnDay(1600.0, 210.0, today.minusDays(maxOf(it - LATE_DAYS, 0)).toString()) }
+        val d = woman.withOwnDays(today.minusDays(9), emptyMap()).withOwnDays(today, old)
+        assertEquals(old.keys, d.daysToCount(today, true).toSet())
+        val moved = mutableMapOf(today.minusDays(8) to 0.0)
+        val pages = pages(this) { moved[it] ?: 330.0 }
+        val kept = d.withOwnDays(today, pages.count(d.forCount(), today)!!).validate()
+        // The rest of a counted day stays. Another phone has no records of a day, so there its movement stays too.
+        assertEquals(day(1600.0, 330.0), kept.ownDays!![today.minusDays(9).toString()])
+        assertEquals(day(1600.0, 210.0), kept.ownDays!![today.minusDays(8).toString()])
+        // Only the last days are open from now on, as before.
+        assertEquals((1L..2L).map { today.minusDays(it) }, kept.daysToCount(today, true))
+        coroutineContext.cancelChildren()
+    }
+
+    @Test
+    fun stepsOfAnOldDayGoByTheWeightOfThatTime() = runBlocking {
+        val day = today.minusDays(120)
+        val old = mapOf(day to OwnDay(1600.0, 210.0, day.plusDays(LATE_DAYS).toString()))
+        val d = woman.withOwnDays(day, emptyMap()).withOwnDays(today, old)
+        val pages = pages(this, weighed = day.minusDays(5))
+        pages.moves.read = { start, end ->
+            MoveRecords(steps = listOf(piece(day.atTime(10, 0), 10, 1000.0)).filter { day in start..end })
+        }
+        pages.count(d.copy(health = mapOf(today.toString() to Reading(kg = 80.0))).forCount(), today)
+        assertEquals(1000 * stepKcal(68.0, 172.0), pages.readings(day, today, emptySet()).own.getValue(day).active, 1e-9)
         coroutineContext.cancelChildren()
     }
 

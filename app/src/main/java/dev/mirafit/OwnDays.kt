@@ -20,9 +20,10 @@ import kotlinx.coroutines.flow.first
 
 /**
  * What MiraFit counted for a day: the calories of the whole day at [rest], and those of movement. [seen] is the day it was
- * last worked out on. A watch can send a day late, so the first [LATE_DAYS] after it can still change its movement.
+ * last worked out on. A watch can send a day late, so the first [LATE_DAYS] after it can still change its movement. [rule]
+ * is the [COUNT_RULE] it was counted by, or null for the one of 0.7.13 and 0.7.14.
  */
-data class OwnDay(val rest: Double = 0.0, val active: Double = 0.0, val seen: String = "") {
+data class OwnDay(val rest: Double = 0.0, val active: Double = 0.0, val seen: String = "", val rule: Int? = null) {
     fun check() {
         LocalDate.parse(seen)
         require(rest.isFinite() && rest > 0 && active.isFinite() && active >= 0) { "Check the burned calories" }
@@ -30,6 +31,9 @@ data class OwnDay(val rest: Double = 0.0, val active: Double = 0.0, val seen: St
 }
 
 internal const val LATE_DAYS = 3L
+
+/** The number of the rules in OwnBurn.kt. Raise it when they change, and every day is counted once more. */
+internal const val COUNT_RULE = 2
 
 /** Stands for movement that isn't read yet, while the rest of a new day is known from the day before. */
 internal const val NOT_READ = Double.NaN
@@ -74,11 +78,14 @@ internal fun Diary.forCount() =
         ownFrom = ownFrom, ownDays = ownDays,
     )
 
-/** The finished days that MiraFit still has to count, or to count again because a watch can send them late. */
+/** The finished days that MiraFit still has to count, or to count again: by another rule, or because a watch can send them late. */
 internal fun Diary.daysToCount(today: LocalDate, history: Boolean): List<LocalDate> {
     val from = maxOf(LocalDate.parse(ownFrom ?: return emptyList()), today.minusDays(if (history) 366 else RECENT_DAYS))
     return generateSequence(today.minusDays(1)) { it.minusDays(1) }.takeWhile { it >= from }
-        .filter { day -> ownDays?.get(day.toString())?.let { LocalDate.parse(it.seen) <= day.plusDays(LATE_DAYS - 1) } ?: true }
+        .filter { day ->
+            val counted = ownDays?.get(day.toString()) ?: return@filter true
+            counted.rule != COUNT_RULE || LocalDate.parse(counted.seen) <= day.plusDays(LATE_DAYS - 1)
+        }
         .toList()
 }
 

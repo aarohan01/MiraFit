@@ -19,8 +19,11 @@ class OwnBurnTest {
 
     private fun piece(app: String, from: Instant, minutes: Int, value: Double) = EnergyPiece(from, from.plusSeconds(minutes * 60L), app, value)
 
+    /** What a step takes in these tests. */
+    private val step = .04
+
     private fun count(records: MoveRecords, order: AppOrder? = null, added: List<AddedWorkout> = emptyList()) =
-        activeOn(day, records, order, added, 1500.0, zone)
+        activeOn(day, records, order, added, 1500.0, zone, step)
 
     private val woman = seed().copy(body = Body(172.0, "1988-05-14", FEMALE))
 
@@ -74,7 +77,7 @@ class OwnBurnTest {
     fun aRecordAcrossMidnightIsSharedByBothDays() {
         val late = MoveRecords(active = listOf(piece(ZEPP, at(23, 30), 60, 100.0)))
         assertEquals(50.0, count(late).kcal, 1e-9)
-        assertEquals(50.0, activeOn(today, late, null, emptyList(), 1500.0, zone).kcal, 1e-9)
+        assertEquals(50.0, activeOn(today, late, null, emptyList(), 1500.0, zone, step).kcal, 1e-9)
     }
 
     @Test
@@ -92,16 +95,16 @@ class OwnBurnTest {
         // The phone only has the time without Zepp.
         assertEquals(25.0, active.parts[phone]!!, 1e-9)
         assertEquals(mapOf(fit to Totals.WITH_REST), active.leftOut)
-        assertEquals("Google Fit isn’t listed, because it only shares totals with resting calories in them.", leftOutText(active.leftOut))
+        assertEquals("The total calories of Google Fit are left out, because resting calories are in them.", leftOutText(active.leftOut))
         assertEquals(setOf(ZEPP, phone), active.apps.keys)
         assertEquals(260.0, active.workouts.single().kcal, 1e-9)
     }
 
     @Test
     fun theOrderAndTheSwitchesDecide() {
-        val records = MoveRecords(active = listOf(piece(ZEPP, at(10), 10, 50.0), piece(phone, at(10), 20, 60.0)))
-        // The phone has the same walk for longer. It counts nothing of it while the watch was there shortly before.
-        assertEquals(50.0, count(records).kcal, 1e-9)
+        val records = MoveRecords(active = listOf(piece(ZEPP, at(10), 10, 50.0)), steps = listOf(piece(phone, at(10), 20, 1500.0)))
+        // The phone has the same walk for longer, and counts for the part without the watch.
+        assertEquals(50.0 + 30, count(records).kcal, 1e-9)
         assertEquals(60.0, count(records, AppOrder(listOf(phone, ZEPP))).kcal, 1e-9)
         assertEquals(mapOf(phone to 60.0), count(records, AppOrder(off = setOf(ZEPP))).parts)
         // An app that was never put in order comes after the others.
@@ -110,23 +113,91 @@ class OwnBurnTest {
     }
 
     @Test
-    fun thePhoneOnlyCountsWhileTheWatchIsSilent() {
-        fun both(phoneAt: Instant, minutes: Int = 10, watch: MoveRecords = MoveRecords(active = listOf(piece(ZEPP, at(10), 10, 50.0)))) =
-            count(watch.copy(active = watch.active + piece(phone, phoneAt, minutes, 40.0))).parts[phone] ?: 0.0
-        // The watch has 10:00 to 10:10, so nothing counts from 9:45 to 10:25.
-        assertEquals(0.0, both(at(10, 12)), 1e-9)
-        assertEquals(0.0, both(at(9, 46)), 1e-9)
-        assertEquals(40.0, both(at(10, 25)), 1e-9)
-        assertEquals(40.0, both(at(9, 35)), 1e-9)
-        // Half an hour from 10:10 on keeps its last 15 minutes.
-        assertEquals(20.0, both(at(10, 10), 30), 1e-9)
-        // Steps of the watch say the same, and a record without anything in it says nothing.
-        fun stepsOf(app: String, from: Instant, steps: Double) =
-            MoveRecords(active = listOf(piece(ZEPP, at(20), 10, 50.0)), steps = listOf(piece(app, from, 10, steps)))
-        assertEquals(0.0, both(at(10, 12), watch = stepsOf(ZEPP, at(10), 700.0)), 1e-9)
-        assertEquals(40.0, both(at(10, 12), watch = stepsOf(ZEPP, at(10), 0.0)), 1e-9)
-        // The steps of the phone don't hold it back itself.
-        assertEquals(40.0, both(at(10, 12), watch = stepsOf(phone, at(10, 12), 700.0)), 1e-9)
+    fun aStepTakesWhatStudiesMeasured() {
+        // 2.4 joules for each kilogram and meter, with a step of 0.414 times the height.
+        assertEquals(2.4 * 68 * .414 * 1.72 / 4184, stepKcal(68.0, 172.0), 1e-12)
+        // Until weight and height are there, it is what an adult of average size takes.
+        assertEquals(stepKcal(70.0, 170.0), stepKcal(null, null), 0.0)
+    }
+
+    @Test
+    fun theOtherStepsOfTheWatchGetTheirCalories() {
+        // Zepp shares calories only for a walk from 10:03 to 10:08, and steps for blocks of ten minutes.
+        val records = MoveRecords(
+            active = listOf(piece(ZEPP, at(10, 3), 5, 20.0)),
+            steps = listOf(piece(ZEPP, at(10), 10, 600.0), piece(ZEPP, at(11), 10, 200.0)),
+        )
+        val active = count(records)
+        // Half of the first block is that walk already.
+        assertEquals(20.0 + 300 * step + 200 * step, active.kcal, 1e-9)
+        assertEquals(mapOf(ZEPP to 500 * step), active.fromSteps)
+        // Calories of nothing, such as from a watch on a table, don't stand in for steps.
+        assertEquals(200 * step, count(MoveRecords(active = listOf(piece(ZEPP, at(11), 10, 0.0)), steps = listOf(piece(ZEPP, at(11), 10, 200.0)))).kcal, 1e-9)
+        // Its totals can't be told apart on the first days. The steps count all the same.
+        val brisk = count(MoveRecords(total = listOf(piece(ZEPP, at(11), 10, 45.0)), steps = listOf(piece(ZEPP, at(11), 10, 1000.0))))
+        assertEquals(mapOf(ZEPP to 1000 * step), brisk.parts)
+        assertEquals(mapOf(ZEPP to Totals.UNCLEAR), brisk.leftOut)
+    }
+
+    @Test
+    fun aWorkoutDoesNotCountItsStepsAgain() {
+        val run = at(17, 40)
+        val records = MoveRecords(
+            active = listOf(piece(ZEPP, run, 30, 300.0)),
+            workouts = listOf(RecordedWorkout(run, run.plusSeconds(1800), ZEPP, 33)),
+            steps = (0..3).map { piece(ZEPP, run.plusSeconds(it * 600L), 10, 1500.0) },
+        )
+        val active = count(records)
+        assertEquals(300.0 + 1500 * step, active.kcal, 1e-9)
+        assertEquals(300.0, active.workouts.single().kcal, 1e-9)
+        // The same for one that was added by hand.
+        val own = AddedWorkout(day = day.toString(), start = "17:40", minutes = 30, kind = "RUNNING", kcal = 250.0)
+        assertEquals(mapOf(ADDED to 250.0, ZEPP to 1500 * step), count(records, added = listOf(own)).parts)
+    }
+
+    @Test
+    fun thePhoneCountsByItsStepsWhereTheWatchHasNothing() {
+        fun both(phoneAt: Instant, minutes: Int = 5, watch: MoveRecords = MoveRecords(steps = listOf(piece(ZEPP, at(10), 10, 500.0)))) =
+            count(watch.copy(steps = watch.steps + piece(phone, phoneAt, minutes, 400.0))).parts[phone] ?: 0.0
+        // The watch has the block from 10:00 to 10:10.
+        assertEquals(0.0, both(at(10, 2)), 1e-9)
+        assertEquals(400 * step, both(at(10, 10)), 1e-9)
+        assertEquals(400 * step, both(at(9, 55)), 1e-9)
+        assertEquals("A record that reaches into it counts for the rest", 200 * step, both(at(10, 5), 10), 1e-9)
+        // A walk with calories takes the whole blocks it lies in, here from 10:00 to 10:20.
+        val walk = MoveRecords(active = listOf(piece(ZEPP, at(10, 4), 10, 50.0)))
+        assertEquals(0.0, both(at(10), 4, walk), 1e-9)
+        assertEquals(0.0, both(at(10, 15), 5, walk), 1e-9)
+        assertEquals(400 * step, both(at(10, 20), 5, walk), 1e-9)
+        // A block without steps holds nothing back.
+        assertEquals(400 * step, both(at(10, 2), watch = MoveRecords(steps = listOf(piece(ZEPP, at(10), 10, 0.0)))), 1e-9)
+    }
+
+    @Test
+    fun thePhonesOwnCaloriesNeverCountBesideItsSteps() {
+        val calories = listOf(piece(phone, at(9), 5, 30.0), piece(phone, at(15), 5, 25.0))
+        val active = count(MoveRecords(active = calories, steps = listOf(piece(phone, at(9), 5, 400.0))))
+        assertEquals(mapOf(phone to 400 * step), active.parts)
+        assertEquals(active.parts, active.fromSteps)
+        // Without the permission for steps there is nothing else to go by.
+        assertEquals(mapOf(phone to 55.0), count(MoveRecords(active = calories)).parts)
+    }
+
+    @Test
+    fun stepsThatWereCopiedOrSummedUpNeverCount() {
+        // Google Fit passes on the steps of the phone and the watch, and a sum of hours doesn't tell when someone walked.
+        val records = MoveRecords(steps = listOf(piece(fit, at(9), 10, 900.0), piece("com.example.band", at(0), 1440, 8000.0), piece(phone, at(11), 5, 300.0)))
+        val active = count(records)
+        assertEquals(mapOf(phone to 300 * step), active.parts)
+        assertEquals(setOf(phone), active.apps.keys)
+    }
+
+    @Test
+    fun aLateWatchReplacesThePhone() {
+        val carried = MoveRecords(steps = listOf(piece(phone, at(16, 21), 3, 300.0), piece(phone, at(16, 26), 4, 280.0), piece(phone, at(16, 31), 2, 90.0)))
+        assertEquals(670 * step, count(carried).kcal, 1e-9)
+        val synced = carried.copy(steps = carried.steps + piece(ZEPP, at(16, 20), 10, 540.0))
+        assertEquals(mapOf(ZEPP to 540 * step, phone to 90 * step), count(synced).parts)
     }
 
     @Test
@@ -148,12 +219,12 @@ class OwnBurnTest {
         val own = AddedWorkout(day = day.toString(), start = "17:40", minutes = 30, kind = "INDOOR_CYCLING", kcal = 200.0)
         own.check()
         val records = MoveRecords(
-            active = listOf(piece(phone, at(17, 30), 20, 20.0)),
+            steps = listOf(piece(phone, at(17, 30), 20, 500.0)),
             workouts = listOf(RecordedWorkout(at(17, 45), at(18), phone, 5)),
         )
         val active = count(records, added = listOf(own))
         assertEquals(200.0, active.parts[ADDED]!!, 1e-9)
-        assertEquals(10.0, active.parts[phone]!!, 1e-9)
+        assertEquals(250 * step, active.parts[phone]!!, 1e-9)
         assertTrue("The copy of an app is not a second workout", active.workouts.isEmpty())
         assertEquals((6.8 - 1) * 70 / 2, WorkoutKind.INDOOR_CYCLING.kcal(70.0, 30), 1e-9)
         assertEquals("Every type belongs to one kind", WorkoutKind.entries.sumOf { it.types.size }, WorkoutKind.entries.flatMap { it.types.toList() }.toSet().size)

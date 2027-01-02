@@ -159,6 +159,23 @@ class FileKindTest {
         assertEquals(old, now.copy(ownFrom = null, ownDays = null))
     }
 
+    @Test
+    fun filesFromTheReleased0714Open() {
+        val old = opensUnchanged("diary0714")
+        assertEquals("2026-12-20", old.ownFrom)
+        assertEquals(6, old.ownDays!!.size)
+        assertEquals(true, old.plans!!.last().own)
+        assertEquals(24.0, old.fatOn(LocalDate.of(2026, 12, 25))!!, 0.0)
+        // 0.7.15 counts steps too, so each of these days is counted once more, and then only the last ones.
+        val today = LocalDate.of(2026, 12, 26)
+        val days = old.daysToCount(today, true)
+        assertEquals(old.ownDays!!.keys, days.map { it.toString() }.toSet())
+        val now = old.withOwnDays(today, days.associateWith { OwnDay(1680.0, 330.0, today.toString(), COUNT_RULE) }).validate()
+        assertEquals(now, decode(encode(now)))
+        assertEquals(listOf(today.minusDays(1), today.minusDays(2)), now.daysToCount(today, true))
+        assertEquals(old, now.copy(ownDays = old.ownDays))
+    }
+
     /** Nothing in the files with this [name] changes when they are opened, kept up to date, and saved again. */
     private fun opensUnchanged(name: String): Diary {
         val json = file("$name.json").decodeToString()

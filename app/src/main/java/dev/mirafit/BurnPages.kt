@@ -181,11 +181,11 @@ internal fun SourcePage(
         if (order == null || order == AppOrder()) change(usual) else tell("Your own order removed", usual)
     }
     if (metric == HealthMetric.ACTIVE) {
-        LaunchedEffect(today, health.visit) { health.moves.load(today.minusDays(TELLING_DAYS - 1), today, today) }
-        val active = health.activeDay(d, today)
+        health.LoadOwnBurn(today, now)
+        val active = health.activeDay(d, today, health.weightOn(d, today))
         GroupTitle("Order of the apps")
         AppList(order ?: AppOrder(), active?.apps, today, if (health.moves.failed) UNREAD else null, ::set)
-        CardNote(APART)
+        CardNote(BY_BLOCKS)
         if (active != null) {
             GroupTitle("Today with this order")
             ActiveParts(active)
@@ -218,6 +218,10 @@ internal fun SourcePage(
 
 private const val APART =
     "The first app counts. The next one only fills the time when the first had nothing for $APART_MINUTES minutes before and after, so nothing counts twice."
+private const val BY_BLOCKS =
+    "An app counts with the calories it shares. For its other steps, MiraFit works out the calories from your weight and height. " +
+        "The next app only fills blocks of $BLOCK_MINUTES minutes in which the first had nothing, so nothing counts twice. " +
+        "This phone counts by its steps, because its own calories don’t go by your weight."
 private const val UNREAD = "Health Connect couldn’t be read. Check the permissions, then open this page again."
 
 /** The apps of a reading, the first one on top. [known] says when each last shared something, or is null before that is read. */
@@ -275,10 +279,18 @@ private fun Instant.sharedAt(today: LocalDate): String {
 @Composable
 private fun ActiveParts(active: ActiveDay) = ListCard {
     for ((app, kcal) in active.parts) add {
-        ValueRow(if (app == ADDED) "Added by you" else SourceNames.app(app)) { Text(kcalText(kcal)) }
+        ValueRow(if (app == ADDED) "Added by you" else SourceNames.app(app), stepsText(kcal, active.fromSteps[app])) { Text(kcalText(kcal)) }
     }
     add { ValueRow("Active calories") { Text(kcalText(active.kcal), fontWeight = FontWeight.Bold) } }
 }
+
+/** How much of an app's part was worked out from steps, or null when that is less than one. */
+private fun stepsText(kcal: Double, steps: Double?): String? =
+    when {
+        steps == null || steps < .5 -> null
+        kcal - steps < .5 -> "From steps"
+        else -> kcalText(steps) + " from steps"
+    }
 
 /** Says why the totals of some apps don't count. */
 internal fun leftOutText(leftOut: Map<String, Totals>): String? {
@@ -287,9 +299,7 @@ internal fun leftOutText(leftOut: Map<String, Totals>): String? {
     val unclear = names(Totals.UNCLEAR)
     fun List<String>.and() = if (size < 2) joinToString("") else dropLast(1).joinToString() + " and " + last()
     return listOfNotNull(
-        if (rest.isEmpty()) null
-        else rest.and() + (if (rest.size == 1) " isn’t listed, because it only shares" else " aren’t listed, because they only share") +
-            " totals with resting calories in them.",
+        if (rest.isEmpty()) null else "The total calories of " + rest.and() + " are left out, because resting calories are in them.",
         if (unclear.isEmpty()) null
         else "The total calories of " + unclear.and() + " are left out, because it isn’t clear yet whether resting calories are in them.",
     ).joinToString(" ").ifEmpty { null }
@@ -299,14 +309,15 @@ internal fun leftOutText(leftOut: Map<String, Totals>): String? {
 
 /** What counts as activity on a [day], or null until its records are read. */
 @Composable
-internal fun HealthPages.activeDay(d: Diary, day: LocalDate, rest: Double? = null): ActiveDay? =
-    remember(this, d.sources, d.workouts, day, rest) { derivedStateOf { activity(d, day, rest) } }.value
+internal fun HealthPages.activeDay(d: Diary, day: LocalDate, kg: Double? = null): ActiveDay? =
+    remember(this, d.sources, d.workouts, d.body, d.rests, day, kg) { derivedStateOf { activity(d, day, kg) } }.value
 
-internal fun HealthPages.activity(d: Diary, day: LocalDate, rest: Double?): ActiveDay? =
+/** The same with a weight of [kg], which steps and the reading of totals go by. */
+internal fun HealthPages.activity(d: Diary, day: LocalDate, kg: Double?): ActiveDay? =
     moves.around(day)?.let { records ->
         activeOn(
             day, records, d.sources.order(day, HealthMetric.ACTIVE), d.workouts.orEmpty().filter { it.day == day.toString() },
-            rest ?: SOME_REST, ZoneId.systemDefault(),
+            d.restOn(day, kg) ?: SOME_REST, ZoneId.systemDefault(), stepKcal(kg, d.body?.height),
         )
     }
 
@@ -386,7 +397,7 @@ internal fun BurnedPage(
     health.LoadOwnBurn(day, now)
     val kg = health.weightOn(d, day)
     val rest = d.restOn(day, kg)
-    val active = health.activeDay(d, day, rest)
+    val active = health.activeDay(d, day, kg)
     val timeline = health.timeline(day, day, burnMetrics)
     val usual = timeline.usualBurn(d, day)
     // A day that was counted stays as it is, also with other details and another weight since then.
@@ -461,7 +472,7 @@ private fun Averages(d: Diary, now: ZonedDateTime, health: HealthPages) {
                 averages(
                     (1..USUAL_DAYS).map { today.minusDays(it) }.map { day ->
                         val kg = d.weightNow(day, weights)?.kg
-                        d.ownBurn(day, now, kg, health.activity(d, day, d.restOn(day, kg))?.kcal) to burns.usualBurn(d, day)
+                        d.ownBurn(day, now, kg, health.activity(d, day, kg)?.kcal) to burns.usualBurn(d, day)
                     }
                 )
             }
@@ -484,10 +495,10 @@ private val AddedWorkout.title
 internal fun LocalTime.short(): String = format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 
 /** What a minute of a [kind] took the last time an app recorded one, when it went on for five minutes or more. */
-internal fun HealthPages.lastPace(d: Diary, kind: WorkoutKind, today: LocalDate, rest: Double?): Double? =
+internal fun HealthPages.lastPace(d: Diary, kind: WorkoutKind, today: LocalDate, kg: Double?): Double? =
     generateSequence(today) { it.minusDays(1) }.takeWhile { it > today.minusDays(28) && moves.knows(it) }
         .filter { moves.hasWorkout(it, kind) }
-        .flatMap { day -> activity(d, day, rest)?.workouts.orEmpty().sortedByDescending { it.workout.start } }
+        .flatMap { day -> activity(d, day, kg)?.workouts.orEmpty().sortedByDescending { it.workout.start } }
         .firstOrNull { it.workout.type in kind.types && it.minutes >= 5 && it.kcal > 0 }
         ?.let { it.kcal / it.minutes }
 
@@ -516,8 +527,7 @@ private fun WorkoutSheet(
     var typed by remember { mutableStateOf(if (new) null else workout.kcal.f()) }
     var clock by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { health.moves.load(today.minusDays(27), today, today) }
-    val rest = d.restOn(today, kg)
-    val pace = kind?.let { one -> remember(one) { derivedStateOf { health.lastPace(d, one, today, rest) } }.value }
+    val pace = kind?.let { one -> remember(one) { derivedStateOf { health.lastPace(d, one, today, kg) } }.value }
     val long = minutes.toIntOrNull()?.takeIf { it in 1..MOST_MINUTES }
     val worked = kind?.let { one -> long?.let { pace?.times(it) ?: kg?.let { weight -> one.kcal(weight, long) } } }
     val kcal = typed?.toDoubleOrNull() ?: worked.takeIf { typed == null }

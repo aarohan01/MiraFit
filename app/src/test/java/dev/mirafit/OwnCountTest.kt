@@ -140,7 +140,7 @@ class OwnCountTest {
             copy(body = woman, ownFrom = from.toString()).run { (1L..6L).fold(this) { d, ago -> d.quick(today.minusDays(ago), 0, "Food", 1900.0, 90.0) } }
         }
         ui.waitUntil(20000) { ui.waitForIdle(); saved().ownDays?.size == 3 }
-        assertEquals(OwnDay(rest, 310.0, today.toString()), saved().ownDays!!.getValue(from.toString()))
+        assertEquals(OwnDay(rest, 310.0, today.toString(), COUNT_RULE), saved().ownDays!!.getValue(from.toString()))
         tab("Reports")
         waitFor("Calories burned")
         val since = "MiraFit’s own count since " + from.format(java.time.format.DateTimeFormatter.ofPattern("MMM d"))

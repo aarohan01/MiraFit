@@ -70,13 +70,20 @@ Activity shows steps, sleep, active calories, and total calories burned for the 
 
 ### Burned calories
 
-MiraFit counts what you burn itself. It takes rest from your [formula](#resting-calories), for the part of the day that has passed, and adds the active calories of your apps. Your watch goes first. The phone only counts when the watch recorded nothing for 15 minutes before and after, so the same walk never counts twice.
+MiraFit counts what you burn itself. It takes rest from your [formula](#resting-calories), for the part of the day that has passed, and adds the active calories of your apps. Your watch goes first:
+
+1. Workouts you added by hand count for their minutes.
+2. The calories that the watch shares count as they are. Zepp shares them only for workouts and longer walks.
+3. All its other steps get calories from your weight and height: about 0.57 kcal for each kilogram and kilometer, which is the average of 18 studies, with a step of 0.414 times your height. Until MiraFit knows both, it takes 70 kg and 170 cm.
+4. The phone counts by its steps in the same way, but only in blocks of 10 minutes in which the watch had neither steps nor calories. Its own calories don't count, because they are the same for every weight. When the watch sends its steps later, they take the place of the phone's.
+
+So nothing counts twice. The part from steps is an estimate, which can be about 17% off. Movement without steps, such as weights or cycling, only counts when the watch recorded it as a workout or you add it.
 
 - The count starts by itself on the first day it can be worked out. Days before it keep their numbers and their goals, and a dotted line in Reports marks the day.
-- A finished day is saved with its count, so a new weight or another formula never changes it. For three days, movement that the watch sends late is still added.
+- A finished day is saved with its count, so a new weight or another formula never changes it. For three days, movement that the watch sends late is still added. When an update of MiraFit changes the rules for movement, the days since the start are counted once more, and keep their rest.
 - **Settings → Activity** holds all that belongs to it: what you burned today, **Resting calories**, the order of the apps for **Active calories**, and **Burned calories**.
 
-The page **Burned calories** compares the count with the numbers of Health Connect, for any day and for the average of the last 14 finished days. Below, you see what each app brings. Some apps share totals with rest in them. Those are left out, and a line says so.
+The page **Burned calories** compares the count with the numbers of Health Connect, for any day and for the average of the last 14 finished days. Below, you see what each app brings, and how much of it is worked out from steps. Some apps share totals with rest in them. Those are left out, and a line says so.
 
 **Add a workout** is for one that your watch didn't record. Choose the kind, the start, and the minutes. The calories follow the last recorded workout of that kind, or else your weight, and you can type your own. It replaces what the apps have for those minutes. Tap an added workout to change or delete it.
 

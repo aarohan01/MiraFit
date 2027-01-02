@@ -133,8 +133,9 @@ internal class HealthPages(
     private val live: Map<LocalDate, OwnDay> by derivedStateOf {
         val (d, today) = counted ?: return@derivedStateOf emptyMap()
         if (!countsMoves()) return@derivedStateOf emptyMap()
-        val weights = timelineOf(today.minusDays(RECENT_DAYS + 61), today, setOf(HealthMetric.WEIGHT))
-        (d.daysToCount(today, hasHistory()) + today + again).distinct().mapNotNull { day -> ownOn(d, day, today, weights)?.let { day to it } }.toMap()
+        val days = (d.daysToCount(today, hasHistory()) + today + again).distinct()
+        val weights = timelineOf(days.min().minusDays(60), today, setOf(HealthMetric.WEIGHT))
+        days.mapNotNull { day -> ownOn(d, day, today, weights)?.let { day to it } }.toMap()
     }
     private var again by mutableStateOf(emptySet<LocalDate>())
     private var access by mutableStateOf(currentAccess())
@@ -216,9 +217,14 @@ internal class HealthPages(
 
     /** The own count of a [day], or null while something for it is missing or not read yet. */
     private fun ownOn(d: Diary, day: LocalDate, today: LocalDate, weights: HealthTimeline): OwnDay? {
+        val kg = d.weightNow(day, weights)?.kg
         // A day that was counted before keeps its rest, whatever the weight and the details are now.
-        val rest = d.ownDays?.get(day.toString())?.rest ?: d.restOn(day, d.weightNow(day, weights)?.kg) ?: return null
-        return activity(d, day, rest)?.let { OwnDay(rest, it.kcal, today.toString()) }
+        val before = d.ownDays?.get(day.toString())
+        val rest = before?.rest ?: d.restOn(day, kg) ?: return null
+        val found = activity(d, day, kg) ?: return null
+        // A phone that is new has no records of older days. What was counted by another rule is better than nothing.
+        val active = before?.active?.takeIf { before.rule != COUNT_RULE && found.parts.isEmpty() } ?: found.kcal
+        return OwnDay(rest, active, today.toString(), COUNT_RULE)
     }
 
     /**
