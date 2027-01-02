@@ -176,6 +176,20 @@ class FileKindTest {
         assertEquals(old, now.copy(ownDays = old.ownDays))
     }
 
+    @Test
+    fun filesFromTheReleased0715Open() {
+        val old = opensUnchanged("diary0715")
+        val today = LocalDate.of(2026, 12, 26)
+        assertEquals(listOf(today.minusDays(1), today.minusDays(2)), old.daysToCount(today, true))
+        // Its goal by weight still went by Health Connect. It goes over on the day of the update, and no day before it.
+        assertTrue(old.plans!!.all { it.own == null })
+        val later = today.plusDays(7)
+        val now = old.withOwnGoalIfCounted(later).validate()
+        assertEquals(GoalPlan(later.toString(), deficit = 650.0, steps = 9000.0, own = true), now.plans!!.last())
+        assertEquals(old.plans, now.plans!!.dropLast(1))
+        assertEquals(now, decode(encode(now)))
+    }
+
     /** Nothing in the files with this [name] changes when they are opened, kept up to date, and saved again. */
     private fun opensUnchanged(name: String): Diary {
         val json = file("$name.json").decodeToString()
