@@ -68,26 +68,34 @@ class OwnDaysTest {
     }
 
     @Test
-    fun aGoalByWeightGoesOverOnlyWhenItIsConfirmed() {
+    fun aGoalByWeightGoesOverFromTheDayOnThatThereIsACount() {
         val plans = listOf(GoalPlan("1900-01-01", deficit = 500.0, correction = 100.0))
         val d = switched.copy(plans = plans, macrosFollow = true)
         assertEquals(1700.0 + 400 - 100 - 500, d.goalsOn(from, noon, readings()).kcal, 0.0)
-        assertTrue(d.canUseOwnGoal(today))
-        val own = d.withOwnGoal(today).validate()
+        assertTrue(d.needsOwnGoal(today))
+        val own = d.withOwnGoalIfCounted(today).validate()
         val ledger = own.goalsOn(today, noon, readings()).ledger!!
         assertEquals(listOf(1500.0, 200.0, 0.0, 500.0), listOf(ledger.rest, ledger.active, ledger.correction, ledger.deficit))
-        assertFalse(own.canUseOwnGoal(today))
+        assertEquals("Rest and active by MiraFit’s count", ledger.sourceText())
+        assertEquals("Rest and active from Health Connect", own.goalsOn(today.minusDays(1), noon, readings()).ledger!!.sourceText())
+        assertSame(own, own.withOwnGoalIfCounted(today))
+        // Tomorrow it goes on, and a goal that was confirmed on an earlier day keeps its correction.
+        val corrected = own.withPlan(today) { copy(correction = 150.0) }
+        assertSame(corrected, corrected.withOwnGoalIfCounted(today.plusDays(1)))
         // The days before keep their goal.
         for (ago in 1L..10L) assertEquals(d.goalsOn(today.minusDays(ago), noon, readings()), own.goalsOn(today.minusDays(ago), noon, readings()))
         // Days to come are usual ones of the same count.
         assertEquals(1500.0 + 300 - 500, own.goalsOn(today.plusDays(2), noon, readings()).kcal, 0.0)
-        // A fixed goal and a diary without a count have nothing to confirm.
-        assertFalse(switched.canUseOwnGoal(today))
-        assertFalse(woman.copy(plans = plans).canUseOwnGoal(today))
-        // The first goal by weight of all starts with it, and a choice stays when the plan changes.
+        // A fixed goal stays as it is, and so does a diary without a count.
+        assertSame(switched, switched.withOwnGoalIfCounted(today))
+        val without = woman.copy(plans = plans)
+        assertSame(without, without.withOwnGoalIfCounted(today))
+        // Back from a fixed goal it goes over too, and so does every new direction.
+        val back = d.withFixedGoal(today).withGoalByWeight(today, 68.0).planFor(today)
+        assertEquals(listOf(true, 0.0, 500.0), listOf(back.own, back.correction, back.deficit))
         assertEquals(true, switched.withDirection(today, 68.0, Direction.LOSE).planFor(today).own)
         assertEquals(true, own.withDirection(today, 68.0, Direction.KEEP).planFor(today).own)
-        assertNull(d.withDirection(today, 68.0, Direction.KEEP).planFor(today).own)
+        assertEquals(true, d.withDirection(today, 68.0, Direction.KEEP).planFor(today).own)
     }
 
     @Test

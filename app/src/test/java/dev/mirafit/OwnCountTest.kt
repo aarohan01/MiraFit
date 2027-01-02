@@ -93,12 +93,20 @@ class OwnCountTest {
     }
 
     @Test
-    fun theFirstDaySwitchesByItselfAndOnlyTheGoalAsks() {
+    fun theFirstDaySwitchesByItselfAndTheGoalWithIt() {
         open { copy(body = woman, plans = listOf(GoalPlan("1900-01-01", deficit = 500.0, correction = 100.0)), macrosFollow = true) }
         ui.waitUntil(20000) { ui.waitForIdle(); saved().ownFrom == today.toString() }
         waitFor("310 kcal")
         assertFalse("The line of its own is gone", shown("own count"))
-        assertNull(saved().planFor(today).own)
+        ui.waitUntil(20000) { ui.waitForIdle(); saved().planFor(today).run { own == true && correction == 0.0 } }
+        // Yesterday keeps its goal with the correction: 1,700 rest and 400 active.
+        assertEquals(listOf(null, 100.0), saved().planFor(today.minusDays(1)).run { listOf(own, correction) })
+        // 1,500 or so at rest for the whole day, 310 active and 500 less.
+        val goal = kcalText(kotlin.math.round(rest) + 310 - 500)
+        waitFor(goal)
+        ui.onNodeWithText("Daily goal").performClick()
+        waitFor("Rest and active by MiraFit’s count")
+        snap("own-sum")
         // Steps stand beside active calories, below sleep.
         fun place(s: String) = ui.onNodeWithText(s, useUnmergedTree = true).fetchSemanticsNode().positionInRoot
         assertEquals(place("Active calories").y, place("Steps").y, 1f)
@@ -114,23 +122,22 @@ class OwnCountTest {
         ui.onNodeWithContentDescription("Back").performClick()
         ui.waitForIdle()
         tap(GOALS)
-        waitFor("Use MiraFit’s count")
+        waitFor("Calorie goal")
         snap("own-goals")
-        tap("Use MiraFit’s count")
-        waitFor("for your goal?")
-        // 1,700 rest, 400 active, 100 correction and 500 less, beside the own count without a correction.
-        for (s in listOf("1,500", "1,700", "− 100", whole(rest), whole(kotlin.math.round(rest) + 310 - 500))) assertTrue(s, s in texts())
-        snap("own-goal-step", true)
-        tap("Keep the goal I have")
-        ui.waitUntil(20000) { !shown("for your goal?") }
-        assertNull(saved().planFor(today).own)
-        tap("Use MiraFit’s count")
-        tap("Use the new goal from today")
-        ui.waitUntil(20000) { ui.waitForIdle(); saved().planFor(today).run { own == true && correction == 0.0 } }
-        waitFor("Your goal now goes by MiraFit’s count")
-        ui.onNodeWithText("Undo").performClick()
-        ui.waitUntil(20000) { ui.waitForIdle(); saved().planFor(today).run { own == null && correction == 100.0 } }
-        assertEquals("The count itself stays", today.toString(), saved().ownFrom)
+        assertFalse("Nothing to confirm", shown("Use MiraFit’s count"))
+    }
+
+    @Test
+    fun aGoalThatGoesBackToByWeightUsesTheCount() {
+        open { copy(body = woman, goal = 1900.0, plans = listOf(GoalPlan("1900-01-01", deficit = 500.0), GoalPlan(today.minusDays(5).toString(), goal = 1900.0, deficit = 500.0))) }
+        ui.waitUntil(20000) { ui.waitForIdle(); saved().ownFrom == today.toString() }
+        assertNull("A fixed goal stays", saved().planFor(today).own)
+        assertEquals(1900.0, saved().planFor(today).goal!!, 0.0)
+        tab("Settings")
+        tap(GOALS)
+        waitFor("Calorie goal")
+        tap("By weight")
+        ui.waitUntil(20000) { ui.waitForIdle(); saved().planFor(today).run { goal == null && own == true } }
     }
 
     @Test

@@ -414,6 +414,28 @@ class GoalPlanTest {
     }
 
     @Test
+    fun theWayIsMeasuredFromTheWeightOfTheLastChangeWhenItWentUp() {
+        val d = diary().withDirection(today.minusDays(7), 82.0, Direction.LOSE).withTarget(today.minusDays(7), 82.0, 74.0)
+        assertEquals(82.0, d.startWeight(d.weightGoal!!), 0.0)
+        // The plan was changed at a higher weight, and its deficit goes by that one.
+        val until = today.plusDays(180)
+        val up = d.withUntil(today, 83.5, until)
+        assertEquals(83.5, up.startWeight(up.weightGoal!!), 0.0)
+        assertEquals(kotlin.math.round(9.5 * KCAL_PER_KG / 180), up.planFor(today).deficit, 0.0)
+        // Later days and other goals don't take it back, and a change at a lower weight keeps what was lost.
+        val later = up.withPlan(today.plusDays(3)) { copy(steps = 9000.0) }
+        assertEquals(83.5, later.startWeight(later.weightGoal!!), 0.0)
+        val down = d.withUntil(today, 80.0, until)
+        assertEquals(82.0, down.startWeight(down.weightGoal!!), 0.0)
+        // Plans from before the goal don't count.
+        val old = d.copy(plans = listOf(GoalPlan(today.minusDays(60).toString(), deficit = 300.0, kg = 90.0)) + d.plans!!)
+        assertEquals(82.0, old.startWeight(old.weightGoal!!), 0.0)
+        val gaining = diary().withDirection(today.minusDays(7), 60.0, Direction.GAIN).withTarget(today.minusDays(7), 60.0, 65.0)
+            .withUntil(today, 59.0, until)
+        assertEquals(59.0, gaining.startWeight(gaining.weightGoal!!), 0.0)
+    }
+
+    @Test
     fun theWeightNowIsAnAverage() {
         val d = seed().recordWeight(today, 80.0).recordWeight(today.minusDays(3), 81.0).recordWeight(today.minusDays(9), 90.0)
         assertEquals(WeightNow(80.5, today), d.weightNow(today, NO_HEALTH))
