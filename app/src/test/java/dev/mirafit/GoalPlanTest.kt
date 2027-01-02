@@ -22,7 +22,7 @@ class GoalPlanTest {
             val more = if (ago % 2 == 0L) 50.0 else -50.0
             today.minusDays(ago).toString() to Reading(active = 300 + more, burn = 2050 + more, steps = 8000 + more, sleepMinutes = 450 + more)
         }
-        return seed().copy(health = health + (today.toString() to Reading(active = 320.0, burn = 1270.0, steps = 5200.0, sleepMinutes = 370.0)))
+        return seed().copy(health = health + (today.toString() to Reading(source = "Health Connect", active = 320.0, burn = 1270.0, steps = 5200.0, sleepMinutes = 370.0)))
     }
 
     private fun Diary.losing(deficit: Double = 600.0, from: LocalDate = today.minusDays(30)) =

@@ -87,7 +87,7 @@ The page **Burned calories** compares the count with the numbers of Health Conne
 
 **Add a workout** is for one that your watch didn't record. Choose the kind, the start, and the minutes. The calories follow the last recorded workout of that kind, or else your weight, and you can type your own. It replaces what the apps have for those minutes. Tap an added workout to change or delete it.
 
-A calorie goal [By weight](#goals) goes by this count too, from the first day on that there is one. The days before keep their goals, and a correction from your weight starts at 0, because it belonged to the other count. After four weeks, MiraFit checks the goal against your weight. A **Fixed** goal isn't affected. The sum behind **Daily goal** in the Diary says for each day whether rest and active are MiraFit's count or from Health Connect.
+A calorie goal [By weight](#goals) goes by this count too, from the first day on that there is one. The days before keep their goals, and a correction from your weight starts at 0, because it belonged to the other count. After four weeks, MiraFit checks the goal against your weight. A **Fixed** goal isn't affected. The sum behind **Daily goal** in the Diary says for each day whether rest and active are MiraFit's count or from Health Connect, or go by your manual entries. A total that you type for today counts at once, as what you burned so far.
 
 ## Add food and search
 

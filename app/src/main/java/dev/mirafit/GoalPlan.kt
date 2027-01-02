@@ -138,7 +138,7 @@ internal data class Ledger(
 internal enum class BurnSource(val label: String) {
     OWN("by MiraFit’s count"),
     HEALTH_CONNECT("from Health Connect"),
-    TYPED("from Manual entries"),
+    TYPED("with your manual entries"),
 }
 
 /** The goals of one day. Those of today are the ones at this moment. Steps and sleep can be without a goal. */
@@ -239,7 +239,7 @@ internal class GoalDays(private val d: Diary, private val health: HealthTimeline
             val now = Ledger(
                 round(burn.rest), round(burn.active), round(plan.correction), round(plan.deficit),
                 usual = estimate, split = burn.split,
-                source = if (own) BurnSource.OWN else if (typed) BurnSource.TYPED else BurnSource.HEALTH_CONNECT,
+                source = if (typed) BurnSource.TYPED else if (own) BurnSource.OWN else BurnSource.HEALTH_CONNECT,
             )
             return now.copy(tonight = more?.let { now.goal + round(it) })
         }
@@ -258,7 +258,13 @@ internal class GoalDays(private val d: Diary, private val health: HealthTimeline
         // Without a reading of its own, activity is what was burned above rest.
         val moved = active ?: total?.let { (it - rest * passed).coerceAtLeast(0.0) } ?: 0.0
         val left = activityLeft(now.toLocalTime())
-        return of(Burn(rest, moved), more = usual?.takeIf { left >= .1 }?.let { it.active * left })
+        // A total that was typed is what was burned so far, and only rest is added for what is left of the day. So the goal
+        // comes out the same as tomorrow, when the day is over.
+        val whole = d.typed(HealthMetric.TOTAL, day)?.let { typed ->
+            val part = moved.takeIf { it <= typed } ?: 0.0
+            Burn(typed - part + rest * (1 - passed), part)
+        }
+        return of(whole ?: Burn(rest, moved), more = usual?.takeIf { left >= .1 }?.let { it.active * left })
     }
 
     fun on(day: LocalDate): DayGoals = known.getOrPut(day) { find(day) }
